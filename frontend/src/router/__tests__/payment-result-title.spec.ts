@@ -1,35 +1,33 @@
-import { describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import en from '@/i18n/locales/en/misc'
+import zh from '@/i18n/locales/zh/misc'
+import { Protected, router } from '../index'
 
-import en from '@/i18n/locales/en'
-import zh from '@/i18n/locales/zh'
-
-vi.mock('@/stores/auth', () => ({
-  useAuthStore: () => ({ checkAuth: vi.fn(), isAuthenticated: false, isAdmin: false, isSimpleMode: false }),
-}))
-vi.mock('@/stores/app', () => ({
-  useAppStore: () => ({ siteName: 'Sub2API Plus', backendModeEnabled: false, cachedPublicSettings: null }),
-}))
-vi.mock('@/stores/adminSettings', () => ({ useAdminSettingsStore: () => ({ customMenuItems: [] }) }))
-vi.mock('@/stores/adminCompliance', () => ({ useAdminComplianceStore: () => ({}) }))
-vi.mock('@/composables/useNavigationLoading', () => ({
-  useNavigationLoadingState: () => ({ startNavigation: vi.fn(), endNavigation: vi.fn() }),
-}))
-vi.mock('@/composables/useRoutePrefetch', () => ({ useRoutePrefetch: () => ({ triggerPrefetch: vi.fn() }) }))
-vi.mock('@/router/title', () => ({ resolveRouteDocumentTitle: () => 'Payment result' }))
-
+const routerRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const statusKeys = ['success', 'subscriptionSuccess', 'processing', 'failed'] as const
 
 describe('/payment/result browser title', () => {
-  it('uses a neutral title key while preserving the public result route', async () => {
-    const { default: router } = await import('@/router')
-    const record = router.getRoutes().find(route => route.name === 'PaymentResult')
-
-    expect(record?.path).toBe('/payment/result')
-    expect(record?.meta.requiresAuth).toBe(false)
-    expect(record?.meta.titleKey).toBe('payment.result.title')
+  it('uses a neutral title key while preserving the public result route', () => {
+    const source = readFileSync(resolve(routerRoot, 'pageMeta.ts'), 'utf8')
+    expect(source).toContain("'/payment/result': { title: 'Payment Result', titleKey: 'payment.result.title' }")
     for (const key of statusKeys) {
-      expect(record?.meta.titleKey).not.toBe(`payment.result.${key}`)
+      expect(source).not.toContain(`'/payment/result': { title: 'Payment Result', titleKey: 'payment.result.${key}' }`)
     }
+
+    const findRoute = (routes: any[], path: string, parents: any[] = []): any => {
+      for (const route of routes) {
+        if (route.path === path) return { route, parents }
+        const found = route.children ? findRoute(route.children, path, [...parents, route]) : undefined
+        if (found) return found
+      }
+      return undefined
+    }
+    const paymentRoute = findRoute(router.routes, '/payment/result')
+    expect(paymentRoute).toBeDefined()
+    expect(paymentRoute.parents.some(parent => parent.element?.type === Protected)).toBe(false)
   })
 
   it('provides distinct non-empty neutral titles in English and Chinese', () => {

@@ -152,45 +152,33 @@ class ValidationScopeTests(unittest.TestCase):
         self.assertEqual("main", scope.profile)
         self.assertEqual((), scope.lanes)
 
-    def test_frontend_related_selection_and_dynamic_import_fallback(self) -> None:
-        self.write("frontend/src/view.ts", "export const view = 2;\n")
+    def test_frontend_source_change_selects_react_frontend_and_dynamic_import_fallback(self) -> None:
+        self.write("frontend/src/view.tsx", "export const view = 1;\n")
         self.head = self.commit("frontend")
         scope = self.classify()
         self.assertEqual("focused", scope.profile)
-        self.assertEqual(("src/view.ts",), scope.frontend_files)
+        self.assertEqual(("src/view.tsx",), scope.frontend_files)
         self.assertFalse(scope.frontend_full)
-        self.write("frontend/src/view.ts", "export const view = import('./lazy');\n")
+        self.assertEqual({"repository-policy", "frontend", "frontend-security"}, set(scope.lanes))
+        self.assertEqual((), scope.go_packages)
+        self.write("frontend/src/view.tsx", "export const view = import('./lazy');\n")
         self.head = self.commit("dynamic frontend")
         scope = self.classify()
         self.assertTrue(scope.frontend_full)
         self.assertIn("dynamic or unreadable frontend import", scope.reasons)
+        self.write("frontend/src/App.tsx", "export const App = () => null;\n")
+        self.head = self.commit("frontend entrypoint")
+        self.assertTrue(self.classify().frontend_full)
 
     def test_non_go_backend_asset_escalates_to_full(self) -> None:
         self.write("backend/resources/runtime.json", "{}\n")
         self.head = self.commit("runtime asset")
         self.assertEqual("full", self.classify().profile)
 
-    def test_candidate_only_source_change_selects_candidate_without_vue(self) -> None:
-        self.write("frontend-react/src/view.tsx", "export const view = 1;\n")
-        self.head = self.commit("candidate")
-        scope = self.classify()
-        self.assertEqual("focused", scope.profile)
-        self.assertEqual(("src/view.tsx",), scope.frontend_react_files)
-        self.assertEqual((), scope.frontend_files)
-        self.assertFalse(scope.frontend_react_full)
-        self.assertEqual({"repository-policy", "frontend", "frontend-security"}, set(scope.lanes))
-        self.assertEqual((), scope.go_packages)
-        self.write("frontend-react/src/App.tsx", "export const App = () => null;\n")
-        self.head = self.commit("candidate entrypoint")
-        self.assertTrue(self.classify().frontend_react_full)
-
-    def test_candidate_lock_configuration_and_tooling_changes_escalate_to_full(self) -> None:
-        for path in ("frontend-react/pnpm-lock.yaml", "frontend-react/package.json",
-                     "frontend-react/e2e/playwright.config.ts", "frontend-migration.json",
-                     "frontend-unit-crosswalk.json", "frontend-react/scripts/unitParity.mjs",
-                     "frontend-react/scripts/unitParity.test.mjs",
-                     "frontend-react/scripts/runUnitParity.mjs",
-                     "frontend-react/scripts/runUnitParity.test.mjs",
+    def test_frontend_lock_configuration_and_tooling_changes_escalate_to_full(self) -> None:
+        for path in ("frontend/pnpm-lock.yaml", "frontend/package.json",
+                     "frontend/e2e/playwright.config.ts", "frontend/scripts/checkRouteAppearance.mjs",
+                     "frontend/tsconfig.json",
                      "tools/frontend-migrate/schemas/frontend-unit-crosswalk.schema.json",
                      "tools/frontend-migrate/frontend_migrate/cli.py"):
             with self.subTest(path=path):
@@ -201,28 +189,27 @@ class ValidationScopeTests(unittest.TestCase):
                 self.assertEqual("full", scope.profile)
                 self.assertCountEqual(FULL_MATRIX_LANES, scope.lanes)
                 self.assertTrue(scope.frontend_full)
-                self.assertTrue(scope.frontend_react_full)
 
-    def test_candidate_digest_round_trip_binds_react_fields(self) -> None:
-        self.write("frontend-react/src/view.tsx", "export const view = 1;\n")
-        self.head = self.commit("candidate")
+    def test_scope_digest_round_trip_binds_frontend_fields(self) -> None:
+        self.write("frontend/src/view.tsx", "export const view = 1;\n")
+        self.head = self.commit("frontend")
         payload = self.classify().to_dict()
         self.assertEqual(payload, validation_scope.scope_from_dict(payload).to_dict())
-        payload["frontend_react_files"] = []
+        payload["frontend_files"] = []
         with self.assertRaisesRegex(validation_scope.ValidationScopeError, "digest mismatch"):
             validation_scope.scope_from_dict(payload)
 
     def test_finalization_precedes_candidate_classification(self) -> None:
-        self.write("frontend-react/src/view.tsx", "export const view = 1;\n")
-        self.head = self.commit("candidate")
-        result = SimpleNamespace(paths=frozenset({"frontend-react/src/view.tsx"}),
+        self.write("frontend/src/view.tsx", "export const view = 1;\n")
+        self.head = self.commit("frontend")
+        result = SimpleNamespace(paths=frozenset({"frontend/src/view.tsx"}),
                                  tag="v1.2.3+custom.009")
         with mock.patch.object(validation_scope.release_finalization, "classify", return_value=result):
             scope = self.classify(branch="release/finalize-1.2.3-custom.009")
         self.assertEqual("release-finalization", scope.profile)
         self.assertEqual(("repository-policy",), scope.lanes)
-        self.assertEqual((), scope.frontend_react_files)
-        self.assertFalse(scope.frontend_react_full)
+        self.assertEqual((), scope.frontend_files)
+        self.assertFalse(scope.frontend_full)
 
     def test_scope_digest_is_stable_and_binds_changed_paths(self) -> None:
         self.write("docs/guide.md", "one")

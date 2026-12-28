@@ -1,4 +1,4 @@
-import { onScopeDispose, watch, type Ref } from 'vue'
+import { useLayoutEffect } from 'react'
 
 const viewportSelector = '.record-table-scroll, .workspace-table-viewport, .static-table-header-rail'
 const tableSelector = 'table.record-table, table.static-table-header-table'
@@ -19,12 +19,8 @@ interface TableViewport {
 /** Keep horizontally scrolling cells out of transparent frozen columns.
  * Vertical separation belongs to the static header and native body scrollport;
  * never update vertical cell clips in response to scrolling. */
-export function useTransparentTableClipping(root: Ref<HTMLElement | null>, enabled: () => boolean): void {
-  let stopTracking: (() => void) | undefined
-
-  const stopWatch = watch([root, enabled], ([element, active]) => {
-    stopTracking?.()
-    stopTracking = undefined
+export function useTransparentTableClipping(element: HTMLElement | null, active: boolean): void {
+  useLayoutEffect(() => {
     if (!element || !active) return
 
     const viewports = new Map<HTMLElement, TableViewport>()
@@ -226,7 +222,7 @@ export function useTransparentTableClipping(root: Ref<HTMLElement | null>, enabl
     document.addEventListener('scroll', onScroll, true)
     window.addEventListener('resize', onResize)
 
-    stopTracking = () => {
+    return () => {
       disposed = true
       cancelAnimationFrame(frame)
       mutations.disconnect()
@@ -238,7 +234,5 @@ export function useTransparentTableClipping(root: Ref<HTMLElement | null>, enabl
       observedTables.clear()
       dirty.clear()
     }
-  }, { immediate: true, flush: 'post' })
-
-  onScopeDispose(() => { stopWatch(); stopTracking?.() })
+  }, [element, active])
 }

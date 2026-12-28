@@ -2677,7 +2677,7 @@ func (a *Account) GetWebSearchEmulationMode() string {
 
 // webSearchEmulationPlatformEnabled reports whether API key accounts of the
 // platform can set the account-level web search emulation mode. Keep it in sync
-// with WEB_SEARCH_EMULATION_PLATFORMS in frontend/src/views/admin/ChannelsView.vue.
+// with WEB_SEARCH_EMULATION_PLATFORMS in frontend/src/features/admin/ChannelsView.tsx.
 func webSearchEmulationPlatformEnabled(platform string) bool {
 	switch platform {
 	case PlatformAnthropic, PlatformOpenAI, PlatformZhipu, PlatformCommandCode, PlatformOpenCodeGo, PlatformMiniMax:

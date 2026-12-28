@@ -107,7 +107,7 @@ export const systemAPI = {
   performUpdate,
   getRollbackVersions,
   rollback,
-  restartService,
+  restartService
 }
 
 export default systemAPI

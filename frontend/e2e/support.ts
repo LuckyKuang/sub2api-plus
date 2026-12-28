@@ -113,7 +113,10 @@ export async function login(page: Page): Promise<string> {
   expect(token).toBeTruthy()
   // The guide is a presentation preference, separate from authentication. Its
   // backdrop would otherwise interrupt unrelated management actions.
-  await page.evaluate(id => localStorage.setItem(`admin_guide_${id}_admin_v4_interactive`, 'true'), loginResult.data.user.id)
+  await page.evaluate(id => {
+    localStorage.setItem(`admin_guide_${id}_admin_v4_interactive`, 'true')
+    localStorage.setItem(`user_guide_${id}_admin_v4_interactive`, 'true')
+  }, loginResult.data.user.id)
   const compliance = await data<{ required: boolean; ack_phrase_en: string }>(await page.request.get('/api/v1/admin/compliance', {
     headers: adminHeaders(token!), timeout: 10_000,
   }))
@@ -135,7 +138,7 @@ export function adminHeaders(token: string): Record<string, string> {
 }
 
 export function tableRow(page: Page, name: string): Locator {
-  return page.getByRole('row').filter({ has: page.getByText(name, { exact: true }) })
+  return page.locator('tbody tr, .record-cards > div').filter({ has: page.getByText(name, { exact: true }) })
 }
 
 function inputByLabel(container: Locator, label: string): Locator {
@@ -162,6 +165,12 @@ export async function createProxy(page: Page, fixture: ProxyFixture, name: strin
   await expect(dialog).not.toBeVisible()
   await expect(tableRow(page, name)).toContainText(`${fixture.host}:${fixture.ports[route]}`)
   return envelope.data
+}
+
+export async function openProxyAction(page: Page, proxyName: string, action: string): Promise<void> {
+  const row = tableRow(page, proxyName)
+  await row.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: action, exact: true }).click()
 }
 
 export async function editProxyRoute(page: Page, fixture: ProxyFixture, proxy: SavedProxy, route: RouteName): Promise<void> {
@@ -202,8 +211,7 @@ export async function dismissNotifications(page: Page): Promise<void> {
     const before = await close.count()
     if (before === 0) return
     await close.first().click({ timeout: 5_000 })
-    // A leaving Vue transition still owns its DOM. Wait for that removed
-    // toast before selecting the next button, rather than clicking it again.
+    // Wait for a leaving toast to release its DOM before selecting the next button.
     await expect.poll(() => close.count(), { timeout: 5_000 }).toBeLessThan(before)
   }
 }

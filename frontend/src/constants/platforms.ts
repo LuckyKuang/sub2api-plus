@@ -1,29 +1,28 @@
-import { reactive, watchSyncEffect } from 'vue'
 import type { AccountPlatform, GroupPlatform } from '@/types'
-import { listPlatforms } from './platformCatalog'
+import { BUILTIN_PLATFORM_CATALOG, listPlatforms, setPlatformCatalog, subscribePlatformCatalog, type PlatformCatalog } from './platformCatalog'
 
-// type 别名（而非 interface）以便赋给 Select 组件的 Record<string, unknown>[] 选项类型。
-export type PlatformOption<T extends string = string> = {
-  value: T
-  label: string
+export type PlatformOption<T extends string = string> = { value: T; label: string }
+let catalog: PlatformCatalog = BUILTIN_PLATFORM_CATALOG
+const listeners = new Set<() => void>()
+
+function rebuild(): PlatformOption<AccountPlatform>[] {
+  return listPlatforms().map(spec => ({ value: spec.id, label: spec.display_name }))
 }
 
-/**
- * Concrete upstream platforms supported by accounts and request routing.
- * Derived from the platform catalog (backend platform list, see platformCatalog.ts),
- * so newly registered providers show up in every selector without frontend
- * changes. Reactive so that tests replacing the catalog see the update.
- */
-export const CONCRETE_PLATFORM_OPTIONS: PlatformOption<AccountPlatform>[] = reactive([])
+export const CONCRETE_PLATFORM_OPTIONS: PlatformOption<AccountPlatform>[] = rebuild()
+export const GROUP_PLATFORM_OPTIONS: PlatformOption<GroupPlatform>[] = [...CONCRETE_PLATFORM_OPTIONS, { value: 'composite', label: 'Composite' }]
 
-/** Platforms that can own a group. */
-export const GROUP_PLATFORM_OPTIONS: PlatformOption<GroupPlatform>[] = reactive([])
+function syncOptions(): void {
+  CONCRETE_PLATFORM_OPTIONS.splice(0, CONCRETE_PLATFORM_OPTIONS.length, ...rebuild())
+  GROUP_PLATFORM_OPTIONS.splice(0, GROUP_PLATFORM_OPTIONS.length, ...CONCRETE_PLATFORM_OPTIONS, { value: 'composite', label: 'Composite' })
+  for (const listener of listeners) listener()
+}
+subscribePlatformCatalog(syncOptions)
 
-watchSyncEffect(() => {
-  const concrete = listPlatforms().map(spec => ({ value: spec.id, label: spec.display_name }))
-  CONCRETE_PLATFORM_OPTIONS.splice(0, CONCRETE_PLATFORM_OPTIONS.length, ...concrete)
-  GROUP_PLATFORM_OPTIONS.splice(0, GROUP_PLATFORM_OPTIONS.length, ...concrete, {
-    value: 'composite',
-    label: 'Composite'
-  })
-})
+export function replacePlatformCatalog(next: PlatformCatalog): void {
+  catalog = next
+  setPlatformCatalog(next)
+}
+
+export function subscribePlatforms(listener: () => void): () => void { listeners.add(listener); return () => listeners.delete(listener) }
+export function currentPlatformCatalog(): PlatformCatalog { return catalog }

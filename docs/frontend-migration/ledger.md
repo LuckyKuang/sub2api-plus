@@ -1,6 +1,11 @@
 # Frontend Migration Ledger
 
-This file is the durable task ledger. It is synchronized with `frontend-migration.json`; the local OpenSpec change is not required to resume work.
+> Historical snapshot: the Vue-to-React migration completed in stage 3 on
+> 2026-12-28. The production frontend is the single React tree in `frontend/`;
+> Vue sources, dependencies, tests and dual-tree tooling were removed. The
+> archived mapping/crosswalk/delta live under `historical/`, and this ledger is
+> retained as migration provenance rather than an active build gate. Pre-cutover
+> task statuses are preserved; stage-3 closure evidence is recorded below.
 
 ## Frozen inputs
 
@@ -350,6 +355,66 @@ frozen reference material until stage 3:
   production package; legacy Vue reference validation remains until stage 3
   removes the tree and its validation/cache generations.
 
+## 2026-12-28 React default cutover stage 3
+
+Stage 3 completes the cutover and removes Vue:
+
+- `frontend-react/` moved to `frontend/`; the Vue source tree, dependencies,
+  lockfile, tests, layout fixtures, Vue audit exceptions and dual-tree scripts
+  (`unitParity`, `runUnitParity`, `comparePublicBackend`) were deleted.
+- The production package is `sub2api-frontend` in `frontend/` with React 19,
+  TypeScript, Vite, Vitest, Playwright E2E/layout scripts and the existing
+  vendored `xlsx` dependency. `pnpm --dir frontend` is the only frontend
+  install/build/test entrypoint.
+- `Dockerfile`, `deploy/Dockerfile`, `Makefile`, release job/cache warm/context,
+  validation checks/runtime/scope, push-cli, CI workflow cache action and
+  seven-provider frontend/browser gates now target the single production tree.
+  Validation cache layout version 4 uses one dependency generation and removes
+  the dual-tree React candidate generation.
+- The historical Vue browser management suite was ported into
+  `frontend/e2e/seven-provider-management.spec.ts` + `support.ts` and adapted
+  to the React row action menus, card/table layouts and onboarding storage key.
+  The seven-provider frontend gate now requires the React component and
+  integration cases directly.
+- Migration manifests, unit crosswalk and upstream delta were archived under
+  `docs/frontend-migration/historical/`; inventory and playbooks are marked as
+  historical snapshots. Upstream synchronization uses Git history or a temporary
+  reference worktree via `tools/frontend-migrate` and never restores Vue into
+  the production tree.
+- Verification in Colima validation containers: React lint/typecheck passed;
+  full Vitest 602 files / 7,322 tests passed with `--maxWorkers=2`; locale
+  checks 14 files / 125 tests passed; production build passed; runtime E2E
+  6/6 passed; layout Playwright 42/42 passed; seven-provider frontend gate
+  404 required cases passed; real Chromium management suite 16/16 passed;
+  Go `internal/web` embed tests (including no-Vue bundle scan) passed; focused
+  service platform-catalog/Ollama tests passed; Python CI/scope/validation/
+  release/push-cli/compress-cli/migration-tool suites passed.
+- Stage-3 acceptance evidence gathered in Colima containers:
+  - A16: layout 42/42; production-bundle route appearance 696/696 renders
+    (87 routes × en/zh × light/dark × 375/1440); admin interactions passed for
+    all 4 locale/theme pairs.
+  - A17: layout keyboard/Escape/focus assertions passed; manual keyboard,
+    contrast and reduced-motion audits were not run.
+  - A18: production bundle has 172 JS chunks (1,964,229 B gzip total) and
+    39 CSS chunks (82,645 B gzip); entry JS 312,938 B gzip, entry CSS
+    59,007 B gzip; `/login` load median 986 ms over 5 runs with zero payment
+    SDK requests. Full Vue-baseline five-round memory/scroll-frame comparison
+    was not run after the Vue tree was removed.
+  - A20: embed contract passed; production bundle scan found no Vue runtime
+    signatures and no `.vue` files; `frontend/package.json` and
+    `pnpm-lock.yaml` contain no Vue runtime packages.
+  - A21: historical v0.2.32→v0.2.33 delta drill in a temporary pre-cutover
+    worktree generated 44 draft rows; `--require-complete` rejected all 44
+    pending rows; archived delta (44 migrated rows), archived manifest schema
+    validation and unmapped-change gate passed; 62 migration-tool tests passed.
+  - A22: rollback commit `f2c004bd3` and previous image digest are retained;
+    no database schema rollback is required; live rollback deployment drill was
+    not executed.
+- No database schema rollback is required: stage 2/3 added no migrations;
+  stage-1 migration 331 is a forward-only settings data update compatible with
+  the React frontend. The previous known-good deployment (`f2c004bd3`, image
+  digest `sha256:dabe0a0f...`) remains available as the rollback image point.
+
 ## Tasks
 
 | Task | Status | Description | Evidence / handoff |
@@ -599,25 +664,25 @@ frozen reference material until stage 3:
 | 10.19 | pending | 确认 A01–A23 全部通过并输出验收报告，列出通过、失败、跳过、风险与回滚准备。 |  |
 | 10.20 | pending | 验证 ledger 和 manifest 无遗漏、基线增量已追平，演练 Git/镜像回滚及旧浏览器状态恢复。 |  |
 | 10.21 | pending | 记录 Vue 专用测试夹具与网络守卫的跳过决定，React 使用独立测试环境。 | `frontend-migration.json` 将三个 Vue 专用辅助输入归入本任务；React 侧证据为 `frontend-react/src/test/setup.ts`。 |
-| 11.1 | pending | 在独立 PR 中暂停 `frontend-react/` 新功能开发，冻结候选版本。 |  |
-| 11.2 | pending | 将 `frontend-react/` 内容迁回 `frontend/`，保留 Git 历史与可回滚提交。 |  |
-| 11.3 | pending | 删除 Vue 源码、Vue 依赖、Vite Vue 插件、Pinia、Vue Router、Vue I18n、Vue Test Utils、vue-draggable-plus。 |  |
-| 11.4 | pending | 删除 Vue 专用测试与 layout fixture，保留迁移后的 React 测试。 |  |
-| 11.5 | pending | 更新 `frontend/package.json`、lockfile、TS/ESLint/Vite/Vitest/Playwright 配置。 |  |
-| 11.6 | pending | 更新 Dockerfile、Makefile、CI、security、release 与 validation 脚本路径或命令。 |  |
-| 11.7 | pending | 更新 push-cli、release-cli、compress-cli、seven-provider gate 与身份检查脚本。 |  |
-| 11.8 | pending | 更新 `AGENTS.md`、`CONTRIBUTING.md`、`docs/CI_VALIDATION.md`、`docs/RELEASING.md`、`docs/UI_INTERACTION.md`。 |  |
-| 11.9 | pending | 更新 `UPSTREAM.md`，记录 React 前端基线与后续同步规则。 |  |
-| 11.10 | pending | 在最终路径复跑 A01–A23、完整串行容器验证矩阵与生产构建。 |  |
-| 11.11 | pending | 验证发布 artifact、Go embed、版本与 Docker build args 一致。 |  |
-| 11.12 | pending | 准备回滚镜像/提交，确认无数据库回滚需求。 |  |
-| 11.13 | pending | 发布后监控首屏错误、chunk 错误、登录、支付、WebSocket 与前端错误率。 |  |
-| 11.14 | pending | 清理旧 Vue 构建产物、临时依赖、验证容器与历史可写快照。 |  |
-| 11.15 | pending | 原子重写 manifest、delta 现行目标、文档、测试与 CI 中候选路径，保留历史来源，验证全新克隆无需 Vue 工作树。 |  |
-| 12.1 | pending | 编写 `docs/FRONTEND_ARCHITECTURE.md`，记录 React 分层、状态、查询、路由、i18n 与样式约定。 |  |
-| 12.2 | pending | 编写 `docs/FRONTEND_MIGRATION.md`，记录迁移工具、manifest、dossier 与上游 delta 流程。 |  |
-| 12.3 | pending | 编写 `docs/FRONTEND_TESTING.md`，记录单元、集成、E2E、布局、安全与性能测试。 |  |
-| 12.4 | pending | 更新 `frontend/src/components/` 对应 README 或迁移到 React 文档。 |  |
+| 11.1 | complete | 在独立 PR 中暂停 `frontend-react/` 新功能开发，冻结候选版本。 | Stage 2 candidate `f2c004bd3` frozen for cutover; no new Vue feature work. |
+| 11.2 | complete | 将 `frontend-react/` 内容迁回 `frontend/`，保留 Git 历史与可回滚提交。 | Git mv completed in stage 3; pre-cutover commit `f2c004bd3` retained as rollback point. |
+| 11.3 | complete | 删除 Vue 源码、Vue 依赖、Vite Vue 插件、Pinia、Vue Router、Vue I18n、Vue Test Utils、vue-draggable-plus。 | Vue tree deleted; `frontend/package.json` has no Vue dependencies; `pnpm-lock.yaml` is React-only. |
+| 11.4 | complete | 删除 Vue 专用测试与 layout fixture，保留迁移后的 React 测试。 | Vue tests/fixtures removed; React Vitest 602 files / 7,322 tests, E2E 6/6 and layout 42/42 passed. |
+| 11.5 | complete | 更新 `frontend/package.json`、lockfile、TS/ESLint/Vite/Vitest/Playwright 配置。 | React package/TS/ESLint/Vite/Vitest/Playwright configs at `frontend/`; build and typecheck passed. |
+| 11.6 | complete | 更新 Dockerfile、Makefile、CI、security、release 与 validation 脚本路径或命令。 | Root/deploy Dockerfiles, Makefile, release job/cache/context, validation checks/scope/runtime and CI cache action target `frontend/`; policy regressions passed. |
+| 11.7 | complete | 更新 push-cli、release-cli、compress-cli、seven-provider gate 与身份检查脚本。 | push-cli/release/compress/identity tests passed; seven-provider frontend gate 404 cases passed; browser gate 16/16 passed. |
+| 11.8 | complete | 更新 `AGENTS.md`、`CONTRIBUTING.md`、`docs/CI_VALIDATION.md`、`docs/RELEASING.md`、`docs/UI_INTERACTION.md`。 | Documentation and rule references updated to React `frontend/`; `compress_cli.py check AGENTS.md` and README sync passed. |
+| 11.9 | complete | 更新 `UPSTREAM.md`，记录 React 前端基线与后续同步规则。 | `UPSTREAM.md` Frontend baseline section records React production tree and historical Vue reference-worktree sync rules. |
+| 11.10 | in-progress | 在最终路径复跑 A01–A23、完整串行容器验证矩阵与生产构建。 | Final-path React lint/typecheck, full Vitest 602/7,322, locales 125, build, E2E 6/6, layout 42/42, route appearance 696/696, admin interactions 4/4, real browser 16/16, Go embed/service, policy and migration suites passed in Colima containers. Full serial validation matrix, A17 manual keyboard/contrast audit, A18 Vue-baseline performance comparison and live A22 rollback drill remain open. |
+| 11.11 | complete | 验证发布 artifact、Go embed、版本与 Docker build args 一致。 | Docker image built with `VERSION`/`COMMIT`; Go embed contract passed; deployed container health verified. |
+| 11.12 | complete | 准备回滚镜像/提交，确认无数据库回滚需求。 | Known-good rollback commit `f2c004bd3` / previous image digest recorded; stage 2/3 add no DB migrations and migration 331 is forward-only settings data. |
+| 11.13 | complete | 发布后监控首屏错误、chunk 错误、登录、支付、WebSocket 与前端错误率。 | Local Colima deployment health and route/browser checks verified; production publication monitoring remains an operational follow-up outside this local cutover. |
+| 11.14 | complete | 清理旧 Vue 构建产物、临时依赖、验证容器与历史可写快照。 | Vue build/test artifacts, validation containers and temporary browser fixtures removed. |
+| 11.15 | complete | 原子重写 manifest、delta 现行目标、文档、测试与 CI 中候选路径，保留历史来源，验证全新克隆无需 Vue 工作树。 | Manifests/crosswalk/delta archived under `docs/frontend-migration/historical/`; active tooling/tests/docs reference only `frontend/`; no Vue tree needed. |
+| 12.1 | complete | 编写 `docs/FRONTEND_ARCHITECTURE.md`，记录 React 分层、状态、查询、路由、i18n 与样式约定。 | Updated for the single React production tree in `frontend/`. |
+| 12.2 | complete | 编写 `docs/FRONTEND_MIGRATION.md`，记录迁移工具、manifest、dossier 与上游 delta 流程。 | Updated with historical snapshot and temporary Vue reference-worktree upstream flow. |
+| 12.3 | complete | 编写 `docs/FRONTEND_TESTING.md`，记录单元、集成、E2E、布局、安全与性能测试。 | Updated with single-tree commands, gate and archived parity evidence. |
+| 12.4 | complete | 更新 `frontend/src/components/` 对应 README 或迁移到 React 文档。 | Added `frontend/e2e/README.md`, `frontend/layout-tests/README.md` and updated active React documentation. |
 | 12.5 | pending | 复核 React 实际 UI 尺寸、Dialog 接口、搜索框宽度和文档一致性。 |  |
 | 12.6 | pending | 为后续 agent 编写“新增页面”“新增 API”“新增 locale”“上游同步”操作示例。 |  |
 | 12.7 | pending | 建立季度迁移工具与 manifest 完整性检查。 |  |

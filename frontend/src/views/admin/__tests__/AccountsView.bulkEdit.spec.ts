@@ -1,261 +1,101 @@
+import { createElement, type ReactNode } from 'react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import AccountsPage from '@/features/admin/AccountsPage'
 
-import AccountsView from '../AccountsView.vue'
-
-const {
-  listAccounts,
-  listWithEtag,
-  getBatchTodayStats,
-  getAllProxies,
-  getAllGroups,
-  showError,
-  showSuccess
-} = vi.hoisted(() => ({
-  listAccounts: vi.fn(),
-  listWithEtag: vi.fn(),
-  getBatchTodayStats: vi.fn(),
-  getAllProxies: vi.fn(),
-  getAllGroups: vi.fn(),
+const accountsAPI = vi.hoisted(() => ({ list: vi.fn(), getExportRequirements: vi.fn(), bulkUpdate: vi.fn() }))
+const groupsAPI = vi.hoisted(() => ({ getAllIncludingInactive: vi.fn() }))
+const proxiesAPI = vi.hoisted(() => ({ getAll: vi.fn() }))
+const tlsAPI = vi.hoisted(() => ({ list: vi.fn() }))
+vi.mock('@/api/admin/accounts', () => ({ default: accountsAPI }))
+vi.mock('@/api/admin/groups', () => ({ default: groupsAPI }))
+vi.mock('@/api/admin/proxies', () => ({ default: proxiesAPI }))
+vi.mock('@/api/admin/tlsFingerprintProfile', () => ({ default: tlsAPI }))
+vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
+const authState = vi.hoisted(() => ({
+  user: { id: 99, role: 'admin' },
+  token: 'test-token',
+  isAuthenticated: true,
+  isAdmin: true,
+  isSimpleMode: false,
+  runMode: 'standard'
+}))
+const appState = vi.hoisted(() => ({
+  showSuccess: vi.fn(),
   showError: vi.fn(),
-  showSuccess: vi.fn()
+  showInfo: vi.fn(),
+  showWarning: vi.fn(),
+  showToast: vi.fn()
 }))
-
-vi.mock('@/api/admin', () => ({
-  adminAPI: {
-    accounts: {
-      list: listAccounts,
-      listWithEtag,
-      getBatchTodayStats,
-      delete: vi.fn(),
-      batchClearError: vi.fn(),
-      batchRefresh: vi.fn(),
-      toggleSchedulable: vi.fn()
-    },
-    proxies: {
-      getAll: getAllProxies
-    },
-    groups: {
-      getAllIncludingInactive: getAllGroups
-    }
-  }
-}))
-
-vi.mock('@/stores/app', () => ({
-  useAppStore: () => ({
-    showError,
-    showSuccess,
-    showInfo: vi.fn()
-  })
-}))
-
 vi.mock('@/stores/auth', () => ({
-  useAuthStore: () => ({
-    token: 'test-token'
-  })
+  useAuthStore: Object.assign(
+    (selector?: (state: typeof authState) => unknown) => selector ? selector(authState) : authState,
+    { getState: () => authState, subscribe: () => () => undefined }
+  )
 }))
+vi.mock('@/stores/app', () => ({
+  useAppStore: Object.assign(
+    (selector?: (state: typeof appState) => unknown) => selector ? selector(appState) : appState,
+    { getState: () => appState, subscribe: () => () => undefined }
+  )
+}))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
 
-vi.mock('vue-i18n', async () => {
-  const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
-  return {
-    ...actual,
-    useI18n: () => ({
-      t: (key: string) => key
-    })
-  }
+function wrapper({ children }: { children: ReactNode }) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return createElement(QueryClientProvider, { client }, children)
+}
+const row = { id: 1, name: 'Primary', platform: 'openai', type: 'apikey', status: 'active', schedulable: true, priority: 0, rate_multiplier: 1.5, group_ids: [], notes: 'Keep me', created_at: '2026-01-01' }
+
+beforeEach(() => {
+  vi.clearAllMocks(); localStorage.clear()
+  accountsAPI.list.mockResolvedValue({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
+  accountsAPI.getExportRequirements.mockResolvedValue({ step_up_required: false })
+  accountsAPI.bulkUpdate.mockResolvedValue({ success: 1, failed: 0 })
+  groupsAPI.getAllIncludingInactive.mockResolvedValue([])
+  proxiesAPI.getAll.mockResolvedValue([])
+  tlsAPI.list.mockResolvedValue([])
 })
 
-const DataTableStub = {
-  props: ['columns', 'data'],
-  template: `
-    <div data-test="data-table">
-      <span v-for="column in columns" :key="column.key" data-test="column-key">{{ column.key }}</span>
-      <div v-for="row in data" :key="row.id">
-        <div data-test="select-row"><slot name="cell-select" :row="row" /></div>
-        <slot name="cell-created_at" :value="row.created_at" :row="row" />
-        <div data-test="account-rate"><slot name="cell-rate_multiplier" :row="row" /></div>
-        <slot name="cell-groups" :row="row" />
-      </div>
-    </div>
-  `
-}
+const mount = () => render(createElement(AccountsPage), { wrapper })
 
-const AccountBulkActionsBarStub = {
-  props: ['selectedIds'],
-  template: `
-    <div>
-      <button data-test="edit-filtered" @click="$emit('edit-filtered')">edit filtered</button>
-    </div>
-  `
-}
-
-const BulkEditAccountModalStub = {
-  props: ['show', 'target'],
-  template: '<div data-test="bulk-edit-modal" :data-show="String(show)" :data-target-mode="target?.mode ?? \'\'"></div>'
-}
-
+// Success: late inactive groups resolve without reloading. Empty lookup stays blank.
+// Filtered edit must not inherit a selection or write on open. Creation dates are visible.
 describe('admin AccountsView bulk edit scope', () => {
-  beforeEach(() => {
-    localStorage.clear()
-
-    listAccounts.mockReset()
-    listWithEtag.mockReset()
-    getBatchTodayStats.mockReset()
-    getAllProxies.mockReset()
-    getAllGroups.mockReset()
-    showError.mockReset()
-    showSuccess.mockReset()
-
-    listAccounts.mockResolvedValue({
-      items: [],
-      total: 0,
-      page: 1,
-      page_size: 20,
-      pages: 0
-    })
-    listWithEtag.mockResolvedValue({
-      notModified: true,
-      etag: null,
-      data: null
-    })
-    getBatchTodayStats.mockResolvedValue({ stats: {} })
-    getAllProxies.mockResolvedValue([])
-    getAllGroups.mockResolvedValue([])
-  })
-
   it('renders lite account group IDs when the group catalog arrives without reloading accounts', async () => {
-    let resolveGroups!: (groups: unknown[]) => void
-    getAllGroups.mockReturnValue(new Promise(resolve => { resolveGroups = resolve }))
-    listAccounts.mockResolvedValue({ items: [{ id: 1, name: 'Lite account', group_ids: [7] }], total: 1, page: 1, page_size: 20, pages: 1 })
-    const wrapper = mount(AccountsView, { shallow: true, global: { stubs: {
-      AppLayout: { template: '<div><slot /></div>' },
-      TablePageLayout: { template: '<div><slot name="table" /></div>' },
-      DataTable: DataTableStub,
-    } } })
-    await flushPromises()
-    const cells = () => wrapper.findComponent({ name: 'AccountGroupsCell' })
-    expect(cells().props('groups')).toEqual([])
-    const group = { id: 7, name: 'First visit inactive group', platform: 'openai', status: 'inactive' }
-    resolveGroups([group])
-    await flushPromises()
-    expect(cells().props('groups')).toEqual([group])
-    expect(listAccounts).toHaveBeenCalledTimes(1)
-    wrapper.unmount()
+    let finish!: (groups: unknown[]) => void
+    groupsAPI.getAllIncludingInactive.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    accountsAPI.list.mockResolvedValue({ items: [{ ...row, group_ids: [7] }], total: 1, pages: 1 })
+    mount()
+    await screen.findByText('Primary')
+    expect(document.querySelector('td[data-field="groups"]')).not.toHaveTextContent('7')
+    finish([{ id: 7, name: 'First visit inactive group', status: 'inactive' }])
+    expect(await screen.findByText('First visit inactive group')).toBeVisible()
+    expect(accountsAPI.list).toHaveBeenCalledTimes(1)
   })
-
   it('opens bulk edit in filtered-results mode from the bulk actions dropdown', async () => {
-    const wrapper = mount(AccountsView, {
-      global: {
-        stubs: {
-          AppLayout: { template: '<div><slot /></div>' },
-          TablePageLayout: {
-            template: '<div data-test="filters-slot"><slot name="filters" /></div><div data-test="bulk-actions-slot"><slot name="bulk-actions" /></div><slot name="table" /><slot name="pagination" />'
-          },
-          DataTable: DataTableStub,
-          Pagination: true,
-          ConfirmDialog: true,
-          AccountTableActions: { template: '<div><slot name="beforeCreate" /><slot name="after" /></div>' },
-          AccountTableFilters: { template: '<div></div>' },
-          AccountBulkActionsBar: AccountBulkActionsBarStub,
-          AccountActionMenu: true,
-          ImportDataModal: true,
-          ReAuthAccountModal: true,
-          AccountTestModal: true,
-          AccountStatsModal: true,
-          ScheduledTestsPanel: true,
-          SyncFromCrsModal: true,
-          TempUnschedStatusModal: true,
-          ErrorPassthroughRulesModal: true,
-          TLSFingerprintProfilesModal: true,
-          CreateAccountModal: true,
-          EditAccountModal: true,
-          BulkEditAccountModal: BulkEditAccountModalStub,
-          PlatformTypeBadge: true,
-          AccountCapacityCell: true,
-          AccountStatusIndicator: true,
-          AccountTodayStatsCell: true,
-          AccountGroupsCell: true,
-          AccountUsageCell: true,
-          Icon: true
-        }
-      }
-    })
-
-    await flushPromises()
-    expect(wrapper.get('[data-test="filters-slot"]').find('[data-test="edit-filtered"]').exists()).toBe(false)
-    expect(wrapper.get('[data-test="bulk-actions-slot"]').find('[data-test="edit-filtered"]').exists()).toBe(true)
-    await wrapper.get('[data-test="edit-filtered"]').trigger('click')
-    await flushPromises()
-
-    expect(wrapper.get('[data-test="bulk-edit-modal"]').attributes('data-show')).toBe('true')
-    expect(wrapper.get('[data-test="bulk-edit-modal"]').attributes('data-target-mode')).toBe('filtered')
+    mount()
+    await screen.findByText('Primary')
+    const edit = screen.getByRole('button', { name: 'admin.accounts.bulkEdit.submit' })
+    expect(edit.closest('.filter-bar')).toBeNull()
+    expect(edit.closest('.layout-section-fixed')).toBeTruthy()
+    await userEvent.click(edit)
+    const dialog = await screen.findByRole('dialog', { name: 'admin.accounts.bulkEdit.title' })
+    expect(within(dialog).getByRole('button', { name: 'admin.accounts.bulkEdit.submit' })).toBeEnabled()
+    expect(accountsAPI.list).toHaveBeenCalledTimes(2)
+    expect(accountsAPI.list).toHaveBeenLastCalledWith(1, 100, expect.objectContaining({ lite: '1', sort_by: 'name', sort_order: 'asc' }))
+    await userEvent.click(within(dialog).getByLabelText('common.status'))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'admin.accounts.bulkEdit.submit' }))
+    await waitFor(() => expect(accountsAPI.bulkUpdate).toHaveBeenCalledWith(expect.objectContaining({
+      filters: expect.objectContaining({ sort_by: 'name', sort_order: 'asc' }),
+      status: 'active',
+    })))
   })
-
   it('renders the created_at column by default', async () => {
-    listAccounts.mockResolvedValue({
-      items: [
-        {
-          id: 1,
-          name: 'test-account',
-          platform: 'anthropic',
-          type: 'oauth',
-          status: 'active',
-          schedulable: true,
-          created_at: '2026-03-07T10:00:00Z',
-          updated_at: '2026-03-07T10:00:00Z'
-        }
-      ],
-      total: 1,
-      page: 1,
-      page_size: 20,
-      pages: 1
-    })
-
-    const wrapper = mount(AccountsView, {
-      global: {
-        stubs: {
-          AppLayout: { template: '<div><slot /></div>' },
-          TablePageLayout: {
-            template: '<div data-test="filters-slot"><slot name="filters" /></div><div data-test="bulk-actions-slot"><slot name="bulk-actions" /></div><slot name="table" /><slot name="pagination" />'
-          },
-          DataTable: DataTableStub,
-          Pagination: true,
-          ConfirmDialog: true,
-          AccountTableActions: { template: '<div><slot name="beforeCreate" /><slot name="after" /></div>' },
-          AccountTableFilters: { template: '<div></div>' },
-          AccountBulkActionsBar: AccountBulkActionsBarStub,
-          AccountActionMenu: true,
-          ImportDataModal: true,
-          ReAuthAccountModal: true,
-          AccountTestModal: true,
-          AccountStatsModal: true,
-          ScheduledTestsPanel: true,
-          SyncFromCrsModal: true,
-          TempUnschedStatusModal: true,
-          ErrorPassthroughRulesModal: true,
-          TLSFingerprintProfilesModal: true,
-          CreateAccountModal: true,
-          EditAccountModal: true,
-          BulkEditAccountModal: BulkEditAccountModalStub,
-          PlatformTypeBadge: true,
-          AccountCapacityCell: true,
-          AccountStatusIndicator: true,
-          AccountTodayStatsCell: true,
-          AccountGroupsCell: true,
-          AccountUsageCell: true,
-          Icon: true
-        }
-      }
-    })
-
-    await flushPromises()
-
-    const columnKeys = wrapper.findAll('[data-test="column-key"]').map(node => node.text())
-    expect(columnKeys).toContain('created_at')
-    const columns = wrapper.getComponent(DataTableStub).props('columns') as Array<{ key: string; label: string; sortable: boolean }>
-    expect(columns.find(column => column.key === 'created_at')).toMatchObject({
-      label: 'admin.accounts.columns.createdAt',
-      sortable: true
-    })
+    mount()
+    await screen.findByText('Primary')
+    expect(document.querySelector('td[data-field="created_at"]')).toHaveTextContent('2026')
   })
 })

@@ -1,5 +1,6 @@
 export default {
   "qualityInspection": {
+    revision: '版本',
     "title": "模型质量巡检",
     "subtitle": "按分组对单个模型做定时巡检；单轮答错是线索，稳定性看多轮。",
     "refresh": "刷新",

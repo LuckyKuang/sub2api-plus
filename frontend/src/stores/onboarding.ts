@@ -1,88 +1,59 @@
-/**
- * Onboarding Store
- * Manages onboarding tour state and control methods
- */
-
-import { defineStore } from 'pinia'
-import { markRaw, ref, shallowRef } from 'vue'
+import { create } from 'zustand'
 import type { Driver } from 'driver.js'
 
 type VoidCallback = () => void
 type NextStepCallback = (delay?: number) => Promise<void>
 type IsCurrentStepCallback = (selector: string) => boolean
 
-export const useOnboardingStore = defineStore('onboarding', () => {
-  const replayCallback = ref<VoidCallback | null>(null)
-  const nextStepCallback = ref<NextStepCallback | null>(null)
-  const isCurrentStepCallback = ref<IsCurrentStepCallback | null>(null)
+interface OnboardingState {
+  tour: Driver | null
+  replay: (() => void) | null
+  replayCallback: VoidCallback | null
+  nextStepCallback: NextStepCallback | null
+  isCurrentStepCallback: IsCurrentStepCallback | null
+  driverInstance: Driver | null
+  setReplayCallback(callback: VoidCallback | null): void
+  setControlMethods(methods: { nextStep: NextStepCallback; isCurrentStep: IsCurrentStepCallback }): void
+  clearControlMethods(): void
+  setDriverInstance(driver: Driver | null): void
+  getDriverInstance(): Driver | null
+  isDriverActive(): boolean
+  nextStep(delay?: number): Promise<void>
+  isCurrentStep(selector: string): boolean
+}
 
-  // 全局 driver 实例，跨组件保持
-  const driverInstance = shallowRef<Driver | null>(null)
+// Pages report successful creation only. A failed submit keeps its step open.
+// A delayed completion from another step cannot advance the current guide.
+export const useOnboardingStore = create<OnboardingState>((set, get) => ({
+  tour: null,
+  replay: () => { get().replayCallback?.() },
+  replayCallback: null,
+  nextStepCallback: null,
+  isCurrentStepCallback: null,
+  driverInstance: null,
+  setReplayCallback: replayCallback => set({ replayCallback }),
+  setControlMethods: ({ nextStep, isCurrentStep }) => set({ nextStepCallback: nextStep, isCurrentStepCallback: isCurrentStep }),
+  clearControlMethods: () => set({ nextStepCallback: null, isCurrentStepCallback: null }),
+  setDriverInstance: driverInstance => set({ driverInstance }),
+  getDriverInstance: () => get().driverInstance,
+  isDriverActive: () => get().driverInstance?.isActive?.() ?? false,
+  nextStep: async (delay = 0) => {
+    const callback = get().nextStepCallback
+    if (callback) await callback(delay)
+  },
+  isCurrentStep: selector => {
+    const callback = get().isCurrentStepCallback
+    return callback ? callback(selector) : false
+  },
+}))
 
-  function setReplayCallback(callback: VoidCallback | null): void {
-    replayCallback.value = callback
-  }
-
-  function setControlMethods(methods: {
-    nextStep: NextStepCallback,
-    isCurrentStep: IsCurrentStepCallback
-  }): void {
-    nextStepCallback.value = methods.nextStep
-    isCurrentStepCallback.value = methods.isCurrentStep
-  }
-
-  function clearControlMethods(): void {
-    nextStepCallback.value = null
-    isCurrentStepCallback.value = null
-  }
-
-  function setDriverInstance(driver: Driver | null): void {
-    driverInstance.value = driver ? markRaw(driver) : null
-  }
-
-  function getDriverInstance(): Driver | null {
-    return driverInstance.value
-  }
-
-  function isDriverActive(): boolean {
-    return driverInstance.value?.isActive?.() ?? false
-  }
-
-  function replay(): void {
-    if (replayCallback.value) {
-      replayCallback.value()
-    }
-  }
-
-  /**
-   * Manually advance to the next step
-   * @param delay Optional delay in ms (useful for waiting for animations)
-   */
-  async function nextStep(delay = 0): Promise<void> {
-    if (nextStepCallback.value) {
-      await nextStepCallback.value(delay)
-    }
-  }
-
-  /**
-   * Check if the tour is currently highlighting a specific element
-   */
-  function isCurrentStep(selector: string): boolean {
-    if (isCurrentStepCallback.value) {
-      return isCurrentStepCallback.value(selector)
-    }
-    return false
-  }
-
-  return {
-    setReplayCallback,
-    setControlMethods,
-    clearControlMethods,
-    setDriverInstance,
-    getDriverInstance,
-    isDriverActive,
-    replay,
-    nextStep,
-    isCurrentStep
-  }
-})
+export function advanceOnboarding(selector: string, delay = 500) {
+  const { tour } = useOnboardingStore.getState()
+  if (!tour?.isActive() || tour.getActiveStep()?.element !== selector) return
+  const step = tour.getActiveIndex()
+  window.setTimeout(() => {
+    if (useOnboardingStore.getState().tour !== tour || !tour.isActive() || tour.getActiveIndex() !== step) return
+    if (tour.isLastStep()) tour.destroy()
+    else tour.moveNext()
+  }, delay)
+}

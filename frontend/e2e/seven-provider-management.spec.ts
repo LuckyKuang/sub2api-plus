@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test'
 import {
   adminHeaders, bindAccount, BusinessFixture, createProxy, data, dismissNotifications,
-  editProxyRoute, login, platforms, tableRow,
+  editProxyRoute, login, openProxyAction, platforms, tableRow,
   type AccountSnapshot, type AccountType, type SavedProxy,
 } from './support'
 
-// The browser, Vue router/components, HTTP handlers, production services,
+// The browser, React router/components, HTTP handlers, production services,
 // PostgreSQL and Redis are real. The isolated control fixture replaces only
 // outside proxy/provider destinations and independently reads saved DB rows.
 // No browser route interception, Axios adapter or forged auth state is used.
@@ -71,7 +71,7 @@ for (const platform of platforms) {
           page.on('request', event => {
             if (event.method() === 'DELETE') deletions.push(new URL(event.url()).pathname)
           })
-          await tableRow(page, proxy.name).getByRole('button', { name: 'Delete', exact: true }).click()
+          await openProxyAction(page, proxy.name, 'Delete')
           await expect(page.getByText('This proxy is in use and cannot be deleted', { exact: true })).toBeVisible()
           expect(deletions).toEqual([])
           const blocked = await request.delete(`/api/v1/admin/proxies/${proxy.id}`, options)
@@ -131,7 +131,7 @@ for (const platform of platforms) {
         })
         await step('delete the unbound proxy through the confirmation dialog', async () => {
           await page.goto('/admin/proxies')
-          await tableRow(page, proxy.name).getByRole('button', { name: 'Delete', exact: true }).click()
+          await openProxyAction(page, proxy.name, 'Delete')
           const deleted = page.waitForResponse(response =>
             new URL(response.url()).pathname === `/api/v1/admin/proxies/${proxy.id}` && response.request().method() === 'DELETE', { timeout: 15_000 })
           await page.getByRole('dialog', { name: 'Delete Proxy', exact: true }).getByRole('button', { name: 'Delete', exact: true }).click()
@@ -277,9 +277,11 @@ test('composite API key: supplier quotes in create, edit, inline and bulk group 
     expect(response.ok()).toBeTruthy()
     keyID = ((await response.json()) as { data: { id: number } }).data.id
     await expect(form).not.toBeVisible()
+    await page.getByRole('dialog').getByRole('button', { name: 'Close modal', exact: true }).click()
     await page.setViewportSize({ width: 1280, height: 900 })
     const row = tableRow(page, name)
-    await row.getByRole('button', { name: 'Edit', exact: true }).click()
+    await row.getByRole('button', { name: 'More', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
     await expect(form.locator('[data-rate-entry="openai:token"]')).toContainText('×1.8')
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click()
     await row.locator('button[title="Click to change group"]').click()

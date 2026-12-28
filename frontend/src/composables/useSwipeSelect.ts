@@ -1,26 +1,11 @@
-import { ref, onMounted, onUnmounted, type Ref } from 'vue'
-import type { Virtualizer } from '@tanstack/vue-virtual'
+import { onMounted, onUnmounted, ref } from '@/lib/vueCompat'
 
 /**
  * WeChat-style swipe/drag to select rows in a DataTable,
  * with a semi-transparent marquee overlay showing the selection area.
  *
- * Features:
- *  - Start dragging inside the current table-page layout's non-text area
- *  - Mouse wheel scrolling continues selecting new rows
- *  - Auto-scroll when dragging near viewport edges
- *  - 5px drag threshold to avoid accidental selection on click
- *
- * Usage:
- *   const containerRef = ref<HTMLElement | null>(null)
- *   useSwipeSelect(containerRef, {
- *     isSelected: (id) => selIds.value.includes(id),
- *     select: (id) => { if (!selIds.value.includes(id)) selIds.value.push(id) },
- *     deselect: (id) => { selIds.value = selIds.value.filter(x => x !== id) },
- *   })
- *
- * Wrap <DataTable> with <div ref="containerRef">...</div>
- * DataTable rows must have data-row-id attribute.
+ * Port of frontend/src/composables/useSwipeSelect.ts. The container ref may be
+ * a Vue ref (`value`) as used by the migrated admin pages or a React ref (`current`).
  */
 export interface SwipeSelectAdapter {
   isSelected: (id: number) => boolean
@@ -29,13 +14,22 @@ export interface SwipeSelectAdapter {
   batchUpdate?: (updater: (draft: Set<number>) => void) => void
 }
 
+export interface SwipeSelectVirtualizer {
+  scrollElement?: HTMLElement | null
+  getVirtualItems: () => Array<{ index: number; start: number; end: number }>
+  options: { estimateSize: (index: number) => number }
+}
+
 export interface SwipeSelectVirtualContext {
-  /** Get the virtualizer instance */
-  getVirtualizer: () => Virtualizer<HTMLElement, Element> | null
-  /** Get all sorted data */
+  getVirtualizer: () => SwipeSelectVirtualizer | null
   getSortedData: () => any[]
-  /** Get row ID from data row */
   getRowId: (row: any, index: number) => number
+}
+
+type ContainerRef = { value: HTMLElement | null } | { current: HTMLElement | null }
+
+function containerOf(containerRef: ContainerRef): HTMLElement | null {
+  return 'current' in containerRef ? containerRef.current : containerRef.value
 }
 
 /**
@@ -44,7 +38,7 @@ export interface SwipeSelectVirtualContext {
  * list is small enough to be rendered in full (virtualization disabled). Rows are
  * vertically ordered, so this binary-searches — mirroring findRowIndexAtY — and
  * returns each row's `data-index` (its absolute index in the sorted data), or -1
- * when no rows are rendered. Exported for unit testing.
+ * when no rows are rendered.
  */
 export function findRowIndexByDomPosition(scrollEl: Element, clientY: number): number {
   const domRows = Array.from(scrollEl.querySelectorAll('tbody tr[data-index]')) as HTMLElement[]
@@ -52,11 +46,9 @@ export function findRowIndexByDomPosition(scrollEl: Element, clientY: number): n
   if (len === 0) return -1
   const idxOf = (el: HTMLElement) => Number(el.getAttribute('data-index'))
 
-  // Boundary checks
   if (clientY < domRows[0].getBoundingClientRect().top) return idxOf(domRows[0])
   if (clientY > domRows[len - 1].getBoundingClientRect().bottom) return idxOf(domRows[len - 1])
 
-  // Binary search — rows are vertically ordered
   let lo = 0, hi = len - 1
   while (lo <= hi) {
     const mid = (lo + hi) >>> 1
@@ -65,7 +57,6 @@ export function findRowIndexByDomPosition(scrollEl: Element, clientY: number): n
     else if (clientY > rect.bottom) lo = mid + 1
     else return idxOf(domRows[mid])
   }
-  // In a gap between rows — pick the closer one
   if (hi < 0) return idxOf(domRows[0])
   if (lo >= len) return idxOf(domRows[len - 1])
   const rHi = domRows[hi].getBoundingClientRect()
@@ -74,7 +65,7 @@ export function findRowIndexByDomPosition(scrollEl: Element, clientY: number): n
 }
 
 export function useSwipeSelect(
-  containerRef: Ref<HTMLElement | null>,
+  containerRef: ContainerRef,
   adapter: SwipeSelectAdapter,
   virtualContext?: SwipeSelectVirtualContext
 ) {
@@ -96,13 +87,13 @@ export function useSwipeSelect(
   const SCROLL_SPEED = 8
 
   function getActivationRoot(): HTMLElement | null {
-    const container = containerRef.value
+    const container = containerOf(containerRef)
     if (!container) return null
     return container.closest('.table-page-layout') as HTMLElement | null || container
   }
 
   function getDataRows(): HTMLElement[] {
-    const container = containerRef.value
+    const container = containerOf(containerRef)
     if (!container) return []
     return Array.from(container.querySelectorAll('tbody tr[data-row-id]'))
   }
@@ -114,18 +105,15 @@ export function useSwipeSelect(
     return Number.isFinite(id) ? id : null
   }
 
-  /** Find the row index closest to a viewport Y coordinate (binary search). */
   function findRowIndexAtY(clientY: number): number {
     const len = cachedRows.length
     if (len === 0) return -1
 
-    // Boundary checks
     const firstRect = cachedRows[0].getBoundingClientRect()
     if (clientY < firstRect.top) return 0
     const lastRect = cachedRows[len - 1].getBoundingClientRect()
     if (clientY > lastRect.bottom) return len - 1
 
-    // Binary search — rows are vertically ordered
     let lo = 0, hi = len - 1
     while (lo <= hi) {
       const mid = (lo + hi) >>> 1
@@ -134,7 +122,6 @@ export function useSwipeSelect(
       else if (clientY > rect.bottom) lo = mid + 1
       else return mid
     }
-    // In a gap between rows — pick the closer one
     if (hi < 0) return 0
     if (lo >= len) return len - 1
     const rHi = cachedRows[hi].getBoundingClientRect()
@@ -142,7 +129,6 @@ export function useSwipeSelect(
     return (clientY - rHi.bottom < rLo.top - clientY) ? hi : lo
   }
 
-  /** Virtual mode: find row index from Y coordinate using virtualizer data */
   function findRowIndexAtYVirtual(clientY: number): number {
     const virt = virtualContext!.getVirtualizer()
     if (!virt) return -1
@@ -154,20 +140,16 @@ export function useSwipeSelect(
     const theadHeight = thead ? thead.getBoundingClientRect().height : 0
     const contentY = clientY - scrollRect.top - theadHeight + scrollEl.scrollTop
 
-    // Search in rendered virtualItems first
     const items = virt.getVirtualItems()
     for (const item of items) {
       if (contentY >= item.start && contentY < item.end) return item.index
     }
 
-    // Virtualization disabled (small list rendered in full): the window is empty, so
-    // locate the row via real DOM rows instead of the (now-misleading) height estimate.
     if (items.length === 0) {
       const domIdx = findRowIndexByDomPosition(scrollEl, clientY)
       if (domIdx >= 0) return domIdx
     }
 
-    // Outside visible range: estimate
     const totalCount = virtualContext!.getSortedData().length
     if (totalCount === 0) return -1
     const est = virt.options.estimateSize(0)
@@ -175,12 +157,10 @@ export function useSwipeSelect(
     return Math.max(0, Math.min(totalCount - 1, guess))
   }
 
-  // --- Prevent text selection via selectstart (no body style mutation) ---
   function onSelectStart(e: Event) { e.preventDefault() }
 
-  // --- Marquee overlay ---
   function createMarquee() {
-    removeMarquee() // defensive: remove any stale marquee
+    removeMarquee()
     marqueeEl = document.createElement('div')
     const isDark = document.documentElement.classList.contains('dark')
     Object.assign(marqueeEl.style, {
@@ -196,8 +176,9 @@ export function useSwipeSelect(
   }
 
   function updateMarquee(currentY: number) {
-    if (!marqueeEl || !containerRef.value) return
-    const containerRect = containerRef.value.getBoundingClientRect()
+    const container = containerOf(containerRef)
+    if (!marqueeEl || !container) return
+    const containerRect = container.getBoundingClientRect()
     const top = Math.min(startY, currentY)
     const bottom = Math.max(startY, currentY)
     marqueeEl.style.left = containerRect.left + 'px'
@@ -210,7 +191,6 @@ export function useSwipeSelect(
     if (marqueeEl) { marqueeEl.remove(); marqueeEl = null }
   }
 
-  // --- Row selection logic ---
   function applyRange(endIndex: number) {
     if (startRowIndex < 0 || endIndex < 0) return
     const rangeMin = Math.min(startRowIndex, endIndex)
@@ -249,7 +229,6 @@ export function useSwipeSelect(
     lastEndIndex = endIndex
   }
 
-  /** Virtual mode: apply selection range using data array instead of DOM */
   function applyRangeVirtual(endIndex: number) {
     if (startRowIndex < 0 || endIndex < 0) return
     const rangeMin = Math.min(startRowIndex, endIndex)
@@ -287,7 +266,6 @@ export function useSwipeSelect(
     lastEndIndex = endIndex
   }
 
-  // --- Scrollable parent ---
   function getScrollParent(el: HTMLElement): HTMLElement {
     let parent = el.parentElement
     while (parent && parent !== document.documentElement) {
@@ -298,8 +276,6 @@ export function useSwipeSelect(
     return document.documentElement
   }
 
-  // --- Scrollbar click detection ---
-  /** Check if click lands on a scrollbar of the target element or any ancestor. */
   function isOnScrollbar(e: MouseEvent): boolean {
     let el = e.target as HTMLElement | null
     while (el && el !== document.documentElement) {
@@ -307,22 +283,16 @@ export function useSwipeSelect(
       const hasHScroll = el.scrollWidth > el.clientWidth
       if (hasVScroll || hasHScroll) {
         const rect = el.getBoundingClientRect()
-        // clientWidth/clientHeight exclude scrollbar; offsetWidth/offsetHeight include it
         if (hasVScroll && e.clientX > rect.left + el.clientWidth) return true
         if (hasHScroll && e.clientY > rect.top + el.clientHeight) return true
       }
       el = el.parentElement
     }
-    // Document-level scrollbar
     const docEl = document.documentElement
     if (e.clientX >= docEl.clientWidth || e.clientY >= docEl.clientHeight) return true
     return false
   }
 
-  /**
-   * If the mousedown starts on inner cell content rather than cell padding,
-   * prefer the browser's native text selection so users can copy text normally.
-   */
   function shouldPreferNativeTextSelection(target: HTMLElement): boolean {
     const row = target.closest('tbody tr[data-row-id]')
     if (!row) return false
@@ -348,18 +318,14 @@ export function useSwipeSelect(
     return hasDirectTextContent(target)
   }
 
-  // =============================================
-  // Phase 1: detect drag threshold (5px movement)
-  // =============================================
   function onMouseDown(e: MouseEvent) {
     if (e.button !== 0) return
-    if (!containerRef.value) return
+    if (!containerOf(containerRef)) return
 
     const target = e.target as HTMLElement
     const activationRoot = getActivationRoot()
     if (!activationRoot || !activationRoot.contains(target)) return
 
-    // Skip clicks on any scrollbar (inner containers + document)
     if (isOnScrollbar(e)) return
 
     if (target.closest('button, a, input, select, textarea, [role="button"], [role="menuitem"], [role="combobox"], [role="dialog"]')) return
@@ -367,7 +333,6 @@ export function useSwipeSelect(
     if (shouldPreferNativeSelectionOutsideRows(target)) return
 
     if (virtualContext) {
-      // Virtual mode: check data availability instead of DOM rows
       const data = virtualContext.getSortedData()
       if (data.length === 0) return
     } else {
@@ -376,10 +341,6 @@ export function useSwipeSelect(
     }
 
     pendingStartY = e.clientY
-    // Prevent text selection as soon as the mouse is down,
-    // before the drag threshold is reached (Phase 1).
-    // Without this, the browser starts selecting text during
-    // the 0–5px threshold movement window.
     document.addEventListener('selectstart', onSelectStart)
     document.addEventListener('mousemove', onThresholdMove)
     document.addEventListener('mouseup', onThresholdUp)
@@ -387,7 +348,6 @@ export function useSwipeSelect(
 
   function onThresholdMove(e: MouseEvent) {
     if (Math.abs(e.clientY - pendingStartY) < DRAG_THRESHOLD) return
-    // Threshold exceeded — begin actual drag
     document.removeEventListener('mousemove', onThresholdMove)
     document.removeEventListener('mouseup', onThresholdUp)
 
@@ -397,7 +357,6 @@ export function useSwipeSelect(
       beginDrag(pendingStartY)
     }
 
-    // Process the move that crossed the threshold
     lastMouseY = e.clientY
     updateMarquee(e.clientY)
     const findIdx = virtualContext ? findRowIndexAtYVirtual : findRowIndexAtY
@@ -414,14 +373,10 @@ export function useSwipeSelect(
   function onThresholdUp() {
     document.removeEventListener('mousemove', onThresholdMove)
     document.removeEventListener('mouseup', onThresholdUp)
-    // Phase 1 ended without crossing threshold — remove selectstart blocker
     document.removeEventListener('selectstart', onSelectStart)
     cachedRows = []
   }
 
-  // ============================
-  // Phase 2: actual drag session
-  // ============================
   function beginDrag(clientY: number) {
     startRowIndex = findRowIndexAtY(clientY)
     const startRowId = startRowIndex >= 0 ? getRowId(cachedRows[startRowIndex]) : null
@@ -439,18 +394,14 @@ export function useSwipeSelect(
     lastEndIndex = -1
     cachedScrollParent = cachedRows.length > 0
       ? getScrollParent(cachedRows[0])
-      : (containerRef.value ? getScrollParent(containerRef.value) : null)
+      : (containerOf(containerRef) ? getScrollParent(containerOf(containerRef)!) : null)
 
     createMarquee()
     updateMarquee(clientY)
     applyRange(startRowIndex)
-    // selectstart is already blocked since Phase 1 (onMouseDown).
-    // Clear any text selection that the browser may have started
-    // before our selectstart handler took effect.
     window.getSelection()?.removeAllRanges()
   }
 
-  /** Virtual mode: begin drag using data array */
   function beginDragVirtual(clientY: number) {
     startRowIndex = findRowIndexAtYVirtual(clientY)
     const data = virtualContext!.getSortedData()
@@ -459,7 +410,6 @@ export function useSwipeSelect(
       : null
     dragMode = (startRowId !== null && adapter.isSelected(startRowId)) ? 'deselect' : 'select'
 
-    // Build full snapshot from all data rows
     initialSelectedSnapshot = new Map()
     for (let i = 0; i < data.length; i++) {
       const id = virtualContext!.getRowId(data[i], i)
@@ -471,9 +421,8 @@ export function useSwipeSelect(
     lastMouseY = clientY
     lastEndIndex = -1
 
-    // In virtual mode, scroll parent is the virtualizer's scroll element
     const virt = virtualContext!.getVirtualizer()
-    cachedScrollParent = virt?.scrollElement ?? (containerRef.value ? getScrollParent(containerRef.value) : null)
+    cachedScrollParent = virt?.scrollElement ?? (containerOf(containerRef) ? getScrollParent(containerOf(containerRef)!) : null)
 
     createMarquee()
     updateMarquee(clientY)
@@ -501,9 +450,8 @@ export function useSwipeSelect(
     if (!isDragging.value) return
     const findIdx = virtualContext ? findRowIndexAtYVirtual : findRowIndexAtY
     const apply = virtualContext ? applyRangeVirtual : applyRange
-    // After wheel scroll, rows shift in viewport — re-check selection
     requestAnimationFrame(() => {
-      if (!isDragging.value) return // guard: drag may have ended before this frame
+      if (!isDragging.value) return
       const rowIdx = findIdx(lastMouseY)
       if (rowIdx >= 0) apply(rowIdx)
     })
@@ -529,16 +477,13 @@ export function useSwipeSelect(
     cleanupDrag()
   }
 
-  // Guard: clean up if mouse leaves window or window loses focus during drag
   function onWindowBlur() {
     if (isDragging.value) cleanupDrag()
-    // Also clean up threshold phase (Phase 1)
     document.removeEventListener('mousemove', onThresholdMove)
     document.removeEventListener('mouseup', onThresholdUp)
     document.removeEventListener('selectstart', onSelectStart)
   }
 
-  // --- Auto-scroll logic ---
   let scrollRAF = 0
 
   function autoScroll(e: MouseEvent) {
@@ -562,7 +507,6 @@ export function useSwipeSelect(
       const step = () => {
         const prevScrollTop = scrollEl.scrollTop
         scrollEl.scrollTop += dy
-        // Only re-check selection if scroll actually moved
         if (scrollEl.scrollTop !== prevScrollTop) {
           const rowIdx = findIdx(lastMouseY)
           if (rowIdx >= 0 && rowIdx !== lastEndIndex) apply(rowIdx)
@@ -577,7 +521,6 @@ export function useSwipeSelect(
     cancelAnimationFrame(scrollRAF)
   }
 
-  // --- Lifecycle ---
   onMounted(() => {
     document.addEventListener('mousedown', onMouseDown)
     window.addEventListener('blur', onWindowBlur)
@@ -586,7 +529,6 @@ export function useSwipeSelect(
   onUnmounted(() => {
     document.removeEventListener('mousedown', onMouseDown)
     window.removeEventListener('blur', onWindowBlur)
-    // Clean up any in-progress drag state
     document.removeEventListener('mousemove', onThresholdMove)
     document.removeEventListener('mouseup', onThresholdUp)
     document.removeEventListener('selectstart', onSelectStart)

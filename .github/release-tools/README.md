@@ -16,9 +16,10 @@ tag, merge parents/tree and main containment, then validates release metadata.
 No validation container receives `GH_TOKEN`, `GITHUB_TOKEN`, a GitHub credential
 store, or registry authentication. After the selected strict tag gate
 or branch-metadata gate succeeds, it uploads the verified source plan and
-records the preparation stage. Current dual-SPA sources then build both Vue and
-React bundles in a fresh disposable validation container on the same runner and
-image, timed separately; historical Vue-only sources build their single bundle.
+records the preparation stage. Current React sources build the single production
+bundle in a fresh disposable validation container on the same runner and image,
+timed separately; historical Vue-only sources build their single bundle from the
+same `frontend/` package.
 The build and distribution upload must both succeed; neither is failure-tolerant. Binary
 jobs depend on the complete successful preparation job, so provenance, frontend
 or upload failure and cancellation cannot start a downstream build or authorize

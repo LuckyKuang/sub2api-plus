@@ -1,5 +1,7 @@
 export default {
   codexCliRuntime: {
+    bridge: 'Local bridge',
+    defaultConfig: 'Default configuration',
     title: 'Official Codex CLI runtime',
     description: 'The reviewed CLI version follows this release’s default Codex outbound identity. Click Install / update to download and verify that version.',
     taskHint: 'Once the runtime is ready, enable the bridge and configure “Official Codex CLI” when creating or editing an OpenAI OAuth or API Key account.',

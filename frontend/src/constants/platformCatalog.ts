@@ -1,4 +1,4 @@
-import { shallowRef } from 'vue'
+import { signal } from '@/lib/signal'
 import builtinCatalog from './platformCatalog.builtin.json'
 
 /**
@@ -56,16 +56,20 @@ export interface PlatformCatalog {
 
 export const BUILTIN_PLATFORM_CATALOG: PlatformCatalog = builtinCatalog as PlatformCatalog
 
-const catalogState = shallowRef<PlatformCatalog>(BUILTIN_PLATFORM_CATALOG)
+const catalogState = signal<PlatformCatalog>(BUILTIN_PLATFORM_CATALOG)
+const listeners = new Set<() => void>()
+
+export function subscribePlatformCatalog(listener: () => void): () => void { listeners.add(listener); return () => listeners.delete(listener) }
 
 /** 替换当前清单（测试用于模拟新登记的平台）。 */
 export function setPlatformCatalog(catalog: PlatformCatalog): void {
   catalogState.value = catalog
+  for (const listener of listeners) listener()
 }
 
 /** 恢复内置清单（测试用）。 */
 export function resetPlatformCatalog(): void {
-  catalogState.value = BUILTIN_PLATFORM_CATALOG
+  setPlatformCatalog(BUILTIN_PLATFORM_CATALOG)
 }
 
 /** 全部具体平台，按展示顺序。 */

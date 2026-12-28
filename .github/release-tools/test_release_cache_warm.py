@@ -63,7 +63,7 @@ class CacheWarmTests(unittest.TestCase):
     def test_frontend_warm_reuses_the_frozen_validation_install_command(self) -> None:
         with mock.patch.object(warm, "run") as run:
             warm.warm_frontend()
-        run.assert_called_once_with(validation_checks.frontend_install_command('frontend-react'))
+        run.assert_called_once_with(validation_checks.frontend_install_command('frontend'))
 
     def test_binary_warm_compiles_selected_targets_and_removes_placeholder(self) -> None:
         targets = [

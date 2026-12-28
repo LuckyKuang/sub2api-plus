@@ -52,7 +52,6 @@ class CodexIdentityGuardTests(unittest.TestCase):
             Path("backend/internal/service/openai_gateway_service.go"),
             Path("backend/internal/codexcli/manifest.go"),
             Path("frontend/src/api/codex.ts"),
-            Path("frontend-react/src/api/codex.ts"),
             Path("backend/internal/service/account_header_override_test.go"),
             Path("frontend/src/components/account/credentialsBuilder.ts"),
             Path("docs/protocols/CODEX_CLIENT_PROFILES.md"),
@@ -79,7 +78,6 @@ class CodexIdentityGuardTests(unittest.TestCase):
         for filename, pattern in (
             ("backend/internal/codexcli/manifest.go", 'const targetVersion = "0.180.0"'),
             ("frontend/src/api/codex.ts", "const DEFAULT_CODEX_CLIENT_VERSION = '0.180.0'"),
-            ("frontend-react/src/api/codex.ts", "const DEFAULT_CODEX_CLIENT_VERSION = '0.180.0'"),
         ):
             with self.subTest(path=filename):
                 target = self.root / filename

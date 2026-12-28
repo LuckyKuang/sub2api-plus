@@ -1,9 +1,11 @@
-# 上游前端同步与演练
+# 上游前端同步与演练（历史流程）
 
-1. 正式同步以 UPSTREAM.md 的已集成 peeled SHA 作为 base，核对拟引入的 head 及来源仓库。远端读取仅限已认证宿主 gh。没有权限或对象时停止依赖该输入的步骤。参考 worktree 只读，禁止把 Vue 合并进生产树。真实行为录制只用隔离容器、合成数据和脱敏断言。
-2. 1.8 实现后，容器内的 upstream_delta.py 接收 --base、--head、--output，读取两端本地 Git 对象。先获取完整 frontend/ 差异，重命名规范化为旧路径删除加新路径新增，复制计新增，另审查跨目录依赖。按 schema 记录仓库、两个完整 SHA、路径、类型、分类、风险、目标、测试、状态。草稿允许 pending。
+> 阶段三完成后生产前端只有 React `frontend/`。以下流程保留用于历史 Vue 基线与上游同步分析；临时参考 worktree 只读，禁止把 Vue 合并进生产树。
+
+1. 正式同步以 UPSTREAM.md 的已集成 peeled SHA 作为 base，核对拟引入的 head 及来源仓库。远端读取仅限已认证宿主 gh。没有权限或对象时停止依赖该输入的步骤。使用 Git 历史或临时参考 worktree（`git worktree add /tmp/sub2api-vue-reference <sha>`）读取历史 Vue 输入；真实行为录制只用隔离容器、合成数据和脱敏断言。
+2. 在临时参考 worktree 中运行 `upstream_delta.py --root /tmp/sub2api-vue-reference --base ... --head ... --output ...`，读取两端本地 Git 对象。先获取完整 `frontend/` 差异，重命名规范化为旧路径删除加新路径新增，复制计新增，另审查跨目录依赖。按 schema 记录仓库、两个完整 SHA、路径、类型、分类、风险、当前 React `frontend/` 目标、测试、状态。草稿允许 pending。
 3. API、locale、类型、常量与纯逻辑仅做确定性转换。新增页面走单页手册，已有页面对照前后 dossier。配置、构建依赖、测试、样式与资源逐项评估。删除项需核对引用方、入口、存储和残留资源，若迁移后无目标文件，记录 removedPaths 与仍存在的负向回归测试；保留 Plus 行为则明确 skipped 及 owning 契约。禁止自动升级身份版本、照搬请求头或改变审计顺序。延期不得以空理由合并。
-4. 同步判定由持久上游基线变化、同步分支或 delta 文件变更触发，不能只看 PR 有无 Vue 文件。更新根目录 upstream-frontend-delta.json、frontend-migration.json、ledger、测试及 UPSTREAM.md。历史 delta 由 Git 保留。无前端变化也必须有经证明的空差集。
+4. 同步判定由持久上游基线变化、同步分支或 delta 文件变更触发，不能只看 PR 有无 Vue 文件。更新 docs/frontend-migration/historical/upstream-frontend-delta.json、ledger、测试及 UPSTREAM.md；历史 delta 由 Git 保留。无前端变化也必须有经证明的空差集。
 
 ## 独立校验
 

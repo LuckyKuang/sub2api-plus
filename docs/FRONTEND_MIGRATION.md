@@ -1,52 +1,56 @@
 # Frontend Migration
 
-## Source of truth
+## Historical snapshot
 
-The migration is tracked by [`frontend-migration.json`](../frontend-migration.json),
-the durable [ledger](frontend-migration/ledger.md), generated
-[inventory](frontend-migration/inventory/README.md) and the schemas in
-[`tools/frontend-migrate/schemas/`](../tools/frontend-migrate/schemas/).
+The Vue-to-React migration is complete. The repository now contains one React
+frontend in `frontend/`; Vue sources, dependencies, tests and dual-tree tool
+entrypoints were removed in stage 3. The migration records are retained as
+historical snapshots for provenance:
 
-`frontend-migration.json` has one record per tracked input in the frozen
-historical `frontend/` tree. During the dual-tree phase the generator and its
-contract tests also accept tracked `frontend-react/` inputs; final cutover
-rewrites current targets while preserving historical Vue sources.
-`pending` and `in-progress` records may point at planned targets.
-`ported` requires a real target, contract arrays, tests and sanitized evidence.
-`skipped` is limited to inputs with no product behavior or explicitly excluded
-upstream differences and requires a reason and evidence.
+- [`historical/frontend-migration.json`](frontend-migration/historical/frontend-migration.json)
+- [`historical/frontend-unit-crosswalk.json`](frontend-migration/historical/frontend-unit-crosswalk.json)
+- [`historical/upstream-frontend-delta.json`](frontend-migration/historical/upstream-frontend-delta.json)
+- [`ledger.md`](frontend-migration/ledger.md), [`inventory/`](frontend-migration/inventory/README.md)
+  and the route/unit comparison reports under `frontend-migration/`
+
+These files record the pre-cutover Vue inputs and review evidence. They are not
+active build inputs, and the current `frontend/` tree is React. Historical Vue
+sources remain available through Git history (the commit before the stage-3
+cutover) and temporary reference worktrees.
 
 ## Accepted behavior differences
 
 Two public routes retain their React behavior by decision on 2026-12-15.
-Guests who visit an unknown URL see the 404 page at that URL. The Vue guard
-redirects guests to sign-in. An invalid reset link offers a new link and shows
-a disabled submit button with no password fields. Vue omits the submit button.
-Keep the React assertions in `frontend-react/e2e/runtime.spec.ts` and
-`frontend-react/src/features/auth/__tests__/authPages.test.tsx`.
-Record these two differences separately in visual reviews.
+Guests who visit an unknown URL see the 404 page at that URL. An invalid reset
+link offers a new link and shows a disabled submit button with no password
+fields. Keep the React assertions in `frontend/e2e/runtime.spec.ts` and
+`frontend/src/features/auth/__tests__/authPages.test.tsx`.
 
-## Workflow
+## Historical migration workflow
 
-1. Regenerate and verify the inventory against the frozen Vue tree.
-2. Generate a dossier for the Vue page or module.
-3. Resolve every unknown component, directive, composable and store through the
-   mapping registry.
-4. Create an unverified React scaffold and enumerate success, failure, boundary
-   and side-effect scenarios.
-5. Implement the React target and requirement-based tests.
-6. Run focused checks in the platform validation container.
-7. Render and inspect the page in a real browser at the required viewports,
-   themes and languages.
-8. Update the manifest and ledger together; only then mark the task complete.
+The archived migration tooling in `tools/frontend-migrate/` remains available
+for provenance and upstream-reference analysis. To inspect a historical Vue
+input, create a temporary worktree from Git history and point the tool at it:
+
+```bash
+git worktree add /tmp/sub2api-vue-reference <pre-cutover-sha>
+python3 tools/frontend-migrate/dossier.py --root /tmp/sub2api-vue-reference \
+  --vue frontend/src/views/user/KeysView.vue --output /tmp/keys.json
+```
+
+Never merge the reference tree back into the production `frontend/` directory.
+Delete the temporary worktree after the analysis.
 
 ## Upstream synchronization
 
-Upstream Vue remains a reference input. Every synchronization records the exact
-base/head pair and every added, modified or deleted frontend path in
-`upstream-frontend-delta.json`. Each entry is migrated or explicitly skipped.
-CI recomputes the trusted diff and rejects missing, duplicated, substituted,
-pending or untested entries.
+Upstream `Wei-Shaw/sub2api` remains a Vue reference input. Every synchronization
+records the exact base/head pair and every added, modified or deleted upstream
+frontend path. The delta analysis runs against a temporary reference checkout
+of that upstream pair, and each entry is mapped to the current React tree in
+`frontend/` or explicitly skipped with a reason and evidence. Historical delta
+documents are preserved in
+[`historical/upstream-frontend-delta.json`](frontend-migration/historical/upstream-frontend-delta.json)
+and Git history.
 
 ## Commands
 

@@ -360,9 +360,9 @@ class FrontendBuildTests(unittest.TestCase):
         with patch.object(worker, 'run') as run:
             worker.build_frontends()
             self.assertEqual([call.args for call in run.call_args_list], [
-                ('pnpm', '--dir', 'frontend-react', 'install', '--frozen-lockfile',
+                ('pnpm', '--dir', 'frontend', 'install', '--frozen-lockfile',
                  '--config.confirmModulesPurge=false'),
-                ('pnpm', '--dir', 'frontend-react', 'run', 'build'),
+                ('pnpm', '--dir', 'frontend', 'run', 'build'),
             ])
 
 
@@ -496,10 +496,6 @@ class WorkflowTests(unittest.TestCase):
         names = [step.get('name') for step in steps]
         self.assertLess(
             names.index('Restore current dependency generation'),
-            names.index('Restore candidate dependency generation'),
-        )
-        self.assertLess(
-            names.index('Restore candidate dependency generation'),
             names.index('Record validation cache outcomes'),
         )
         self.assertLess(
@@ -633,15 +629,12 @@ class WorkflowTests(unittest.TestCase):
         cache_action = yaml.safe_load((ROOT / '.github/actions/prepare-validation/action.yml').read_text())
         cache_steps = {step.get('name'): step for step in cache_action['runs']['steps']}
         prefix = ('validation-deps-${{ runner.os }}-${{ runner.arch }}-${{ inputs.lane }}-'
-                  '${{ steps.identity.outputs.cache_generation }}-'
-                  '${{ steps.identity.outputs.frontend_react_cache_generation }}-')
-        for name, flavor in (('Restore current dependency generation', 'vue'),
-                             ('Restore candidate dependency generation', 'react')):
-            cache = cache_steps[name]['with']
-            self.assertEqual(cache['key'], prefix + flavor + '-${{ github.sha }}')
-            self.assertEqual(cache['restore-keys'].strip(), prefix + flavor + '-')
-        self.assertIn("frontend_react_cache_generation != ''",
-                      cache_steps['Restore candidate dependency generation']['if'])
+                  '${{ steps.identity.outputs.cache_generation }}-')
+        cache = cache_steps['Restore current dependency generation']['with']
+        self.assertEqual(cache['key'], prefix + 'frontend-${{ github.sha }}')
+        self.assertEqual(cache['restore-keys'].strip(), prefix + 'frontend-')
+        self.assertNotIn('Restore candidate dependency generation', cache_steps)
+        self.assertNotIn('frontend_react_cache_generation', (ROOT / '.github/actions/prepare-validation/action.yml').read_text())
         self.assertEqual(
             cache_action['outputs']['dependency_cache_hit']['value'],
             '${{ steps.dependency-cache.outputs.cache-hit }}',

@@ -211,7 +211,7 @@ table.record-table .sticky-col::after {
   display: inline-flex;
   min-width: 0;
   max-width: 100%;
-  min-height: var(--control-height-xs);
+  min-height: 24px;
   height: auto;
   flex-direction: row;
   align-items: center;
@@ -291,7 +291,7 @@ table.record-table .sticky-col::after {
 .action-menu-item--warning, .action-menu-item--warning > svg { color: #b45309; }
 .dark :is(.action-menu-item--warning, .action-menu-item--warning > svg) { color: #fbbf24; }
 
-/* Pagers: every list pages through Pagination.vue with numbered pages (no
+/* Pagers: every list pages through Pagination.tsx with numbered pages (no
    bare previous/next pagers). Each page control is one ghost button with the
    small control height and control radius; only the current page is tinted.
    `embedded` drops the card shell for pagers inside a card or dialog. */
@@ -337,3 +337,41 @@ table.record-table .sticky-col::after {
 }
 .pagination-button--gap,
 .pagination-button--gap:disabled { opacity: 1; cursor: default; }
+
+.pagination-container {
+  container-name: pagination;
+  container-type: inline-size;
+}
+.pagination-mobile { display: none; }
+.pagination-desktop { display: flex; min-width: 0; flex-direction: column; gap: 8px; }
+@container pagination (min-width: 760px) {
+  .pagination-desktop { flex-direction: row; align-items: center; justify-content: space-between; }
+}
+@container pagination (max-width: 540px) {
+  .pagination-desktop { display: none; }
+  .pagination-mobile { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; }
+}
+
+.page-size-select .select-trigger {
+  min-height: var(--control-height-sm);
+  padding-block: 3px;
+}
+
+/* Record cards for the admin views with sortable field labels. */
+.record-table > .record-row {
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius-card);
+  background: var(--record-card-fill);
+  padding: 12px;
+}
+.record-table > .record-row:hover { background: var(--record-card-fill-strong); }
+.record-row > .record-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  align-items: center;
+  gap: 12px;
+  font-size: 0.875rem;
+}
+.record-fields > .record-field { min-width: 0; overflow-wrap: anywhere; }
+.record-fields > .record-actions { grid-column: 1 / -1; }
+.record-field :is(.table-action, button) { max-width: 100%; white-space: normal; }

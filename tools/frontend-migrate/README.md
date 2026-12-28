@@ -1,16 +1,19 @@
-# Frontend migration tools
+# Frontend migration tools (historical / upstream reference)
 
-A Python-standard-library-only Phase 0/1 tool suite. No installation, network
-access, npm/pnpm, or third-party schema package is required. Python 3.11+ and Git
-are required. Run from the repository root:
+A Python-standard-library-only Phase 0/1 tool suite retained for historical
+provenance and upstream Vue-reference analysis. The Vue tree was removed in
+stage 3; the production frontend is now the React tree in `frontend/`. To
+inspect historical Vue inputs, create a temporary worktree from Git history and
+pass it as `--root`:
 
 ```bash
-python3 tools/frontend-migrate/dossier.py --vue frontend/src/views/user/KeysView.vue --output /tmp/keys.json
-python3 tools/frontend-migrate/scaffold.py --dossier /tmp/keys.json --target frontend-react/src/features/keys
-python3 tools/frontend-migrate/upstream_delta.py --base <base-sha> --head <head-sha> --output /tmp/delta.json
-python3 tools/frontend-migrate/parity_check.py --manifest frontend-migration.json
-python3 tools/frontend-migrate/manifest.py --path frontend-migration.json
-python3 tools/frontend-migrate/ledger_check.py --ledger docs/frontend-migration/ledger.md --manifest frontend-migration.json
+git worktree add /tmp/sub2api-vue-reference <pre-cutover-sha>
+python3 tools/frontend-migrate/dossier.py --root /tmp/sub2api-vue-reference --vue frontend/src/views/user/KeysView.vue --output /tmp/keys.json
+python3 tools/frontend-migrate/scaffold.py --root . --dossier /tmp/keys.json --target frontend/src/features/keys
+python3 tools/frontend-migrate/upstream_delta.py --root /tmp/sub2api-vue-reference --base <base-sha> --head <head-sha> --output /tmp/delta.json
+python3 tools/frontend-migrate/parity_check.py --root /tmp/sub2api-pre-cutover-reference --manifest docs/frontend-migration/historical/frontend-migration.json --vue-prefix frontend --react-prefix frontend-react
+python3 tools/frontend-migrate/manifest.py --path docs/frontend-migration/historical/frontend-migration.json
+python3 tools/frontend-migrate/ledger_check.py --ledger docs/frontend-migration/ledger.md --manifest docs/frontend-migration/historical/frontend-migration.json
 ```
 
 The package also supports `python3 -m frontend_migrate` when run from this tool
@@ -27,7 +30,7 @@ python3 -m frontend_migrate inventory --output /tmp/inventory
 python3 -m frontend_migrate inventory --check /tmp/inventory
 ```
 
-`inventory` uses `git ls-files -z` for both `frontend/` and `frontend-react/`.
+`inventory` uses `git ls-files -z` for the historical dual-tree snapshot (`frontend/` and `frontend-react/`) when run against a pre-cutover reference worktree.
 Untracked files are excluded; tracked files missing from the worktree fail.
 `generated.json` records the exact ordered paths, counts, categories, route
 records, imports/direct requests, SFC parse evidence, and external references.
@@ -64,7 +67,7 @@ fallbacks. Registry targets are architectural decisions requiring review.
 ### Unverified scaffold
 
 ```bash
-python3 -m frontend_migrate scaffold --dossier /tmp/keys.json --target frontend-react/src/features/keys --write
+python3 -m frontend_migrate scaffold --dossier /tmp/keys.json --target frontend/src/features/keys --write
 ```
 
 Without `--write`, this is a dry run. The compatibility `scaffold.py` writes by
@@ -76,11 +79,11 @@ made. Malformed dossiers and unresolved mapping blockers are refused.
 ### Contracts and manifest
 
 ```bash
-python3 -m frontend_migrate contract frontend/src/api/example.ts
-python3 -m frontend_migrate contract frontend/src/utils/date.ts --write-target frontend-react/src/utils/date.ts
+python3 -m frontend_migrate --root /tmp/sub2api-vue-reference contract frontend/src/api/example.ts
+python3 -m frontend_migrate --root /tmp/sub2api-vue-reference contract frontend/src/utils/date.ts --write-target /tmp/date-contract.ts
 python3 -m frontend_migrate manifest --generate --path /tmp/manifest.json --plus-baseline HEAD --upstream-baseline HEAD --owner-task 1.1
-python3 -m frontend_migrate manifest --path frontend-migration.json --inventory /tmp/inventory/generated.json
-python3 -m frontend_migrate manifest --path frontend-migration.json --unmapped-base <sha> --unmapped-head <sha>
+python3 -m frontend_migrate manifest --path docs/frontend-migration/historical/frontend-migration.json --inventory docs/frontend-migration/inventory/generated.json
+python3 -m frontend_migrate manifest --path docs/frontend-migration/historical/frontend-migration.json --unmapped-base <sha> --unmapped-head <sha>
 ```
 
 The contract command extracts exports, types, constants, locale keys, functions,
@@ -103,13 +106,14 @@ trusted Git pair against manifest source coverage.
 ### Upstream delta
 
 ```bash
-python3 tools/frontend-migrate/upstream_delta.py --base <sha> --head <sha> --output /tmp/delta.json
-python3 tools/frontend-migrate/upstream_delta.py --path upstream-frontend-delta.json --base <sha> --head <sha>
+python3 tools/frontend-migrate/upstream_delta.py --root /tmp/sub2api-vue-reference --base <sha> --head <sha> --output /tmp/delta.json
+python3 tools/frontend-migrate/upstream_delta.py --root /tmp/sub2api-vue-reference --path docs/frontend-migration/historical/upstream-frontend-delta.json --base <sha> --head <sha>
 ```
 
 The generator resolves full commit SHAs locally, uses `git diff --no-renames
---name-status -z`, and represents renames as deletion plus addition. It
-classifies each changed `frontend/` path as contract, pure logic, component,
+--name-status -z`, and represents renames as deletion plus addition. Run it
+against a temporary upstream Vue reference worktree (or `--root` pointing to
+one). It classifies each changed `frontend/` path as contract, pure logic, component,
 page, test, asset, configuration, conflict, or locale and assigns conservative risk.
 Draft rows are `pending`. `--manifest` may attach approved target/test mappings.
 
@@ -124,8 +128,8 @@ keep that evidence outside this package.
 ### Parity and ledger
 
 ```bash
-python3 -m frontend_migrate parity --manifest frontend-migration.json --require-complete
-python3 -m frontend_migrate ledger --ledger docs/frontend-migration/ledger.md --manifest frontend-migration.json --mirror openspec/changes/react-frontend-full-rewrite/tasks.md
+python3 -m frontend_migrate --root /tmp/sub2api-pre-cutover-reference parity --manifest docs/frontend-migration/historical/frontend-migration.json --vue-prefix frontend --react-prefix frontend-react --require-complete
+python3 -m frontend_migrate --root /tmp/sub2api-pre-cutover-reference ledger --ledger docs/frontend-migration/ledger.md --manifest docs/frontend-migration/historical/frontend-migration.json
 ```
 
 Parity compares static route paths, API endpoint literals, locale leaf keys, and

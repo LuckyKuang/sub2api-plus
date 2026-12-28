@@ -9,7 +9,8 @@
   /* One page width token; the admin console takes it at full width, the user
      console narrows it and opts into its own cap. */
   --shell-page-width: 100%;
-  /* Data-table filter bars read one control width everywhere, mirrored by
+  /* Data-table filter bars read one control width everywhere; the free-text
+     search field is the only wider sibling. Both floors are mirrored by
      SearchableSelect's dropdownMinimumWidth and .select-dropdown-portal. */
   /* One width for every query control (search included), sized to the longest
      default label ("全部Privacy状态"); date ranges need two dates. */
@@ -168,6 +169,11 @@
 .app-header :where(button, select) { min-height: var(--control-height); }
 .app-header .btn-icon, .app-header :where(button[aria-label]) { min-width: var(--control-height); }
 .header-user-dropdown {
+  /* Anchor to the trigger button's right edge instead of relying on the
+     absolute-position static box, so the panel stays aligned in every portal. */
+  top: calc(100% + 6px);
+  right: 0;
+  left: auto;
   width: min(296px, calc(100vw - var(--shell-gutter) * 2));
   max-height: calc(100dvh - var(--shell-sticky-offset) - var(--shell-inset-bottom));
   overflow-y: auto;

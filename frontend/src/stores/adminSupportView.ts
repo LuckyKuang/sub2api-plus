@@ -1,79 +1,87 @@
-import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
-import { adminAPI } from '@/api'
+import { create } from 'zustand'
+import { list as listUsers } from '@/api/admin/users'
 import * as supportViewAPI from '@/api/admin/supportView'
 import { adminSupportContext } from '@/utils/adminSupportContext'
 import type { AdminUser } from '@/types'
 import type { AdminSupportUser } from '@/api/admin/supportView'
 
-export const useAdminSupportViewStore = defineStore('adminSupportView', () => {
-  const accounts = ref<AdminUser[]>([])
-  const accountsLoaded = ref(false)
-  const accountsLoading = ref(false)
-  const accountsError = ref('')
-  const target = ref<AdminSupportUser | null>(null)
-  let accountsRequest: Promise<void> | null = null
-  let targetRequestSequence = 0
+interface AdminSupportViewState {
+  accounts: AdminUser[]
+  accountsLoaded: boolean
+  accountsLoading: boolean
+  accountsError: string
+  target: AdminSupportUser | null
+  loadAccounts(force?: boolean): Promise<void>
+  loadTarget(userId: number): Promise<AdminSupportUser>
+  clearTarget(): void
+  reset(): void
+}
 
-  async function loadAccounts(force = false): Promise<void> {
-    if (accountsLoaded.value && !force) return
+let accountsRequest: Promise<void> | null = null
+let targetRequestSequence = 0
+let accountGeneration = 0
+
+export const useAdminSupportViewStore = create<AdminSupportViewState>((set, get) => ({
+  accounts: [],
+  accountsLoaded: false,
+  accountsLoading: false,
+  accountsError: '',
+  target: null,
+  loadAccounts(force = false) {
+    if (get().accountsLoaded && !force) return Promise.resolve()
     if (accountsRequest) return accountsRequest
-
+    const generation = accountGeneration
     accountsRequest = (async () => {
-      accountsLoading.value = true
-      accountsError.value = ''
+      set({ accountsLoading: true, accountsError: '' })
       try {
         const collected: AdminUser[] = []
         let page = 1
         let pages = 1
         do {
-          const response = await adminAPI.users.list(page, 1000, {
-            include_subscriptions: false,
-            sort_by: 'created_at',
-            sort_order: 'desc'
-          })
-          collected.push(...response.items.filter((user) => !user.deleted_at))
+          const response = await listUsers(page, 1000, { include_subscriptions: false, sort_by: 'created_at', sort_order: 'desc' })
+          if (generation !== accountGeneration) return
+          collected.push(...response.items.filter(user => !user.deleted_at))
           pages = Math.max(1, response.pages || 1)
           page += 1
         } while (page <= pages)
-
         const unique = new Map<number, AdminUser>()
         for (const user of collected) unique.set(user.id, user)
-        accounts.value = [...unique.values()]
-        accountsLoaded.value = true
+        set({ accounts: [...unique.values()], accountsLoaded: true })
       } catch (error) {
-        accountsError.value = error instanceof Error ? error.message : String(error)
+        if (generation !== accountGeneration) return
+        set({ accountsError: error instanceof Error ? error.message : String(error) })
         throw error
       } finally {
-        accountsLoading.value = false
-        accountsRequest = null
+        if (generation === accountGeneration) {
+          set({ accountsLoading: false })
+          accountsRequest = null
+        }
       }
     })()
     return accountsRequest
-  }
-
-  async function loadTarget(userId: number): Promise<AdminSupportUser> {
-    const requestSequence = ++targetRequestSequence
-    const user = await supportViewAPI.getProfile(userId)
-    if (requestSequence === targetRequestSequence) target.value = user
-    return user
-  }
-
-  function clearTarget(): void {
+  },
+  reset() {
+    accountGeneration += 1
+    accountsRequest = null
     targetRequestSequence += 1
-    target.value = null
-  }
+    set({ accounts: [], accountsLoaded: false, accountsLoading: false, accountsError: '', target: null })
+  },
+  async loadTarget(userId) {
+    const sequence = ++targetRequestSequence
+    const user = await supportViewAPI.getProfile(userId)
+    if (user.id !== userId) throw new Error('The assistance profile did not match the requested user.')
+    if (sequence === targetRequestSequence) set({ target: user })
+    return user
+  },
+  clearTarget() {
+    targetRequestSequence += 1
+    set({ target: null })
+  },
+}))
 
-  watch(adminSupportContext, clearTarget, { flush: 'sync' })
-
-  return {
-    accounts,
-    accountsLoaded,
-    accountsLoading,
-    accountsError,
-    target,
-    loadAccounts,
-    loadTarget,
-    clearTarget
-  }
+// A different assistance target must never show the previous account's identity.
+adminSupportContext.subscribe(() => {
+  const target = useAdminSupportViewStore.getState().target
+  const context = adminSupportContext.value
+  if (!context || target?.id !== context.userId) useAdminSupportViewStore.getState().clearTarget()
 })

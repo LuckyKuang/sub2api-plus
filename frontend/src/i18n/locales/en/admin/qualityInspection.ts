@@ -1,5 +1,6 @@
 export default {
   "qualityInspection": {
+    revision: 'Revision',
     "title": "Model quality inspection",
     "subtitle": "Run scheduled checks for one model per group. Review multiple rounds for stability.",
     "refresh": "Refresh",

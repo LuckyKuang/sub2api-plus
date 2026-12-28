@@ -47,9 +47,10 @@ separately when the matrix does not include them.
   triggering case. Keep physical iOS [Home Screen navigation](../../../docs/SEVEN_PROVIDER_TEST_MATRIX.md#ios-home-screen-navigation)
   evidence separate from manifest and desktop browser results.
   In a disposable frontend replica, include imported files outside the frontend
-  tree. If Vue template types disappear, check dependency resolution before
-  changing source. Mount dependencies at the normal `frontend/node_modules`
-  path or copy them there with symlinks preserved. Never move a mounted cache.
+  tree. If TypeScript dependency types disappear, check dependency resolution
+  before changing source. Mount dependencies at the normal
+  `frontend/node_modules` path or copy them there with symlinks preserved. Never
+  move a mounted cache.
   Include dedicated locale, migration, deployment, release and provider checks
   when affected. Verify referenced entrypoints before use.
 - Follow [validation operations](../../../docs/VALIDATION_OPERATIONS.md) for

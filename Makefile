@@ -29,7 +29,7 @@ build-backend:
 
 # 编译前端（需要已安装依赖）
 build-frontend:
-	@pnpm --dir frontend-react run build
+	@pnpm --dir frontend run build
 
 # 运行测试（后端 + 前端）
 test: test-backend test-frontend test-docs
@@ -38,12 +38,12 @@ test-backend:
 	@$(MAKE) -C backend test
 
 test-frontend:
-	@pnpm --dir frontend-react run lint:check
-	@pnpm --dir frontend-react run typecheck
+	@pnpm --dir frontend run lint:check
+	@pnpm --dir frontend run typecheck
 	@$(MAKE) test-frontend-critical
 
 test-frontend-critical:
-	@pnpm --dir frontend-react exec vitest run $(FRONTEND_CRITICAL_VITEST)
+	@pnpm --dir frontend exec vitest run $(FRONTEND_CRITICAL_VITEST)
 
 test-docs:
 	@$(PYTHON) skills/compress-cli/tests/test_compress_cli.py

@@ -16,7 +16,8 @@
 
 ```bash
 # 在验证容器内执行
-python3 tools/frontend-migrate/dossier.py --vue frontend/src/views/user/KeysView.vue --output /tmp/keys.json
+git worktree add /tmp/sub2api-vue-reference <pre-cutover-sha>
+python3 tools/frontend-migrate/dossier.py --root /tmp/sub2api-vue-reference --vue frontend/src/views/user/KeysView.vue --output /tmp/keys.json
 ```
 
 确认 dossier 包含：
@@ -60,7 +61,7 @@ python3 tools/frontend-migrate/dossier.py --vue frontend/src/views/user/KeysView
 
 ```bash
 # 在验证容器内执行
-python3 tools/frontend-migrate/scaffold.py --dossier /tmp/keys.json --target frontend-react/src/features/keys
+python3 tools/frontend-migrate/scaffold.py --dossier /tmp/keys.json --target frontend/src/features/keys
 ```
 
 骨架必须标记 `unverified`，不得直接视为完成。
@@ -97,7 +98,7 @@ python3 tools/frontend-migrate/scaffold.py --dossier /tmp/keys.json --target fro
 
 ## 8. 更新映射
 
-按 DURABLE_LEDGER 和 frontend-migration.example.json 填写真实路径、ownerTask、场景与证据。只有整个模块通过验收后才设为 ported。中间任务独立交接，不得提前关闭父模块。上游参考树从指定 SHA 读取，切换后目标前缀使用 frontend/。
+按 DURABLE_LEDGER 和 frontend-migration.example.json 填写真实路径、ownerTask、场景与证据。只有整个模块通过验收后才设为 ported。中间任务独立交接，不得提前关闭父模块。上游参考树从指定 SHA 读取，切换后目标前缀使用 React `frontend/`；该流程为历史记录，阶段三后不再保留 Vue 生产树。
 
 ## 9. 完成门槛
 

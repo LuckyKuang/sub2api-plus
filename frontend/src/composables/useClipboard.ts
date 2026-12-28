@@ -1,20 +1,13 @@
-import { ref } from 'vue'
+import { useCallback, useRef, useState } from 'react'
+import i18next from 'i18next'
 import { useAppStore } from '@/stores/app'
-import { i18n } from '@/i18n'
 
-const { t } = i18n.global
-
-/**
- * 检测是否支持 Clipboard API（需要安全上下文：HTTPS/localhost）
- */
+/** Clipboard API needs a secure context (HTTPS/localhost). */
 function isClipboardSupported(): boolean {
   return !!(navigator.clipboard && window.isSecureContext)
 }
 
-/**
- * 降级方案：使用 textarea + execCommand
- * 使用 textarea 而非 input，以正确处理多行文本
- */
+/** Fallback: textarea + execCommand (textarea keeps multi-line text intact). */
 function fallbackCopy(text: string): boolean {
   const textarea = document.createElement('textarea')
   textarea.value = text
@@ -33,18 +26,13 @@ function fallbackCopy(text: string): boolean {
   }
 }
 
+/** React port of Vue composables/useClipboard: copies text and toasts the result. */
 export function useClipboard() {
-  const appStore = useAppStore()
-  const copied = ref(false)
-
-  const copyToClipboard = async (
-    text: string,
-    successMessage?: string
-  ): Promise<boolean> => {
+  const [copied, setCopied] = useState(false)
+  const timer = useRef<number | undefined>(undefined)
+  const copyToClipboard = useCallback(async (text: string, successMessage?: string): Promise<boolean> => {
     if (!text) return false
-
     let success = false
-
     if (isClipboardSupported()) {
       try {
         await navigator.clipboard.writeText(text)
@@ -55,19 +43,16 @@ export function useClipboard() {
     } else {
       success = fallbackCopy(text)
     }
-
+    const app = useAppStore.getState()
     if (success) {
-      copied.value = true
-      appStore.showSuccess(successMessage || t('common.copiedToClipboard'))
-      setTimeout(() => {
-        copied.value = false
-      }, 2000)
+      setCopied(true)
+      app.showSuccess(successMessage || i18next.t('common.copiedToClipboard'))
+      window.clearTimeout(timer.current)
+      timer.current = window.setTimeout(() => setCopied(false), 2000)
     } else {
-      appStore.showError(t('common.copyFailed'))
+      app.showError(i18next.t('common.copyFailed'))
     }
-
     return success
-  }
-
+  }, [])
   return { copied, copyToClipboard }
 }

@@ -10,7 +10,7 @@
 # Documentation
 *.md
 !deploy/DOCKER.md
-# admin-compliance gate (LegalDocumentView.vue) build-time imports these files.
+# Legal document Markdown is imported at build time.
 # Keep the docs/ parent available while re-including docs/legal/ Markdown
 # so Docker context filters can send the required build-time sources.
 # Re-include only the required Markdown files while leaving other documents
@@ -33,7 +33,6 @@ build/
 
 # Node modules (will be installed in container)
 frontend/node_modules/
-frontend-react/node_modules/
 node_modules/
 
 # Go build cache (will be built in container)

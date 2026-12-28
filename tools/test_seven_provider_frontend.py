@@ -22,14 +22,14 @@ class FrontendCoverageTests(unittest.TestCase):
     def test_legacy_auth_override_edits_require_correction_before_writes(self) -> None:
         for name in ("X-OpenAI-Actor-Authorization", "x-openai-actor-authorization", "X-OPENAI-ACTOR-AUTHORIZATION"):
             self.assertIn(
-                f"EditAccountModal Codex CLI save workflow requires removal of legacy API-key actor override {name} before either save",
-                gate.REQUIRED["src/components/account/__tests__/EditAccountModal.codexCli.spec.ts"],
+                f"EditAccountModal Codex CLI saves rejects unchanged legacy actor override {name} before either write",
+                gate.REQUIRED["src/components/account/__tests__/EditAccountModal.codexCli.spec.tsx"],
             )
-        grok = gate.REQUIRED["src/components/account/__tests__/EditAccountModal.grokUpstream.spec.ts"]
-        self.assertIn("EditAccountModal Grok OAuth upstream config keeps stored header overrides intact on an untouched save", grok)
-        for name in ("x-xai-token-auth", "X-OpenAI-Actor-Authorization"):
+        grok = gate.REQUIRED["src/components/account/__tests__/EditAccountModal.grokUpstream.spec.tsx"]
+        self.assertIn("EditAccountModal Grok upstream configuration keeps ordinary stored header overrides on an untouched save", grok)
+        for name in ("x-xai-token-auth", "X-OpenAI-Actor-Authorization", "X-Stainless-Package-Version"):
             self.assertIn(
-                f"EditAccountModal Grok OAuth upstream config requires removal of legacy authentication override {name} before saving", grok,
+                f"EditAccountModal Grok upstream configuration rejects unchanged identity override {name} before any write", grok,
             )
 
     def test_imported_openai_actor_auth_overrides_must_be_rejected(self) -> None:
@@ -50,29 +50,29 @@ class FrontendCoverageTests(unittest.TestCase):
 
     def test_start_plan_states_models_reauthorization_and_owner_fences_remain_required(self) -> None:
         expected = {
-            *(f"ZhipuStartPlanCell shows the independent {state} state"
+            *(f"Zhipu Start plan entitlement shows independent {state} state"
               for state in ("available", "unavailable", "pending", "unknown")),
-            "ZhipuStartPlanCell distinguishes unknown model details from an explicit empty model set",
-            "ZhipuStartPlanCell rejects a late same-ID reauthorization result and permits the current owner",
-            "ZhipuStartPlanCell keeps a proven negative state after query failure and never promotes pending on time alone",
-            "ZhipuStartPlanCell shows reauthorization for business login failure and ignores uncommitted observations",
-            *(f"ZhipuStartPlanCell does not probe or render {plan} as Start"
+            "Zhipu Start plan entitlement distinguishes unknown models, explicit empty models and discovered model IDs",
+            "Zhipu Start plan entitlement discards a late result from the previous credential owner",
+            "Zhipu Start plan entitlement retains pending and a proven negative state after failures without exposing error text",
+            "Zhipu Start plan entitlement shows reauthorization and rejects uncommitted observations",
+            *(f"Zhipu Start plan entitlement does not probe non-Start plan {plan}"
               for plan in ("off-peak", "individual-coding-plan", "team-coding-plan")),
         }
-        self.assertEqual(set(gate.REQUIRED["src/components/account/__tests__/ZhipuStartPlanCell.spec.ts"]), expected)
+        self.assertEqual(set(gate.REQUIRED["src/components/account/__tests__/ZhipuStartPlanCell.spec.tsx"]), expected)
 
     def test_v0230_console_cases_are_required(self) -> None:
         self.assertIn(
-            "usage cleanup effective scope does not dispatch when the dialog or confirmation is cancelled",
-            gate.REQUIRED["src/components/admin/usage/__tests__/UsageCleanupPreview.spec.ts"],
+            "UsageCleanupDialog parity does not dispatch when the dialog or confirmation is cancelled",
+            gate.REQUIRED["src/components/admin/usage/__tests__/UsageCleanupDialog.parity.spec.tsx"],
         )
         self.assertIn(
-            "user KeysView column settings does not dispatch a cancelled Composite import or reuse its stale key for another row",
-            gate.REQUIRED["src/views/user/__tests__/KeysView.spec.ts"],
+            "KeysPage group selector and CC-Switch import does not dispatch a cancelled Composite import or reuse its stale key for another row",
+            gate.REQUIRED["src/features/user/__tests__/KeysPage.behavior.test.tsx"],
         )
         self.assertIn(
-            "PWA manifest contract links the manifest and keeps all same-site routes in standalone scope with Plus branding",
-            gate.REQUIRED["src/__tests__/pwaManifest.spec.ts"],
+            "PWA manifest contract links the React manifest and keeps it aligned with the public scope",
+            gate.REQUIRED["src/pwa.test.ts"],
         )
 
     def test_each_required_platform_and_lifecycle_case_must_execute(self) -> None:

@@ -15,8 +15,6 @@ def main():
         (root / "backend/go.sum", "backend/go.sum"),
         (root / "frontend/package.json", "frontend/package.json"),
         (root / "frontend/pnpm-lock.yaml", "frontend/pnpm-lock.yaml"),
-        (root / "frontend-react/package.json", "frontend-react/package.json"),
-        (root / "frontend-react/pnpm-lock.yaml", "frontend-react/pnpm-lock.yaml"),
         (args.tooling / "validation/Dockerfile.validation", "deploy/Dockerfile.validation"),
         (args.tooling / "validation/tool-versions", ".tool-versions"),
         (args.tooling / "release-tools/requirements-release.txt",

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { useUsageSnapshot } from '../useUsageSnapshot'
+import { createUsageSnapshot } from '../useUsageSnapshot'
 
 describe('usage history insertion boundary', () => {
   it('keeps later pages stable until filters change or the reader refreshes', () => {
-    const snapshot = useUsageSnapshot()
+    const snapshot = createUsageSnapshot()
     expect(snapshot.forFilters({ model: 'a' })).toBe('new')
     snapshot.accept({ snapshot_max_id: 40, items: [{ id: 35 }] }, true)
     expect(snapshot.forFilters({ model: 'a' })).toBe(40)

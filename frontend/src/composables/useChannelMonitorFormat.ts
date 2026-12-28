@@ -10,7 +10,7 @@
  * same translation source.
  */
 
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/lib/vueCompat'
 import type { CheckMode, MonitorStatus, Provider } from '@/api/admin/channelMonitor'
 import {
   PROVIDER_OPENAI,

@@ -1,27 +1,19 @@
-import { computed, ref, shallowRef } from 'vue'
+import { signal } from '@/lib/signal'
 
-export interface SupportContext { userId: number; actorId: number }
-export const adminSupportContext = shallowRef<SupportContext | null>(null)
+export interface SupportContext { userId: number; actorId: number; account?: string }
+export const adminSupportContext = signal<SupportContext | null>(null)
+const transitionDepth = signal(0)
+export const supportTransitioning = signal(false)
 let generation = 0
 const imageKeys = new Map<string, number>()
 const pendingImageReads = new Set<AbortController>()
-
-// While a target change is in flight the old page stays mounted but must not
-// submit or issue personal requests. Components keep the previous context until
-// the router guard resolves the destination.
-const transitionDepth = ref(0)
-export const supportTransitioning = computed(() => transitionDepth.value > 0)
 let supportExitRequested = false
 
-export function beginSupportTransition(): void { transitionDepth.value += 1 }
-export function endSupportTransition(): void { if (transitionDepth.value > 0) transitionDepth.value -= 1 }
+export function beginSupportTransition(): void { transitionDepth.value += 1; supportTransitioning.value = true }
+export function endSupportTransition(): void { transitionDepth.value = Math.max(0, transitionDepth.value - 1); supportTransitioning.value = transitionDepth.value > 0 }
 export function requestSupportExit(): void { supportExitRequested = true }
 export function clearSupportExit(): void { supportExitRequested = false }
-export function consumeSupportExit(): boolean {
-  const requested = supportExitRequested
-  supportExitRequested = false
-  return requested
-}
+export function consumeSupportExit(): boolean { const requested = supportExitRequested; supportExitRequested = false; return requested }
 
 export function setAdminSupportContext(context: SupportContext | null): void {
   if (context?.userId === adminSupportContext.value?.userId && context?.actorId === adminSupportContext.value?.actorId) return
@@ -65,11 +57,7 @@ export function rememberSupportImageKeys(keys: Array<{ id: number; key: string }
   for (const key of keys) imageKeys.set(key.key, key.id)
 }
 
-// Image APIs normally authenticate with the user's key. In assistance, use the
-// administrator JWT and explicit target/key IDs, never the user's credential.
-export async function supportImageFetch(
-  path: string, apiKey: string, init: RequestInit, gatewayURL: (path: string) => string, apiURL: (path: string) => string
-): Promise<Response> {
+export async function supportImageFetch(path: string, apiKey: string, init: RequestInit, gatewayURL: (path: string) => string, apiURL: (path: string) => string): Promise<Response> {
   const context = adminSupportContext.value
   if (!context) return fetch(gatewayURL(path), init)
   if ((init.method || 'GET').toUpperCase() !== 'GET') throw supportReadOnlyError()
@@ -88,9 +76,12 @@ export async function supportImageFetch(
       ...init,
       signal: controller.signal,
       credentials: 'include',
-      headers: { Authorization: `Bearer ${localStorage.getItem('auth_token') || ''}`, 'X-Admin-UI-Request': '1' }
+      headers: { Authorization: `Bearer ${localStorage.getItem('auth_token') || ''}`, 'X-Admin-UI-Request': '1' },
     })
     if (scope !== generation) throw new DOMException('Assistance target changed', 'AbortError')
     return response
-  } finally { init.signal?.removeEventListener('abort', abort); pendingImageReads.delete(controller) }
+  } finally {
+    init.signal?.removeEventListener('abort', abort)
+    pendingImageReads.delete(controller)
+  }
 }

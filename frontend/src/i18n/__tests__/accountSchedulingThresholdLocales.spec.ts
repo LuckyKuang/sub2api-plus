@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createI18n } from 'vue-i18n'
+import { createInstance } from 'i18next'
 
 import en from '../locales/en'
 import zh from '../locales/zh'
@@ -24,13 +24,9 @@ describe('account scheduling threshold locale paths', () => {
     ['en', en],
     ['zh', zh]
   ] as const)('registers the account editor path in %s', (locale, messages) => {
-    const i18n = createI18n({
-      legacy: false,
-      locale,
-      messages: { [locale]: messages }
-    })
-
-    expect(i18n.global.te('admin.accounts.accountSchedulingThresholdOverride')).toBe(true)
+    const i18n = createInstance()
+    void i18n.init({ lng: locale, resources: { [locale]: { translation: messages } }, initAsync: false })
+    expect(i18n.exists('admin.accounts.accountSchedulingThresholdOverride')).toBe(true)
   })
 
   // Requirement: StepFun is configurable but disabled (100) until an operator opts in.

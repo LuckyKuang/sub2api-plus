@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from tests.test_support import RepositoryCase
@@ -95,3 +96,14 @@ class CliTests(RepositoryCase):
                 result = subprocess.run([sys.executable, str(TOOLS / script), *args[1:]],
                                         cwd=self.root, capture_output=True, text=True)
                 self.assertEqual(result.returncode, expected, result.stderr)
+
+    def test_compatibility_scripts_accept_global_root_and_json_from_another_directory(self):
+        with tempfile.TemporaryDirectory() as outside:
+            output = self.root / "delta.json"
+            result = subprocess.run(
+                [sys.executable, str(TOOLS / "upstream_delta.py"), "--root", str(self.root), "--json",
+                 "--base", self.base, "--head", self.base, "--output", str(output)],
+                cwd=outside, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout)["files"], [])
+            self.assertTrue(output.is_file())

@@ -1,5 +1,5 @@
-import { i18n } from '@/i18n'
-import type { RouteLocationNormalizedLoaded } from 'vue-router'
+import { t } from '@/i18n'
+interface PageRoute { name?: string; params: Record<string, unknown>; meta: { title?: unknown; titleKey?: unknown; descriptionKey?: unknown } }
 import type { CustomMenuItem } from '@/types'
 import type { SiteBillingMode } from '@/utils/siteBillingMode'
 
@@ -11,7 +11,7 @@ export function resolveDocumentTitle(routeTitle: unknown, siteName?: string, tit
   const normalizedSiteName = typeof siteName === 'string' && siteName.trim() ? siteName.trim() : 'Sub2API Plus'
 
   if (typeof titleKey === 'string' && titleKey.trim()) {
-    const translated = i18n.global.t(titleKey)
+    const translated = t(titleKey)
     if (translated && translated !== titleKey) {
       return `${translated} - ${normalizedSiteName}`
     }
@@ -45,7 +45,7 @@ export const PURCHASE_ROUTE_NAME = 'PurchaseSubscription'
  * /purchase 随站点计费模式切换文案，AppHeader 与 document.title 共用这一处判断。
  */
 export function resolveRouteMetaKeys(
-  route: Pick<RouteLocationNormalizedLoaded, 'name' | 'meta'>,
+  route: Pick<PageRoute, 'name' | 'meta'>,
   options: RouteTitleOptions = {},
 ): RouteMetaKeys {
   if (route.name === PURCHASE_ROUTE_NAME) {
@@ -63,7 +63,7 @@ export function resolveRouteMetaKeys(
 }
 
 export function resolveRouteDocumentTitle(
-  route: Pick<RouteLocationNormalizedLoaded, 'name' | 'params' | 'meta'>,
+  route: Pick<PageRoute, 'name' | 'params' | 'meta'>,
   siteName: string | undefined,
   customMenuItems: CustomMenuItem[] = [],
   options: RouteTitleOptions = {},

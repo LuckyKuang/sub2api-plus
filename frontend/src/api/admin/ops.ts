@@ -350,7 +350,7 @@ export interface OpsUserConcurrencyStatsResponse {
   timestamp?: string
 }
 
-export async function getConcurrencyStats(platform?: string, groupId?: number | null): Promise<OpsConcurrencyStatsResponse> {
+export async function getConcurrencyStats(platform?: string, groupId?: number | null, options: OpsRequestOptions = {}): Promise<OpsConcurrencyStatsResponse> {
   const params: Record<string, any> = {}
   if (platform) {
     params.platform = platform
@@ -359,12 +359,12 @@ export async function getConcurrencyStats(platform?: string, groupId?: number | 
     params.group_id = groupId
   }
 
-  const { data } = await apiClient.get<OpsConcurrencyStatsResponse>('/admin/ops/concurrency', { params })
+  const { data } = await apiClient.get<OpsConcurrencyStatsResponse>('/admin/ops/concurrency', { params, signal: options.signal })
   return data
 }
 
-export async function getUserConcurrencyStats(): Promise<OpsUserConcurrencyStatsResponse> {
-  const { data } = await apiClient.get<OpsUserConcurrencyStatsResponse>('/admin/ops/user-concurrency')
+export async function getUserConcurrencyStats(options: OpsRequestOptions = {}): Promise<OpsUserConcurrencyStatsResponse> {
+  const { data } = await apiClient.get<OpsUserConcurrencyStatsResponse>('/admin/ops/user-concurrency', { signal: options.signal })
   return data
 }
 
@@ -412,7 +412,7 @@ export interface OpsAccountAvailabilityStatsResponse {
   timestamp?: string
 }
 
-export async function getAccountAvailabilityStats(platform?: string, groupId?: number | null): Promise<OpsAccountAvailabilityStatsResponse> {
+export async function getAccountAvailabilityStats(platform?: string, groupId?: number | null, options: OpsRequestOptions = {}): Promise<OpsAccountAvailabilityStatsResponse> {
   const params: Record<string, any> = {}
   if (platform) {
     params.platform = platform
@@ -420,7 +420,7 @@ export async function getAccountAvailabilityStats(platform?: string, groupId?: n
   if (typeof groupId === 'number' && groupId > 0) {
     params.group_id = groupId
   }
-  const { data } = await apiClient.get<OpsAccountAvailabilityStatsResponse>('/admin/ops/account-availability', { params })
+  const { data } = await apiClient.get<OpsAccountAvailabilityStatsResponse>('/admin/ops/account-availability', { params, signal: options.signal })
   return data
 }
 
@@ -1196,8 +1196,8 @@ export async function listRequestErrorUpstreamErrors(
   return data
 }
 
-export async function listRequestDetails(params: OpsRequestDetailsParams): Promise<OpsRequestDetailsResponse> {
-  const { data } = await apiClient.get<OpsRequestDetailsResponse>('/admin/ops/requests', { params })
+export async function listRequestDetails(params: OpsRequestDetailsParams, options: OpsRequestOptions = {}): Promise<OpsRequestDetailsResponse> {
+  const { data } = await apiClient.get<OpsRequestDetailsResponse>('/admin/ops/requests', { params, signal: options.signal })
   return data
 }
 
@@ -1313,8 +1313,8 @@ export async function getSystemLogSinkHealth(): Promise<OpsSystemLogSinkHealth> 
 }
 
 // Advanced settings (DB-backed)
-export async function getAdvancedSettings(): Promise<OpsAdvancedSettings> {
-  const { data } = await apiClient.get<OpsAdvancedSettings>('/admin/ops/advanced-settings')
+export async function getAdvancedSettings(options: OpsRequestOptions = {}): Promise<OpsAdvancedSettings> {
+  const { data } = await apiClient.get<OpsAdvancedSettings>('/admin/ops/advanced-settings', { signal: options.signal })
   return data
 }
 

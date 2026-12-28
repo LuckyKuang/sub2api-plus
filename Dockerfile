@@ -23,7 +23,7 @@ ARG NPM_CONFIG_REGISTRY=
 FROM --platform=${BUILDPLATFORM} ${NODE_IMAGE} AS frontend-builder
 ARG NPM_CONFIG_REGISTRY
 
-WORKDIR /app/frontend-react
+WORKDIR /app/frontend
 ENV NODE_OPTIONS=--max-old-space-size=3072
 
 # Install the exact pnpm version used by CI and validation.
@@ -31,16 +31,16 @@ RUN corepack enable && corepack prepare pnpm@10.34.10 --activate
 
 # Vendored third-party archives required by the `file:` dependency below.
 # Must be copied before the install layer, otherwise `xlsx` cannot resolve.
-COPY frontend-react/third-party/ ./third-party/
+COPY frontend/third-party/ ./third-party/
 # Install dependencies first (better caching)
-COPY frontend-react/package.json frontend-react/pnpm-lock.yaml ./
+COPY frontend/package.json frontend/pnpm-lock.yaml ./
 RUN --mount=type=cache,id=sub2api-pnpm-store,target=/root/.local/share/pnpm/store \
     if [ -n "${NPM_CONFIG_REGISTRY}" ]; then pnpm config set registry "${NPM_CONFIG_REGISTRY}"; fi && \
     pnpm install --frozen-lockfile --prefer-offline
 
 # Copy frontend source and build. The React SPA embeds legal Markdown and the
 # shared CN model catalog at build time; keep those paths beside the source.
-COPY frontend-react/ ./
+COPY frontend/ ./
 COPY docs/legal/ /app/docs/legal/
 COPY backend/internal/pkg/cnmodels/models.json /app/backend/internal/pkg/cnmodels/models.json
 RUN pnpm run build

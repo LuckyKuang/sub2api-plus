@@ -795,3 +795,82 @@ input:is([type=range], [type=checkbox], [type=radio]) { accent-color: rgb(var(--
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
+
+.select-clear {
+  @apply flex flex-shrink-0 cursor-pointer items-center justify-center;
+  @apply text-gray-400 transition-colors;
+  border-radius: var(--surface-radius-item);
+  @apply hover:text-gray-600 dark:hover:text-gray-200;
+}
+
+
+
+.select-dropdown-portal {
+  /* The floating panel sets its viewport-aware minimum width inline. */
+  @apply flex w-max min-w-[176px] flex-col;
+  background-color: var(--surface-panel);
+  border-radius: var(--surface-radius-panel);
+  @apply border border-[var(--surface-edge)];
+  @apply shadow-lg shadow-black/10 dark:shadow-black/30;
+  @apply overflow-hidden;
+  pointer-events: auto !important;
+}
+
+.select-dropdown-portal .select-search {
+  @apply flex shrink-0 items-center gap-1.5 px-2.5 py-1.5;
+  @apply border-b border-[var(--surface-edge)];
+}
+
+.select-dropdown-portal .select-search-input {
+  @apply min-w-0 flex-1 bg-transparent text-[13px];
+  @apply text-gray-900 dark:text-gray-100;
+  @apply placeholder:text-gray-400 dark:placeholder:text-dark-400;
+  @apply focus:outline-none;
+}
+
+.select-dropdown-portal .select-options {
+  @apply min-h-0 shrink max-h-80 space-y-0.5 overflow-y-auto p-1 outline-none;
+}
+
+.select-dropdown-portal .select-option {
+  @apply flex items-center justify-between gap-1.5;
+  @apply px-2.5 py-1.5 text-[13px];
+  border-radius: var(--surface-radius-item);
+  color: var(--surface-muted);
+  @apply cursor-pointer transition-colors duration-150;
+
+  pointer-events: auto !important;
+}
+
+.select-dropdown-portal .select-option-selected {
+  background-color: var(--surface-selected);
+  @apply text-primary-700 dark:text-primary-300;
+}
+
+.select-dropdown-portal .select-option-focused {
+  background-color: var(--surface-hover);
+}
+
+.select-dropdown-portal .select-option-disabled {
+  @apply cursor-not-allowed opacity-40;
+}
+
+.select-dropdown-portal .select-option-group {
+  @apply cursor-default select-none;
+  background-color: var(--surface-soft);
+  @apply text-[11px] font-bold uppercase tracking-wider;
+  color: var(--surface-muted);
+}
+
+.select-dropdown-portal .select-option-group:hover {
+  background-color: var(--surface-soft);
+}
+
+.select-dropdown-portal .select-option-label {
+  @apply flex-1 min-w-0 truncate text-left;
+}
+
+.select-dropdown-portal .select-empty {
+  @apply px-3 py-6 text-center text-xs;
+  color: var(--surface-muted);
+}

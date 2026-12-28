@@ -1,5 +1,5 @@
 /** Keep newly inserted records out of subsequent pages until an explicit refresh. */
-export function useUsageSnapshot() {
+export function createUsageSnapshot() {
   let boundary: number | undefined
   let filterKey = ''
   let latestHead: number | undefined

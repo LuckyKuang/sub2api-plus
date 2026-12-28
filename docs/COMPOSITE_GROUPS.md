@@ -604,9 +604,9 @@ has been executed. Run checks in the repository validation container.
 | Migration defaults, optimistic writes and usage-evidence SQL round trips | `backend/internal/repository/*billing*integration_test.go` |
 | Sale API peak/off-peak boundaries, personal base, model defaults and public projection | `backend/internal/handler/payment_model_catalog_test.go` |
 | Checkout stale-policy/plan protection and persisted evidence | `backend/internal/service/payment_order_billing_policy_test.go` |
-| Key create/edit and sale cards expand same-name suppliers separately; new and historical peak quotes | `frontend/src/views/user/__tests__/KeysView.spec.ts`, `frontend/src/components/payment/__tests__/PlanModelCatalog.spec.ts`, `frontend/src/components/payment/__tests__/SubscriptionPlanCard.spec.ts` |
+| Key create/edit and sale cards expand same-name suppliers separately; new and historical peak quotes | `frontend/src/features/user/__tests__/KeysPage.behavior.test.tsx`, `frontend/src/components/payment/__tests__/PlanModelCatalogList.spec.tsx` |
 | Admin draft/zero/unknown quotes and checkout reconfirmation | Frontend billing-rate, catalog, payment and group-editor specs |
-| Partial token prices preserve known dimensions and explicit zero; media/search previews are base references in both locales | `frontend/src/components/channels/__tests__/catalog.spec.ts`, `frontend/src/views/admin/__tests__/GroupsView.duplicate.spec.ts`, `frontend/src/i18n/__tests__/opsLocaleKeys.spec.ts` |
+| Partial token prices preserve known dimensions and explicit zero; media/search previews are base references in both locales | `frontend/src/components/channels/__tests__/catalog.spec.ts`, `frontend/src/features/admin/__tests__/GroupsView.compositePlatforms.spec.ts`, `frontend/src/i18n/__tests__/opsLocaleKeys.spec.ts` |
 | Real browser persistence and stale-editor conflict | `composite billing` scenario in `frontend/e2e/seven-provider-management.spec.ts` |
 
 ## Optional unified endpoint and native access

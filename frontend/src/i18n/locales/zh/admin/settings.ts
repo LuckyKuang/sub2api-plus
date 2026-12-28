@@ -1,5 +1,20 @@
 export default {
     settings: {
+      agreementEditor: {
+        title: '登录条款确认',
+        description: '控制登录页是否要求用户先阅读并同意服务条款、隐私政策或其他 Markdown 文档。',
+        enabled: '已启用', disabled: '未启用', mode: '展示形式', modal: '弹窗', checkbox: '复选框',
+        checkboxHint: '复选框会显示在登录按钮下方，未勾选前所有登录入口禁用。',
+        modalHint: '弹窗会在登录页打开，用户拒绝后所有登录入口保持禁用。',
+        date: '条款更新日期', dateHint: '日期或文档内容变化后，用户需要重新同意。',
+        documents: '协议文档', documentsHint: '文档名称可自定义，内容按 Markdown 保存。可参考：服务条款、使用政策、支持的国家和地区、服务特定条款。',
+        add: '添加文档', untitled: '未命名文档', name: '文档名称', namePlaceholder: '例如：服务条款',
+        slug: '路由标识', content: 'Markdown 内容', contentPlaceholder: '在这里填写正式 Markdown 内容。',
+        terms: '服务条款', usage: '使用政策', regions: '支持的国家和地区', service: '服务特定条款',
+        required: '启用登录条款确认时，至少需要保留一份文档。',
+        emptyTitle: '登录条款文档名称不能为空。',
+        duplicate: '登录条款文档路由不能重复：/legal/{id}',
+      },
       appearance: {
         title: '外观与背景',
         description: '统一管理端和用户端的强调色、卡片透明度与页面背景。点击「保存外观」后全局生效。',
@@ -171,7 +186,7 @@ export default {
           enabledHint: '开启后顶栏显示入口，页面可通过 /model-plaza 独立访问。',
           requireAuth: '需要登录才可访问',
           requireAuthHint: '开启后未登录访问将跳转登录页；关闭则公开可见，匿名访客仅展示非专属分组。',
-		  publicExposureWarning: '允许匿名访问会公开非专属分组名称、模型可用性、价格与倍率。专属分组仍不会向匿名访客展示。',
+      publicExposureWarning: '允许匿名访问会公开非专属分组名称、模型可用性、价格与倍率。专属分组仍不会向匿名访客展示。',
           priceDescription: '价格说明（Markdown）',
           priceDescriptionHint: '展示在模型广场页面顶部，可用于说明计费规则、汇率、优惠活动等。',
         },
@@ -1017,6 +1032,9 @@ export default {
         moveDown: '下移',
       },
       payment: {
+        customMethods: '自定义支付方式',
+        methodLimits: '支付方式限额',
+        saveFailed: '保存支付设置失败',
         title: '支付设置',
         description: '配置支付系统选项',
         configGuide: '支付配置指南',
@@ -1440,6 +1458,7 @@ export default {
         commonPatterns: '常用模式'
       },
       openaiFastPolicy: {
+        removeModelPattern: '移除模型匹配规则',
         title: 'OpenAI Fast/Flex 策略',
         description: '基于请求体 service_tier 字段拦截/过滤/透传 OpenAI fast(priority)、ultrafast 与 flex 请求；仅作用于 OpenAI 网关。“全部 tier 值”仅包含显式传入的 tier。',
         empty: '尚未配置任何规则。点击下方按钮新增。',

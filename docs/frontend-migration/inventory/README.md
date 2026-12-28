@@ -1,6 +1,6 @@
 # 前端迁移清单说明
 
-本目录是 React 全量重写的静态输入快照。`generated.json` 与 `summary.json` 由迁移工具从 Git 跟踪的 `frontend/` 和 `frontend-react/` 生成；分类 Markdown 保留 Vue 迁移清单及人工审计说明。所有机器数量以 `summary.json` 为准；`summary.json` 的分类计数覆盖两棵树，分类 Markdown 中的 `frontend/src/...` 数量仅指 Vue 树。
+本目录是 Vue→React 全量重写的**历史静态输入快照**，在阶段三删除 Vue 树前冻结。`generated.json` 与 `summary.json` 由迁移工具从当时 Git 跟踪的 `frontend/`（Vue）与 `frontend-react/`（React）生成；分类 Markdown 保留 Vue 迁移清单及人工审计说明。当前生产前端只有 `frontend/`（React），本目录不再按当前源码重新生成。所有机器数量以 `summary.json` 为准；分类 Markdown 中的 `frontend/src/...` 数量仅指历史 Vue 树。
 
 ## 清单文件
 
@@ -24,9 +24,8 @@
 
 ## 使用规则
 
-1. 每迁移一个页面，必须更新 `frontend-migration.json` 映射。
-2. 每完成一个任务，按 `playbooks/DURABLE_LEDGER.md` 更新证据和任务状态。
+1. 历史映射快照保存在 `../historical/frontend-migration.json`，不作为当前构建输入。
+2. 历史任务证据与状态见 `../ledger.md`。
 3. 不得以“文件已创建”代替行为验收；必须通过对应测试与浏览器验证。
 4. 上游变动单独记录到 delta。冻结后的 Plus 基线通过增量记录更新，不覆盖旧证据。
-5. 本目录已纳入版本控制；`generated.json` 是完整双树证据，分类 Markdown 用于人工迁移审计。
-6. 重新生成清单后，必须同步 `summary.json`、`generated.json` 与受数量变化影响的分类说明。
+5. 本目录已纳入版本控制，仅作为历史迁移审计快照；不要用当前 React 树覆盖历史 Vue 证据。

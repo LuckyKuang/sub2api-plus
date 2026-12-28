@@ -3,15 +3,15 @@
 ## Runtime
 
 The production frontend is a React 19 + TypeScript + Vite static SPA built from
-`frontend-react/` to `backend/internal/web/dist` with Vite base `/`. It keeps
-the existing Go `embed.FS` delivery contract, public-config injection, CSP
-nonce, ETag, SPA fallback and hashed-asset caching. React Router owns client
-routing; TanStack Query owns server state; Zustand owns cross-page client state.
+`frontend/` to `backend/internal/web/dist` with Vite base `/`. It keeps the
+existing Go `embed.FS` delivery contract, public-config injection, CSP nonce,
+ETag, SPA fallback and hashed-asset caching. React Router owns client routing;
+TanStack Query owns server state; Zustand owns cross-page client state.
 
-The legacy Vue tree in `frontend/` is frozen reference material for migration
-evidence until stage 3 removes it; it is not built into production images or
-served by the application. The React tree must not import Vue runtime, Vue
-Router, Pinia, Vue I18n or Vue SFC files.
+The production tree must not import Vue runtime, Vue Router, Pinia, Vue I18n or
+Vue SFC files. Historical Vue sources remain available only through Git history
+and the archived migration evidence under
+[`frontend-migration/`](frontend-migration/README.md).
 
 `FrontendServer` owns one embedded filesystem, HTML template and HTML cache at
 `dist/` root. It serves static files directly from the root and returns the
@@ -19,13 +19,13 @@ React `index.html` for SPA routes. HTML responses carry no flavor header or
 cookie-based `Vary`; the frontend switcher, `frontend_default` setting and
 preference cookie APIs were removed in stage 2.
 
-Forms are implemented as React components. Much of the candidate was ported
-from Vue templates and currently uses the local compatibility layer in
-`src/lib/vueCompat.ts` and `src/lib/vueCompatServices.ts`; new work should use
-direct React state and effects unless it is repairing an existing port. Use
+Forms are implemented as React components. Some ported screens still use the
+local compatibility layer in `src/lib/vueCompat.ts` and
+`src/lib/vueCompatServices.ts`; new work should use direct React state and
+effects unless it is repairing an existing port. Use
 `src/components/common/DataTable.tsx` and `Pagination.tsx` for console tables.
 Some screens still use the older record list in `features/admin/AdminUI.tsx`.
-Track those conversions in the migration ledger.
+Track those conversions in the historical migration ledger.
 
 The Ops dashboard reads the snapshot and advanced refresh settings. It
 refreshes the five-hour switch trend and concurrency on the same cadence.
@@ -66,8 +66,7 @@ after the current image loads. Settings changes refresh the shared public state.
 For a separate static preview, the React development server uses `/` as its
 base and proxies API calls to the backend. Production HTML references root
 `/assets/` files; HTML remains uncached and missing hashed assets fall back to
-the SPA shell. The legacy Vue development server remains in the frozen
-reference tree only.
+the SPA shell.
 
 ## Layers
 
@@ -85,14 +84,13 @@ target, locale and relevant environment dimensions. Mutating requests do not
 retry automatically. Effects cancel subscriptions, requests and timers on
 cleanup, including React StrictMode remounts.
 
-## Parity sources
+## Historical migration sources
 
-The durable migration inventory is under
-[`frontend-migration/inventory/`](frontend-migration/inventory/README.md).
-Route ownership is recorded in
-[`route-owners.md`](frontend-migration/inventory/route-owners.md), embedded
-features in [`module-feature-map.md`](frontend-migration/inventory/module-feature-map.md),
-and acceptance in [`acceptance-matrix.md`](frontend-migration/acceptance-matrix.md).
+The pre-cutover Vue inventory, route ownership, feature matrix, acceptance
+matrix and ledger are preserved as historical snapshots under
+[`frontend-migration/`](frontend-migration/README.md). The current production
+frontend is the single React tree in `frontend/`; the archived Vue paths are not
+active source inputs.
 
 ## Design system
 
@@ -106,5 +104,5 @@ card presentation, numbered pagination and one overflow action menu.
 
 Authentication, assistance scope, compliance events, canonical content audit,
 payment callbacks and plugin iframe bridges retain their existing ordering and
-validation rules. No migration may move a side effect ahead of the ingress audit
+validation rules. No change may move a side effect ahead of the ingress audit
 boundary or persist sensitive content in query caches, logs or screenshots.

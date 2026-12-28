@@ -109,16 +109,18 @@ describe('data-table filter widths', () => {
   })
 
   it('keeps the expanded select menu no narrower than the unified control', () => {
-    const componentPath = resolve(dirname(fileURLToPath(import.meta.url)), '../../components/common/SearchableSelect.vue')
+    const componentPath = resolve(dirname(fileURLToPath(import.meta.url)), '../../components/common/overlay.tsx')
     const source = readFileSync(componentPath, 'utf8')
     const control = Number.parseFloat(rootToken('--filter-control-width') ?? '')
     expect(Number.isFinite(control)).toBe(true)
-    // The teleported menu is content-sized (`w-max`) and floored at no less
-    // than the width the trigger takes, so expanding never shrinks the control.
-    const floor = Number(/const dropdownMinimumWidth = (\d+)/.exec(source)?.[1])
+    // The shared floating panel is content-sized, floored at the trigger width
+    // and capped so one long label cannot stretch it across the viewport.
+    const floor = Number(/minWidth = (\d+)/.exec(source)?.[1])
+    const cap = Number(/maxWidth = (\d+)/.exec(source)?.[1])
     expect(floor).toBeGreaterThanOrEqual(control)
-    expect(source).toContain(`min-w-[${floor}px]`)
-    // Long labels ellipsize rather than stretching the panel across the viewport.
-    expect(source).toContain('Math.min(dropdownMaximumWidth, availableWidth)')
+    expect(cap).toBe(480)
+    expect(source).toContain('const naturalWidth = minWidth === 0 ? Math.max(panel.scrollWidth, panel.offsetWidth) : anchorRect.width')
+    expect(source).toContain('Math.min(maxWidth, Math.max(minWidth, naturalWidth))')
+    expect(source).toContain('Math.min(preferredWidth, Math.max(0, right - leftInset))')
   })
 })

@@ -13,8 +13,8 @@ const sheets: Record<string, Root> = {
   style: parse('style.css'),
   console: parse('styles/console.css'),
   tables: parse('styles/tables.css'),
+  datePicker: parse('styles/datePicker.css'),
   workspace: parse('styles/workspace.css'),
-  datePicker: postcss.parse(readFileSync(resolve(sourceRoot, 'components/common/DateRangePicker.vue'), 'utf8').split('<style scoped>')[1]!.split('</style>')[0]!),
 }
 
 function declarations(sheet: Root, selector: string): Map<string, string> {
@@ -41,6 +41,7 @@ describe('shared control sizes', () => {
     ['style', '.input', 'var(--control-height)', 'var(--surface-radius-control)'],
     ['style', '.select-trigger', 'var(--control-height)', 'var(--surface-radius-control)'],
     ['datePicker', '.date-picker-trigger', 'var(--control-height)', 'var(--surface-radius-control)'],
+    ['workspace', '.date-time-trigger', 'var(--control-height)', 'var(--surface-radius-control)'],
     ['workspace', '.workspace-tab', 'var(--control-height)', 'var(--surface-radius-control)'],
   ] as const)('%s %s takes the shared height and control radius', (sheet, selector, height, radius) => {
     const paint = declarations(sheets[sheet], selector)

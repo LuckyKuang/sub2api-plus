@@ -23,4 +23,3 @@ const announcementsAPI = {
 }
 
 export default announcementsAPI
-

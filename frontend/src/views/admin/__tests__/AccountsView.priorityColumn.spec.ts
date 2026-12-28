@@ -1,151 +1,92 @@
+import { createElement, type ReactNode } from 'react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import AccountsPage from '@/features/admin/AccountsPage'
 
-import AccountsView from '../AccountsView.vue'
-
-const { listAccounts } = vi.hoisted(() => ({
-  listAccounts: vi.fn()
+const accountsAPI = vi.hoisted(() => ({ list: vi.fn(), getExportRequirements: vi.fn() }))
+const groupsAPI = vi.hoisted(() => ({ getAllIncludingInactive: vi.fn() }))
+const proxiesAPI = vi.hoisted(() => ({ getAll: vi.fn() }))
+const tlsAPI = vi.hoisted(() => ({ list: vi.fn() }))
+vi.mock('@/api/admin/accounts', () => ({ default: accountsAPI }))
+vi.mock('@/api/admin/groups', () => ({ default: groupsAPI }))
+vi.mock('@/api/admin/proxies', () => ({ default: proxiesAPI }))
+vi.mock('@/api/admin/tlsFingerprintProfile', () => ({ default: tlsAPI }))
+vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
+const authState = vi.hoisted(() => ({
+  user: { id: 99, role: 'admin' },
+  token: 'test-token',
+  isAuthenticated: true,
+  isAdmin: true,
+  isSimpleMode: false,
+  runMode: 'standard'
 }))
-
-vi.mock('@/api/admin', () => ({
-  adminAPI: {
-    accounts: {
-      list: listAccounts,
-      listWithEtag: vi.fn(),
-      getBatchTodayStats: vi.fn().mockResolvedValue({ stats: {} }),
-      delete: vi.fn(),
-      batchClearError: vi.fn(),
-      batchRefresh: vi.fn(),
-      toggleSchedulable: vi.fn()
-    },
-    proxies: { getAll: vi.fn().mockResolvedValue([]) },
-    groups: { getAllIncludingInactive: vi.fn().mockResolvedValue([]) }
-  }
+const appState = vi.hoisted(() => ({
+  showSuccess: vi.fn(),
+  showError: vi.fn(),
+  showInfo: vi.fn(),
+  showWarning: vi.fn(),
+  showToast: vi.fn()
 }))
-
-vi.mock('@/stores/app', () => ({
-  useAppStore: () => ({ showError: vi.fn(), showSuccess: vi.fn(), showInfo: vi.fn() })
-}))
-
 vi.mock('@/stores/auth', () => ({
-  useAuthStore: () => ({ token: 'test-token', isSimpleMode: false })
+  useAuthStore: Object.assign(
+    (selector?: (state: typeof authState) => unknown) => selector ? selector(authState) : authState,
+    { getState: () => authState, subscribe: () => () => undefined }
+  )
 }))
+vi.mock('@/stores/app', () => ({
+  useAppStore: Object.assign(
+    (selector?: (state: typeof appState) => unknown) => selector ? selector(appState) : appState,
+    { getState: () => appState, subscribe: () => () => undefined }
+  )
+}))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
 
-vi.mock('vue-i18n', async () => {
-  const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
-  return {
-    ...actual,
-    useI18n: () => ({ t: (key: string) => key })
-  }
+function wrapper({ children }: { children: ReactNode }) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return createElement(QueryClientProvider, { client }, children)
+}
+const row = { id: 1, name: 'Primary', platform: 'openai', type: 'apikey', status: 'active', schedulable: true, priority: 0, rate_multiplier: 1.5, group_ids: [], notes: 'Keep me', created_at: '2026-01-01' }
+
+beforeEach(() => {
+  vi.clearAllMocks(); localStorage.clear()
+  accountsAPI.list.mockResolvedValue({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
+  accountsAPI.getExportRequirements.mockResolvedValue({ step_up_required: false })
+  groupsAPI.getAllIncludingInactive.mockResolvedValue([])
+  proxiesAPI.getAll.mockResolvedValue([])
+  tlsAPI.list.mockResolvedValue([])
 })
 
-const DataTableStub = {
-  props: ['columns'],
-  emits: ['sort'],
-  template: `
-    <div data-test="data-table">
-      <span v-for="column in columns" :key="column.key" :data-column="column.key">
-        {{ column.sortable ? 'sortable' : 'fixed' }}
-      </span>
-      <button data-test="sort-priority" @click="$emit('sort', 'priority', 'desc')" />
-    </div>
-  `
-}
+const mount = () => render(createElement(AccountsPage), { wrapper })
 
-function mountView() {
-  return mount(AccountsView, {
-    global: {
-      stubs: {
-        AppLayout: { template: '<div><slot /></div>' },
-        TablePageLayout: {
-          template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
-        },
-        DataTable: DataTableStub,
-        AccountTableActions: { template: '<div><slot name="after" /></div>' },
-        AccountTableFilters: true,
-        AccountBulkActionsBar: true,
-        Pagination: true,
-        ConfirmDialog: true,
-        AccountActionMenu: true,
-        ImportDataModal: true,
-        ReAuthAccountModal: true,
-        AccountTestModal: true,
-        AccountStatsModal: true,
-        ScheduledTestsPanel: true,
-        SyncFromCrsModal: true,
-        TempUnschedStatusModal: true,
-        ErrorPassthroughRulesModal: true,
-        TLSFingerprintProfilesModal: true,
-        CreateAccountModal: true,
-        EditAccountModal: true,
-        BulkEditAccountModal: true,
-        PlatformTypeBadge: true,
-        AccountCapacityCell: true,
-        AccountStatusIndicator: true,
-        AccountTodayStatsCell: true,
-        AccountGroupsCell: true,
-        AccountUsageCell: true,
-        HelpTooltip: true,
-        Icon: true,
-        Teleport: true
-      }
-    }
-  })
-}
-
+// Success: server sorting uses a cancellable request. Explicitly hidden is preserved;
+// older storage migrates scheduler score without changing priority.
 describe('admin AccountsView priority column preferences', () => {
-  beforeEach(() => {
-    localStorage.clear()
-    listAccounts.mockReset().mockResolvedValue({
-      items: [],
-      total: 0,
-      page: 1,
-      page_size: 20,
-      pages: 0
-    })
-  })
-
   it('shows priority as a sortable column for fresh preferences', async () => {
-    const wrapper = mountView()
-    await flushPromises()
-
-    expect(wrapper.get('[data-column="priority"]').text()).toBe('sortable')
-
-    await wrapper.get('[data-test="sort-priority"]').trigger('click')
-    await flushPromises()
-
-    expect(listAccounts).toHaveBeenLastCalledWith(
-      1,
-      20,
-      expect.objectContaining({ sort_by: 'priority', sort_order: 'desc' }),
-      expect.objectContaining({ signal: expect.any(AbortSignal) })
-    )
+    mount()
+    await screen.findByText('Primary')
+    const user = userEvent.setup()
+    const priority = () => within(screen.getByRole('columnheader', { name: 'admin.accounts.columns.priority' })).getByText('admin.accounts.columns.priority')
+    expect(priority()).toBeVisible()
+    await user.click(priority())
+    await screen.findByText('Primary')
+    await user.click(priority())
+    await waitFor(() => expect(accountsAPI.list).toHaveBeenLastCalledWith(1, 20, expect.objectContaining({ sort_by: 'priority', sort_order: 'desc' }), expect.objectContaining({ signal: expect.any(AbortSignal) })))
   })
-
   it('preserves an existing preference that explicitly hides priority', async () => {
-    localStorage.setItem('account-hidden-columns', JSON.stringify(['priority', 'today_stats']))
-    localStorage.setItem('account-hidden-columns-version', 'scheduler-score-hidden-by-default')
-
-    const wrapper = mountView()
-    await flushPromises()
-
-    expect(wrapper.find('[data-column="priority"]').exists()).toBe(false)
-    expect(JSON.parse(localStorage.getItem('account-hidden-columns') || '[]')).toEqual([
-      'priority',
-      'today_stats'
-    ])
+    localStorage.setItem('account-hidden-columns','["priority","today_stats"]')
+    localStorage.setItem('account-hidden-columns-version','scheduler-score-hidden-by-default')
+    mount()
+    await screen.findByText('Primary')
+    expect(screen.queryByRole('columnheader', { name: 'admin.accounts.columns.priority' })).not.toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem('account-hidden-columns')!)).toEqual(['priority','today_stats'])
   })
-
   it('keeps priority visible while migrating older saved preferences', async () => {
-    localStorage.setItem('account-hidden-columns', JSON.stringify(['today_stats']))
-
-    const wrapper = mountView()
-    await flushPromises()
-
-    expect(wrapper.get('[data-column="priority"]').text()).toBe('sortable')
-    expect(JSON.parse(localStorage.getItem('account-hidden-columns') || '[]')).toEqual(
-      expect.arrayContaining(['today_stats', 'scheduler_score'])
-    )
-    expect(JSON.parse(localStorage.getItem('account-hidden-columns') || '[]')).not.toContain('priority')
+    localStorage.setItem('account-hidden-columns','["today_stats"]')
+    mount()
+    await screen.findByText('Primary')
+    expect(screen.getByRole('columnheader', { name: 'admin.accounts.columns.priority' })).toBeVisible()
+    expect(JSON.parse(localStorage.getItem('account-hidden-columns')!)).toEqual(['today_stats','scheduler_score'])
   })
 })

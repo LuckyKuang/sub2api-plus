@@ -2,7 +2,7 @@
 
 - **1:1**：功能、路由、API、i18n、storage、交互、布局与安全行为等价；不包括复制 Vue 实现方式。
 - **Dossier**：从 Vue SFC 自动生成的迁移档案，是单页实施清单。
-- **Mapping manifest**：`frontend-migration.json`，记录全部前端输入到 React 的来源、目标、契约、测试与状态。
+- **Mapping manifest**：历史快照 `historical/frontend-migration.json`，记录全部前端输入到 React 的来源、目标、契约、测试与状态。
 - **Reference worktree**：同步上游时使用的临时 Vue 工作树，不进入生产 React 仓库。
 - **Contract parity**：路由、API、locale、storage 等外部契约的等价检查。
 - **Behavioral test**：验证用户或系统行为，不依赖源码字符串或组件内部实现。

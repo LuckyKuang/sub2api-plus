@@ -785,8 +785,8 @@ export interface ApiKey {
   name: string
   group_id: number | null
   status: 'active' | 'inactive' | 'disabled' | 'quota_exhausted' | 'expired'
-  ip_whitelist: string[]
-  ip_blacklist: string[]
+  ip_whitelist: string[] | null
+  ip_blacklist: string[] | null
   last_used_at: string | null
   last_used_ip: string | null
   quota: number // Quota limit in USD (0 = unlimited)
@@ -1001,9 +1001,9 @@ export interface UpdateGroupRequest {
 export type KnownAccountPlatform = 'anthropic' | 'openai' | 'gemini' | 'antigravity' | 'grok' | 'kimi' | 'zhipu' | 'deepseek' | 'minimax' | 'stepfun' | 'opencode_go' | 'typesafe' | 'command_code' | 'cline' | 'ollama_cloud'
 /**
  * 账号平台：内置平台，或后端平台清单中新登记的平台（任意字符串）。
- * `string & {}` 保留内置平台的字面量补全。
+ * `string & Record<never, never>` 保留内置平台的字面量补全。
  */
-export type AccountPlatform = KnownAccountPlatform | (string & {})
+export type AccountPlatform = KnownAccountPlatform | (string & Record<never, never>)
 export type AccountType = 'oauth' | 'setup-token' | 'apikey' | 'upstream' | 'bedrock' | 'service_account'
 export type OAuthAddMethod = 'oauth' | 'setup-token'
 export type ProxyProtocol = 'http' | 'https' | 'socks5' | 'socks5h'
@@ -2243,7 +2243,8 @@ export interface SubscriptionProgress {
   daily?: UsageWindowProgress
   weekly?: UsageWindowProgress
   monthly?: UsageWindowProgress
-  five_hour?: UsageWindowProgress}
+  five_hour?: UsageWindowProgress
+}
 
 export interface AssignSubscriptionRequest {
   user_id: number

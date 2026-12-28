@@ -17,23 +17,23 @@ ARG GOSUMDB=sum.golang.google.cn
 # -----------------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS frontend-builder
 
-WORKDIR /app/frontend-react
+WORKDIR /app/frontend
 ENV NODE_OPTIONS=--max-old-space-size=4096
 
 # Install pnpm. Keep this pinned to the exact version declared by
-# frontend-react/package.json so Docker builds remain reproducible.
+# frontend/package.json so Docker builds remain reproducible.
 RUN corepack enable && corepack prepare pnpm@10.34.10 --activate
 
 # Vendored third-party archives required by the `file:` dependency below.
 # Must be copied before the install layer, otherwise `xlsx` cannot resolve.
-COPY frontend-react/third-party/ ./third-party/
+COPY frontend/third-party/ ./third-party/
 # Install dependencies first (better caching)
-COPY frontend-react/package.json frontend-react/pnpm-lock.yaml ./
+COPY frontend/package.json frontend/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 
 # Copy frontend source and build. The React SPA embeds legal Markdown and the
 # shared CN model catalog at build time; keep those paths beside the source.
-COPY frontend-react/ ./
+COPY frontend/ ./
 COPY docs/legal/ /app/docs/legal/
 COPY backend/internal/pkg/cnmodels/models.json /app/backend/internal/pkg/cnmodels/models.json
 RUN pnpm run build

@@ -1,3 +1,4 @@
+import adminConsole from './adminConsole'
 import workspace from './workspace'
 import featureExtensions from './featureExtensions'
 import adminAccessKeys from './adminAccessKeys'
@@ -20,6 +21,7 @@ import billingRates from './billingRates'
 import nativeAccess from './nativeAccess'
 
 export default {
+  adminConsole,
   ...workspace,
   ...inspection,
   ...billingRates,

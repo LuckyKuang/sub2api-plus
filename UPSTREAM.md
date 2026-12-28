@@ -4,6 +4,18 @@ This file is the authoritative mapping of Plus tags to official baselines and
 publication status. Release naming and procedures live in
 [RELEASING.md](docs/RELEASING.md).
 
+## Frontend baseline
+
+The production frontend is the React 19 SPA in `frontend/` (stage 3 cutover,
+2026-12-28). Upstream `Wei-Shaw/sub2api` remains a Vue reference input for
+selective synchronization; Vue sources are read from Git history or a temporary
+reference worktree and are never merged into the production tree. Synchronization
+records the exact upstream base/head pair, classifies each changed upstream
+`frontend/` path, and maps it to current React targets under `frontend/` or
+records an explicit skip reason and evidence. Historical migration manifests,
+crosswalks, inventory and deltas are archived under
+`docs/frontend-migration/historical/`.
+
 ## Integrated Baseline
 
 Plus selectively imports the reviewed

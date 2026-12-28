@@ -129,7 +129,31 @@
 .filter-pair { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .filter-pair > span { white-space: nowrap; }
 .filter-field > div { width: 100%; }
-.filter-field :where(.input, .select-trigger, .date-picker-trigger),
+.date-time-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: 0 0.625rem;
+  line-height: 18px;
+  border-radius: var(--surface-radius-control);
+  background-color: var(--surface-field);
+  border: 1px solid var(--surface-edge);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: all 200ms;
+}
+.date-time-trigger:focus-visible {
+  border-color: var(--primary-500, rgb(var(--console-accent-500, 20 184 166)));
+  outline: none;
+  box-shadow: 0 0 0 2px rgb(var(--console-accent-500, 20 184 166) / .3);
+}
+.date-time-trigger-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filter-field :where(.input, .select-trigger, .date-picker-trigger, .date-time-trigger),
 .filter-actions > .btn, .filter-actions > .relative > .btn {
   height: var(--filter-control-height, var(--control-height));
   min-height: var(--filter-control-height, var(--control-height));
@@ -170,4 +194,20 @@
     margin-bottom: 0;
   }
   .workspace-tab { padding-inline: 12px; }
+}
+
+/* Vue TablePageLayout scoped cell padding: horizontal 20px for table-slot pages. */
+.table-page-layout .table-scroll-container :is(th, td) { padding-inline: 1.25rem; }
+.table-page-layout .table-scroll-container .table-wrapper { scrollbar-gutter: stable; }
+
+/* Vue TablePageLayout mobile-mode: table pages release the fixed viewport height
+   below 1024px and let tables size to their content width. */
+@media (max-width: 1023px) {
+  .table-page-layout .layout-section-scrollable { flex: none; min-height: fit-content; }
+  .table-page-layout .table-scroll-container { height: auto; overflow: visible; border: none; box-shadow: none; background: transparent; }
+  .table-page-layout .table-scroll-container table.record-table { flex: none; display: table; min-width: 100%; }
+}
+
+@media (max-width: 1023px) {
+  .table-page-layout { gap: var(--shell-gap, 24px) !important; }
 }

@@ -11,9 +11,8 @@ from pathlib import Path
 from typing import Sequence
 
 
-FRONTEND_TREES = ("frontend", "frontend-react")
-FRONTEND_SCRIPTS = ("lint:check", "typecheck", "test:run", "test:coverage", "check:i18n", "build")
-REACT_FRONTEND_SCRIPTS = (*FRONTEND_SCRIPTS, "test:e2e", "test:layout")
+FRONTEND_TREES = ("frontend",)
+FRONTEND_SCRIPTS = ("lint:check", "typecheck", "test:run", "test:coverage", "check:i18n", "build", "test:e2e", "test:layout")
 
 
 @dataclass(frozen=True)
@@ -34,12 +33,8 @@ def frontend_install_command(tree: str = "frontend") -> list[str]:
 
 
 def frontend_contract_errors(root: Path) -> list[str]:
-    """Fail closed when either dual-tree package cannot run its required gates."""
+    """Fail closed when the production frontend package cannot run its required gates."""
     errors: list[str] = []
-    packages: dict[str, dict] = {}
-    playwright_pins: dict[str, str | None] = {}
-    vitest_pins: dict[str, str | None] = {}
-    coverage_pins: dict[str, str | None] = {}
     for tree in FRONTEND_TREES:
         package_path = root / tree / "package.json"
         lock_path = root / tree / "pnpm-lock.yaml"
@@ -56,7 +51,6 @@ def frontend_contract_errors(root: Path) -> list[str]:
         if not isinstance(package, dict):
             errors.append(f"invalid {tree}/package.json object")
             continue
-        packages[tree] = package
         manager = package.get("packageManager", "")
         if not isinstance(manager, str) or not manager.startswith("pnpm@"):
             errors.append(f"{tree}/package.json must declare packageManager as pnpm@VERSION")
@@ -64,8 +58,7 @@ def frontend_contract_errors(root: Path) -> list[str]:
         if not isinstance(scripts, dict):
             errors.append(f"{tree}/package.json must declare scripts")
             continue
-        required = REACT_FRONTEND_SCRIPTS if tree == "frontend-react" else FRONTEND_SCRIPTS
-        for script in required:
+        for script in FRONTEND_SCRIPTS:
             if not isinstance(scripts.get(script), str) or not scripts[script].strip():
                 errors.append(f"{tree}/package.json is missing a non-empty {script} script")
         dev_dependencies = package.get("devDependencies", {})
@@ -75,31 +68,14 @@ def frontend_contract_errors(root: Path) -> list[str]:
         playwright_pin = dev_dependencies.get("@playwright/test")
         if playwright_pin is not None and not isinstance(playwright_pin, str):
             errors.append(f"{tree}/package.json has an invalid @playwright/test pin")
-            playwright_pin = None
-        playwright_pins[tree] = playwright_pin
         vitest_pin = dev_dependencies.get("vitest")
         coverage_pin = dev_dependencies.get("@vitest/coverage-v8")
         if not isinstance(vitest_pin, str) or not vitest_pin.strip():
             errors.append(f"{tree}/package.json must declare a non-empty vitest pin")
-            vitest_pin = None
         if not isinstance(coverage_pin, str) or not coverage_pin.strip():
             errors.append(f"{tree}/package.json must declare a non-empty @vitest/coverage-v8 pin")
-            coverage_pin = None
-        vitest_pins[tree] = vitest_pin
-        coverage_pins[tree] = coverage_pin
-    if len(packages) == 2:
-        managers = {package.get("packageManager") for package in packages.values()}
-        if len(managers) != 1 or not isinstance(next(iter(managers)), str):
-            errors.append("frontend trees must use the same pinned pnpm packageManager")
-        if playwright_pins["frontend"] != playwright_pins["frontend-react"]:
-            errors.append("frontend trees must pin the same @playwright/test version")
-        if vitest_pins["frontend"] != vitest_pins["frontend-react"]:
-            errors.append("frontend trees must pin the same vitest version")
-        if coverage_pins["frontend"] != coverage_pins["frontend-react"]:
-            errors.append("frontend trees must pin the same @vitest/coverage-v8 version")
-        for tree in FRONTEND_TREES:
-            if vitest_pins[tree] != coverage_pins[tree]:
-                errors.append(f"{tree} vitest and @vitest/coverage-v8 pins must match")
+        if isinstance(vitest_pin, str) and isinstance(coverage_pin, str) and vitest_pin != coverage_pin:
+            errors.append(f"{tree} vitest and @vitest/coverage-v8 pins must match")
     return errors
 
 
@@ -394,62 +370,26 @@ def full_steps(
             "frontend",
         ),
         ValidationStep(
+            "Frontend locale checks",
+            ["pnpm", "--dir", "frontend", "run", "check:i18n"],
+            root,
+            "frontend",
+        ),
+        ValidationStep(
             "Frontend production build",
             ["pnpm", "--dir", "frontend", "run", "build"],
             root,
             "frontend",
         ),
         ValidationStep(
-            "Frontend React frozen install",
-            frontend_install_command("frontend-react"),
+            "Frontend browser tests",
+            ["pnpm", "--dir", "frontend", "run", "test:e2e"],
             root,
             "frontend",
         ),
         ValidationStep(
-            "Frontend React lint",
-            ["pnpm", "--dir", "frontend-react", "run", "lint:check"],
-            root,
-            "frontend",
-        ),
-        ValidationStep(
-            "Frontend React typecheck",
-            ["pnpm", "--dir", "frontend-react", "run", "typecheck"],
-            root,
-            "frontend",
-        ),
-        ValidationStep(
-            "Frontend React tests",
-            ["pnpm", "--dir", "frontend-react", "run", "test:coverage", f"--maxWorkers={frontend_workers}"],
-            root,
-            "frontend",
-        ),
-        ValidationStep(
-            "Frontend unit parity",
-            ["node", "frontend-react/scripts/runUnitParity.mjs"],
-            root,
-            "frontend",
-        ),
-        ValidationStep(
-            "Frontend React locale checks",
-            ["pnpm", "--dir", "frontend-react", "run", "check:i18n"],
-            root,
-            "frontend",
-        ),
-        ValidationStep(
-            "Frontend React production build",
-            ["pnpm", "--dir", "frontend-react", "run", "build"],
-            root,
-            "frontend",
-        ),
-        ValidationStep(
-            "Frontend React browser tests",
-            ["pnpm", "--dir", "frontend-react", "run", "test:e2e"],
-            root,
-            "frontend",
-        ),
-        ValidationStep(
-            "Frontend React layout tests",
-            ["pnpm", "--dir", "frontend-react", "run", "test:layout"],
+            "Frontend layout tests",
+            ["pnpm", "--dir", "frontend", "run", "test:layout"],
             root,
             "frontend",
         ),
@@ -470,11 +410,9 @@ CI_STEP_NAMES = {
     "test-integration": ("Backend integration tests", "Seven-provider required integration regressions"),
     "frontend": (
         "Frontend frozen install", "Frontend lint", "Frontend typecheck",
-        "Frontend tests", "Seven-provider required frontend regressions", "Frontend production build",
-        "Frontend React frozen install", "Frontend React lint", "Frontend React typecheck",
-        "Frontend React tests", "Frontend unit parity", "Frontend React locale checks",
-        "Frontend React production build",
-        "Frontend React browser tests", "Frontend React layout tests",
+        "Frontend tests", "Seven-provider required frontend regressions",
+        "Frontend locale checks", "Frontend production build",
+        "Frontend browser tests", "Frontend layout tests",
     ),
     "golangci-lint": ("Backend lint",),
     "repository-policy": (
@@ -504,7 +442,6 @@ def focused_steps(
     paths = scope["paths"]
     packages = scope["go_packages"]
     frontend_files = scope.get("frontend_files", [])
-    react_files = scope.get("frontend_react_files", [])
     steps = [full["Validation scope regressions"], full["CI validation regressions"],
              full["Frontend contract policy"], full["Frontend migration tool tests"]]
     if any(path.startswith("README") for path in paths):
@@ -523,16 +460,7 @@ def focused_steps(
                 "--passWithNoTests", f"--maxWorkers={frontend_workers}", *frontend_files,
             ])
         steps.extend(full[name] for name in CI_STEP_NAMES["frontend"]
-                     if name.startswith("Frontend ") and not name.startswith("Frontend React ")
-                     and name != "Seven-provider required frontend regressions")
-    if react_files:
-        if not scope.get("frontend_react_full", True):
-            full["Frontend React tests"] = replace(full["Frontend React tests"], command=[
-                "pnpm", "--dir", "frontend-react", "exec", "vitest", "related", "--run",
-                "--passWithNoTests", f"--maxWorkers={frontend_workers}", *react_files,
-            ])
-        steps.extend(full[name] for name in CI_STEP_NAMES["frontend"]
-                     if name.startswith("Frontend React "))
+                     if name != "Seven-provider required frontend regressions")
     if "deployment-config" in scope["lanes"]:
         steps.extend(full[name] for name in CI_STEP_NAMES["deployment-config"])
     return steps

@@ -1,10 +1,12 @@
 import { useAuthStore } from '@/stores/auth'
 import { adminSupportContext } from '@/utils/adminSupportContext'
+import { useSignal } from '@/lib/useSignal'
 
 /** Migrate legacy display preferences once; never store row data. */
 export function useColumnPreferenceKey(base: string): string {
-  const auth = useAuthStore()
-  const key = `${base}:${auth.user?.id ?? 'anonymous'}:${adminSupportContext.value?.userId ?? 'self'}`
+  const userId = useAuthStore(state => state.user?.id)
+  const support = useSignal(adminSupportContext)
+  const key = `${base}:${userId ?? 'anonymous'}:${support?.userId ?? 'self'}`
   try {
     if (localStorage.getItem(key) == null) {
       const legacy = localStorage.getItem(base)

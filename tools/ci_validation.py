@@ -155,13 +155,12 @@ def run_lane(
         subprocess.run(["goreleaser", "check"], cwd=ROOT, env=env, check=True)
     elif lane == "frontend-security":
         validation_checks.require_frontend_contract(ROOT)
-        trees = ["frontend-react"]
-        for tree in trees:
-            execute(f"{tree} frozen install",
-                    validation_checks.frontend_install_command(tree))
-            sys.path.insert(0, str(ROOT / "skills/push-cli/scripts"))
-            import push_cli
-            push_cli.run_frontend_security_check(tree=tree)
+        tree = "frontend"
+        execute(f"{tree} frozen install",
+                validation_checks.frontend_install_command(tree))
+        sys.path.insert(0, str(ROOT / "skills/push-cli/scripts"))
+        import push_cli
+        push_cli.run_frontend_security_check(tree=tree)
     elif lane == "backend-security":
         execute("Backend vulnerability scan", ["govulncheck", "./..."], cwd=ROOT / "backend")
     elif lane == "finalization":
@@ -197,8 +196,7 @@ def main() -> int:
         if args.command == "identity":
             values = {"image": runtime.validation_image_ref(INPUT_ROOT),
                       "image_generation": runtime.validation_image_digest(INPUT_ROOT),
-                      "cache_generation": runtime.validation_cache_digest(INPUT_ROOT),
-                      "frontend_react_cache_generation": runtime.frontend_react_cache_digest(INPUT_ROOT) or ""}
+                      "cache_generation": runtime.validation_cache_digest(INPUT_ROOT)}
             if args.github_output:
                 with args.github_output.open("a") as output:
                     for key, value in values.items():

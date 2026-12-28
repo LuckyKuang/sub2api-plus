@@ -27,7 +27,9 @@ describe('user subscriptions API', () => {
   it.each(cases)('%s subscriptions use the current-user endpoint and return response data', async (_name, call, path) => {
     const data = _name === 'summary'
       ? { active_count: 0, total_used_usd: 0, subscriptions: [{ id: 4, group_id: 7, group_name: 'Pro', status: 'active' }] }
-      : []
+      : _name === 'progress'
+        ? [{ subscription: { id: 9 }, progress: { id: 9, group_name: 'Pro', expires_at: '2026-12-31T00:00:00Z', expires_in_days: 8 } }]
+        : []
     get.mockResolvedValueOnce({ data, ignored: 'transport metadata' })
 
     await expect(call()).resolves.toBe(data)

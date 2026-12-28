@@ -14,8 +14,8 @@ Use the versions declared by the repository:
 - Application release: `backend/cmd/server/VERSION`
 - Release and lint tools: `.tool-versions`
 
-Install frontend dependencies with pnpm only and synchronize
-`frontend/pnpm-lock.yaml` and `frontend-react/pnpm-lock.yaml` when they change.
+Install frontend dependencies with pnpm only and update
+`frontend/pnpm-lock.yaml` when they change.
 Go dependency changes synchronize `backend/go.mod` and `backend/go.sum`.
 
 Inside the validation container:
@@ -136,24 +136,23 @@ Provider identity tests additionally follow the
 
 ## Development Checks
 
-React (`frontend-react/`) is the production frontend and builds to the single
-embedded root; `frontend/` (Vue) is retained only as frozen migration reference
-until stage 3 removes it. Both trees must pass their maintained install, lint,
-typecheck, test, build, E2E and layout commands in
+The React frontend in `frontend/` is the production frontend and builds to the
+single embedded root. It must pass its maintained install, lint, typecheck,
+test, build, E2E and layout commands in
 [`docs/FRONTEND_TESTING.md`](docs/FRONTEND_TESTING.md). Production builds embed
 one React SPA; the frontend switcher, preference cookie and global default
-setting were removed. The Vue-specific component guidance below continues to
-govern the frozen reference tree until stage 3, while React follows the shared
-contracts and its migrated component primitives.
+setting were removed. The Vue tree was deleted in stage 3; historical Vue
+sources remain available only through Git history and the archived migration
+evidence.
 
-Selection dropdowns use `frontend/src/components/common/Select.vue` and the shared
-panel in `SearchableSelect.vue` for both closed and expanded appearance. Do not
-introduce native HTML `select` controls or use `.input` for dropdowns: native
-expanded menus cannot reliably share the system's theme and option styling.
-Use typed option values, disabled options, and `kind: 'group'` headers. The default
-`searchable: 'auto'` preserves local search above five options; explicit
-`searchable: false` hides only the search input. Clearable and custom
-`selected`/`option` slot controls preserve integrated selected content and rich options.
+Selection dropdowns use `frontend/src/components/common/Select.tsx` and its
+shared `SearchableSelect` implementation for both closed and expanded appearance.
+Do not introduce native HTML `select` controls or use `.input` for dropdowns:
+native expanded menus cannot reliably share the system's theme and option
+styling. Use typed option values, disabled options, and `kind: 'group'` headers.
+The default `searchable: 'auto'` preserves local search above five options;
+explicit `searchable: false` hides only the search input. Clearable and custom
+selected/option content preserve integrated selected content and rich options.
 Keep existing search-result popovers and their styling for user, account, model,
 and proxy selectors. Search remains inside the dropdown; do not expose a
 separate search input above or alongside a second selection field.
@@ -167,11 +166,12 @@ existing manual Refresh and Reset buttons without a second refresh row or
 background polling. Do not replace composite
 controls with plain selectors or split them into separate visible fields.
 The shared dropdown owns keyboard navigation and focus, including disabled/group
-skipping, selection, Escape, and Tab. Keep trigger styles in `frontend/src/style.css`
-and expanded-menu styles in `SearchableSelect.vue`, including light/dark surfaces,
-borders, typography, hover, focus, selected, error and disabled states. Keep spacing
-shared, and do not add local appearance replacements. Use `triggerClass` only for
-compact height, text sizing or font; layout classes belong on the wrapper.
+skipping, selection, Escape, and Tab. Keep trigger styles in the shared style
+tokens and expanded-menu styles in `SearchableSelect`, including light/dark
+surfaces, borders, typography, hover, focus, selected, error and disabled states.
+Keep spacing shared, and do not add local appearance replacements. Use
+`triggerClass` only for compact height, text sizing or font; layout classes
+belong on the wrapper.
 Individual pages may adjust layout and compact width, height or text size, leaving
 enough space for the longest supported translation and the dropdown arrow.
 Verify the expanded panel itself in both themes and narrow viewports, including
@@ -239,11 +239,11 @@ hierarchical tables every row is still a separate card: mark summary rows
 (lighter fill, indented). Keep `.record-group` for one business record that
 spans several rows through `rowspan`.
 Row actions show at most two everyday actions as `.table-action` buttons
-followed by one "more" menu; use `components/common/ActionMenu.vue` for a new
+followed by one "more" menu; use `components/common/ActionMenu.tsx` for a new
 menu, with `mutates` set on actions that read-only assistance must lock. Every
-list pages through `components/common/Pagination.vue` with numbered pages; do
-not hand-build previous/next pagers. Use `embedded` inside a card or dialog,
-`disabled` while loading, and `:total="null"` with `has-more` for cursor lists.
+list pages through `components/common/Pagination.tsx` with numbered pages; do
+not hand-build previous/next pagers. Use `embedded` inside a card or dialog and
+`disabled` while loading.
 Two-to-four way view switches use `.segmented-control`/`.segmented-option` with
 `aria-pressed`.
 
@@ -331,16 +331,13 @@ golangci-lint run ./...
 GOGC=35 GOMEMLIMIT=4GiB golangci-lint run --concurrency=1 --timeout=10m ./...
 
 # Frontend production tree, from the repository root
-pnpm --dir frontend-react run lint:check
-pnpm --dir frontend-react run typecheck
-pnpm --dir frontend-react run test:coverage
-pnpm --dir frontend-react run build
-
-# Frozen Vue reference tree (retained until stage 3 removal)
 pnpm --dir frontend run lint:check
 pnpm --dir frontend run typecheck
 pnpm --dir frontend run test:coverage
+pnpm --dir frontend run check:i18n
 pnpm --dir frontend run build
+pnpm --dir frontend run test:e2e
+pnpm --dir frontend run test:layout
 
 # Repository AGENTS.md contract
 python3 skills/compress-cli/scripts/compress_cli.py check AGENTS.md
@@ -362,27 +359,17 @@ Run the focused tests for the changed package or component inside the same
 platform validation container while iterating.
 
 Vitest unit and component suites run with the shared
-[test setup](frontend/src/__tests__/setup.ts). Declare request fixtures before
-mounting a component. Undeclared `fetch`, `XMLHttpRequest` and `WebSocket`
-calls fail the test even when the component handles the error. Use
-[`useApiReadFixtures`](frontend/src/__tests__/apiReadFixtures.ts) for suites
-that need a fixed set of auxiliary GET responses. Keep real browser flows
-with their own isolated services outside this suite. Unexpected `console.warn`
-and `console.error` calls fail at teardown, including calls during module
-initialization and suite hooks. For a deliberate error path, use
-[`expectConsoleDiagnostic`](frontend/src/__tests__/networkGuard.ts) in the
-triggering case and assert the resulting UI or state. The helper matches the
-first message and expects one call by default. Specify `count` for repeated
-calls and use a specific prefix only for a variable suffix. Keep sensitive
-values out of these declarations.
-Supply the translations used by the fixture. Avoid suite-wide console or
-locale warning suppression.
+[test setup](frontend/src/test/setup.ts). Declare request fixtures before
+mounting a component. Keep real browser flows with their own isolated services
+outside this suite. Unexpected `console.warn` and `console.error` calls fail at
+teardown, including calls during module initialization and suite hooks. For a
+deliberate error path, assert the resulting UI or state and keep sensitive
+values out of fixtures. Supply the translations used by the fixture; avoid
+suite-wide console or locale warning suppression.
 
-For Vue component suites affected by guest clock corrections, freeze `Date`
-before mounting with `vi.useFakeTimers({ toFake: ['Date'] })` and restore it
-after each test. A backward correction can otherwise make Vue reject
-an event as older than its listener, even when the prior action was awaited.
-Keep scheduling timers real unless the scenario requires timer control; the
+Freeze `Date` before mounting with `vi.useFakeTimers({ toFake: ['Date'] })` when
+a scenario depends on a fixed clock and restore it after each test. Keep
+scheduling timers real unless the scenario requires timer control; the
 account-creation suite includes a regression against a backward system clock.
 
 The [seven-provider matrix](docs/SEVEN_PROVIDER_TEST_MATRIX.md) maps the critical
@@ -422,7 +409,7 @@ validation container with explicit disposable PostgreSQL/Redis settings and
 `SUB2API_E2E_ISOLATED=1`. Its runner requires all fourteen provider
 management scenarios and both Composite scenarios to execute successfully.
 Missing or skipped cases fail. The ordinary frontend gate
-checks Vue/API lifecycle regressions and does not claim browser execution.
+checks React/API lifecycle regressions and does not claim browser execution.
 For shared styling, dialog and dropdown changes, run
 `pnpm --dir frontend run test:layout` in the validation container as well. This
 independent [component layout suite](frontend/layout-tests/README.md) uses real
@@ -495,7 +482,7 @@ check of a clean candidate without pushing, use
 `python3 skills/push-cli/scripts/push_cli.py check --profile full --serial`.
 The profile selects coverage. `--serial` alone also serializes focused runs
 and leaves individual tools' worker budgets intact.
-Production builds force fresh TypeScript compiler state with `vue-tsc -b --force`;
+Production builds force fresh TypeScript compiler state with `tsc --noEmit`;
 dependency caches remain reusable. This ensures incremental state cannot hide a
 production compiler memory failure. Every step streams progress and records a
 content-free execution summary outside the disposable dependency cache.

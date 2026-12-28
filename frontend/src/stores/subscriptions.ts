@@ -1,149 +1,90 @@
-/**
- * Subscription Store
- * Global state management for user subscriptions with caching and deduplication
- */
-
-import { defineStore } from 'pinia'
-import { useLocaleRefresh } from '@/utils/localeRefresh'
-import { ref, computed, watch } from 'vue'
-import subscriptionsAPI from '@/api/subscriptions'
+import { create } from 'zustand'
+import { getActiveSubscriptions } from '@/api/subscriptions'
 import { adminSupportContext } from '@/utils/adminSupportContext'
+import { onLocaleChanged } from '@/utils/localeRefresh'
 import type { UserSubscription } from '@/types'
 
 // Cache TTL: 60 seconds
 const CACHE_TTL_MS = 60_000
 
-// Request generation counter to invalidate stale in-flight responses
+interface SubscriptionState {
+  activeSubscriptions: UserSubscription[]
+  loading: boolean
+  loaded: boolean
+  lastFetchedAt: number | null
+  fetchActiveSubscriptions(force?: boolean): Promise<UserSubscription[]>
+  startPolling(): void
+  stopPolling(): void
+  clear(): void
+  invalidateCache(): void
+}
+
+// Request generation counter invalidates stale in-flight responses.
 let requestGeneration = 0
+let activePromise: Promise<UserSubscription[]> | null = null
+let pollerInterval: ReturnType<typeof setInterval> | null = null
 
-export const useSubscriptionStore = defineStore('subscriptions', () => {
-  // State
-  const activeSubscriptions = ref<UserSubscription[]>([])
-  const loading = ref(false)
-  const loaded = ref(false)
-  const lastFetchedAt = ref<number | null>(null)
+export const hasActiveSubscriptions = (state: Pick<SubscriptionState, 'activeSubscriptions'>): boolean => state.activeSubscriptions.length > 0
 
-  // In-flight request deduplication
-  let activePromise: Promise<UserSubscription[]> | null = null
-
-  // Auto-refresh interval
-  let pollerInterval: ReturnType<typeof setInterval> | null = null
-
-  // Computed
-  const hasActiveSubscriptions = computed(() => activeSubscriptions.value.length > 0)
-
-  /**
-   * Fetch active subscriptions with caching and deduplication
-   * @param force - Force refresh even if cache is valid
-   */
-  async function fetchActiveSubscriptions(force = false): Promise<UserSubscription[]> {
+export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
+  activeSubscriptions: [],
+  loading: false,
+  loaded: false,
+  lastFetchedAt: null,
+  fetchActiveSubscriptions(force = false) {
     const now = Date.now()
-
-    // Return cached data if valid
-    if (
-      !force &&
-      loaded.value &&
-      lastFetchedAt.value &&
-      now - lastFetchedAt.value < CACHE_TTL_MS
-    ) {
-      return activeSubscriptions.value
+    const state = get()
+    if (!force && state.loaded && state.lastFetchedAt && now - state.lastFetchedAt < CACHE_TTL_MS) {
+      return Promise.resolve(state.activeSubscriptions)
     }
-
-    // Return in-flight request if exists (deduplication)
-    if (activePromise && !force) {
-      return activePromise
-    }
-
-    const currentGeneration = ++requestGeneration
-
-    // Start new request
-    loading.value = true
-    const requestPromise = subscriptionsAPI
-      .getActiveSubscriptions()
-      .then((data) => {
-        if (currentGeneration === requestGeneration) {
-          activeSubscriptions.value = data
-          loaded.value = true
-          lastFetchedAt.value = Date.now()
-        }
-        return data
+    if (activePromise && !force) return activePromise
+    const generation = ++requestGeneration
+    set({ loading: true })
+    const request: Promise<UserSubscription[]> = getActiveSubscriptions()
+      .then(data => {
+        const subscriptions = Array.isArray(data) ? data : []
+        if (generation === requestGeneration) set({ activeSubscriptions: subscriptions, loaded: true, lastFetchedAt: Date.now() })
+        return subscriptions
       })
-      .catch((error) => {
+      .catch(error => {
         console.error('Failed to fetch active subscriptions:', error)
         throw error
       })
       .finally(() => {
-        if (activePromise === requestPromise) {
-          loading.value = false
+        if (activePromise === request) {
+          set({ loading: false })
           activePromise = null
         }
       })
-
-    activePromise = requestPromise
-
-    return activePromise
-  }
-
-  /**
-   * Start auto-refresh polling 
-   */
-  function startPolling() {
+    activePromise = request
+    return request
+  },
+  startPolling() {
     if (pollerInterval) return
-
     pollerInterval = setInterval(() => {
-      fetchActiveSubscriptions(true).catch((error) => {
-        console.error('Subscription polling failed:', error)
-      })
+      get().fetchActiveSubscriptions(true).catch(error => console.error('Subscription polling failed:', error))
     }, 5 * 60 * 1000)
-  }
-
-  /**
-   * Stop auto-refresh polling
-   */
-  function stopPolling() {
+  },
+  stopPolling() {
     if (pollerInterval) {
       clearInterval(pollerInterval)
       pollerInterval = null
     }
-  }
-
-  /**
-   * Clear all subscription data and stop polling
-   */
-  function clear() {
-    requestGeneration++
+  },
+  clear() {
+    requestGeneration += 1
     activePromise = null
-    loading.value = false
-    activeSubscriptions.value = []
-    loaded.value = false
-    lastFetchedAt.value = null
-    stopPolling()
-  }
+    get().stopPolling()
+    set({ loading: false, activeSubscriptions: [], loaded: false, lastFetchedAt: null })
+  },
+  invalidateCache() {
+    set({ lastFetchedAt: null })
+  },
+}))
 
-  /**
-   * Invalidate cache (force next fetch to reload)
-   */
-  function invalidateCache() {
-    lastFetchedAt.value = null
-  }
-
-  watch(adminSupportContext, clear, { flush: 'sync' })
-  useLocaleRefresh(() => {
-    if (loaded.value || activePromise) return fetchActiveSubscriptions(true)
-    invalidateCache()
-  })
-
-  return {
-    // State
-    activeSubscriptions,
-    loading,
-    hasActiveSubscriptions,
-
-    // Actions
-    fetchActiveSubscriptions,
-    startPolling,
-    stopPolling,
-    clear,
-    invalidateCache
-  }
+adminSupportContext.subscribe(() => useSubscriptionStore.getState().clear())
+onLocaleChanged(() => {
+  const state = useSubscriptionStore.getState()
+  if (state.loaded || activePromise) void state.fetchActiveSubscriptions(true).catch(() => undefined)
+  else state.invalidateCache()
 })

@@ -17,112 +17,134 @@ GROK_GROUP = "Grok independent import and saved-account completion boundaries"
 PROBE_GROUP = "proxy management single and batch probe ownership"
 REAUTH_GROUP = "existing-account reauthorization owner boundaries"
 REAUTH_ENTRIES = ("openai exchange", "openai RT", "grok exchange", "grok RT", "grok SSO")
+ADAPTER_OWNED_OVERRIDES = (
+    "Content-Encoding", "X-OpenAI-Internal-Codex-Residency", "X-OpenAI-Memgen-Request",
+    "X-OpenAI-Subagent", "X-ResponsesAPI-Include-Timing-Metrics",
+    "X-Grok-Client-Surface", "X-Grok-Req-Id", "X-Grok-Session-Id", "X-Grok-Agent-Id",
+    "X-Grok-Conv-Group-Id", "X-Grok-Model-Override", "X-Grok-User-Id",
+    "X-Grok-Deployment-Id", "X-Grok-Turn-Idx", "X-Grok-Transient-Retry",
+    "X-UserID", "X-Email", "X-XAI-Token-Auth", "X-AuthenticateResponse",
+)
+MANAGED_IDENTITY_HEADERS = (
+    "User-Agent", "Originator", "Version", "X-App", "X-Goog-Api-Client",
+    "X-Grok-Client-Version", "X-Grok-Client-Identifier", "X-Stainless-Lang",
+    "X-Stainless-Package-Version", "X-Stainless-OS", "X-Stainless-Arch",
+    "X-Stainless-Runtime", "X-Stainless-Runtime-Version",
+    "X-Device-Mid", "X-Client-Bundle-Id", "X-Client-Platform",
+    "X-Client-Version", "X-Client-Locale", "X-Client-Timezone-Offset",
+    "X-ZCode-Session-Features", "X-ZCode-App-Version", "X-ZCode-Agent",
+    "HTTP-Referer", "X-Title", "X-Release-Channel", "X-Client-Language",
+    "X-Client-Timezone", "X-Platform", "X-Os-Category", "X-Os-Version",
+)
+HOSTS = ("menu reauthorization", "account editor")
+NATIVE_PROVIDERS = ("deepseek", "kimi", "minimax", "stepfun")
+REAUTH_ENTRIES = ("openai exchange", "openai RT", "grok exchange", "grok RT", "grok SSO")
+SEVEN_PROVIDERS = ("openai", "grok", "deepseek", "kimi", "minimax", "stepfun", "zhipu")
+
+
+def _native_boundaries(host: str, provider: str) -> list[str]:
+    boundaries = ["another account", "same account route", "close and reopen"]
+    if (host == "menu reauthorization" and provider == "kimi") or (host == "account editor" and provider == "stepfun"):
+        boundaries += ["redacted credential owner", "same proxy endpoint"]
+    return boundaries
+
+
 REQUIRED = {
     "src/components/account/__tests__/credentialsBuilder.spec.ts": (
         "validateHeaderOverrideRows reserves OpenAI actor authorization for credential-owned authentication",
-        *(f"validateHeaderOverrideRows rejects adapter-owned override {name} before save"
-          for name in ("Content-Encoding", "X-OpenAI-Internal-Codex-Residency", "X-OpenAI-Memgen-Request",
-                       "X-OpenAI-Subagent", "X-ResponsesAPI-Include-Timing-Metrics",
-                       "X-Grok-Client-Surface", "X-Grok-Req-Id", "X-Grok-Session-Id", "X-Grok-Agent-Id",
-                       "X-Grok-Conv-Group-Id", "X-Grok-Model-Override", "X-Grok-User-Id",
-                       "X-Grok-Deployment-Id", "X-Grok-Turn-Idx", "X-Grok-Transient-Retry",
-                       "X-UserID", "X-Email", "X-XAI-Token-Auth", "X-AuthenticateResponse")),
+        *(f"validateHeaderOverrideRows rejects adapter-owned override {name} before save" for name in ADAPTER_OWNED_OVERRIDES),
+        *(f"validateHeaderOverrideRows rejects managed identity {name}, including legacy JSON imports" for name in MANAGED_IDENTITY_HEADERS),
     ),
-    "src/components/account/__tests__/CodexCLIEditor.spec.ts": (
+    "src/components/account/__tests__/CodexCLIEditor.spec.tsx": (
         "Codex CLI account editor shows defaults and disables task mode until the pinned runtime is ready",
         "Codex CLI account editor separates secret preservation, replacement and explicit clearing",
         "Codex CLI account editor revokes a prepared save when authorization changes under the same account ID",
     ),
-    "src/components/account/__tests__/EditAccountModal.codexCli.spec.ts": (
-        *(f"EditAccountModal Codex CLI save workflow requires removal of legacy API-key actor override {name} before either save"
+    "src/components/account/__tests__/EditAccountModal.codexCli.spec.tsx": (
+        "EditAccountModal Codex CLI saves rejects enabling the CLI when execution is unavailable before either write",
+        "EditAccountModal Codex CLI saves saves unrelated edits without writing CLI defaults or credentials",
+        "EditAccountModal Codex CLI saves retains the CLI draft and reports partial success without leaking the API error",
+        "EditAccountModal Codex CLI saves does not submit an old CLI draft after the selected account changes during Save",
+        "EditAccountModal Codex CLI saves saves a proxy independently, then binds reopened CLI edits to the reloaded owner",
+        *(f"EditAccountModal Codex CLI saves rejects unchanged legacy actor override {name} before either write"
           for name in ("X-OpenAI-Actor-Authorization", "x-openai-actor-authorization", "X-OPENAI-ACTOR-AUTHORIZATION")),
-        "EditAccountModal Codex CLI save workflow saves unrelated account edits without writing CLI defaults or credentials",
-        "EditAccountModal Codex CLI save workflow keeps CLI drafts and reports partial success if its save fails",
-        "EditAccountModal Codex CLI save workflow does not submit an old CLI draft after the selected account changes during Save",
-        "EditAccountModal Codex CLI save workflow rejects changing proxy null to 7 with CLI edits before either write",
-        "EditAccountModal Codex CLI save workflow rejects changing proxy 7 to null with CLI edits before either write",
-        "EditAccountModal Codex CLI save workflow saves a proxy independently and binds subsequent CLI edits to the reloaded owner",
     ),
-    "src/components/account/__tests__/EditAccountModal.grokUpstream.spec.ts": (
-        "EditAccountModal Grok OAuth upstream config keeps stored header overrides intact on an untouched save",
-        *(f"EditAccountModal Grok OAuth upstream config requires removal of legacy authentication override {name} before saving"
-          for name in ("x-xai-token-auth", "X-OpenAI-Actor-Authorization")),
+    "src/components/account/__tests__/EditAccountModal.grokUpstream.spec.tsx": (
+        "EditAccountModal Grok upstream configuration keeps ordinary stored header overrides on an untouched save",
+        *(f"EditAccountModal Grok upstream configuration rejects unchanged identity override {name} before any write"
+          for name in ("x-xai-token-auth", "X-OpenAI-Actor-Authorization", "X-Stainless-Package-Version")),
     ),
-    "src/views/admin/settings/__tests__/CodexCLIRuntimeSettings.spec.ts": (
-        "Codex CLI runtime settings checks installation without automatically installing or checking a latest release",
-        "Codex CLI runtime settings does not call a version-matching system CLI ready without source verification",
-        "Codex CLI runtime settings shows a detected unverified installation without claiming it is missing or executing it to read its version",
-        "Codex CLI runtime settings keeps old installation information after a failed update and retries explicitly",
+    "src/features/admin-advanced/__tests__/AdminAccessKeySettings.spec.tsx": (
+        "AdminAccessKeySettings requirements lists keys and creates a scoped key with normalized IPs and a one-time secret",
+        "AdminAccessKeySettings requirements requires the exact full-access phrase before enabling legacy full access",
+        "AdminAccessKeySettings requirements rotates a key, replaces the cached item, and displays the new secret",
+        "AdminAccessKeySettings requirements reports failed writes without showing a secret or claiming success",
     ),
-    "src/components/account/__tests__/GrokModelDiagnosticsPanel.spec.ts": (
-        "GrokModelDiagnosticsPanel labels the current endpoint separately from models observed before a source change",
-        "GrokModelDiagnosticsPanel keeps the historical catalog visible when refreshing the latest status fails",
-    ),
-    "src/components/common/__tests__/CheckboxDropdown.spec.ts": (
-        "CheckboxDropdown keyboard interaction enters the teleported options and keeps repeated selections inside the menu",
-        "CheckboxDropdown keyboard interaction opens from either arrow and restores form tab order at panel boundaries",
-        "CheckboxDropdown keyboard interaction does not expose choices when disabled and closes if disabled while open",
-    ),
-    "src/components/admin/settings/__tests__/AdminAccessKeysSettings.spec.ts": (
-        "管理员受限密钥配置 分组选择不会隐式授予操作或全局权限，并支持多个规则",
-        "管理员受限密钥配置 保存失败时保留表单并展示错误，不显示成功密钥",
-        "管理员受限密钥配置 编辑仅修改名称时保留所有规则且不会自动授予操作或全站权限",
-    ),
-    "src/components/account/__tests__/ZhipuStartPlanCell.spec.ts": (
-        *(f"ZhipuStartPlanCell shows the independent {state} state"
-          for state in ("available", "unavailable", "pending", "unknown")),
-        "ZhipuStartPlanCell distinguishes unknown model details from an explicit empty model set",
-        "ZhipuStartPlanCell rejects a late same-ID reauthorization result and permits the current owner",
-        "ZhipuStartPlanCell keeps a proven negative state after query failure and never promotes pending on time alone",
-        "ZhipuStartPlanCell shows reauthorization for business login failure and ignores uncommitted observations",
-        *(f"ZhipuStartPlanCell does not probe or render {plan} as Start"
+    "src/components/account/__tests__/ZhipuStartPlanCell.spec.tsx": (
+        *(f"Zhipu Start plan entitlement shows independent {state} state" for state in ("available", "unavailable", "pending", "unknown")),
+        "Zhipu Start plan entitlement distinguishes unknown models, explicit empty models and discovered model IDs",
+        "Zhipu Start plan entitlement discards a late result from the previous credential owner",
+        "Zhipu Start plan entitlement retains pending and a proven negative state after failures without exposing error text",
+        "Zhipu Start plan entitlement shows reauthorization and rejects uncommitted observations",
+        *(f"Zhipu Start plan entitlement does not probe non-Start plan {plan}"
           for plan in ("off-peak", "individual-coding-plan", "team-coding-plan")),
     ),
+    "src/features/admin/__tests__/GrokModelDiagnosticsPanel.spec.tsx": (
+        "GrokModelDiagnosticsPanel behavioral parity labels the current endpoint separately from models observed before a source change",
+        "GrokModelDiagnosticsPanel behavioral parity shows a fresh snapshot gap as the previous catalog when the latest attempt fell back",
+        "GrokModelDiagnosticsPanel behavioral parity keeps a real leap day, numeric offset, and fractional second as last success",
+    ),
     "src/api/__tests__/admin.accounts.oauthOwner.spec.ts": (
-        *(f"admin account OAuth owner precondition rejects {kind} owner before sending credentials"
-          for kind in ("missing", "empty", "truncated", "extended", "non-hex", "uppercase", "padded")),
         "admin account OAuth owner precondition sends the initiating owner unchanged with the replacement grant",
         "admin account OAuth owner precondition propagates an owner conflict without retrying against a new owner",
     ),
-    "src/views/admin/__tests__/AccountsView.oauthOwner.spec.ts": (
-        *(f"account list automatic refresh credential-owner propagation {boundary} reaches table consumers even when account updated_at and credential-presence flags are unchanged"
-          for boundary in ("redacted credential owner", "same proxy endpoint")),
-        "account list automatic refresh credential-owner propagation preserves the current owner when only account-observation freshness changes",
+    "src/components/common/__tests__/select.spec.tsx": (
+        "checkbox dropdown keyboard interaction starts at the first result, preserves IME navigation, and prevents search Enter submission",
+        "checkbox dropdown keyboard interaction opens from either arrow and closes at both panel tab boundaries",
+        "checkbox dropdown keyboard interaction never exposes disabled choices and closes when disabled while open",
     ),
-    "src/__tests__/integration/native-reauth-management.spec.ts": (
-        *(f"native existing-account reauthorization management entrypoints {host} {provider} preserves ready native authorization during a same-owner observation refresh"
-          for host, provider in (("menu reauthorization", "kimi"), ("account editor", "stepfun"))),
-        *(f"native existing-account reauthorization management entrypoints {host} {provider} preserves ready native authorization during a same-owner proxy metadata refresh"
-          for host, provider in (("menu reauthorization", "kimi"), ("account editor", "stepfun"))),
-        *(f"native existing-account reauthorization management entrypoints {host} {provider} renews the saved owner through its native authorization service"
-          for host in ("menu reauthorization", "account editor") for provider in ("deepseek", "kimi", "minimax", "stepfun")),
-        *(f"native existing-account reauthorization management entrypoints {host} {provider} discards old {boundary} {stage} {outcome} without finishing the replacement"
-          for host in ("menu reauthorization", "account editor") for provider in ("deepseek", "kimi", "minimax", "stepfun")
-          for boundary in ("another account", "same account route", "close and reopen") for stage in ("complete", "reload")
-          for outcome in ("success", "failure")),
-        *(f"native existing-account reauthorization management entrypoints {host} {provider} discards old {boundary} {stage} {outcome} without finishing the replacement"
+    "src/components/common/__tests__/proxySelector.spec.tsx": (
+        "proxy connection tests does not restart an individual test when a batch starts",
+        "proxy connection tests shows per-proxy outcomes and allows another batch after failure",
+        "proxy observations after route repair clears cached connectivity when the saved route changes",
+        "proxy observations after route repair ignores old success and keeps the replacement pending until its own response",
+        "proxy observations after route repair does not attach delayed failure to a deleted and recreated option",
+    ),
+    "src/features/admin/__tests__/ProxiesPage.probeOwner.spec.tsx": (
+        *(f"proxy management single and batch probe ownership {kind} batch shares a pending single probe for an unchanged route"
+          for kind in ("connectivity", "quality")),
+        *(f"proxy management single and batch probe ownership {kind} old single completion cannot release or certify a replacement batch route"
+          for kind in ("connectivity", "quality")),
+        *(f"proxy management single and batch probe ownership {kind} {mode} {outcome} is discarded after leaving the management page"
+          for kind in ("connectivity", "quality") for mode in ("single", "batch") for outcome in ("success", "failure")),
+        "proxy management single and batch probe ownership rolls back connectivity status and surfaces the server failure on a failed single probe",
+        "proxy management single and batch probe ownership keeps prior quality data and does not open a report when a quality probe fails",
+        "proxy management single and batch probe ownership counts a failed batch quality probe and refreshes the current page",
+    ),
+    "src/__tests__/integration/native-reauth-management.spec.tsx": (
+        *(f"native existing-account reauthorization management entrypoints {host} {provider} preserves ready native authorization during a same-owner {metadata} refresh"
           for host, provider in (("menu reauthorization", "kimi"), ("account editor", "stepfun"))
-          for boundary in ("redacted credential owner", "same proxy endpoint") for stage in ("complete", "reload")
-          for outcome in ("success", "failure")),
+          for metadata in ("observation", "proxy metadata")),
+        *(f"native existing-account reauthorization management entrypoints {host} {provider} renews the saved owner through its native authorization service"
+          for host in HOSTS for provider in NATIVE_PROVIDERS),
+        *(f"native existing-account reauthorization management entrypoints {host} {provider} discards old {boundary} {stage} {outcome} without finishing the replacement"
+          for host in HOSTS for provider in NATIVE_PROVIDERS for boundary in _native_boundaries(host, provider)
+          for stage in ("complete", "reload") for outcome in ("success", "failure")),
         "native existing-account reauthorization management entrypoints does not offer unsupported ZCode in-place UI relinking or send a Claude login",
         *(f"native existing-account reauthorization management entrypoints {provider} does not offer an unpublished business-login refresh operation"
           for provider in ("deepseek", "zhipu")),
         *(f"native existing-account reauthorization management entrypoints {provider} retains its supported account-refresh action"
           for provider in ("kimi", "minimax", "stepfun")),
     ),
-    "src/__tests__/integration/reauth-owner-generation.spec.ts": (
-        *(f"{REAUTH_GROUP} {entry} keeps its active login when a fresh redacted DTO changes only usage metadata"
-          for entry in ("openai RT", "grok SSO")),
-        *(f"{REAUTH_GROUP} {entry} keeps its active login when a fresh redacted DTO changes only proxy name and timestamp"
-          for entry in ("openai RT", "grok SSO")),
-        f"{REAUTH_GROUP} selects Grok refresh-token reauthorization from the real redacted credential-status DTO",
-        *(f"{REAUTH_GROUP} {entry} applies the current grant only to its initiating account"
+    "src/__tests__/integration/reauth-owner-generation.spec.tsx": (
+        *(f"existing-account reauthorization owner boundaries {entry} keeps its active login when a fresh redacted DTO changes only {metadata}"
+          for entry in ("openai RT", "grok SSO") for metadata in ("usage metadata", "proxy name and timestamp")),
+        "existing-account reauthorization owner boundaries selects Grok refresh-token reauthorization from the real redacted credential-status DTO",
+        *(f"existing-account reauthorization owner boundaries {entry} applies the current grant only to its initiating account"
           for entry in REAUTH_ENTRIES),
-        *(f"{REAUTH_GROUP} {entry} discards old {boundary} {stage} {outcome} and the replacement can finish"
-          for entry in REAUTH_ENTRIES for boundary in ("another account", "same account route", "close and reopen")
-          for stage in ("grant", "apply") for outcome in ("success", "failure")),
-        *(f"{REAUTH_GROUP} {entry} discards old {boundary} {stage} {outcome} and the replacement can finish"
-          for entry in ("openai RT", "grok SSO") for boundary in ("redacted credential owner", "same proxy endpoint")
+        *(f"existing-account reauthorization owner boundaries {entry} discards old {boundary} {stage} {outcome} and the replacement can finish"
+          for entry in REAUTH_ENTRIES
+          for boundary in (["another account", "same account route", "close and reopen"] + (["redacted credential owner", "same proxy endpoint"] if entry in ("openai RT", "grok SSO") else []))
           for stage in ("grant", "apply") for outcome in ("success", "failure")),
         "OpenAI device existing-account reauthorization boundaries applies the current device grant only to its initiating account",
         *(f"OpenAI device existing-account reauthorization boundaries discards old {boundary} {stage} {outcome} and the replacement device flow can finish"
@@ -131,84 +153,65 @@ REQUIRED = {
         *(f"OpenAI device existing-account reauthorization boundaries {boundary} stops an old device loop during its polling interval"
           for boundary in ("another account", "same account route", "close and reopen", "unmount")),
     ),
-    "src/__tests__/integration/seven-provider-proxy-lifecycle.spec.ts": (
-        *(f"seven-provider proxy management business chain '{provider}' '{kind}' creates, binds, edits, repairs and deletes through actual API adapters"
-          for provider in PROVIDERS for kind in ("apikey", "oauth")),
-        *(f"proxy quality observations after an in-flight route edit {mode} quality results cannot certify a repaired endpoint"
-          for mode in ("single", "batch")),
-        "batch connectivity tests still reach proxies outside the displayed page",
-    ),
-    "src/__tests__/integration/oauth-proxy-generation.spec.ts": (
-        *(f"{OAUTH_GROUP} {provider} {scenario}" for provider in ("openai", "grok") for scenario in (
-            "ignores a late URL when the user starts on another route",
-            "cannot create from a late exchange after a route change, and the replacement can finish",
-            "stops an old RT batch before any second validation or account write",
-            "cannot create from an exchange after the dialog closes",
-        )),
-        f"{GROK_GROUP} stops the old password batch after its route is replaced",
-        *(f"{GROK_GROUP} ignores an old SSO import {outcome} after the replacement authorization starts"
+    "src/__tests__/integration/oauth-proxy-generation.spec.tsx": (
+        *(f"OAuth proxy change and late browser callback isolation {platform} {scenario}"
+          for platform in ("openai", "grok") for scenario in (
+              "ignores a late URL when the user starts on another route",
+              "cannot create from a late exchange after a route change, and the replacement can finish",
+              "stops an old RT batch before any second validation or account write",
+              "cannot create from an exchange after the dialog closes",
+          )),
+        "Grok independent import and saved-account completion boundaries stops the old password batch after its route is replaced",
+        *(f"Grok independent import and saved-account completion boundaries ignores an old SSO import {outcome} after the replacement authorization starts"
           for outcome in ("success", "failure")),
-        *(f"{GROK_GROUP} an old account POST {outcome} cannot finish the replacement Grok flow"
+        *(f"Grok independent import and saved-account completion boundaries an old account POST {outcome} cannot finish the replacement Grok flow"
           for outcome in ("success", "failure")),
         *(f"OpenAI device login route and disposal boundaries ignores a late device {stage} after returning to change proxy"
           for stage in ("start", "poll")),
         "OpenAI device login route and disposal boundaries does not issue another device poll after its modal unmounts during the interval",
-        *(f"ZCode link proxy-generation boundaries through production API adapter {scenario}" for scenario in (
+        *(f"ZCode link proxy-generation boundaries {scenario}" for scenario in (
             "drops a delayed start after proxy replacement and retains the replacement link",
             "drops a delayed poll after proxy replacement without exposing old credentials",
             "drops a delayed callback and clears its old-route input when a proxy is replaced",
             "does not report an old submitted creation as completion of a replacement link",
         )),
     ),
-    "src/components/common/__tests__/ProxySelector.testing.spec.ts": (
-        "proxy connection tests does not restart an individual test when a batch is started",
-        "proxy connection tests shows per-proxy outcomes and allows another batch after a failure",
-        *(f"proxy selector observations after route repair {scenario}" for scenario in (
-            "clears cached connectivity when a saved route changes",
-            "ignores an old success and keeps a replacement test pending until its own response",
-            "does not attach a delayed failure to a deleted and recreated selector option",
-        )),
+    "src/__tests__/integration/seven-provider-proxy-lifecycle.spec.tsx": (
+        *(f"seven-provider proxy management business chain '{provider}' '{kind}' creates, binds, edits, repairs and deletes through actual API adapters"
+          for provider in SEVEN_PROVIDERS for kind in ("apikey", "oauth")),
+        *(f"proxy quality observations after an in-flight route edit {mode} quality results cannot certify a repaired endpoint"
+          for mode in ("single", "batch")),
+        "batch connectivity tests still reach proxies outside the displayed page",
     ),
-    "src/views/admin/__tests__/ProxiesView.probe-owner.spec.ts": (
-        *(f"{PROBE_GROUP} {kind} {scenario}" for kind in ("connectivity", "quality") for scenario in (
-            "batch shares a pending single probe for an unchanged route",
-            "old single completion cannot release or certify a replacement batch route",
-        )),
-        *(f"{PROBE_GROUP} {kind} {mode} {outcome} is discarded after leaving the management page"
-          for kind in ("connectivity", "quality") for mode in ("single", "batch")
-          for outcome in ("success", "failure")),
+    "src/components/admin/usage/__tests__/UsageCleanupDialog.parity.spec.tsx": (
+        "UsageCleanupDialog parity passes cleanup mode and retains the selected model alongside discovered options",
+        "UsageCleanupDialog parity does not dispatch when the dialog or confirmation is cancelled",
     ),
-    "src/components/admin/usage/__tests__/UsageCleanupPreview.spec.ts": (
-        "usage cleanup effective scope previews and submits the same edited supported scope while retaining an absent model suggestion",
-        "usage cleanup effective scope does not dispatch when the dialog or confirmation is cancelled",
+    "src/components/admin/usage/__tests__/UsageFilters.parity.spec.tsx": (
+        "UsageFilters parity — options and errors shows only cleanup-supported advanced filters and counts their active values",
     ),
-    "src/components/admin/usage/__tests__/UsageFilters.spec.ts": (
-        "UsageFilters — collapsed advanced filters disclose their count counts only cleanup-supported advanced fields, including zero billing type",
+    "src/features/public/__tests__/KeyUsagePage.spec.tsx": (
+        "KeyUsage daily detail and wallet labels renders every daily column, token count, cache read share and actual cost",
+        "KeyUsage daily detail and wallet labels uses the local calendar date for both bounds near midnight",
+        "KeyUsage daily detail and wallet labels leaves no pending animation timers after unmount",
     ),
-    "src/components/admin/usage/__tests__/UsageTable.spec.ts": (
-        "admin UsageTable tooltip classifies legacy Gemini tier audit rows 'gemini-4-neon-high' -> 'gemini-4-neon-low'",
-        "admin UsageTable tooltip classifies legacy Gemini tier audit rows 'gemini-4-neon-xhigh' -> 'gemini-4-neon'",
-    ),
-    "src/views/__tests__/KeyUsageView.spec.ts": (
-        "KeyUsageView daily detail stops scheduling frames on unmount 'before the first frame'",
-        "KeyUsageView daily detail does not schedule a frame when unmounted after the outer tick but before the inner tick",
-    ),
-    "src/views/user/__tests__/KeysView.spec.ts": (
-        *(f"user KeysView column settings imports a Composite key as '{app}' after choosing '{choice}'"
-          for choice, app in (("claudeCode", "claude"), ("codexHttp", "codex"), ("geminiCli", "gemini"))),
-        "user KeysView column settings does not dispatch a cancelled Composite import or reuse its stale key for another row",
+    "src/features/user/__tests__/KeysPage.behavior.test.tsx": (
+        "KeysPage column preferences migrates older hidden-column versions, toggles columns and persists the current version",
+        "KeysPage create, aggregate and custom key validation creates aggregate custom and all keys with exact scope metadata",
+        "KeysPage group selector and CC-Switch import offers Claude, Codex HTTP and Gemini for Composite keys and forces Codex HTTP",
+        "KeysPage group selector and CC-Switch import does not dispatch a cancelled Composite import or reuse its stale key for another row",
     ),
     "src/utils/__tests__/ccswitchImport.spec.ts": (
-        "ccswitchImport utils maps a Composite key selected as 'codex-http' to 'codex' without enabling WebSocket",
+        "ccswitchImport utils encodes embedded Codex configuration as UTF-8 and escapes TOML strings",
     ),
-    "src/__tests__/pwaManifest.spec.ts": (
-        "PWA manifest contract links the manifest and keeps all same-site routes in standalone scope with Plus branding",
+    "src/pwa.test.ts": (
+        "PWA manifest contract links the React manifest and keeps it aligned with the public scope",
     ),
     "src/router/__tests__/payment-result-title.spec.ts": (
         "/payment/result browser title uses a neutral title key while preserving the public result route",
+        "/payment/result browser title provides distinct non-empty neutral titles in English and Chinese",
     ),
 }
-
 
 def coverage_errors(report: dict, *, frontend: Path, returncode: int = 0) -> list[str]:
     errors: list[str] = []

@@ -1,83 +1,63 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createPinia, setActivePinia } from 'pinia'
-import type { AdminComplianceStatus } from '@/api/admin/compliance'
-import { useAdminComplianceStore } from '../adminCompliance'
+import { adminComplianceShouldShow, useAdminComplianceStore } from '../adminCompliance'
 
+// Acknowledgement requires the current phrase and language. Logout clears busy state.
+// A resolved or failed stale fetch or acceptance cannot clear a newer request or a 423.
 const api = vi.hoisted(() => ({ getStatus: vi.fn(), accept: vi.fn() }))
 vi.mock('@/api/admin/compliance', () => ({ default: api }))
 vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
-
-function status(required: boolean, version = 'current'): AdminComplianceStatus {
-  return {
-    required, version, document_path_zh: '', document_path_en: '',
-    document_url_zh: '', document_url_en: '', ack_phrase_zh: '测试', ack_phrase_en: 'test'
-  }
-}
-
-function deferred() {
-  let resolve!: (value: AdminComplianceStatus) => void
-  let reject!: (error: Error) => void
-  const promise = new Promise<AdminComplianceStatus>((yes, no) => { resolve = yes; reject = no })
-  return { promise, resolve, reject }
-}
-
-beforeEach(() => {
-  setActivePinia(createPinia())
-  vi.resetAllMocks()
-})
-
-describe.each(['fetch', 'accept'] as const)('compliance %s across logout', (action) => {
-  const mock = () => action === 'fetch' ? api.getStatus : api.accept
-  const run = (store: ReturnType<typeof useAdminComplianceStore>) =>
-    action === 'fetch' ? store.fetchStatus() : store.accept('test')
-  const busy = (store: ReturnType<typeof useAdminComplianceStore>) =>
-    action === 'fetch' ? store.loading : store.submitting
-
+const store = useAdminComplianceStore.getState
+const status = { required: true, version: 'current', ack_phrase_en: 'acknowledge' }
+beforeEach(() => { store().reset(); vi.resetAllMocks() })
+describe.each(['fetch', 'accept'])('compliance %s across logout', action => {
+  const mock = action === 'fetch' ? api.getStatus : api.accept
+  const run = () => action === 'fetch' ? store().fetchStatus() : store().accept('acknowledge')
+  const busy = () => action === 'fetch' ? store().loading : store().submitting
   it('does not repopulate cleared state when an old request succeeds', async () => {
-    const pending = deferred()
-    mock().mockReturnValueOnce(pending.promise)
-    const store = useAdminComplianceStore()
-    const request = run(store)
-    store.reset()
-    const response = status(true, 'old')
-    pending.resolve(response)
-    expect(await request).toEqual(response)
-    expect(store.status).toBeNull()
-    expect(store.initialized).toBe(false)
-    expect(store.shouldShow).toBe(false)
-    expect(busy(store)).toBe(false)
+    mock.mockResolvedValueOnce(status)
+    const pending = run()
+    store().reset()
+    expect(await pending).toEqual(status)
+    expect(store().status).toBeNull()
+    expect(store().initialized).toBe(false)
+    expect(adminComplianceShouldShow(store())).toBe(false)
+    expect(busy()).toBe(false)
   })
-
-  it.each(['resolve', 'reject'] as const)('keeps a new session pending when the old request %s', async (outcome) => {
-    const old = deferred()
-    const current = deferred()
-    mock().mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise)
-    const store = useAdminComplianceStore()
-    const first = run(store).catch(error => error)
-    store.reset()
-    const second = run(store)
-    if (outcome === 'resolve') old.resolve(status(false, 'old'))
-    else old.reject(new Error('old failure'))
-    await first
-    expect(busy(store)).toBe(true)
-    expect(store.status).toBeNull()
-    current.resolve(status(true))
-    await second
-    expect(busy(store)).toBe(false)
-    expect(store.status).toEqual(status(true))
-    expect(store.shouldShow).toBe(true)
+  it.each(['resolve', 'reject'])('keeps a new session pending when the old request %s', async outcome => {
+    const stale = Promise.withResolvers<unknown>()
+    const latest = Promise.withResolvers<unknown>()
+    mock.mockReturnValueOnce(stale.promise).mockReturnValueOnce(latest.promise)
+    const old = run().catch(error => error)
+    store().reset()
+    const pending = run()
+    if (outcome === 'resolve') stale.resolve({ required: false })
+    else stale.reject(new Error('offline'))
+    await old
+    expect(busy()).toBe(true)
+    expect(store().status).toBeNull()
+    latest.resolve(status)
+    await pending
+    expect(busy()).toBe(false)
+    expect(store().status).toEqual(status)
+    expect(adminComplianceShouldShow(store())).toBe(true)
+  })
+  it('keeps a newer mandatory prompt open when an old request succeeds', async () => {
+    mock.mockResolvedValueOnce({ required: false })
+    const pending = run()
+    store().requireAcknowledgement(status)
+    await pending
+    expect(adminComplianceShouldShow(store())).toBe(true)
+    expect(store().status?.version).toBe('current')
+    expect(busy()).toBe(false)
   })
 })
-
 it('still updates compliance status during a normal fetch and acceptance', async () => {
-  api.getStatus.mockResolvedValue(status(true))
-  api.accept.mockResolvedValue(status(false))
-  const store = useAdminComplianceStore()
-  await store.fetchStatus()
-  expect(store.initialized).toBe(true)
-  expect(store.shouldShow).toBe(true)
-  await store.accept('test')
-  expect(api.accept).toHaveBeenCalledWith({ phrase: 'test', language: 'en' })
-  expect(store.status).toEqual(status(false))
-  expect(store.shouldShow).toBe(false)
+  api.getStatus.mockResolvedValue(status)
+  api.accept.mockResolvedValue({ ...status, required: false })
+  await store().fetchStatus()
+  expect(store().initialized).toBe(true)
+  expect(adminComplianceShouldShow(store())).toBe(true)
+  await store().accept('acknowledge')
+  expect(api.accept).toHaveBeenCalledWith({ language: 'en', phrase: 'acknowledge' })
+  expect(adminComplianceShouldShow(store())).toBe(false)
 })
