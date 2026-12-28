@@ -28,6 +28,14 @@ One-shot containers and writable snapshots are removed after every attempt;
 only the deterministic current validation image and dependency-cache generation
 are retained.
 
+## Dependency maintenance
+
+Review both package manifests and lockfiles when shared dependency security
+fixes land: the React tree must not retain older vulnerable overrides merely
+because Vue has already upgraded. The i18next 26 runtime uses `initAsync` in
+place of the removed `initImmediate` option; existing runtime-message, locale
+switching, pluralization and fallback cases remain required after upgrades.
+
 ## Frontend commands
 
 The temporary dual-SPA mode keeps both `frontend/` and `frontend-react/` as

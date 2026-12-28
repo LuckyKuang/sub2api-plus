@@ -15,6 +15,7 @@ Sub2API Plus v0.2.33+custom.001
 - Correct reviewed payment case parity and document existing subscription fulfillment and isolated legacy CNY defaults.
 - Pass optional frontend-origin lists through every Compose deployment without shadowing YAML when unset.
 - Make Windows release finalization resumable across the required commit/push/WSL-pull boundary, without host-side validation or duplicate commits.
+- Update the React translation runtime/compiler and stale transitive dependency overrides to patched versions rather than suppressing dependency alerts.
 
 ## Compatibility and migration
 
