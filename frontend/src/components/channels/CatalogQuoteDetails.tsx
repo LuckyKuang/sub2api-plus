@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/channels/CatalogQuoteDetails.vue
-import { useSetup, ref, computed, watch, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import type { CatalogGroup, CatalogOffer, UserSupportedModelPricing } from '@/api/channels'
 import { catalogMoney, effectivePriceRate, rateSource } from './catalog'

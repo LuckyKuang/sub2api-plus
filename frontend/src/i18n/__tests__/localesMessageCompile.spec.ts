@@ -4,7 +4,7 @@ import { baseCompile } from '@intlify/message-compiler'
 import en from '../locales/en'
 import zh from '../locales/zh'
 
-// vue-i18n 在运行时才编译消息：文案里未转义的花括号（如内嵌 JSON 示例
+// i18n 消息编译器在运行时才编译消息：文案里未转义的花括号（如内嵌 JSON 示例
 // "{\"user-agent\": ...}"）会在渲染时抛 "Invalid token in placeholder"，
 // 直接炸掉整个组件树，且构建期完全无感。本测试把全部文案预编译一遍，
 // 将该类问题固化为显式失败。字面量花括号请用 {'{'} / {'}'} 转义，

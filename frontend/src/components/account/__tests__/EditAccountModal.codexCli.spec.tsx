@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { account, change, click, cliView, deferred, modal, mocks, oauthAccount, owner, ready, rerenderModal, submit, testId, text } from './EditAccountModal.testUtils'
 
 const setups = vi.hoisted(() => [] as Record<string, any>[])
-vi.mock('@/lib/vueCompat', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/vueCompat')>()
+vi.mock('@/lib/compatRuntime', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
   return { ...actual, useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
     const state = actual.useSetup(setup, props)
     setups.push(state)

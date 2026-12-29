@@ -9,8 +9,8 @@ import { formatCurrency, formatDateTime } from '@/utils/format'
 import { Icon } from '@/components/common/Icon'
 import { ErrorState } from '@/components/common/primitives'
 import { Pagination } from '@/components/common/Pagination'
-import { useClipboard } from '@/composables/useClipboard'
-import { useSupportReadonly } from '@/composables/useSupportReadonly'
+import { useClipboard } from '@/hooks/useClipboard'
+import { useSupportReadonly } from '@/hooks/useSupportReadonly'
 import { userQueryKey } from './hooks/useUserData'
 import './affiliate.css'
 
@@ -47,7 +47,7 @@ export default function AffiliateViewPage() {
     setPage(Math.max(1, Math.min(pageCount, next)))
     if (viewport.current) viewport.current.scrollTop = 0
   }
-  // Refreshed records may shrink; clamp like the Vue watcher on the page count.
+  // Refreshed records may shrink; clamp like the legacy watcher on the page count.
   useEffect(() => { if (page > pageCount) setPage(pageCount) }, [page, pageCount])
 
   const transfer = useMutation({

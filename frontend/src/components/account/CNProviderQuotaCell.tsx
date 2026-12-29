@@ -11,7 +11,6 @@ const SNAPSHOT_STALE_MS = 15 * 60 * 1000
 const AUTO_PROBE_DEBOUNCE_MS = 5 * 60 * 1000
 const lastAutoProbeAt = new Map<number, number>()
 
-/** Port of components/account/CNProviderQuotaCell.vue. */
 export function CNProviderQuotaCell({ account }: { account: Account }) {
   const { t, i18n } = useTranslation()
   const visible = cnQuotaCellVisible(account)

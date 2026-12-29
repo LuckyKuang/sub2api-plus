@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-// Ported 1:1 from frontend/src/components/account/UpstreamRequestIdHeaderField.vue
-import { useSetup, computed, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, computed, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import { HelpTooltip } from '@/components/common/HelpTooltip'
 

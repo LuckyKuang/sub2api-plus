@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/views/admin/ops/components/OpsErrorTrendChart.vue
-import { useSetup, computed, useI18n, cls } from '@/lib/vueCompat'
+import { useSetup, computed, useI18n, cls } from '@/lib/compatRuntime'
 import { chartTooltipStyle } from '@/utils/chartTooltip'
-import { useDocumentDarkMode } from '@/lib/vueCompatServices'
+import { useDocumentDarkMode } from '@/lib/compatServices'
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -15,7 +14,7 @@ import {
   Title,
   Tooltip
 } from 'chart.js'
-import { Line } from '@/lib/vueChartShim'
+import { Line } from '@/lib/chartShim'
 import type { OpsErrorTrendPoint } from '@/api/admin/ops'
 import type { ChartState } from '../types'
 import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'

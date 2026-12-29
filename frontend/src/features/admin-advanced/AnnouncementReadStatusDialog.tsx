@@ -3,14 +3,13 @@ import { useTranslation } from 'react-i18next'
 import { useAppStore } from '@/stores/app'
 import { announcementsAPI, type ReadStatus } from './api'
 import { formatDateTime } from '@/utils/format'
-import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
+import { getPersistedPageSize } from '@/hooks/usePersistedPageSize'
 import type { DataColumn } from '@/components/common/DataTable'
 import { DataTable } from '@/components/common/DataTable'
 import { Pagination } from '@/components/common/Pagination'
 import { Dialog } from '@/components/common/overlay'
 import { Icon } from '@/components/common/Icon'
 
-/** Port of Vue components/admin/announcements/AnnouncementReadStatusDialog.vue. */
 export default function AnnouncementReadStatusDialog({ show, announcementId, onClose }: {
   show: boolean
   announcementId: number | null
@@ -92,7 +91,7 @@ export default function AnnouncementReadStatusDialog({ show, announcementId, onC
     queryRef.current.page = 1
     setPagination(current => ({ ...current, page: 1 }))
     void load()
-    // Reload only when the dialog opens or its announcement changes (Vue watchers).
+    // Reload only when the dialog opens or its announcement changes (legacy watchers).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show, announcementId])
 

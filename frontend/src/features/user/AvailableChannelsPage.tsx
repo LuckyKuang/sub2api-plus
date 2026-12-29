@@ -1,14 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key */
 import './catalogPage.css'
-// Ported 1:1 from frontend/src/views/user/AvailableChannelsView.vue
-import { useSetup, ref, computed, watch, onUnmounted, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, onUnmounted, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { catalogModels, type CatalogModel } from '@/components/channels/catalog'
 import userChannelsAPI, { type ChannelCatalog } from '@/api/channels'
 import type { CatalogLayout, CatalogView } from '@/types'
 import { useAppStore as useReactAppStore, availableChannelsLayout } from '@/stores/app'
-import { useAuthStore, useUserView } from '@/lib/vueCompatServices'
+import { useAuthStore, useUserView } from '@/lib/compatServices'
 import { getLocale } from '@/i18n'
 import { adminSupportContext } from '@/utils/adminSupportContext'
 import { availableChannelCatalogGeneration, cacheAvailableChannelCatalog, invalidateAvailableChannelCatalog, readAvailableChannelCatalog, sessionGeneration } from '@/utils/availableChannelCatalogCache'

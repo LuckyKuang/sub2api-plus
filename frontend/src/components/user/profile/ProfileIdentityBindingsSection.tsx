@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/user/profile/ProfileIdentityBindingsSection.vue
-import { useSetup, ref, reactive, computed, watch, useI18n, cls, vFor, withDefaults } from '@/lib/vueCompat'
-import { useRoute } from '@/lib/vueCompatServices'
+import { useSetup, ref, reactive, computed, watch, useI18n, cls, vFor, withDefaults } from '@/lib/compatRuntime'
+import { useRoute } from '@/lib/compatServices'
 import {
   hasExplicitWeChatOAuthCapabilities,
   resolveWeChatOAuthStartStrict,
@@ -13,8 +12,8 @@ import {
   startOAuthBinding,
   unbindAuthIdentity,
 } from '@/api/user'
-import { useAppStore } from '@/lib/vueCompatServices'
-import { useUserView as useAuthStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
+import { useUserView as useAuthStore } from '@/lib/compatServices'
 import type { User, UserAuthBindingStatus, UserAuthProvider } from '@/types'
 import { Icon } from '@/components/common/Icon'
 

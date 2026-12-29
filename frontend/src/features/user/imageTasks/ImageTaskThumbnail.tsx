@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Icon } from '@/components/common/Icon'
 
-/** Port of Vue views/user/ImageTaskThumbnail.vue. */
 export function ImageTaskThumbnail({ src, placeholder, compact, className }: { src: string; placeholder: string; compact?: boolean; className?: string }) {
   const [failedSrc, setFailedSrc] = useState('')
   if (src && failedSrc !== src) {

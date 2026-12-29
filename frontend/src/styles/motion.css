@@ -1,4 +1,4 @@
-/* Vue creates these state classes at runtime. Keep them outside Tailwind's
+/* legacy creates these state classes at runtime. Keep them outside Tailwind's
    demand-generated layers so production builds retain root transition timing. */
 :root {
   --motion-dialog-enter: 200ms;

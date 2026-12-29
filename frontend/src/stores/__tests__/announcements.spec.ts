@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setAdminSupportContext } from '@/utils/adminSupportContext'
 import { unreadAnnouncementCount, useAnnouncementStore } from '../announcements'
 
-// Vue announcements.support and announcements.markAll. Success shows unread popups in order.
+// legacy announcements.support and announcements.markAll. Success shows unread popups in order.
 // Failure preserves retryable items. Boundaries include 300 ms, 20 items and 20 minutes.
 // No mutation, stale list, delayed popup or user-specific read state may cross assistance scopes.
 const api = vi.hoisted(() => ({ list: vi.fn(), markRead: vi.fn() }))

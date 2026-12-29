@@ -20,7 +20,6 @@ export { subscriptionCnyPreview } from './PlanEditDialog'
 
 const planCurrencySymbol = (currency?: string) => currencySymbol(currency || 'USD')
 
-/** Port of Vue views/admin/orders/AdminPaymentPlansView.vue. */
 export default function PaymentPlansPage() {
   const { t } = useTranslation()
   const showError = useAppStore(state => state.showError)
@@ -55,7 +54,7 @@ export default function PaymentPlansPage() {
     void (async () => { try { setGroups(await groupsAPI.getAll()) } catch { /* ignore */ } })()
     void (async () => { try { setPaymentConfig((await adminPaymentAPI.getConfig()).data) } catch { /* preview only */ } })()
     void loadPlans()
-    // Vue loads once on mount.
+    // legacy loads once on mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

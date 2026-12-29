@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// Ported 1:1 from frontend/src/components/admin/user/UserApiKeysModal.vue
-import { useSetup, ref, computed, watch, onMounted, onUnmounted, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, onMounted, onUnmounted, useI18n, cls, sty, vFor } from '@/lib/compatRuntime'
 import { Portal } from '@/components/common/overlay'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { adminAPI } from '@/api/admin'
 import { formatDateTime } from '@/utils/format'
 import type { AdminUser, AdminGroup } from '@/types'

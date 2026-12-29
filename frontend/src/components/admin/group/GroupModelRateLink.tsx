@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Select } from '@/components/common/Select'
 
-/** Port of components/admin/group/GroupModelRateLink.vue. */
 export function GroupModelRateLink({ groups }: { groups: Array<{ id: number; name: string }> }) {
   const { t } = useTranslation()
   const [selected, setSelected] = useState<number | null>(null)

@@ -11,7 +11,6 @@ const LABEL_COLORS: Record<Color, string> = {
   amber: 'bg-amber-100/[0.15] text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
 }
 
-/** Port of components/account/UsageProgressBar.vue. */
 export function UsageProgressBar({ label, utilization, utilizationUnknown, resetsAt, color, windowStats, estimatedTotalCost, showNowWhenIdle, remainingCapacity, labelWidth = 'fixed', title, ...rest }: React.HTMLAttributes<HTMLDivElement> & {
   label: string
   utilization: number

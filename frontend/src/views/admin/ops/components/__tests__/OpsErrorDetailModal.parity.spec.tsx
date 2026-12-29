@@ -10,8 +10,8 @@ const api = vi.hoisted(() => ({
 const notices = vi.hoisted(() => ({ showError: vi.fn() }))
 const clipboard = vi.hoisted(() => ({ copy: vi.fn() }))
 vi.mock('@/api/admin/ops', () => ({ default: api, opsAPI: api }))
-vi.mock('@/lib/vueCompatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/vueCompatServices')>()),
+vi.mock('@/lib/compatServices', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
   useAppStore: () => notices,
   useClipboard: () => ({ copyToClipboard: clipboard.copy }),
 }))

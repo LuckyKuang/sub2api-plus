@@ -17,7 +17,6 @@ const statusMap: Record<OrderStatus, { key: string; class: string }> = {
   REFUND_FAILED: { key: 'payment.status.refund_failed', class: 'bg-red-100/[0.15] text-red-800 dark:bg-red-900/30 dark:text-red-400' },
 }
 
-/** Port of Vue components/payment/OrderStatusBadge.vue. */
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
   const { t } = useTranslation()
   const entry = statusMap[status]

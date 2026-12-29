@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/keys/NativeAccessFields.vue
-import { useSetup, ref, computed, watch, onUnmounted, useI18n, cls, vFor, withDefaults } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, onUnmounted, useI18n, cls, vFor, withDefaults } from '@/lib/compatRuntime'
 import { Fragment, useImperativeHandle } from 'react'
-import { useClipboard } from '@/lib/vueCompatServices'
+import { useClipboard } from '@/lib/compatServices'
 import { apiClient } from '@/api/client'
 import { Select } from '@/components/common/Select'
 

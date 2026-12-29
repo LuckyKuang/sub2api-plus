@@ -18,7 +18,7 @@ vi.mock('i18next', () => ({
     resolvedLanguage: 'en', language: 'en', on: vi.fn(), off: vi.fn(),
   },
 }))
-vi.mock('@/lib/vueCompatServices', () => ({ useClipboard: () => ({ copyToClipboard }) }))
+vi.mock('@/lib/compatServices', () => ({ useClipboard: () => ({ copyToClipboard }) }))
 
 beforeEach(() => { vi.clearAllMocks(); copyToClipboard.mockResolvedValue(true) })
 

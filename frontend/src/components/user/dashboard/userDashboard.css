@@ -1,4 +1,3 @@
-/* Scoped styles of UserDashboardStats.vue */
 @media (min-width: 1024px) {
   .dashboard-kpis { gap: 8px; }
   .dashboard-kpis > .card { min-width: 0; padding: 10px 12px; }
@@ -10,7 +9,6 @@
   .dashboard-kpis > .card > .mt-2, .dashboard-kpis > .card > .mt-1\.5 { margin-top: 4px; }
 }
 
-/* Scoped styles of UserDashboardCharts.vue */
 .user-dashboard-charts { display: block; height: auto; flex: none; container-type: inline-size; }
 .user-dashboard-charts .user-chart-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 16px !important; height: auto; flex: none; }
 .user-chart-grid > .card { min-width: 0; min-height: 360px; padding: 16px; }
@@ -29,7 +27,6 @@
   .user-dashboard-charts .user-chart-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
 }
 
-/* Scoped styles of DashboardView.vue */
 .dashboard-section { flex: none; min-width: 0; }
 /* Chart.js resizes on its next animation frame. Constrain the previous
    canvas width immediately when the dashboard's viewport becomes narrower. */

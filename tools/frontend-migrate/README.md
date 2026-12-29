@@ -1,20 +1,34 @@
-# Frontend migration tools (historical / upstream reference)
+# Frontend migration tools (upstream Vue reference)
 
-A Python-standard-library-only Phase 0/1 tool suite retained for historical
-provenance and upstream Vue-reference analysis. The Vue tree was removed in
-stage 3; the production frontend is now the React tree in `frontend/`. To
-inspect historical Vue inputs, create a temporary worktree from Git history and
-pass it as `--root`:
+A Python-standard-library-only tool suite retained for periodic upstream
+Vue-reference synchronization. The production frontend is the React tree in
+`frontend/`; Vue inputs are inspected from a temporary upstream worktree and
+must never be merged into production `frontend/`. Pass that worktree as
+`--root`:
 
 ```bash
 git worktree add /tmp/sub2api-vue-reference <pre-cutover-sha>
 python3 tools/frontend-migrate/dossier.py --root /tmp/sub2api-vue-reference --vue frontend/src/views/user/KeysView.vue --output /tmp/keys.json
 python3 tools/frontend-migrate/scaffold.py --root . --dossier /tmp/keys.json --target frontend/src/features/keys
 python3 tools/frontend-migrate/upstream_delta.py --root /tmp/sub2api-vue-reference --base <base-sha> --head <head-sha> --output /tmp/delta.json
-python3 tools/frontend-migrate/parity_check.py --root /tmp/sub2api-pre-cutover-reference --manifest docs/frontend-migration/historical/frontend-migration.json --vue-prefix frontend --react-prefix frontend-react
 python3 tools/frontend-migrate/manifest.py --path docs/frontend-migration/historical/frontend-migration.json
-python3 tools/frontend-migrate/ledger_check.py --ledger docs/frontend-migration/ledger.md --manifest docs/frontend-migration/historical/frontend-migration.json
 ```
+
+## Periodic upstream sync
+
+1. Fetch upstream and create a temporary worktree for the exact base/head pair; never merge upstream Vue files into `frontend/`.
+2. Generate and review the delta with the retained mapping baseline:
+
+   ```bash
+   python3 tools/frontend-migrate/upstream_delta.py --root /tmp/sub2api-upstream \
+     --base <base-sha> --head <head-sha> \
+     --manifest docs/frontend-migration/historical/frontend-migration.json \
+     --output /tmp/upstream-delta.json
+   ```
+
+3. For each changed Vue SFC, run `dossier.py` or `contract` to extract its contract, implement the React target under `frontend/`, and add/update tests.
+4. Update affected mappings in `docs/frontend-migration/historical/frontend-migration.json`, save the validated delta to `docs/frontend-migration/historical/upstream-frontend-delta.json`, and record the synchronized base/head in `UPSTREAM.md`.
+5. Run focused tooling and frontend checks in the validation container, then remove the temporary worktree.
 
 The package also supports `python3 -m frontend_migrate` when run from this tool
 directory. Every command accepts global `--root REPO` and `--json`. Add `--help` for all
@@ -82,7 +96,7 @@ made. Malformed dossiers and unresolved mapping blockers are refused.
 python3 -m frontend_migrate --root /tmp/sub2api-vue-reference contract frontend/src/api/example.ts
 python3 -m frontend_migrate --root /tmp/sub2api-vue-reference contract frontend/src/utils/date.ts --write-target /tmp/date-contract.ts
 python3 -m frontend_migrate manifest --generate --path /tmp/manifest.json --plus-baseline HEAD --upstream-baseline HEAD --owner-task 1.1
-python3 -m frontend_migrate manifest --path docs/frontend-migration/historical/frontend-migration.json --inventory docs/frontend-migration/inventory/generated.json
+python3 -m frontend_migrate manifest --path docs/frontend-migration/historical/frontend-migration.json --inventory /tmp/inventory/generated.json
 python3 -m frontend_migrate manifest --path docs/frontend-migration/historical/frontend-migration.json --unmapped-base <sha> --unmapped-head <sha>
 ```
 
@@ -128,11 +142,13 @@ keep that evidence outside this package.
 ### Parity and ledger
 
 ```bash
-python3 -m frontend_migrate --root /tmp/sub2api-pre-cutover-reference parity --manifest docs/frontend-migration/historical/frontend-migration.json --vue-prefix frontend --react-prefix frontend-react --require-complete
-python3 -m frontend_migrate --root /tmp/sub2api-pre-cutover-reference ledger --ledger docs/frontend-migration/ledger.md --manifest docs/frontend-migration/historical/frontend-migration.json
+python3 -m frontend_migrate --root /tmp/sub2api-pre-cutover-reference parity --manifest /tmp/frontend-migration.json --vue-prefix frontend --react-prefix frontend-react --require-complete
+python3 -m frontend_migrate --root /tmp/sub2api-pre-cutover-reference ledger --ledger /tmp/ledger.md --manifest /tmp/frontend-migration.json
 ```
 
-Parity compares static route paths, API endpoint literals, locale leaf keys, and
+Parity is a historical dual-tree comparison; pass a matching historical
+manifest from Git history rather than the retained current-tree baseline.
+It compares static route paths, API endpoint literals, locale leaf keys, and
 storage key literals between Vue and React trees. It excludes test and layout
 fixture inputs, expands the existing dynamic admin-support resource map and Vue
 route aliases, recognizes React `route()`/JSX/template declarations, resolves
@@ -146,8 +162,8 @@ as appropriate.
 Ledger checking parses durable Markdown table rows, validates statuses and owner
 references, requires complete tasks to have evidence, rejects completed tasks
 with non-ported entries and mixed statuses under one owner, and optionally
-compares an ignored OpenSpec checkbox mirror. CI uses the durable ledger without
-the mirror.
+compares an ignored OpenSpec checkbox mirror. The historical migration ledger
+is available in Git history; pass its path explicitly when checking it.
 
 ## Tests
 

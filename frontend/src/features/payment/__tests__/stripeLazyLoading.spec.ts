@@ -21,7 +21,7 @@ describe('Stripe lazy-loading contract', () => {
     expect(source).not.toMatch(/await import\(['"]@stripe\/stripe-js['"]\)/)
   })
 
-  // The Vue inline component is not part of the React tree; every React
+  // The legacy inline component is not part of the React tree; every React
   // consumer in src must still keep the side-effectful entry out of the graph.
   it('keeps every React Stripe consumer on the side-effect-free loader', () => {
     let offenders: string[] = []

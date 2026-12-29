@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/user/monitor/MonitorTimeline.vue
-import { useSetup, computed, useI18n, cls, sty, vFor, withDefaults } from '@/lib/vueCompat'
+import { useSetup, computed, useI18n, cls, sty, vFor, withDefaults } from '@/lib/compatRuntime'
 import type { MonitorTimelinePoint } from '@/api/channelMonitor'
-import { useChannelMonitorFormat } from '@/composables/useChannelMonitorFormat'
+import { useChannelMonitorFormat } from '@/hooks/useChannelMonitorFormat'
 
 interface Bar {
   colorClass: string

@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/features/prompt-audit/components/RuntimeOverview.vue
-import { useSetup, computed, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, computed, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PromptAuditRuntime } from '../types'

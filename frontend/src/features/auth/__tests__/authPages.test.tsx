@@ -122,7 +122,7 @@ describe('LoginPage requirement scenarios', { timeout: 30_000 }, () => {
 
 describe('ResetPasswordPage requirement scenarios', { timeout: 30_000 }, () => {
   it('invalid link cannot submit a reset request', async () => {
-    // Vue also emits one explicit failure notice on entry, without a request.
+    // legacy also emits one explicit failure notice on entry, without a request.
     const toast = toastSpy()
     await renderWithLocale(<ResetPasswordPage />, '/reset-password')
     expect(toast).toHaveBeenCalledTimes(1)
@@ -208,7 +208,7 @@ describe('recovery form parity', { timeout: 30_000 }, () => {
     expect(screen.getByDisplayValue('sample@example.test')).toBeDisabled()
     expect(authMocks.resetPassword).not.toHaveBeenCalled()
   })
-  // The Vue pending form has one password. Short values cannot submit and
+  // The legacy pending form has one password. Short values cannot submit and
   // a server rejection must keep the draft editable without another exchange.
   it('keeps the pending form and draft through local and remote failures', async () => {
     authMocks.exchange.mockResolvedValueOnce({ step: 'create_account_required' })

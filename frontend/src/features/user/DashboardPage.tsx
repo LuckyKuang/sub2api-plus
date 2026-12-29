@@ -9,8 +9,8 @@ import { getMyPlatformQuotas } from '@/api/user'
 import { redeemAPI } from '@/api/redeem'
 import { userQueryKey } from './hooks/useUserData'
 import { formatDateLocalInput } from '@/utils/format'
-import { useAutoRefresh } from '@/composables/useAutoRefresh'
-import { useColumnPreferenceKey } from '@/composables/useColumnPreferenceKey'
+import { useAutoRefresh } from '@/hooks/useAutoRefresh'
+import { useColumnPreferenceKey } from '@/hooks/useColumnPreferenceKey'
 import { LoadingSpinner } from '@/components/common/primitives'
 import { DateRangePicker } from '@/components/common/DateRangePicker'
 import { Select } from '@/components/common/Select'
@@ -22,7 +22,6 @@ import { UserDashboardRecentUsage } from '@/components/user/dashboard/UserDashbo
 import type { UsageLog, TrendDataPoint, ModelStat, PlatformQuotaItem } from '@/types'
 import '@/components/user/dashboard/userDashboard.css'
 
-/** Port of views/user/DashboardView.vue. */
 export default function DashboardPage() {
   const { t } = useTranslation()
   const user = useViewedUser()

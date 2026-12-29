@@ -1,11 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from ../../../../../../parity/tmp/BatchImageGuideView.vue
-import { useSetup, ref, reactive, computed, watch, onMounted, onBeforeUnmount, useI18n, cls, sty, vFor, withDefaults } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, watch, onMounted, onBeforeUnmount, useI18n, cls, sty, vFor, withDefaults } from '@/lib/compatRuntime'
 import { Fragment, type ChangeEvent } from 'react'
 import { Portal } from '@/components/common/overlay'
-import { useClipboard } from '@/lib/vueCompatServices'
-import { getPersistedPageSize, setPersistedPageSize } from '@/composables/usePersistedPageSize'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useClipboard } from '@/lib/compatServices'
+import { getPersistedPageSize, setPersistedPageSize } from '@/hooks/usePersistedPageSize'
+import { useAppStore } from '@/lib/compatServices'
 import { adminSupportContext } from '@/utils/adminSupportContext'
 import { keysAPI } from '@/api'
 import {

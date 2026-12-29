@@ -9,7 +9,6 @@ interface Props {
   onFailed?: () => void
 }
 
-/** Port of components/common/IpGeoBatchToolbar.vue */
 export function IpGeoBatchToolbar({ ips, inline, showWhenEmpty, onFailed }: Props) {
   const { t } = useTranslation()
   const [, refresh] = useState(0)

@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-// Ported 1:1 from frontend/src/components/account/OutboundIdentityEditor.vue
-import { useSetup, ref, computed, watch, onBeforeUnmount, useI18n, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, onBeforeUnmount, useI18n, vFor } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import { hasIdentityTimezone, getOutboundIdentity, identityNames, versionlessIdentityPresets, previewOutboundIdentity, type IdentityAccountPolicy, type IdentityDeclaration, type IdentityPreset, type IdentitySelection, type PresetDeclarations, type ResolvedIdentity } from '@/api/admin/outboundIdentity'
 import { Select } from '@/components/common/Select'

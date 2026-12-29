@@ -24,6 +24,24 @@ Inside the validation container:
 pnpm --dir frontend install --frozen-lockfile --config.confirmModulesPurge=false
 ```
 
+## Line Endings
+
+All tracked text files use LF in the index, working tree, and container builds.
+`.gitattributes` enforces `* text=auto eol=lf`; files that must remain
+byte-identical to an upstream source use `-text` and keep their exact bytes.
+
+On Windows, `core.autocrlf=true` must not leave CRLF files in the checkout.
+Renormalize and re-checkout before building or running container validation:
+
+```bash
+git add --renormalize .
+git checkout -- .
+```
+
+Use `git ls-files --eol` to confirm tracked text files are `i/lf w/lf`.
+Migrations are checksummed over their trimmed embedded bytes, so a CRLF
+checkout changes their checksums and prevents startup.
+
 ## Documentation and Skill Maintenance
 
 This contract applies to documentation, repository rules and skills used or
@@ -141,9 +159,7 @@ single embedded root. It must pass its maintained install, lint, typecheck,
 test, build, E2E and layout commands in
 [`docs/FRONTEND_TESTING.md`](docs/FRONTEND_TESTING.md). Production builds embed
 one React SPA; the frontend switcher, preference cookie and global default
-setting were removed. The Vue tree was deleted in stage 3; historical Vue
-sources remain available only through Git history and the archived migration
-evidence.
+setting were removed.
 
 Selection dropdowns use `frontend/src/components/common/Select.tsx` and its
 shared `SearchableSelect` implementation for both closed and expanded appearance.

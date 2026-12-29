@@ -1,4 +1,4 @@
-import { useNavigationLoading } from '@/composables/useNavigationLoading'
+import { useNavigationLoading } from '@/hooks/useNavigationLoading'
 import './NavigationProgress.css'
 
 /** Top-of-page progress bar shown while a route is slow to load. */

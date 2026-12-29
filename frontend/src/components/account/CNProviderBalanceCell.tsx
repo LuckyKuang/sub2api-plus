@@ -16,7 +16,6 @@ const readEntries = (value: unknown, finiteOnly = false): CNProviderBalanceEntry
   })
 }
 
-/** Port of components/account/CNProviderBalanceCell.vue. */
 export function CNProviderBalanceCell({ account }: { account: Account }) {
   const { t } = useTranslation()
   const visible = cnBalanceCellVisible(account)

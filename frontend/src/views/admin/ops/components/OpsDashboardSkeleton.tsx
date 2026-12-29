@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// Ported 1:1 from frontend/src/views/admin/ops/components/OpsDashboardSkeleton.vue
-import { cls, vFor, withDefaults } from '@/lib/vueCompat'
+import { cls, vFor, withDefaults } from '@/lib/compatRuntime'
 
 interface Props {
   fullscreen?: boolean

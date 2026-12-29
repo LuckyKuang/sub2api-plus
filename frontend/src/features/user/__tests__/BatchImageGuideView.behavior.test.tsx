@@ -21,8 +21,8 @@ vi.mock('@/api/batchImage', async importOriginal => ({
   downloadBatchImageZip: mocks.download, deleteBatchImageJobRecord: mocks.remove,
   getBatchImageItemContent: mocks.itemContent, saveBlob: mocks.saveBlob,
 }))
-vi.mock('@/lib/vueCompatServices', async importOriginal => ({
-  ...await importOriginal<typeof import('@/lib/vueCompatServices')>(),
+vi.mock('@/lib/compatServices', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/compatServices')>(),
   useClipboard: () => ({ copyToClipboard: mocks.copy }),
 }))
 

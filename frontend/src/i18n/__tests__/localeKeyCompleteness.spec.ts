@@ -20,7 +20,7 @@ function collectStaticSourceKeys(source: string): string[] {
   const keys = new Set<string>()
 
   // Covers useI18n().t(), the global $t(), and direct i18n.t() calls in both
-  // TypeScript and Vue script/template source. Dynamic API enum suffixes are
+  // TypeScript and legacy script/template source. Dynamic API enum suffixes are
   // covered separately in localeDynamicKeys.spec.ts.
   const translationCalls = /(?:\bi18n\.t|\$t|\bt)\s*\(\s*(['"`])([^'"`\r\n]+)\1/g
   for (const match of source.matchAll(translationCalls)) {
@@ -45,7 +45,7 @@ function collectStaticSourceKeys(source: string): string[] {
 }
 
 function sourceKeys(): string[] {
-  const sourceFiles = import.meta.glob('../../**/*.{ts,vue}', {
+  const sourceFiles = import.meta.glob('../../**/*.ts', {
     query: '?raw',
     import: 'default',
     eager: true

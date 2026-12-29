@@ -35,8 +35,8 @@ vi.mock('@/api/admin', () => ({ adminAPI: { groups: {
   getGroupRPMOverrides: api.getRpm, batchSetGroupRPMOverrides: api.batchSetRpm, clearGroupRPMOverrides: api.clearRpm,
 }, users: { list: api.usersList } } }))
 vi.mock('@/api/client', () => ({ apiClient: { get: api.clientGet } }))
-vi.mock('@/lib/vueCompatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/vueCompatServices')>()),
+vi.mock('@/lib/compatServices', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
   useAppStore: () => ({ showError: api.showError, showSuccess: api.showSuccess }),
 }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, values?: Record<string, unknown>) => values && Object.keys(values).length ? `${key}:${JSON.stringify(values)}` : key }) }))

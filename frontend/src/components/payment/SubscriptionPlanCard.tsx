@@ -24,7 +24,6 @@ const MODEL_SCOPE_LABELS: Record<string, string> = { claude: 'Claude', gemini_te
 const formatRateX = (rate: number) => `${Number(rate.toPrecision(10))}x`
 const formatUsd = (value: number) => `$${Number(value.toFixed(2))}`
 
-/** Port of frontend components/payment/SubscriptionPlanCard.vue. */
 export function SubscriptionPlanCard({ plan, activeSubscriptions, catalog, onSelect }: {
   plan: SubscriptionPlan
   activeSubscriptions?: UserSubscription[]

@@ -200,7 +200,6 @@ docs/*
 !docs/USAGE_TIMING.md
 !docs/UI_INTERACTION.md
 !docs/FRONTEND_ARCHITECTURE.md
-!docs/FRONTEND_MIGRATION.md
 !docs/FRONTEND_TESTING.md
 !docs/frontend-migration/
 !docs/frontend-migration/**

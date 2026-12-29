@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
 
-/** Port of components/account/QuotaBadge.vue. */
 export function QuotaBadge({ used, limit, label }: { used: number; limit: number; label?: string }) {
   const { t } = useTranslation()
   const badgeClass = used >= limit ? 'bg-red-100/[0.15] text-red-700 dark:bg-red-900/30 dark:text-red-400'

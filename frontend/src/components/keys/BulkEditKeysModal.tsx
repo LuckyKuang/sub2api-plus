@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/keys/BulkEditKeysModal.vue
-import { useSetup, ref, reactive, computed, watch, useI18n, vFor, toNumber, chkChecked, chkNext } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, watch, useI18n, vFor, toNumber, chkChecked, chkNext } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import { keysAPI } from '@/api'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import type { CatalogGroup } from '@/api/channels'
 import type { ApiKey, Group, UpdateApiKeyRequest } from '@/types'
 import { Dialog as BaseDialog } from '@/components/common/overlay'

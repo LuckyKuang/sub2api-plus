@@ -65,7 +65,6 @@ const formatCost = (c = 0) => c.toFixed(4)
 const formatTokens = (t = 0) => t >= 1_000_000 ? `${(t / 1_000_000).toFixed(1)}M` : t >= 1000 ? `${(t / 1000).toFixed(1)}K` : t.toString()
 const formatDuration = (ms = 0) => ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${ms.toFixed(0)}ms`
 
-/** Port of components/user/dashboard/UserDashboardStats.vue. */
 export function UserDashboardStats({ section = 'all', workspace = false, stats, balance, frozenBalance, isSimple, platformQuotas, groupBalances = [] }: {
   section?: Section
   workspace?: boolean

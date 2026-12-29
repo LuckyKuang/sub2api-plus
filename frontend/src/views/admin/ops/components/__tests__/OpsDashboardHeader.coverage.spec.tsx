@@ -7,7 +7,7 @@ const api = vi.hoisted(() => ({ groups: vi.fn(), realtime: vi.fn(), disableRealt
 const settings = { opsRealtimeMonitoringEnabled: true, setOpsRealtimeMonitoringEnabledLocal: api.disableRealtime }
 vi.mock('@/api/admin', () => ({ adminAPI: { groups: { getAll: api.groups } } }))
 vi.mock('@/api/admin/ops', () => ({ default: { getRealtimeTrafficSummary: api.realtime }, opsAPI: { getRealtimeTrafficSummary: api.realtime } }))
-vi.mock('@/lib/vueCompatServices', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/vueCompatServices')>()), useAdminSettingsStore: () => settings }))
+vi.mock('@/lib/compatServices', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/compatServices')>()), useAdminSettingsStore: () => settings }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
 vi.mock('i18next', () => ({ default: { t: (key: string, options?: { count?: unknown }) => key === 'admin.ops.outputTpsSamples' ? `${key}:${options?.count}` : key, resolvedLanguage: 'en', language: 'en', exists: () => true, getResource: () => undefined } }))
 

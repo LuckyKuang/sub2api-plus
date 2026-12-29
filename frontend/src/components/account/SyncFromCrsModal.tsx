@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-// Ported 1:1 from frontend/src/components/account/SyncFromCrsModal.vue
-import { useSetup, ref, reactive, computed, watch, useI18n, cls, vFor, chkChecked, chkNext } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, watch, useI18n, cls, vFor, chkChecked, chkNext } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { adminAPI } from '@/api/admin'
 import type { PreviewFromCRSResult } from '@/api/admin/accounts'
 import { Dialog as BaseDialog } from '@/components/common/overlay'

@@ -24,12 +24,12 @@ beforeEach(() => {
   mocks.balances.mockResolvedValue([])
 })
 
-// The combined Vue menu exposes an independent enable button and interval
+// The combined legacy menu exposes an independent enable button and interval
 // choices. Restoring a preference must set the countdown, changing owners must
 // restore defaults without saving, and choosing an interval while off must
 // leave polling off. Writes are always scoped to the current account.
 describe('Dashboard refresh preference requirements', () => {
-  it('loads and saves the Vue-compatible scoped interval without a global key', async () => {
+  it('loads and saves the compatible scoped interval without a global key', async () => {
     localStorage.setItem('user-overview-refresh:7:self', JSON.stringify({ enabled: true, interval_seconds: 60 }))
     await renderUser(<DashboardPage />)
     expect(await screen.findByTestId('dashboard-charts-panel')).toBeInTheDocument()

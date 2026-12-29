@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -278,19 +278,4 @@ describe('record table appearance requirements', () => {
     expect(paint(row.lastElementChild!).get('border-bottom-right-radius')).toBe(ROW_CORNER)
   })
 
-  it('opts every authored Vue table into the shared record-card layout', () => {
-    function visit(directory: string) {
-      for (const entry of readdirSync(directory, { withFileTypes: true })) {
-        const path = resolve(directory, entry.name)
-        if (entry.isDirectory()) visit(path)
-        else if (entry.name.endsWith('.vue')) {
-          const source = readFileSync(path, 'utf8')
-          for (const match of source.matchAll(/<table\b(?:[^"'>]|"[^"]*"|'[^']*')*>/g)) {
-            expect(match[0], path).toMatch(/\bclass="[^"]*\brecord-table\b/)
-          }
-        }
-      }
-    }
-    visit(sourceRoot)
-  })
 })

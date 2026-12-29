@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
-/** The "or continue with" divider duplicated in every Vue OAuth section. */
+/** The "or continue with" divider duplicated in every legacy OAuth section. */
 export function OAuthDivider() {
   const { t } = useTranslation()
   return (

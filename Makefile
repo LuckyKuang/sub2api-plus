@@ -7,7 +7,7 @@ FRONTEND_CRITICAL_VITEST := \
 	src/api/__tests__/client.spec.ts \
 	src/api/__tests__/tokenRefresh.spec.ts \
 	src/api/__tests__/keys.bulkUpdate.spec.ts \
-	src/composables/__tests__/useModelWhitelist.spec.ts \
+	src/hooks/__tests__/useModelWhitelist.spec.ts \
 	src/constants/__tests__/platforms.spec.ts \
 	src/components/account/__tests__/CreateAccountModal.spec.tsx \
 	src/components/account/__tests__/EditAccountModal.spec.tsx \

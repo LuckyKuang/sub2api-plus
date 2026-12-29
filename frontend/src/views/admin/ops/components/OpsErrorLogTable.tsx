@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// Ported 1:1 from frontend/src/views/admin/ops/components/OpsErrorLogTable.vue
-import { useSetup, ref, computed, useI18n, cls, sty } from '@/lib/vueCompat'
+import { useSetup, ref, computed, useI18n, cls, sty } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import type { OpsErrorLog } from '@/api/admin/ops'
 import type { DataColumn } from '@/components/common/DataTable'
 import { getSeverityClass, formatDateTime } from '../utils/opsFormatters'
@@ -12,7 +11,7 @@ import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar'
 import { DataTable } from '@/components/common/DataTable'
 import { Icon } from '@/components/common/Icon'
 import IpGeoCell from '@/components/common/IpGeoCell'
-import VueEmptyState from '@/components/common/VueEmptyState'
+import EmptyStateAdapter from '@/components/common/EmptyStateAdapter'
 import { Pagination } from '@/components/common/Pagination'
 import './OpsErrorLogTable.css'
 
@@ -268,7 +267,7 @@ export default function OpsErrorLogTable(props: Props) {
                           strokeWidth="2"
                           d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
                       </svg>
-                    </button></Fragment>), "empty": () => (<Fragment><VueEmptyState message={t('admin.ops.errorLog.noErrors')} /></Fragment>) }} />
+                    </button></Fragment>), "empty": () => (<Fragment><EmptyStateAdapter message={t('admin.ops.errorLog.noErrors')} /></Fragment>) }} />
               </div>
               <div className={cls("shrink-0", { 'workspace-fixed': props.workspace })}>
                 {props.workspace || props.total > 0 ? <Pagination total={props.total}

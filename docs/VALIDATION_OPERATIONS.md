@@ -110,8 +110,9 @@ in the disposable clone remain enabled.
 
 The clone shares source objects read-only, but owns its index, refs, source and
 build outputs. The frozen Linux dependency generation remains reusable. Checkout
-conversion follows the WSL checkout's Git settings for the clean-source probe and
-the disposable checkout. Post-matrix host worktree/base/head checks still run.
+conversion follows the WSL checkout's Git settings and repository
+`.gitattributes` (all text files use LF) for the clean-source probe and the
+disposable checkout. Post-matrix host worktree/base/head checks still run.
 The private checkout path depends only on the resolved WSL source location,
 preserving Go build-cache identity across disposable containers without changing
 compiler flags. Each invocation creates the directory exclusively; an existing

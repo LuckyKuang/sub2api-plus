@@ -4,9 +4,9 @@ import UserBalanceHistoryModal from '../UserBalanceHistoryModal'
 
 const mocks = vi.hoisted(() => ({ getHistory: vi.fn(), showError: vi.fn() }))
 vi.mock('@/api/admin', () => ({ adminAPI: { users: { getUserBalanceHistory: mocks.getHistory } } }))
-vi.mock('@/lib/vueCompatServices', () => ({ useAppStore: () => ({ showError: mocks.showError }) }))
-vi.mock('@/lib/vueCompat', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/vueCompat')>()
+vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showError: mocks.showError }) }))
+vi.mock('@/lib/compatRuntime', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
   return {
     ...actual,
     useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => params ? `${key}:${JSON.stringify(params)}` : key, te: () => false, locale: { value: 'en' } }),

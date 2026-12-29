@@ -22,8 +22,8 @@ vi.mock('@/api/admin/ops', () => {
   }
   return { default: opsAPI, opsAPI }
 })
-vi.mock('@/lib/vueCompatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/vueCompatServices')>()),
+vi.mock('@/lib/compatServices', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
   useAppStore: () => notices,
   useMediaQuery: () => true,
 }))

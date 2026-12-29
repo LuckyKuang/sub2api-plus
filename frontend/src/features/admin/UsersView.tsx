@@ -1,11 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// Ported 1:1 from frontend/src/views/admin/UsersView.vue
-import { useSetup, ref, reactive, computed, onMounted, onUnmounted, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, onMounted, onUnmounted, useI18n, cls, sty, vFor } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import { Portal } from '@/components/common/overlay'
-import { useAppStore } from '@/lib/vueCompatServices'
-import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
-import { useTableSelection } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
+import { getPersistedPageSize } from '@/hooks/usePersistedPageSize'
+import { useTableSelection } from '@/lib/compatServices'
 import { formatDateTime } from '@/utils/format'
 import { adminAPI } from '@/api/admin'
 import type { AdminUser, AdminGroup, UserAttributeDefinition } from '@/types'
@@ -22,7 +21,7 @@ import UserPlatformQuotaCell from '@/components/user/UserPlatformQuotaCell'
 import PlatformUsageBreakdown from '@/components/user/PlatformUsageBreakdown'
 import PlatformCostCell from '@/components/user/PlatformCostCell'
 import UserConcurrencyCell from '@/components/user/UserConcurrencyCell'
-import VueEmptyState from '@/components/common/VueEmptyState'
+import EmptyStateAdapter from '@/components/common/EmptyStateAdapter'
 import { Pagination } from '@/components/common/Pagination'
 import { ConfirmDialog } from '@/components/common/overlay'
 import UserCreateModal from '@/components/admin/user/UserCreateModal'
@@ -1377,7 +1376,7 @@ export default function UsersView() {
                         </button> : null}
                       <button className={cls("table-action table-action-neutral action-menu-trigger", { 'table-action-active': activeMenuId.value === row.id })}
                         onClick={($event: any) => openActionMenu(row, $event)}><Icon name="more" size="sm" /><span className="text-xs">{t('common.more')}</span></button>
-                    </div></Fragment>), "empty": () => (<Fragment><VueEmptyState title={t('admin.users.noUsersYet')}
+                    </div></Fragment>), "empty": () => (<Fragment><EmptyStateAdapter title={t('admin.users.noUsersYet')}
                       description={t('admin.users.createFirstUser')}
                       actionText={t('admin.users.createUser')}
                       onAction={() => showCreateModal.value = true} /></Fragment>) }} /></Fragment>}

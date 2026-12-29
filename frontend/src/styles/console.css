@@ -184,7 +184,7 @@
   overscroll-behavior: contain;
 }
 /* Announcement list: anchored under the bell like the user menu (position
-   and width are set inline from the bell's rect, see AnnouncementBell.vue). */
+   and width are set inline from the bell's rect). */
 .announcement-dropdown {
   z-index: 60;
   display: flex;

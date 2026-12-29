@@ -6,7 +6,6 @@ import type { GroupI18n } from '@/types'
 
 type ControlAttrs = InputHTMLAttributes<HTMLInputElement> & TextareaHTMLAttributes<HTMLTextAreaElement>
 
-/** Port of components/admin/group/GroupI18nField.vue. Extra attributes land on the input control. */
 export function GroupI18nField({ label, value, i18n, field, multiline = false, required = false, placeholder = '', onChange, onI18nChange, ...attrs }: {
   label: string
   /** Default content, i.e. the group's own name / description. */

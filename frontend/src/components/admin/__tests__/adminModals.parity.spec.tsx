@@ -12,9 +12,9 @@ vi.mock('@/api/admin', () => ({ adminAPI: {
   tlsFingerprintProfiles: { list: api.tlsList, create: api.tlsCreate, update: api.tlsUpdate, delete: api.tlsDelete },
   errorPassthrough: { list: api.ruleList, create: api.ruleCreate, update: api.ruleUpdate, delete: api.ruleDelete, toggleEnabled: api.ruleToggle },
 } }))
-vi.mock('@/lib/vueCompatServices', () => ({ useAppStore: () => ({ showError: api.showError, showSuccess: api.showSuccess }) }))
-vi.mock('@/lib/vueCompat', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/vueCompat')>()
+vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showError: api.showError, showSuccess: api.showSuccess }) }))
+vi.mock('@/lib/compatRuntime', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
   return { ...actual, useI18n: () => ({ t: (key: string) => key, te: () => false, locale: { value: 'en' } }) }
 })
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))

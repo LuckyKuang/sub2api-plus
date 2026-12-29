@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// Ported 1:1 from frontend/src/components/admin/user/UserBalanceModal.vue
-import { useSetup, ref, reactive, watch, useI18n, cls, toNumber } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, watch, useI18n, cls, toNumber } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { adminAPI } from '@/api/admin'
 import type { AdminUser } from '@/types'
 import { Dialog as BaseDialog } from '@/components/common/overlay'

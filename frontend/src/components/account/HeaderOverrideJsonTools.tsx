@@ -1,10 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-// Ported 1:1 from frontend/src/components/account/HeaderOverrideJsonTools.vue
-import { useSetup, ref, computed, nextTick, useI18n } from '@/lib/vueCompat'
+import { useSetup, ref, computed, nextTick, useI18n } from '@/lib/compatRuntime'
 const __refCache = new WeakMap<object, (el: any) => void>()
 function __refSetter(refObj: any) { let fn = __refCache.get(refObj); if (!fn) { fn = (el: any) => { refObj.value = el }; __refCache.set(refObj, fn) } return fn }
-import { useAppStore } from '@/lib/vueCompatServices'
-import { useClipboard } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
+import { useClipboard } from '@/lib/compatServices'
 import {
   parseHeaderOverridesJson,
   serializeHeaderOverrideRows,
@@ -29,7 +28,7 @@ export default function HeaderOverrideJsonTools(props: Props) {
     const appStore = useAppStore()
     const { copyToClipboard } = useClipboard()
 
-    // JSON 示例语言中立，且花括号会被 vue-i18n 消息编译器当作插值占位符解析
+    // JSON 示例语言中立，且花括号会被 i18n 消息编译器当作插值占位符解析
     // 导致渲染时抛 SyntaxError，因此不走 i18n。
     const IMPORT_JSON_PLACEHOLDER = '{"x-route": "primary", "x-relay-token": "..."}'
 

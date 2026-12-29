@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/channels/CatalogPriceDetails.vue
-import { useSetup, ref, watch, onUnmounted, nextTick, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { useClipboard } from '@/lib/vueCompatServices'
+import { useSetup, ref, watch, onUnmounted, nextTick, useI18n, cls, vFor } from '@/lib/compatRuntime'
+import { useClipboard } from '@/lib/compatServices'
 import { platformTextClass } from '@/utils/platformColors'
 import { catalogMoney, quotePrice, type CatalogModel } from './catalog'
 import { Dialog as BaseDialog } from '@/components/common/overlay'

@@ -20,7 +20,7 @@ beforeEach(() => {
 })
 afterEach(() => { vi.useRealTimers() })
 
-// Vue priority contract: debounce clicks, clamp the range, save only the
+// legacy priority contract: debounce clicks, clamp the range, save only the
 // edited account's priority. Escape/no change never writes. Failure restores
 // the original value. A pending click is flushed once on page change.
 describe('AccountPriorityCell', () => {

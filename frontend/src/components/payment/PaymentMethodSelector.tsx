@@ -38,7 +38,6 @@ function methodSelectedClass(type: string): string {
   return 'border-primary-500 bg-primary-50/[0.15] text-gray-900 shadow-sm dark:bg-primary-950 dark:text-gray-100'
 }
 
-/** Port of frontend components/payment/PaymentMethodSelector.vue. */
 export function PaymentMethodSelector({ methods, selected, onSelect }: { methods: PaymentMethodOption[]; selected: string; onSelect: (type: string) => void }) {
   const { t } = useTranslation()
   const sortedMethods = useMemo(() => {

@@ -1,10 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// Ported 1:1 from frontend/src/views/admin/ops/components/OpsSystemLogTable.vue
-import { useSetup, ref, reactive, computed, watch, onMounted, useI18n, cls, sty, vFor, toNumber, chkChecked, chkNext, withDefaults } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, watch, onMounted, useI18n, cls, sty, vFor, toNumber, chkChecked, chkNext, withDefaults } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
-import { useMediaQuery } from '@/lib/vueCompatServices'
+import { useMediaQuery } from '@/lib/compatServices'
 import { opsAPI, type OpsRuntimeLogConfig, type OpsSystemLog, type OpsSystemLogSinkHealth } from '@/api/admin/ops'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { Select } from '@/components/common/Select'
 import { DateTimePicker } from '@/components/common/DateTimePicker'

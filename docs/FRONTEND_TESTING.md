@@ -63,7 +63,7 @@ pnpm --dir frontend run test:layout
 
 Full validation runs V8 coverage for the production tree. Focused source
 changes keep using `vitest related` without coverage. The tree enforces the
-migration 80% target for statements, branches, functions and lines.
+80% coverage target for statements, branches, functions and lines.
 
 Local Playwright home and routing checks provide a public configuration fixture
 when there is no external server. Separate cases exercise a failed configuration
@@ -77,15 +77,6 @@ integration scenarios directly:
 ```bash
 python3 tools/check_seven_provider_frontend.py
 ```
-
-## Historical unit migration evidence
-
-The Vue/React unit comparison crosswalk, expanded case lists and comparator
-scripts are archived under
-[`frontend-migration/historical/`](frontend-migration/historical/) and
-[`frontend-migration/unit-comparison-20261215.md`](frontend-migration/unit-comparison-20261215.md).
-They document the pre-cutover migration review and are not active validation
-entrypoints.
 
 ## Route appearance smoke check
 
@@ -128,6 +119,4 @@ These checks do not certify pixel parity or successful live account flows.
 40-page release scope: 26 admin pages, 12 user pages and both Model Plaza
 contexts.
 
-The acceptance matrix is preserved at
-[`frontend-migration/acceptance-matrix.md`](frontend-migration/acceptance-matrix.md).
 A file-count match or passing unit suite alone does not establish product parity.

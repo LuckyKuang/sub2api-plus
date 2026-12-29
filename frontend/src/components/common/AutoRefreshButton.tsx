@@ -8,7 +8,6 @@ function Check() {
   return <svg className="h-4 w-4 text-primary-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d={CHECK} clipRule="evenodd" /></svg>
 }
 
-/** Port of components/common/AutoRefreshButton.vue. */
 export function AutoRefreshButton({ enabled, fetching, paused, intervalSeconds, countdown, intervals, intervalOnly, onEnabledChange, onIntervalChange }: {
   enabled: boolean
   fetching?: boolean

@@ -6,14 +6,13 @@ import type { AdminGroup } from '@/types'
 
 export type AccountFilters = { platform: string; type: string; status: string; privacy_mode: string; group: string }
 
-/** Port of components/admin/account/AccountTableFilters.vue. */
 export function AccountTableFilters({ searchQuery, filters, groups, onSearchQueryChange, onFiltersChange, onChange }: {
   searchQuery: string
   filters: AccountFilters
   groups?: AdminGroup[]
   onSearchQueryChange: (value: string) => void
   onFiltersChange: (filters: Partial<AccountFilters>) => void
-  /** Vue `@change`: fired after a filter value or the debounced search changed. */
+  /** legacy `@change`: fired after a filter value or the debounced search changed. */
   onChange: (next?: Partial<AccountFilters>) => void
 }) {
   const { t } = useTranslation()

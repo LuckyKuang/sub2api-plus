@@ -1,11 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-// Ported 1:1 from frontend/src/views/admin/ops/components/OpsErrorDetailModal.vue
-import { useSetup, ref, computed, watch, onBeforeUnmount, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, onBeforeUnmount, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { opsAPI, type OpsErrorDetail } from '@/api/admin/ops'
 import { formatDateTime } from '@/utils/format'
-import { useClipboard } from '@/lib/vueCompatServices'
+import { useClipboard } from '@/lib/compatServices'
 import { extractReportedHeaderGroups, resolveUpstreamPayload } from '../utils/errorDetailResponse'
 import DetailContentHost from '@/components/common/DetailContentHost'
 import { Icon } from '@/components/common/Icon'

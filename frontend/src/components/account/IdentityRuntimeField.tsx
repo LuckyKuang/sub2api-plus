@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/account/IdentityRuntimeField.vue
-import { useSetup, computed, useI18n } from '@/lib/vueCompat'
+import { useSetup, computed, useI18n } from '@/lib/compatRuntime'
 import { getTimezoneOptions } from '@/utils/timezones'
 import { Select } from '@/components/common/Select'
 

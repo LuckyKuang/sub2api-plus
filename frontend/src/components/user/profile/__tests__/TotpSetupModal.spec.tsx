@@ -33,7 +33,7 @@ async function openCodeStep(onSuccess = vi.fn()) {
   return { view, inputs, onSuccess, root }
 }
 
-describe('TOTP setup input synchronization (Vue parity)', () => {
+describe('TOTP setup input synchronization (port parity)', () => {
   it('clears displayed digits after verification fails and focuses the first cell', async () => {
     api.enable.mockRejectedValueOnce(new Error('Invalid code'))
     const { inputs, root } = await openCodeStep()

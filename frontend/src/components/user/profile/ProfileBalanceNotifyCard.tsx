@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/user/profile/ProfileBalanceNotifyCard.vue
-import { useSetup, ref, computed, watch, onMounted, onUnmounted, useI18n, cls, vFor, toNumber } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, onMounted, onUnmounted, useI18n, cls, vFor, toNumber } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
-import { useUserView as useAuthStore } from '@/lib/vueCompatServices'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useUserView as useAuthStore } from '@/lib/compatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { userAPI } from '@/api'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import type { NotifyEmailEntry } from '@/types'

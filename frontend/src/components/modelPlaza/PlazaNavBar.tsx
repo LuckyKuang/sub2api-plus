@@ -1,10 +1,9 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/modelPlaza/PlazaNavBar.vue
-import { useSetup, ref, computed, useI18n, cls } from '@/lib/vueCompat'
+import { useSetup, ref, computed, useI18n, cls } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import { sanitizeUrl } from '@/utils/url'
-import { useAppStore } from '@/lib/vueCompatServices'
-import { useAuthStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
+import { useAuthStore } from '@/lib/compatServices'
 import { Link as RouterLink } from 'react-router-dom'
 import { LocaleButton } from '@/features/public/components/LocaleButton'
 import { Icon } from '@/components/common/Icon'

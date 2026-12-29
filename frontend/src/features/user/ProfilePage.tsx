@@ -1,19 +1,18 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/views/user/ProfileView.vue
-import { useSetup, ref, computed, onMounted, useI18n, cls } from '@/lib/vueCompat'
+import { useSetup, ref, computed, onMounted, useI18n, cls } from '@/lib/compatRuntime'
 import { useQuery } from '@tanstack/react-query'
 import { isWeChatWebOAuthEnabled } from '@/api/auth'
 import { redeemAPI } from '@/api/redeem'
 import { userQueryKey } from './hooks/useUserData'
-import { useAppStore } from '@/lib/vueCompatServices'
-import { useUserView as useAuthStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
+import { useUserView as useAuthStore } from '@/lib/compatServices'
 import ProfileInfoCard from '@/components/user/profile/ProfileInfoCard'
 import { Icon } from '@/components/common/Icon'
 import ProfilePasswordForm from '@/components/user/profile/ProfilePasswordForm'
 import ProfileBalanceNotifyCard from '@/components/user/profile/ProfileBalanceNotifyCard'
 import ProfileTotpCard from '@/components/user/profile/ProfileTotpCard'
 import ProfilePasskeyCard from '@/components/user/profile/ProfilePasskeyCard'
-import { useSupportReadonlyDom } from '@/lib/vueSupportReadonlyDom'
+import { useSupportReadonlyDom } from '@/lib/supportReadonlyDom'
 import './profilePage.css'
 
 export default function ProfilePage({ className }: { className?: string } = {}) {

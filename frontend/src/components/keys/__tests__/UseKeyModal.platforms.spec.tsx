@@ -13,8 +13,8 @@ vi.mock('@/api/codex', async importOriginal => ({
   ...await importOriginal<typeof import('@/api/codex')>(),
   fetchCodexModelsManifest: mocks.fetchManifest,
 }))
-vi.mock('@/lib/vueCompatServices', async importOriginal => ({
-  ...await importOriginal<typeof import('@/lib/vueCompatServices')>(),
+vi.mock('@/lib/compatServices', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/compatServices')>(),
   useClipboard: () => ({ copyToClipboard: mocks.copy }),
 }))
 vi.mock('@/components/keys/NativeAccessFields', () => ({

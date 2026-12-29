@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-// Ported 1:1 from frontend/src/components/account/OllamaCloudUsageSettings.vue
-import { useSetup, ref, computed, watch, onMounted, useI18n, cls } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, onMounted, useI18n, cls } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import { adminAPI } from '@/api/admin'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { extractApiErrorMessage, extractI18nErrorMessage } from '@/utils/apiError'
 import type { Account, OllamaCloudUsageState, OllamaCloudUsageWindow } from '@/types'
 import { Icon } from '@/components/common/Icon'

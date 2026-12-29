@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-// Ported 1:1 from frontend/src/components/account/TempUnschedStatusModal.vue
-import { useSetup, ref, computed, watch, useI18n } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, useI18n } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { adminAPI } from '@/api/admin'
 import type { Account, TempUnschedulableStatus } from '@/types'
 import { formatDateTime } from '@/utils/format'
@@ -17,7 +16,7 @@ interface Props {
   [key: `on${string}`]: ((...args: any[]) => void) | undefined
 }
 
-export default function TempUnschedStatusModalVue(props: Props) {
+export default function TempUnschedStatusModal(props: Props) {
   const $s = useSetup(function useSetupState(props: Props) {
 
 

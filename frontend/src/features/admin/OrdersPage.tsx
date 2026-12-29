@@ -19,7 +19,6 @@ const creditedAmountSymbol = currencySymbol('USD')
 const paymentAmountSymbol = (order: PaymentOrder | null | undefined) => currencySymbol(order?.currency)
 const isRefundPendingWarning = (warning: string | undefined) => /pending|处理中|待/.test(String(warning || '').toLowerCase())
 
-/** Port of Vue views/admin/orders/AdminOrdersView.vue. */
 export default function OrdersPage() {
   const { t } = useTranslation()
   const showError = useAppStore(state => state.showError)

@@ -8,8 +8,8 @@ import CatalogQuoteDetails from '@/components/channels/CatalogQuoteDetails'
 
 /**
  * The sale model rows shared by the inline and dialog presentations of
- * PlanModelCatalog (port of PlanModelCatalogList.vue). Rendered as a fragment so
- * the rows stay direct children of the enclosing <details> inline.
+ * PlanModelCatalog. Rendered as a fragment so the rows stay direct children of
+ * the enclosing <details> inline.
  */
 export function PlanModelCatalogList({ catalog }: { catalog: SaleModelCatalog }) {
   const { t } = useTranslation()

@@ -1,14 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/views/admin/ops/components/OpsDashboardHeader.vue
-import { useSetup, ref, computed, watch, onMounted, useI18n, cls, sty, vFor, withDefaults } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, onMounted, useI18n, cls, sty, vFor, withDefaults } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import { formatTpsNumber } from '@/utils/usageTiming'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
 import { adminAPI } from '@/api'
 import opsAPI, { type OpsDashboardOverview, type OpsMetricThresholds, type OpsRealtimeTrafficSummary } from '@/api/admin/ops'
 import type { OpsRequestDetailsPreset } from './OpsRequestDetailsModal'
-import { useAdminSettingsStore } from '@/lib/vueCompatServices'
+import { useAdminSettingsStore } from '@/lib/compatServices'
 import { formatDateTimeLocalInput, formatNumber } from '@/utils/format'
 import { formatMemorySizeMB } from '../utils/opsFormatters'
 import { Select } from '@/components/common/Select'

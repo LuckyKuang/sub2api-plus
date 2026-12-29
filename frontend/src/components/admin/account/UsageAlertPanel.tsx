@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key */
-// Ported 1:1 from frontend/src/components/admin/account/UsageAlertPanel.vue
-import { useSetup, ref, watch, useI18n, vFor, toNumber } from '@/lib/vueCompat'
+import { useSetup, ref, watch, useI18n, vFor, toNumber } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import {
   getUsageAlert,

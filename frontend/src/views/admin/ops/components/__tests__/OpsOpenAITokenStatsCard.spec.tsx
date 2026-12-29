@@ -6,7 +6,7 @@ import OpsOpenAITokenStatsCard from '../OpsOpenAITokenStatsCard'
 // the selected page, shrinking totals clamp to a valid page, and read failures clear stale rows.
 const api = vi.hoisted(() => ({ stats: vi.fn() }))
 vi.mock('@/api/admin/ops', () => ({ default: { getOpenAITokenStats: api.stats }, opsAPI: { getOpenAITokenStats: api.stats } }))
-vi.mock('@/lib/vueCompatServices', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/vueCompatServices')>()), useMediaQuery: () => true }))
+vi.mock('@/lib/compatServices', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/compatServices')>()), useMediaQuery: () => true }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
 const response = {

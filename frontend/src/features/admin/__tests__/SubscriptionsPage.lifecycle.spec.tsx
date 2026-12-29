@@ -70,7 +70,7 @@ beforeEach(() => {
 })
 
 describe('subscription mutation requirements', () => {
-  // Vue contract: user, group and integer validity are required before any assignment write.
+  // legacy contract: user, group and integer validity are required before any assignment write.
   it.each(['0', '36501', '1.5'])('rejects assignment validity %s without writing', async value => {
     const user = await openAssign()
     await searchAndSelectAssignUser(user)
@@ -117,7 +117,7 @@ describe('subscription mutation requirements', () => {
     await waitFor(() => expect(subscriptionsAPI.bulkAssign).toHaveBeenLastCalledWith({ user_ids: [8], group_id: 3, validity_days: 30 }))
   })
 
-  // Vue contract: a negative adjustment is valid only while the resulting expiry remains in the future.
+  // legacy contract: a negative adjustment is valid only while the resulting expiry remains in the future.
   it('accepts a negative day adjustment that preserves a future expiry', async () => {
     const user = userEvent.setup()
     render(<SubscriptionsPage />, { wrapper })
@@ -129,7 +129,7 @@ describe('subscription mutation requirements', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
-  // Vue parity: a daily reset must be midnight in the server timezone, not the browser timezone.
+  // port parity: a daily reset must be midnight in the server timezone, not the browser timezone.
   it('rejects a non-midnight daily reset in the server timezone without writing', async () => {
     const user = userEvent.setup()
     render(<SubscriptionsPage />, { wrapper })

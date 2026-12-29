@@ -1,5 +1,5 @@
 import { Icon } from '@/components/common/Icon'
-import { useDocumentDarkMode } from '@/composables/useDocumentDarkMode'
+import { useDocumentDarkMode } from '@/hooks/useDocumentDarkMode'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'

@@ -1,12 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/views/admin/ops/components/OpsThroughputTrendChart.vue
-import { useSetup, ref, computed, watch, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import { Fragment, useCallback } from 'react'
 import { chartTooltipStyle } from '@/utils/chartTooltip'
-import { useDocumentDarkMode } from '@/lib/vueCompatServices'
+import { useDocumentDarkMode } from '@/lib/compatServices'
 import { Chart as ChartJS, CategoryScale, Filler, Legend, LineElement, LinearScale, PointElement, Title, Tooltip } from 'chart.js'
-import { Line } from '@/lib/vueChartShim'
+import { Line } from '@/lib/chartShim'
 import type { OpsThroughputGroupBreakdownItem, OpsThroughputPlatformBreakdownItem, OpsThroughputTrendPoint } from '@/api/admin/ops'
 import type { ChartState } from '../types'
 import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'

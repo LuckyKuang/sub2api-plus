@@ -4,7 +4,7 @@ import PlazaModelPricingTable from '../PlazaModelPricingTable'
 import type { PlazaModel } from '@/api/modelPlaza'
 
 const { copyToClipboard } = vi.hoisted(() => ({ copyToClipboard: vi.fn() }))
-vi.mock('@/lib/vueCompatServices', () => ({ useClipboard: () => ({ copyToClipboard }) }))
+vi.mock('@/lib/compatServices', () => ({ useClipboard: () => ({ copyToClipboard }) }))
 vi.mock('i18next', () => ({
   default: {
     t: (key: string) => key,

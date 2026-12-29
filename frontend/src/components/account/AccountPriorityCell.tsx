@@ -13,7 +13,6 @@ const clamp = (value: number) => Math.min(MAX_PRIORITY, Math.max(MIN_PRIORITY, M
 
 const STEP_BTN = 'flex h-full w-6 items-center justify-center opacity-0 transition hover:surface-hover hover:text-primary-600 focus:opacity-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:text-gray-300 disabled:hover:bg-transparent disabled:hover:text-gray-300 dark:disabled:text-dark-600 dark:disabled:hover:text-dark-600 group-hover/priority:opacity-100 group-focus-within/priority:opacity-100 dark:hover:text-primary-400 [@media(hover:none)]:opacity-100 surface-control surface-muted'
 
-/** Port of components/account/AccountPriorityCell.vue. */
 export function AccountPriorityCell({ account, onUpdated, onError }: { account: Account; onUpdated?: (account: Account) => void; onError?: (message: string) => void }) {
   const { t } = useTranslation()
   const [draft, setDraftState] = useState(account.priority)

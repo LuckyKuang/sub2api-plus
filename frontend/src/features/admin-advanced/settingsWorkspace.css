@@ -164,7 +164,7 @@
 .appearance-accent-swatch[aria-pressed="true"] { outline: 2px solid var(--surface-text); outline-offset: 2px; }
 .appearance-accent-swatch:focus-visible { outline: 2px solid var(--surface-text); outline-offset: 2px; }
 
-/* Vue keeps the Security section mounted before the other tabs. Its hidden
+/* legacy keeps the Security section mounted before the other tabs. Its hidden
    sibling still contributes the mobile space-y-6 gap. */
 @media (max-width: 1023.98px) {
   [data-test="settings-body-scroll"]:not([aria-labelledby="settings-tab-security"]) > :nth-child(1 of :not([hidden])) {

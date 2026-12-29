@@ -16,8 +16,8 @@ const groupsAPI = vi.hoisted(() => ({
 const accountsAPI = vi.hoisted(() => ({ list: vi.fn(), getById: vi.fn() }))
 const appState = vi.hoisted(() => ({ showToast: vi.fn(), showError: vi.fn(), showSuccess: vi.fn(), showInfo: vi.fn(), showWarning: vi.fn() }))
 const setups = vi.hoisted(() => [] as Record<string, any>[])
-vi.mock('@/lib/vueCompat', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/vueCompat')>()
+vi.mock('@/lib/compatRuntime', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
   return { ...actual, useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
     const state = actual.useSetup(setup, props)
     setups.push(state)
@@ -35,7 +35,7 @@ vi.mock('@/stores/app', () => ({
   ),
 }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
-vi.mock('@/components/common/VueDraggable', () => ({ VueDraggable: ({ modelValue, onChange, children }: any) => <div><button type="button" onClick={() => onChange?.([...modelValue].reverse())}>Reverse order</button>{children}</div> }))
+vi.mock('@/components/common/DraggableList', () => ({ DraggableList: ({ modelValue, onChange, children }: any) => <div><button type="button" onClick={() => onChange?.([...modelValue].reverse())}>Reverse order</button>{children}</div> }))
 
 function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>{children}</QueryClientProvider>

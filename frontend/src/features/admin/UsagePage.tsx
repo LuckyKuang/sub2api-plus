@@ -10,7 +10,7 @@ import { UsageFilters, type UsageFiltersHandle } from '@/components/admin/usage/
 import { UsageTable, type UsageColumn } from '@/components/admin/usage/UsageTable'
 import { UserTokenRanking, type UserTokenRankingHandle } from '@/components/admin/usage/UserTokenRanking'
 import { saveAs } from 'file-saver'
-import { useColumnPreferenceKey } from '@/composables/useColumnPreferenceKey'
+import { useColumnPreferenceKey } from '@/hooks/useColumnPreferenceKey'
 import type { AdminUsageLog, AdminUser } from '@/types'
 import { useAppStore } from '@/stores/app'
 import UserBalanceHistoryModal from '@/components/admin/user/UserBalanceHistoryModal'

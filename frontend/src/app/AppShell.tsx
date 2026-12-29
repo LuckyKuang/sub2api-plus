@@ -3,9 +3,9 @@ import { useLayoutEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { AppSidebar } from '@/components/layout/AppSidebar'
 import { AdminSupportBanner } from '@/components/admin/support/AdminSupportBanner'
-import { usePortalArea } from '@/composables/usePortalArea'
-import { useUserView } from '@/composables/useUserView'
-import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
+import { usePortalArea } from '@/hooks/usePortalArea'
+import { useUserView } from '@/hooks/useUserView'
+import { useRoutePrefetch } from '@/hooks/useRoutePrefetch'
 import { useSignal } from '@/lib/useSignal'
 import { useAppStore } from '@/stores/app'
 import { selfPaths, supportResourceFromPath } from '@/utils/adminSupport'
@@ -56,8 +56,8 @@ export function AppShell() {
     ? pathname.startsWith('/admin/') && !['/admin/orders/dashboard', '/admin/backup'].includes(pathname)
     : userWorkspaces.has(resource ? selfPaths[resource] : pathname)
 
-  // MCPView.vue wraps <AppLayout> without an appearance prop, so Vue renders
-  // this route with the admin layout width even though the portal is the user one.
+  // The MCP page wraps the shell without an appearance prop, so it renders
+  // with the admin layout width even though the portal is the user one.
   const layoutAppearance = pathname === '/settings/mcp' ? 'admin' : area
   return <div className={'app-layout app-layout-' + layoutAppearance + (workspace ? ' app-layout-workspace' : '') + (collapsed ? ' sidebar-is-collapsed' : '')}>
     <AppSidebar />

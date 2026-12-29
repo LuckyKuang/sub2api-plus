@@ -52,7 +52,6 @@ const BADGE: Record<string, [string, string]> = {
 }
 const BADGE_FALLBACK: [string, string] = ['bg-violet-100/[0.15] text-violet-700 dark:bg-violet-900/30 dark:text-violet-400', 'bg-emerald-100/[0.15] text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400']
 
-/** Port of components/common/GroupBadge.vue. */
 export function GroupBadge({ name, platform, subscriptionType = 'standard', rateMultiplier, userRateMultiplier = null, peakRateEnabled = false, peakStart, peakEnd, peakRateMultiplier, showRate = true, truncate = true, daysRemaining = null, alwaysShowRate = false, title, className }: Props) {
   const { t } = useTranslation()
   const serverOffset = useAppStore(state => state.cachedPublicSettings?.server_utc_offset)

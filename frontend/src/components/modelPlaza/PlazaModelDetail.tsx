@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/modelPlaza/PlazaModelDetail.vue
-import { useSetup, ref, computed, watch, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
-import { useClipboard } from '@/lib/vueCompatServices'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useClipboard } from '@/lib/compatServices'
+import { useAppStore } from '@/lib/compatServices'
 import type { GroupPlatform } from '@/types'
 import type { ModelPlazaGroup, PlazaModel } from '@/api/modelPlaza'
 import { platformLabel, platformTextClass } from '@/utils/platformColors'

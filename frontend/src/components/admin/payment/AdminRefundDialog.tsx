@@ -7,7 +7,6 @@ import { currencySymbol } from '@/features/payment/paymentUtils'
 
 export interface RefundSubmission { amount: number; reason: string; deduct_balance: boolean; force: boolean }
 
-/** Port of Vue components/admin/payment/AdminRefundDialog.vue. */
 export function AdminRefundDialog({ show, order, submitting = false, userBalance = null, requireForce = false, warning = '', onConfirm, onCancel }: {
   show: boolean; order: PaymentOrder | null; submitting?: boolean; userBalance?: number | null; requireForce?: boolean; warning?: string
   onConfirm: (data: RefundSubmission) => void; onCancel: () => void
@@ -35,7 +34,7 @@ export function AdminRefundDialog({ show, order, submitting = false, userBalance
       deduct_balance: true,
       force: false,
     })
-    // Reset only when the dialog opens, like the Vue watcher on `show`.
+    // Reset only when the dialog opens, like the legacy watcher on `show`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show])
 

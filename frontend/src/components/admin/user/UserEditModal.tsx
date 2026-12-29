@@ -1,12 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// Ported 1:1 from frontend/src/components/admin/user/UserEditModal.vue
-import { useSetup, ref, reactive, computed, watch, useI18n, cls, toNumber } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, watch, useI18n, cls, toNumber } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
-import { useAppStore } from '@/lib/vueCompatServices'
-import { useClipboard } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
+import { useClipboard } from '@/lib/compatServices'
 import { adminAPI } from '@/api/admin'
 import type { AdminUser, UserAttributeValuesMap } from '@/types'
-import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from '@/lib/vueStepUp'
+import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from '@/lib/stepUp'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
 import { Icon } from '@/components/common/Icon'
 import { Select } from '@/components/common/Select'

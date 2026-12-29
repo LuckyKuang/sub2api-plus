@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/channels/CatalogModelList.vue
-import { useSetup, ref, onUnmounted, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, onUnmounted, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
-import { useClipboard } from '@/lib/vueCompatServices'
+import { useClipboard } from '@/lib/compatServices'
 import { platformTextClass } from '@/utils/platformColors'
 import { catalogRange, rateSource, type CatalogModel } from './catalog'
 import { PlatformIcon } from '@/components/common/PlatformIcon'

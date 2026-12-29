@@ -39,7 +39,7 @@ async function openEdit(user = userEvent.setup()) {
   return user
 }
 
-describe('KeysPage (1:1 Vue view)', () => {
+describe('KeysPage (1:1 legacy view)', () => {
   it('loads the key list with server sorting and keeps the key value masked', async () => {
     await renderUser(<KeysPage />)
     const row = (await screen.findByText('Primary')).closest('tr')!

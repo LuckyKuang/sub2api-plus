@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/views/admin/settings/CodexCLIRuntimeSettings.vue
-import { useSetup, ref, computed, onMounted, onBeforeUnmount, useI18n, cls } from '@/lib/vueCompat'
+import { useSetup, ref, computed, onMounted, onBeforeUnmount, useI18n, cls } from '@/lib/compatRuntime'
 import { getCodexCLIRuntime, installCodexCLI, updateCodexCLIBridge, type CodexCLIRuntimeStatus } from '@/api/admin/codexCliRuntime'
 import { Toggle } from '@/components/common/Toggle'
 

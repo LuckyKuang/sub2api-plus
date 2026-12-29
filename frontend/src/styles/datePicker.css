@@ -142,7 +142,7 @@
   @apply focus:border-primary-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500/30;
 }
 
-/* The range picker frames its inputs on the .date-time-picker root (as in Vue),
+/* The range picker frames its inputs on the .date-time-picker root,
    so the inner trigger stays borderless inside the dropdown. */
 .date-picker-dropdown .date-time-picker.date-picker-input { padding: 0; border-style: solid; background-color: var(--surface-field); }
 .date-picker-dropdown .date-picker-input .date-time-trigger {
@@ -160,7 +160,7 @@
 .date-picker-dropdown .date-picker-input .date-time-trigger:focus-visible { box-shadow: none; }
 
 /* Standalone DateTimePicker (not the range picker's inner input) frames its
-   control on the root .input, exactly like the Vue component's scoped styles:
+   control on the root .input, exactly like the legacy component's scoped styles:
    the inner trigger stays borderless and one border lighter. */
 .date-time-picker.input:not(.date-picker-input) {
   border: 1px solid var(--surface-edge);

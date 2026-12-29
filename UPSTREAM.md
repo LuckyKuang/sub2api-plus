@@ -12,9 +12,9 @@ selective synchronization; Vue sources are read from Git history or a temporary
 reference worktree and are never merged into the production tree. Synchronization
 records the exact upstream base/head pair, classifies each changed upstream
 `frontend/` path, and maps it to current React targets under `frontend/` or
-records an explicit skip reason and evidence. Historical migration manifests,
-crosswalks, inventory and deltas are archived under
-`docs/frontend-migration/historical/`.
+records an explicit skip reason and evidence. The retained upstream-sync
+baseline is under `docs/frontend-migration/historical/`, with tooling in
+`tools/frontend-migrate/`.
 
 ## Integrated Baseline
 

@@ -17,7 +17,7 @@ const catalog = [...catalogSource.matchAll(/Permission\{"([^"]+)", "([^"]+)", "(
 const mocks = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), update: vi.fn(), rotate: vi.fn(), revoke: vi.fn(), deleteRecord: vi.fn() }))
 vi.mock('@/api/admin/adminAccessKeys', () => mocks)
 vi.mock('@/api/admin/groups', () => ({ getAllIncludingInactive: vi.fn().mockResolvedValue([{ id: 7, name: 'Example group' }]) }))
-vi.mock('@/lib/vueStepUp', () => ({ useStepUp: () => ({ run: (fn: () => unknown) => fn(), dialog: null }), isStepUpBlocked: () => false, isStepUpCancelled: () => false, stepUpBlockReason: () => '' }))
+vi.mock('@/lib/stepUp', () => ({ useStepUp: () => ({ run: (fn: () => unknown) => fn(), dialog: null }), isStepUpBlocked: () => false, isStepUpCancelled: () => false, stepUpBlockReason: () => '' }))
 vi.mock('@/components/auth/TotpStepUpDialog', () => ({ default: () => null }))
 
 beforeAll(initI18n)

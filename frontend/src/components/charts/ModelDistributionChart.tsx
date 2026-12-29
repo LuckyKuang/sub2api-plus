@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Doughnut } from 'react-chartjs-2'
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
 import { LoadingSpinner } from '@/components/common/primitives'
-import { useDocumentDarkMode } from '@/composables/useDocumentDarkMode'
+import { useDocumentDarkMode } from '@/hooks/useDocumentDarkMode'
 import { useChartTooltipStyle } from '@/utils/chartTooltip'
 import { formatTokenShare, tokenShare } from '@/utils/tokenShare'
 import { getUserBreakdown } from '@/api/admin/dashboard'
@@ -24,7 +24,6 @@ const getRankingUserLabelWith = (item: UserSpendingRankingItem, t: (key: string,
   return t('admin.redeem.userPrefix', { id: item.user_id })
 }
 
-/** Port of components/charts/ModelDistributionChart.vue. */
 export function ModelDistributionChart({
   workspace, modelStats, upstreamModelStats = [], mappingModelStats = [], source = 'requested', enableRankingView = false, rankingItems = [],
   rankingTotalActualCost = 0, rankingTotalRequests = 0, rankingTotalTokens = 0, loading = false, metric = 'tokens', showSourceToggle = false,

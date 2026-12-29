@@ -23,7 +23,7 @@ function loaded(settings: Partial<PublicSettings>) {
   return settings
 }
 
-// Vue feature guard: success, failed/unknown settings, opt-in and opt-out flags,
+// legacy feature guard: success, failed/unknown settings, opt-in and opt-out flags,
 // admin vs user redirect destinations, and exactly one read when required.
 describe('feature route guard', () => {
   beforeEach(() => { load.mockReset().mockResolvedValue(null) })

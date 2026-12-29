@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// Ported 1:1 from frontend/src/components/user/PlatformUsageBreakdown.vue
-import { useSetup, ref, computed, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, computed, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import type { PlatformUsage } from '@/api/admin/dashboard'
 import { Icon } from '@/components/common/Icon'
 

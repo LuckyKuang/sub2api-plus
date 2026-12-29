@@ -13,7 +13,6 @@ interface DetailContentHostProps {
   footer?: ReactNode
 }
 
-/** Port of components/common/DetailContentHost.vue */
 export function DetailContentHost({ embedded, show, title, width, placement, closeOnClickOutside, onClose, children, footer }: DetailContentHostProps) {
   if (embedded && show) return <div className="min-w-0">{children}{footer}</div>
   if (!embedded) return <Dialog open={show} title={title} width={width} placement={placement === 'right' ? 'right' : 'center'} closeOnClickOutside={closeOnClickOutside} onClose={() => onClose?.()} footer={footer}>

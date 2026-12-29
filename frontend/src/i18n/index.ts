@@ -12,7 +12,7 @@ const loaders: Record<LocaleCode, () => Promise<{ default: Record<string, unknow
 }
 const loaded = new Set<LocaleCode>()
 
-// Vue dictionaries also use pipes in shell commands, field hints and character
+// legacy dictionaries also use pipes in shell commands, field hints and character
 // sets. Split only a pair of word forms or variants sharing the same counter.
 export function pluralCompatible(value: unknown): unknown {
   if (typeof value === 'string') return value.replaceAll("{'@'}", '@')

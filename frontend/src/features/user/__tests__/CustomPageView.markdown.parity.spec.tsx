@@ -14,7 +14,7 @@ const i18nMock = vi.hoisted(() => {
 })
 vi.mock('react-i18next', () => ({ useTranslation: () => i18nMock.value }))
 vi.mock('@/api/client', () => ({ buildApiUrl: (path: string) => `/api/v1${path}` }))
-vi.mock('@/composables/usePortalArea', () => ({ usePortalArea: () => portal.area }))
+vi.mock('@/hooks/usePortalArea', () => ({ usePortalArea: () => portal.area }))
 
 const markdownResponse = (markdown: string) => ({ ok: true, status: 200, text: async () => markdown })
 function mountAt(id: string) {

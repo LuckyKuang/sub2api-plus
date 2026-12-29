@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/views/admin/SettingsView.vue
-import { useSetup, ref, reactive, computed, watch, onMounted, useI18n, cls, sty, vFor, toNumber, chkChecked, chkNext, looseEq } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, watch, onMounted, useI18n, cls, sty, vFor, toNumber, chkChecked, chkNext, looseEq } from '@/lib/compatRuntime'
 import { Fragment, type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent, type ClipboardEvent as ReactClipboardEvent } from 'react'
 import './settingsWorkspace.css'
 import { listPlatformIds } from "@/constants/platformCatalog";
@@ -56,13 +55,13 @@ import {
   type RechargeBonusMode,
   type RechargeBonusTierDraft,
 } from "@/utils/rechargeBonus";
-import { useClipboard } from '@/lib/vueCompatServices';
+import { useClipboard } from '@/lib/compatServices';
 import {
   useStepUp,
   isStepUpCancelled,
   isStepUpBlocked,
   stepUpBlockReason,
-} from '@/lib/vueStepUp';
+} from '@/lib/stepUp';
 import { affiliatesAPI, type AffiliateAdminEntry, type SimpleUser as AffiliateSimpleUser } from "@/api/admin/affiliates";
 import { extractApiErrorMessage, extractI18nErrorMessage } from "@/utils/apiError";
 import {
@@ -72,8 +71,8 @@ import {
   type FingerprintSignalRow,
 } from "./codexFingerprintSignals";
 import { formatBalanceRechargeMultiplier } from "@/utils/rechargeBonus";
-import { useAppStore } from '@/lib/vueCompatServices';
-import { useAdminSettingsStore } from '@/lib/vueCompatServices';
+import { useAppStore } from '@/lib/compatServices';
+import { useAdminSettingsStore } from '@/lib/compatServices';
 import { normalizeVisibleMethod } from "@/components/payment/paymentFlow";
 import {
   isRegistrationEmailSuffixDomainValid,
@@ -4239,7 +4238,7 @@ export default function SettingsView(props: any) {
       searchTimer: null,
     });
 
-    // `rate` is typed as string|number because <input type="number"> makes Vue's
+    // `rate` is typed as string|number because <input type="number"> makes legacy's
     // v-model auto-cast the bound value to a Number on every keystroke. We keep
     // both shapes and normalize at read time.
 
@@ -4327,7 +4326,7 @@ export default function SettingsView(props: any) {
     // success, null when the field is empty (caller decides empty semantics), or
     // undefined on invalid input (after surfacing a toast).
     //
-    // Accepts unknown because <input type="number"> makes Vue's v-model coerce
+    // Accepts unknown because <input type="number"> makes legacy's v-model coerce
     // the value to Number on each keystroke (e.g. typing "30" lands a `30: number`
     // in state, not a `"30": string`). String("") and (30).trim() would crash, so
     // we normalize here instead of forcing every caller to remember.

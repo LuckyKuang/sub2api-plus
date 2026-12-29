@@ -1,6 +1,6 @@
 /**
  * Shared utility functions for payment order display.
- * Port of Vue components/payment/orderUtils.ts.
+ * Port of legacy components/payment/orderUtils.ts.
  */
 
 const STATUS_BADGE_MAP: Record<string, string> = {

@@ -33,7 +33,7 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); clearAvailableChannelCatalogCache(); setAdminSupportContext(null); useAdminSupportViewStore.getState().clearTarget(); vi.restoreAllMocks() })
 
-describe('available channels user page (Vue parity)', () => {
+describe('available channels user page (port parity)', () => {
   it('renders the full sorted catalog, platform counts and the live summary', async () => {
     await page()
     await screen.findByText('first')

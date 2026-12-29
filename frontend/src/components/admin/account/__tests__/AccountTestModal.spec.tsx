@@ -13,7 +13,7 @@ vi.mock('@/api/admin', () => ({
   adminAPI: { accounts: { getAvailableModels } },
 }))
 
-vi.mock('@/lib/vueCompatServices', () => ({
+vi.mock('@/lib/compatServices', () => ({
   useClipboard: () => ({ copyToClipboard }),
 }))
 

@@ -27,7 +27,6 @@ export interface LoginAgreementPromptProps {
   onOpen(): void
 }
 
-/** Port of Vue components/auth/LoginAgreementPrompt.vue. */
 export function LoginAgreementPrompt({ accepted, documents: rawDocuments, mode: rawMode, updatedAt = '', visible, onAccept, onReject, onOpen }: LoginAgreementPromptProps) {
   const { t } = useTranslation()
   const documents = rawDocuments.filter(doc => doc.title.trim())

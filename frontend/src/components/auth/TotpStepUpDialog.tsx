@@ -1,9 +1,8 @@
-// Ported 1:1 from frontend/src/components/auth/TotpStepUpDialog.vue
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { totpAPI } from '@/api'
 import { useAppStore } from '@/stores/app'
-import type { StepUpController } from '@/lib/vueStepUp'
+import type { StepUpController } from '@/lib/stepUp'
 
 export default function TotpStepUpDialog({ controller }: { controller: StepUpController }) {
   const { t } = useTranslation()

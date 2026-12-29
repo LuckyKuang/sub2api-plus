@@ -10,7 +10,7 @@ interface Geometry {
   columns: number[]
 }
 
-/** Plain record-table with the same split sticky header Vue's global useStaticTableHeaders produces. */
+/** Plain record-table with the same split sticky header legacy's global useStaticTableHeaders produces. */
 export default function MonitorStaticTable({ columns, rows, tableClassName, viewportClassName }: {
   columns: ReactNode[]
   rows: Row[]

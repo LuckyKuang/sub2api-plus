@@ -6,8 +6,8 @@ import { Icon } from '@/components/common/Icon'
 import { VersionBadge } from '@/components/common/VersionBadge'
 import { useFocusStack } from '@/components/common/overlay'
 import { AdminSupportUserSelector } from '@/components/layout/AdminSupportUserSelector'
-import { useMediaQuery } from '@/composables/useMediaQuery'
-import { usePortalArea } from '@/composables/usePortalArea'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { usePortalArea } from '@/hooks/usePortalArea'
 import { useSignal } from '@/lib/useSignal'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
 import { useAppStore } from '@/stores/app'
@@ -82,7 +82,7 @@ function groupNavSections(items: NavItem[], defs: ReadonlyArray<{ key: string; t
   return sections
 }
 
-// The 1024-unit purchase glyph keeps Vue's own filled drawing.
+// The 1024-unit purchase glyph keeps legacy's own filled drawing.
 function RechargeSubscriptionIcon({ className }: { className: string }) {
   return <svg className={className} fill="currentColor" viewBox="0 0 1024 1024">
     <path d="M512 992C247.3 992 32 776.7 32 512S247.3 32 512 32s480 215.3 480 480c0 84.4-22.2 167.4-64.2 240-8.9 15.3-28.4 20.6-43.7 11.7-15.3-8.8-20.5-28.4-11.7-43.7 36.4-62.9 55.6-134.8 55.6-208 0-229.4-186.6-416-416-416S96 282.6 96 512s186.6 416 416 416c17.7 0 32 14.3 32 32s-14.3 32-32 32z" />

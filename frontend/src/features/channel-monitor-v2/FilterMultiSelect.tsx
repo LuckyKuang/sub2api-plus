@@ -18,7 +18,6 @@ interface Props {
   onUpdateModelValue?: (value: string[]) => void
 }
 
-/** Port of frontend/src/features/channel-monitor-v2/FilterMultiSelect.vue. */
 export default function FilterMultiSelect(props: Props) {
   const { label, allLabel, options, compact = false } = props
   const selected = props.value ?? props.modelValue ?? []

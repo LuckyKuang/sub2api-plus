@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/admin/proxy/ImportDataModal.vue
-import { useSetup, ref, computed, watch, useI18n, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, useI18n, vFor } from '@/lib/compatRuntime'
 import { Fragment, type ChangeEvent } from 'react'
 import { adminAPI } from '@/api/admin'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import type { AdminDataImportResult } from '@/types'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
 

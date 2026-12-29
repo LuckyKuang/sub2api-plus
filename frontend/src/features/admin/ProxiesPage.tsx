@@ -1,16 +1,15 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/views/admin/ProxiesView.vue
-import { useSetup, ref, reactive, computed, onMounted, onUnmounted, useI18n, cls, vFor, toNumber } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, onMounted, onUnmounted, useI18n, cls, vFor, toNumber } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { adminAPI } from '@/api/admin'
 import type { Proxy, ProxyAccountSummary, ProxyProtocol, ProxyQualityCheckResult } from '@/types'
 import { getTimezoneOptions } from '@/utils/timezones'
 import { getCountryOptions } from '@/utils/countries'
-import { useClipboard } from '@/lib/vueCompatServices'
-import { useSwipeSelect } from '@/lib/vueCompatServices'
-import { useTableSelection } from '@/lib/vueCompatServices'
-import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
+import { useClipboard } from '@/lib/compatServices'
+import { useSwipeSelect } from '@/lib/compatServices'
+import { useTableSelection } from '@/lib/compatServices'
+import { getPersistedPageSize } from '@/hooks/usePersistedPageSize'
 import { formatDateTime } from '@/utils/format'
 import { proxyExpiryBadgeClass, proxyExpiryLabelKey } from '@/utils/proxyExpiry'
 import { proxyTestSnapshot } from '@/utils/proxyTestSnapshot'
@@ -19,7 +18,7 @@ import { Icon } from '@/components/common/Icon'
 import { Select } from '@/components/common/Select'
 import { DataTable, type DataColumn as Column } from '@/components/common/DataTable'
 import { ActionMenu, type ActionMenuItem } from '@/components/common/ActionMenu'
-import VueEmptyState from '@/components/common/VueEmptyState'
+import EmptyStateAdapter from '@/components/common/EmptyStateAdapter'
 import { Pagination } from '@/components/common/Pagination'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
 import { DateTimePicker } from '@/components/common/DateTimePicker'
@@ -1358,7 +1357,7 @@ export default function ProxiesView() {
                         </button>
                         <button className="table-action" onClick={() => handleEdit(row)}><Icon name="edit" size="sm" /><span className="text-xs">{t('common.edit')}</span></button>
                         <ActionMenu items={proxyRowActions(row)} onSelect={($event: any) => handleProxyRowAction(row, $event)} />
-                      </div></Fragment>), "empty": () => (<Fragment><VueEmptyState title={t('admin.proxies.noProxiesYet')}
+                      </div></Fragment>), "empty": () => (<Fragment><EmptyStateAdapter title={t('admin.proxies.noProxiesYet')}
                         description={t('admin.proxies.createFirstProxy')}
                         actionText={t('admin.proxies.createProxy')}
                         onAction={() => showCreateModal.value = true} /></Fragment>) }} />

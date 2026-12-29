@@ -19,7 +19,7 @@ vi.mock('driver.js', () => ({ driver: vi.fn((config) => {
 }) }))
 vi.mock('react-router-dom', () => ({ useLocation: () => ({ pathname: '/admin/dashboard' }) }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
-vi.mock('@/composables/usePortalArea', () => ({ usePortalArea: () => 'admin' }))
+vi.mock('@/hooks/usePortalArea', () => ({ usePortalArea: () => 'admin' }))
 vi.mock('@/stores/adminSettings', () => ({ useAdminSettingsStore: (selector: (state: { loaded: boolean }) => unknown) => selector({ loaded: true }) }))
 vi.mock('@/stores/app', () => ({ useAppStore: (selector: (state: { publicSettingsLoaded: boolean }) => unknown) => selector({ publicSettingsLoaded: true }) }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: (selector: (state: { user: { id: number; role: string }; isSimpleMode: boolean }) => unknown) => selector({ user: { id: 7, role: 'admin' }, isSimpleMode: false }) }))

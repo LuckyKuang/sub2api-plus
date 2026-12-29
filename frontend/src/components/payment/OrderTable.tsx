@@ -5,7 +5,6 @@ import { DataTable, type DataColumn } from '@/components/common/DataTable'
 import { OrderStatusBadge } from '@/components/payment/OrderStatusBadge'
 import { currencySymbol } from '@/features/payment/paymentUtils'
 
-/** Port of Vue components/payment/OrderTable.vue. */
 export function OrderTable({ orders, loading, showUser, className, actions }: {
   orders: PaymentOrder[]; loading: boolean; showUser?: boolean; className?: string; actions?: (row: PaymentOrder) => ReactNode
 }) {

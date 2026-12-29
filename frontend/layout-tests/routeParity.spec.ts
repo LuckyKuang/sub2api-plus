@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 
-// Vue router/index.ts, AppHeader and AppSidebar: correct public callbacks and
+// legacy router/index.ts, AppHeader and AppSidebar: correct public callbacks and
 // translated titles, distinct portals and reversible collapse. Invalid reset
 // links must offer recovery, not collect passwords. Disabled features must
 // redirect before mounting. Legacy image redirects preserve unrelated query
@@ -95,7 +95,7 @@ test('assistance shows only the verified profile without replacing the actor', a
   await expect(page.locator('main form')).toHaveCount(0)
 })
 
-// Vue LegalDocumentView, PendingOAuthCreateAccountForm and password recovery:
+// legacy LegalDocumentView, PendingOAuthCreateAccountForm and password recovery:
 // login and recovery remain reachable when a document/link is missing;
 // optional fields must follow public settings, including the default where
 // email verification is enabled. No data may be posted on render or resize.
@@ -199,7 +199,7 @@ test('orders keep header alignment through scrolling and card layout changes', a
   expect(writes).toEqual([])
 })
 
-// Vue SettingsView preserves the stack gap before General and Agreement on
+// legacy SettingsView preserves the stack gap before General and Agreement on
 // phones but not before Security. At 1024 the workspace controls the spacing.
 // Switching tabs or resizing must not submit or overflow the page.
 test('settings keep the first panel and save dock in the workspace at the desktop boundary', async ({ page }) => {
@@ -267,7 +267,7 @@ test('backup settings keep drafts across tabs and retry their own read at all fi
   expect(writes).toEqual([])
 })
 
-// Vue uses fixed-height plots and starts at platform granularity. Thousands
+// legacy uses fixed-height plots and starts at platform granularity. Thousands
 // of samples/accounts may not create a page per record. Verify the phone
 // plot, desktop boundary and a read-only request drilldown with no sockets.
 test('operations keep large traffic snapshots bounded at every workspace width', async ({ page }) => {

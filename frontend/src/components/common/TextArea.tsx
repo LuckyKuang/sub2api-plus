@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/common/TextArea.vue
-import { useSetup, ref, computed, cls, withDefaults } from '@/lib/vueCompat'
+import { useSetup, ref, computed, cls, withDefaults } from '@/lib/compatRuntime'
 import { useImperativeHandle, type FormEvent } from 'react'
 
 interface Props {

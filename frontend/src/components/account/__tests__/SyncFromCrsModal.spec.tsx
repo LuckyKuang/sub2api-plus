@@ -11,11 +11,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/api/admin', () => ({
   adminAPI: { accounts: { previewFromCrs: mocks.preview, syncFromCrs: mocks.sync } },
 }))
-vi.mock('@/lib/vueCompatServices', () => ({
+vi.mock('@/lib/compatServices', () => ({
   useAppStore: () => ({ showError: mocks.showError, showSuccess: mocks.showSuccess }),
 }))
-vi.mock('@/lib/vueCompat', async original => ({
-  ...await original<typeof import('@/lib/vueCompat')>(),
+vi.mock('@/lib/compatRuntime', async original => ({
+  ...await original<typeof import('@/lib/compatRuntime')>(),
   useI18n: () => ({ t: (key: string) => key }),
 }))
 

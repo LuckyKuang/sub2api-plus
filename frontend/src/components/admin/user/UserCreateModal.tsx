@@ -1,10 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// Ported 1:1 from frontend/src/components/admin/user/UserCreateModal.vue
-import { useSetup, ref, reactive, watch, useI18n, toNumber } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, watch, useI18n, toNumber } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import { adminAPI } from '@/api/admin'
-import { useAppStore } from '@/lib/vueCompatServices'
-import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from '@/lib/vueStepUp'
+import { useAppStore } from '@/lib/compatServices'
+import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from '@/lib/stepUp'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
 import { Icon } from '@/components/common/Icon'
 import { Select } from '@/components/common/Select'

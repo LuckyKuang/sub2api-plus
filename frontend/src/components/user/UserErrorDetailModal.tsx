@@ -20,7 +20,6 @@ function statusClass(code: number) {
   return 'badge-gray'
 }
 
-/** Port of components/user/UserErrorDetailModal.vue */
 export default function UserErrorDetailModal({ embedded, show, errorId, onClose }: Props) {
   const { t } = useTranslation()
   const support = useSignal(adminSupportContext)

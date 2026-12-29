@@ -9,8 +9,8 @@ const notices = vi.hoisted(() => ({ showError: vi.fn(), showWarning: vi.fn() }))
 const clipboard = vi.hoisted(() => ({ copy: vi.fn() }))
 vi.mock('@/api/admin/ops', () => ({ default: api, opsAPI: api }))
 vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: typeof notices) => unknown) => selector(notices), { getState: () => notices }) }))
-vi.mock('@/lib/vueCompatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/vueCompatServices')>()),
+vi.mock('@/lib/compatServices', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
   useClipboard: () => ({ copyToClipboard: clipboard.copy }),
 }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))

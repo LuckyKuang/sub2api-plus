@@ -1,11 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/admin/ImageTaskSettings.vue
-import { useSetup, ref, reactive, computed, onMounted, useI18n, cls, toNumber, chkChecked, chkNext } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, onMounted, useI18n, cls, toNumber, chkChecked, chkNext } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
-import { useAppStore } from '@/lib/vueCompatServices'
-import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from '@/lib/vueStepUp'
+import { useAppStore } from '@/lib/compatServices'
+import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from '@/lib/stepUp'
 import { extractApiErrorCode, extractApiErrorMessage } from '@/utils/apiError'
-import { useImageTaskModes } from '@/lib/vueImageTaskModes'
+import { useImageTaskModes } from '@/lib/imageTaskModes'
 import { getImageTaskSettings, testImageTaskStorage, updateImageTaskSettings, type ImageStorageSettingsPayload } from '@/api/imageTasks'
 import { Toggle } from '@/components/common/Toggle'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog'

@@ -41,7 +41,6 @@ const formatExpiry = (value: string, style: 'short' | 'full'): string => {
   return new Intl.DateTimeFormat(undefined, options).format(date)
 }
 
-/** Port of components/account/OpenAIQuotaResetCell.vue (`#pre-actions` slot -> `preActions`). */
 export function OpenAIQuotaResetCell({ account, onAccountUpdated, onAccountError, preActions, className }: {
   account: Account
   onAccountUpdated?: (account: Account) => void

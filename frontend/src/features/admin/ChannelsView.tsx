@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// Ported 1:1 from frontend/src/views/admin/ChannelsView.vue
-import { useSetup, ref, reactive, computed, onMounted, onUnmounted, useI18n, cls, sty, vFor, chkChecked, chkNext } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, onMounted, onUnmounted, useI18n, cls, sty, vFor, chkChecked, chkNext } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { adminAPI } from '@/api/admin'
 import channelsAPI from '@/api/admin/channels'
@@ -12,14 +11,14 @@ import { apiIntervalsToForm, apiTimePricingToForm, buildSyncedPricingEntries, cr
 import type { AdminGroup, GroupPlatform } from '@/types'
 import { platformTextClass, platformBadgeLightClass, platformLabel as catalogPlatformLabel } from '@/utils/platformColors'
 import { listPlatformIds, supportsPricingModelSync } from '@/constants/platformCatalog'
-import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
-import { createKeyedDebouncedSearch } from '@/composables/useKeyedDebouncedSearch'
+import { getPersistedPageSize } from '@/hooks/usePersistedPageSize'
+import { createKeyedDebouncedSearch } from '@/hooks/useKeyedDebouncedSearch'
 import { TablePageLayout } from '@/components/layout/TablePageLayout'
 import { Icon } from '@/components/common/Icon'
 import { Select } from '@/components/common/Select'
 import { DataTable, type DataColumn as Column } from '@/components/common/DataTable'
 import { Toggle } from '@/components/common/Toggle'
-import VueEmptyState from '@/components/common/VueEmptyState'
+import EmptyStateAdapter from '@/components/common/EmptyStateAdapter'
 import { Pagination } from '@/components/common/Pagination'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
 import PlatformIcon from '@/components/common/PlatformIcon'
@@ -1191,7 +1190,7 @@ export default function ChannelsView() {
                         <Icon name="trash" size="sm" />
                         <span className="text-xs">{t('common.delete', 'Delete')}</span>
                       </button>
-                    </div></Fragment>), "empty": () => (<Fragment><VueEmptyState title={t('admin.channels.noChannelsYet', 'No Channels Yet')}
+                    </div></Fragment>), "empty": () => (<Fragment><EmptyStateAdapter title={t('admin.channels.noChannelsYet', 'No Channels Yet')}
                       description={t('admin.channels.createFirstChannel', 'Create your first channel to manage model pricing')}
                       actionText={t('admin.channels.createChannel', 'Create Channel')}
                       onAction={openCreateDialog} /></Fragment>) }} /></Fragment>}

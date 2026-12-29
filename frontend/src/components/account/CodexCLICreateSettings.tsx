@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-// Ported 1:1 from frontend/src/components/account/CodexCLICreateSettings.vue
-import { useSetup, ref, watch, onBeforeUnmount, useI18n } from '@/lib/vueCompat'
+import { useSetup, ref, watch, onBeforeUnmount, useI18n } from '@/lib/compatRuntime'
 import { useImperativeHandle } from 'react'
 import { getCodexCLIRuntime, type CodexCLIRuntimeStatus } from '@/api/admin/codexCliRuntime'
 import { Toggle } from '@/components/common/Toggle'

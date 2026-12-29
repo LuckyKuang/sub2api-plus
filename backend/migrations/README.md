@@ -2,8 +2,7 @@
 
 Migration `331_react_default_frontend.sql` switches the persisted legacy
 `frontend_default=vue` setting to React for existing deployments. Fresh
-installations default to React in application code; administrators can still
-explicitly choose Vue during the dual-SPA rollback window.
+installations default to React in application code.
 
 Migration `327_channel_monitor_daily_window.sql` adds `channel_monitors.daily_window`.
 The empty default retains all-day checking. A nonempty value specifies one
@@ -305,6 +304,10 @@ It must not contain other DDL/DML or explicit `BEGIN`, `COMMIT`, or `ROLLBACK`.
    database when the change is operationally significant.
 
 ## Checksum Failures
+
+Migration files are LF text. The runner hashes trimmed embedded bytes, so a
+CRLF checkout changes checksums and prevents startup; restore LF with the
+repository `.gitattributes` and re-checkout before debugging a mismatch.
 
 A checksum mismatch means a previously applied migration differs from the
 tracked file. The correct recovery is:

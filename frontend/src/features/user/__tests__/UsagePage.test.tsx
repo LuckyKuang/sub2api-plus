@@ -28,7 +28,7 @@ beforeEach(() => {
   useAppStore.setState({ cachedPublicSettings: { ...testSettings, allow_user_view_error_requests: true } })
 })
 
-describe('UsagePage Vue parity', () => {
+describe('UsagePage port parity', () => {
   it('renders request metadata beneath the model and hides the user agent column by default', async () => {
     await renderUser(<UsagePage />)
     expect(await screen.findByText('gpt-5')).toBeInTheDocument()

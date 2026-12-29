@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-// Ported 1:1 from frontend/src/components/account/HeaderOverrideEditor.vue
-import { useSetup, computed, nextTick, useI18n, cls, vFor, withDefaults } from '@/lib/vueCompat'
+import { useSetup, computed, nextTick, useI18n, cls, vFor, withDefaults } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import { createStableObjectKeyResolver } from '@/utils/stableObjectKey'
 import HeaderOverrideJsonTools from './HeaderOverrideJsonTools'

@@ -75,7 +75,6 @@ export interface UsageFiltersHandle {
   setUserKeyword: (email: string) => void
 }
 
-/** Port of components/admin/usage/UsageFilters.vue (same DOM, classes and behaviour). */
 export const UsageFilters = forwardRef<UsageFiltersHandle, UsageFiltersProps>(function UsageFilters({
   filters, onChange, exporting = false, startDate, endDate, showActions = true, modelOptions = [],
   mode = 'usage', errorView = 'errors', onErrorViewChange, onRefresh, onReset, onCleanup, onExport, afterReset, className, workspace = true,

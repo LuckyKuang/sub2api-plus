@@ -1,4 +1,3 @@
-/* Ported scoped style from frontend/src/features/prompt-audit/components/EventWorkspace.vue */
 .event-workspace .event-actions { gap: 8px; }
 .event-workspace .event-filters-more {
   height: var(--filter-control-height, var(--control-height));

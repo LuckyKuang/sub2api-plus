@@ -13,7 +13,7 @@ vi.mock('../ClaudeResetCreditsCell', () => ({
 
 const keyAccount = { id: 42, platform: 'anthropic', type: 'apikey' } as Account
 
-// Vue AccountUsageCell for accounts without quota bars: compact units, distinct
+// legacy AccountUsageCell for accounts without quota bars: compact units, distinct
 // billing amounts and labels. Pending and unavailable data must not imply zero.
 // A missing optional user amount is not a free request. Rendering consumes the
 // parent's batch snapshot; no per-row request or mutation.
@@ -383,7 +383,7 @@ describe('AccountUsageCell', () => {
     })
   })
 
-  // Vue AccountUsageCell refresh boundaries: snapshot updates reuse the
+  // legacy AccountUsageCell refresh boundaries: snapshot updates reuse the
   // passive/source contract and an unrelated prop change must not refetch.
   it.each([
     ['anthropic', 'oauth'],
@@ -410,7 +410,7 @@ describe('AccountUsageCell', () => {
     expect(screen.getByText('54%')).toBeVisible()
   })
 
-  // Vue AccountUsageCell stale active response: switching accounts while a
+  // legacy AccountUsageCell stale active response: switching accounts while a
   // Claude redemption probe is in flight must not publish its result.
   it('discards an old account usage response triggered by Claude redemption', async () => {
     const initial = { source: 'passive', five_hour: { utilization: 12 } } as AccountUsageInfo

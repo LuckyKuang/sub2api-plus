@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from '@/lib/vueCompat'
+import { ref } from '@/lib/compatRuntime'
 import OpsDashboardView from '../OpsDashboardView'
 import { deferred } from '@/features/user/__tests__/helpers'
 
@@ -24,8 +24,8 @@ vi.mock('@/api/admin/ops', () => ({ default: {
   getErrorTrend: api.errorTrend, getLatencyHistogram: api.latency, getErrorDistribution: api.distribution,
   getAdvancedSettings: api.advanced, getMetricThresholds: api.thresholds,
 } }))
-vi.mock('@/lib/vueCompatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/vueCompatServices')>()),
+vi.mock('@/lib/compatServices', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
   useRoute: () => runtime.route,
   useRouter: () => ({ replace: runtime.replace }),
   useAdminSettingsStore: () => ({ opsMonitoringEnabled: runtime.enabled, opsQueryModeDefault: 'auto', fetch: runtime.fetch }),

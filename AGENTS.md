@@ -1,6 +1,7 @@
 # AGENTS.md
 |Scope:Repository-wide|Keep this file normative and short|Put commands, examples, and explanations in linked sources of truth.
 |Sources:App version=backend/cmd/server/VERSION|Go=backend/go.mod|Node/pnpm=frontend/package.json|release/lint=.tool-versions|development/checks=CONTRIBUTING.md|releases=docs/RELEASING.md|upstream=UPSTREAM.md|migrations=backend/migrations/README.md|deployment/security=deploy/|Do not duplicate current versions here.
+|Line Endings:All text files use LF in the index, working tree and container builds|Enforce globally with .gitattributes eol=lf; keep byte-exact files -text|Do not commit CRLF or build from a CRLF checkout; renormalize before validation|Follow CONTRIBUTING.md#line-endings.
 |Dependencies:Use pnpm only for frontend dependencies and update frontend/pnpm-lock.yaml when they change|Keep backend/go.mod and backend/go.sum synchronized for Go dependency changes|Inspect existing dependencies and project patterns before adding packages or infrastructure.
 |Generated Code:Do not edit generated Ent/Wire files|After schema changes regenerate both and commit output.
 |Interfaces:When a Go interface changes, update every implementation, stub, and mock.

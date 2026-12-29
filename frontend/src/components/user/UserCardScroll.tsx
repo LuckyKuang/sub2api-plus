@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode }
 import './UserCardScroll.css'
 
 /**
- * React port of Vue components/user/UserCardScroll.vue.
  * The viewport is widened by exactly its scrollbar so the reserved gutter never
  * shrinks the content.
  */

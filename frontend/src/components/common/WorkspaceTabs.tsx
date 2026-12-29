@@ -3,7 +3,6 @@ import { cx } from './primitives'
 
 export interface WorkspaceTab<T extends string = string> { value: T; label: string; panelId?: string; disabled?: boolean }
 
-/** Port of components/common/WorkspaceTabs.vue (class-for-class). */
 export function WorkspaceTabs<T extends string>({ value, tabs, label, embedded = false, className, onChange }: {
   value: T
   tabs: WorkspaceTab<T>[]

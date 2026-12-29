@@ -5,7 +5,7 @@ import { CategoryScale, Chart, Filler, Legend, LinearScale, LineElement, PointEl
 import type { OpsErrorTrendPoint, OpsThroughputTrendPoint, OpsThroughputTrendResponse } from '@/api/admin/ops'
 import { HelpTooltip } from '@/components/common/HelpTooltip'
 import { EmptyState } from '@/components/common/primitives'
-import { useDocumentDarkMode } from '@/composables/useDocumentDarkMode'
+import { useDocumentDarkMode } from '@/hooks/useDocumentDarkMode'
 import { chartTooltipStyle } from '@/utils/chartTooltip'
 import { formatNumber } from '@/utils/format'
 

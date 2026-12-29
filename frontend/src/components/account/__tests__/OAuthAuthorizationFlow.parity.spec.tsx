@@ -4,15 +4,15 @@ import OAuthAuthorizationFlow from '../OAuthAuthorizationFlow'
 
 const mocks = vi.hoisted(() => ({ capabilities: vi.fn(), copy: vi.fn(), setups: [] as Record<string, any>[] }))
 vi.mock('@/api/admin', () => ({ adminAPI: { grok: { getCapabilities: mocks.capabilities } } }))
-vi.mock('@/lib/vueCompat', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/vueCompat')>()
+vi.mock('@/lib/compatRuntime', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
   return { ...actual, useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
     const state = actual.useSetup(setup, props)
     mocks.setups.push(state)
     return state
   } }
 })
-vi.mock('@/lib/vueCompatServices', () => ({ useClipboard: () => ({ copied: false, copyToClipboard: mocks.copy }) }))
+vi.mock('@/lib/compatServices', () => ({ useClipboard: () => ({ copied: false, copyToClipboard: mocks.copy }) }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock('i18next', () => ({
   default: { t: (key: string) => key, resolvedLanguage: 'en', language: 'en', exists: () => true, getResource: () => undefined },

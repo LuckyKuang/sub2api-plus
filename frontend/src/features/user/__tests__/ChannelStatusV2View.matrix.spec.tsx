@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ChannelStatusV2View from '../channelStatus/ChannelStatusV2View'
-import { __setCompatLocation } from '@/lib/vueCompatServices'
+import { __setCompatLocation } from '@/lib/compatServices'
 import { useAppStore } from '@/stores/app'
 import { deferred, renderUser } from './helpers'
 

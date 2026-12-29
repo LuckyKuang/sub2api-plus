@@ -8,7 +8,7 @@ const { userAttributes, showError, showSuccess } = vi.hoisted(() => ({
   showSuccess: vi.fn(),
 }))
 vi.mock('@/api/admin', () => ({ adminAPI: { userAttributes } }))
-vi.mock('@/lib/vueCompatServices', () => ({ useAppStore: () => ({ showError, showSuccess }) }))
+vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showError, showSuccess }) }))
 vi.mock('i18next', () => ({
   default: { t: (key: string) => key, resolvedLanguage: 'en', language: 'en', on: vi.fn(), off: vi.fn() },
 }))

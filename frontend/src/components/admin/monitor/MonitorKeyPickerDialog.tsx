@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/admin/monitor/MonitorKeyPickerDialog.vue
-import { useSetup, ref, computed, watch, useI18n, vFor, withDefaults } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, useI18n, vFor, withDefaults } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import type { ApiKey } from '@/types'
 import type { Provider } from '@/api/admin/channelMonitor'

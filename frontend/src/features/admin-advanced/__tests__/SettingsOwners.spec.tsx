@@ -19,10 +19,10 @@ vi.mock('@/api', async importOriginal => {
     updateEmailTemplate: api.updateTemplate, restoreOfficialEmailTemplate: api.restore,
   } } }
 })
-vi.mock('@/lib/vueCompatServices', () => ({ useAppStore: () => ({ showSuccess: api.success, showError: api.error }) }))
-vi.mock('@/lib/vueStepUp', () => ({ useStepUp: () => ({ run: (fn: () => unknown) => fn(), dialog: null }), isStepUpBlocked: () => false, isStepUpCancelled: () => false, stepUpBlockReason: () => '' }))
+vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showSuccess: api.success, showError: api.error }) }))
+vi.mock('@/lib/stepUp', () => ({ useStepUp: () => ({ run: (fn: () => unknown) => fn(), dialog: null }), isStepUpBlocked: () => false, isStepUpCancelled: () => false, stepUpBlockReason: () => '' }))
 vi.mock('@/components/auth/TotpStepUpDialog', () => ({ default: () => null }))
-vi.mock('@/lib/vueCompat', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/vueCompat')>()), useI18n: () => ({ t: (key: string, params?: { version?: string }) => params?.version ? `${key} ${params.version}` : key, locale: { value: 'en' }, te: () => false }) }))
+vi.mock('@/lib/compatRuntime', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/compatRuntime')>()), useI18n: () => ({ t: (key: string, params?: { version?: string }) => params?.version ? `${key} ${params.version}` : key, locale: { value: 'en' }, te: () => false }) }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, params?: { version?: string }) => params?.version ? `${key} ${params.version}` : key, locale: { value: 'en' }, te: () => false }) }))
 
 const runtimeStatus = (overrides = {}) => ({ target_version: '0.180.0', installed_version: '', path: '', source: '', source_verified: false, platform: 'linux-arm64', installed: false, version_match: false, can_install: true, execution_available: false, bridge_enabled: false, unavailable_code: 'not_installed', message: '', mode: 'exec_task', transparent_proxy_available: false, ...overrides })

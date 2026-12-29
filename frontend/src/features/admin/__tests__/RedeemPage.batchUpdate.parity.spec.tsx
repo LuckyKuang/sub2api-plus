@@ -9,7 +9,7 @@ const api = vi.hoisted(() => ({
 vi.mock('@/api/admin/redeem', () => ({ default: api }))
 vi.mock('@/api/admin/groups', () => ({ default: { getAll: api.getAllGroups } }))
 vi.mock('@/api/admin/payment', () => ({ default: { getPlans: api.getPlans }, adminPaymentAPI: { getPlans: api.getPlans } }))
-vi.mock('@/composables/useClipboard', () => ({ useClipboard: () => ({ copied: false, copyToClipboard: api.copy }) }))
+vi.mock('@/hooks/useClipboard', () => ({ useClipboard: () => ({ copied: false, copyToClipboard: api.copy }) }))
 vi.mock('@/stores/app', () => {
   const state = { showSuccess: api.showSuccess, showError: api.showError, showInfo: api.showInfo, showToast: vi.fn() }
   const useAppStore = (selector: (s: typeof state) => unknown) => selector(state)

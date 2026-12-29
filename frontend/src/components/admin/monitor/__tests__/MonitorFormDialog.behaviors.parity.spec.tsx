@@ -24,8 +24,8 @@ vi.mock('@/stores/app', () => {
   Object.assign(useAppStore, { getState: snapshot })
   return { useAppStore }
 })
-vi.mock('@/lib/vueCompat', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/vueCompat')>()
+vi.mock('@/lib/compatRuntime', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
   return {
     ...actual,
     useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {

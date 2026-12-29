@@ -1,7 +1,6 @@
 import './Toggle.css'
 import { cx } from './primitives'
 
-/** Port of components/common/Toggle.vue (class-for-class). */
 export function Toggle({ modelValue, onChange, disabled, title, className, onClick, ...rest }: {
   modelValue: boolean
   onChange?: (value: boolean) => void

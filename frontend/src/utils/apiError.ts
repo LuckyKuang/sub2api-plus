@@ -88,7 +88,7 @@ function localizeMetadata(metadata: Record<string, unknown>, t: TranslateFn): Re
  * "缺少必填项：证书序列号" instead of "缺少必填项：certSerial".
  *
  * @param err      - The caught error
- * @param t        - Vue i18n translate function
+ * @param t        - legacy i18n translate function
  * @param namespace- i18n key prefix, e.g. "payment.errors"
  * @param fallback - Fallback key or plain string if no localized mapping exists
  */
@@ -104,7 +104,7 @@ export function extractI18nErrorMessage(
     const rawMetadata = extractApiErrorMetadata(err) ?? {}
     const metadata = localizeMetadata(rawMetadata, t)
     const translated = t(key, metadata)
-    // Vue i18n returns the key itself when missing; detect that and fall back.
+    // legacy i18n returns the key itself when missing; detect that and fall back.
     if (translated !== key) return translated
     // If the framework exposes `te`, use it to double-check.
     const te = (t as TranslateWithExistsFn).te

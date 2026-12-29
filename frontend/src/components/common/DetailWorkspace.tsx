@@ -13,7 +13,6 @@ interface DetailWorkspaceProps {
   detail?: ReactNode
 }
 
-/** Port of components/common/DetailWorkspace.vue */
 export function DetailWorkspace({ show, title, workspace, onClose, children, detail }: DetailWorkspaceProps) {
   const { t } = useTranslation()
   const rootRef = useRef<HTMLDivElement>(null)

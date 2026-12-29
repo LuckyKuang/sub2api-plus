@@ -9,7 +9,7 @@ const totp = vi.hoisted(() => ({ method: vi.fn(), send: vi.fn(), disable: vi.fn(
 const notices = vi.hoisted(() => ({ showError: vi.fn(), showSuccess: vi.fn() }))
 const attributes = vi.hoisted(() => ({ list: vi.fn(), values: vi.fn() }))
 vi.mock('@/api', () => ({ totpAPI: { getVerificationMethod: totp.method, sendVerifyCode: totp.send, disable: totp.disable } }))
-vi.mock('@/lib/vueCompatServices', async original => ({ ...await original<typeof import('@/lib/vueCompatServices')>(), useAppStore: () => notices }))
+vi.mock('@/lib/compatServices', async original => ({ ...await original<typeof import('@/lib/compatServices')>(), useAppStore: () => notices }))
 vi.mock('@/api/admin', () => ({ adminAPI: { userAttributes: { listEnabledDefinitions: attributes.list, getUserAttributeValues: attributes.values } } }))
 
 beforeEach(() => {

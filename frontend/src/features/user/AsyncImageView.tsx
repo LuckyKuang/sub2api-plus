@@ -1,13 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from ../../../../../../parity/tmp/AsyncImageView.vue
-import { useSetup, ref, reactive, computed, onMounted, onBeforeUnmount, useI18n, cls, vFor, toNumber, withDefaults } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, onMounted, onBeforeUnmount, useI18n, cls, vFor, toNumber, withDefaults } from '@/lib/compatRuntime'
 import { Fragment, type ChangeEvent } from 'react'
 import { keysAPI } from '@/api'
 import { AsyncImageDownloadValidationError, listAsyncImageModels, preferredAsyncImageModel, saveAsyncImageBlob, submitAsyncImageEdit, submitAsyncImageGeneration } from '@/api/asyncImage'
 import { deleteUserImageTask, downloadUserImageTaskZip, getUserImageTask, getUserImageTaskFilters, listUserImageTasks, type ConsoleImageTask, type ImageTaskHistoryFilters } from '@/api/imageTasks'
-import { keyAllowsAsyncImage } from '@/lib/vueAsyncImageAccess'
+import { keyAllowsAsyncImage } from '@/lib/asyncImageAccess'
 import { adminSupportContext } from '@/utils/adminSupportContext'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { DEFAULT_GEMINI_ASPECT_RATIO, GEMINI_ASPECT_RATIOS, GEMINI_IMAGE_SIZES, imageModelFamily, isGPTImage2, isGPTImage2ExperimentalSize, validateGPTImage2CustomSize } from '@/utils/asyncImageSize'
 import type { DataColumn } from '@/components/common/DataTable'
 import { Select, type SelectOption } from '@/components/common/Select'

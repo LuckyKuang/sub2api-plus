@@ -11,7 +11,7 @@ import { ConfirmDialog } from '@/components/common/overlay'
 import { Select } from '@/components/common/Select'
 import { useAdminQuery, usePageState } from './hooks'
 import { useAppStore } from '@/stores/app'
-import { useChannelMonitorFormat } from '@/composables/useChannelMonitorFormat'
+import { useChannelMonitorFormat } from '@/hooks/useChannelMonitorFormat'
 import { isChannelMonitorActiveProbeEnabled } from '@/utils/featureFlags'
 import { extractApiErrorMessage, extractApiErrorCode } from '@/utils/apiError'
 import MonitorPrimaryModelCell from '@/components/admin/monitor/MonitorPrimaryModelCell'
@@ -23,7 +23,6 @@ import './legacyMonitor.css'
 
 const providers: Provider[] = ['openai', 'anthropic', 'gemini', 'grok', 'antigravity', 'kimi', 'zhipu', 'deepseek', 'minimax', 'stepfun', 'opencode_go', 'ollama_cloud']
 
-/** Port of the legacy (V1) list inside views/admin/ChannelMonitorView.vue. */
 export default function LegacyMonitorList() {
   const { t } = useTranslation()
   const pagination = usePageState()

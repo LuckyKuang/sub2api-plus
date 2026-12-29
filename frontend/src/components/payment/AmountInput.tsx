@@ -22,7 +22,6 @@ interface Props {
   currency?: string
 }
 
-/** Port of frontend components/payment/AmountInput.vue. */
 export function AmountInput({ amounts = DEFAULT_AMOUNTS, value, onChange, min = 0, max = 0, bonusTiers = [], bonusMode = 'bonus', multiplier = 1, currency }: Props) {
   const { t } = useTranslation()
   const [customText, setCustomText] = useState(value !== null ? String(value) : '')

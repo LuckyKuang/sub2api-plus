@@ -87,7 +87,7 @@ function loadAccountSort(): { key: string; order: 'asc' | 'desc' } {
   try {
     const saved = JSON.parse(localStorage.getItem('account-table-sort') || 'null') as { key?: string; order?: string } | null
     if (saved?.key && ACCOUNT_SORTABLE.has(saved.key)) return { key: saved.key, order: saved.order === 'desc' ? 'desc' : 'asc' }
-  } catch { /* Invalid preferences use the Vue-compatible default. */ }
+  } catch { /* Invalid preferences use the compatible default. */ }
   return { key: 'name', order: 'asc' }
 }
 

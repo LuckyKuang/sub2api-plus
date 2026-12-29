@@ -2,15 +2,15 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18next from 'i18next'
 import ChannelStatusV2View from '../channelStatus/ChannelStatusV2View'
-import { __setCompatLocation } from '@/lib/vueCompatServices'
+import { __setCompatLocation } from '@/lib/compatServices'
 import { deferred, renderUser } from './helpers'
 
 const flags = vi.hoisted(() => ({ throughputHidden: false, rankingHidden: false }))
 const matrixProps = vi.hoisted(() => ({ current: null as null | Record<string, any> }))
 const trendProps = vi.hoisted(() => ({ current: null as null | Record<string, any> }))
 const setups = vi.hoisted(() => [] as Record<string, any>[])
-vi.mock('@/lib/vueCompat', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/vueCompat')>()
+vi.mock('@/lib/compatRuntime', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
   return {
     ...actual,
     useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {

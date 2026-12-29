@@ -1,11 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/user/monitor/MonitorCard.vue
-import { useSetup, computed, useI18n, cls } from '@/lib/vueCompat'
+import { useSetup, computed, useI18n, cls } from '@/lib/compatRuntime'
 import type { UserMonitorView } from '@/api/channelMonitor'
 import {
   useChannelMonitorFormat,
   providerGradient,
-} from '@/composables/useChannelMonitorFormat'
+} from '@/hooks/useChannelMonitorFormat'
 import { isChannelMonitorQuotaVisible } from '@/utils/featureFlags'
 import ProviderIcon from './ProviderIcon'
 import MonitorMetricPair from './MonitorMetricPair'

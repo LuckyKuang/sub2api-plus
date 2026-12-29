@@ -1,13 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks */
 import './MonitorPlatformManager.css'
 import type { MouseEvent } from 'react'
-import { useTranslation } from 'react-i18next'// Ported 1:1 from frontend/src/features/channel-monitor-v2/MonitorPlatformManager.vue
-import { useSetup, ref, computed, watch, onBeforeUnmount, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useTranslation } from 'react-i18next'
+
+import { useSetup, ref, computed, watch, onBeforeUnmount, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import { getModelCatalog, type MonitorModelCatalogItem, type MonitorPlatformConfig } from '@/api/channelMonitorV2'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
 import { platformLabel as getPlatformLabel } from '@/utils/platformColors'
 import { extractApiErrorMessage } from '@/utils/apiError'
-import { getModelsByPlatform } from '@/lib/vueCompatServices'
+import { getModelsByPlatform } from '@/lib/compatServices'
 import MonitorModelPicker from './MonitorModelPicker'
 import { applyModelAction, displayMode, modelCategories, normalizeModelIds, normalizePlatform, type ModelAction, type ModelCategory } from './monitorModelSettings'
 import { Icon } from '@/components/common/Icon'

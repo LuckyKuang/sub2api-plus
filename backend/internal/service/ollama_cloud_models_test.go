@@ -7,7 +7,7 @@ package service
 // 权威数据：GET https://ollama.com/v1/models 实测（2026-09-12，HTTP 200，
 // 20 个模型，含 deepseek-v4-flash:0731 / deepseek-v4-pro:0813 两个带 tag 快照名）。
 //
-// 前端同源静态表：frontend/src/composables/useModelWhitelist.ts 的
+// 前端同源静态表：frontend/src/hooks/useModelWhitelist.ts 的
 // getModelsByPlatform 'ollama_cloud' case 必须与 DefaultOllamaCloudModelIDs()
 // 保持同一集合，两侧各有测试钉住（对侧：useModelWhitelist.spec.ts），
 // 改动任一侧须同步另一侧。

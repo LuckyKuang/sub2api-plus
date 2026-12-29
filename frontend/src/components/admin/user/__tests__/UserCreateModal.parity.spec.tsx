@@ -8,14 +8,14 @@ const mocks = vi.hoisted(() => ({
   isStepUpBlocked: vi.fn(() => false), isStepUpCancelled: vi.fn(() => false), stepUpBlockReason: vi.fn(() => ''),
 }))
 vi.mock('@/api/admin', () => ({ adminAPI: { users: { create: mocks.createUser } } }))
-vi.mock('@/lib/vueCompatServices', () => ({ useAppStore: () => ({ showSuccess: mocks.showSuccess, showError: mocks.showError }) }))
-vi.mock('@/lib/vueStepUp', () => ({
+vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showSuccess: mocks.showSuccess, showError: mocks.showError }) }))
+vi.mock('@/lib/stepUp', () => ({
   useStepUp: () => ({ run: mocks.stepUpRun, visible: { value: false }, blockedReason: { value: '' } }),
   isStepUpBlocked: mocks.isStepUpBlocked, isStepUpCancelled: mocks.isStepUpCancelled, stepUpBlockReason: mocks.stepUpBlockReason,
 }))
 vi.mock('@/components/auth/TotpStepUpDialog', () => ({ default: () => null }))
-vi.mock('@/lib/vueCompat', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/vueCompat')>()
+vi.mock('@/lib/compatRuntime', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
   return { ...actual, useI18n: () => ({ t: (key: string) => key, te: () => false, locale: { value: 'en' } }) }
 })
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))

@@ -1,4 +1,3 @@
-/** Port of components/common/GroupCapacityBadge.vue. */
 export function GroupCapacityBadge({ concurrencyUsed = 0, concurrencyMax = 0, sessionsUsed = 0, sessionsMax = 0, rpmUsed = 0, rpmMax = 0 }: {
   concurrencyUsed?: number; concurrencyMax?: number; sessionsUsed?: number; sessionsMax?: number; rpmUsed?: number; rpmMax?: number
 }) {

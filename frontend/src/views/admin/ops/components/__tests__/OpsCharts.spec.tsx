@@ -9,7 +9,7 @@ import OpsThroughputTrendChart from '../OpsThroughputTrendChart'
 // Requirement: chart series use their documented units and categories; empty/loading charts
 // cannot navigate, and group selection takes precedence over platform selection.
 const chart = vi.hoisted(() => ({ resetZoom: vi.fn(), toBase64Image: vi.fn(() => 'data:image/png;base64,test') }))
-vi.mock('@/lib/vueChartShim', async () => {
+vi.mock('@/lib/chartShim', async () => {
   const { forwardRef, useImperativeHandle } = await import('react')
   const component = (name: string) => forwardRef<unknown, { data: unknown; options: { plugins?: { tooltip?: { callbacks?: { label?: (context: unknown) => string } } } } }>(function TestChart({ data, options }, ref) {
     useImperativeHandle(ref, () => ({ chart: { resetZoom: chart.resetZoom, toBase64Image: chart.toBase64Image } }))
@@ -17,7 +17,7 @@ vi.mock('@/lib/vueChartShim', async () => {
   })
   return { Line: component('line-chart'), Bar: component('bar-chart'), Doughnut: component('doughnut-chart') }
 })
-vi.mock('@/lib/vueCompatServices', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/vueCompatServices')>()), useDocumentDarkMode: () => ({ value: false }) }))
+vi.mock('@/lib/compatServices', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/compatServices')>()), useDocumentDarkMode: () => ({ value: false }) }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 const point = { bucket_start: '2026-12-17T10:00:00Z', error_count_total: 2, error_count_sla: 2, business_limited_count: 1, upstream_error_count_excl_429_529: 3, upstream_429_count: 4, upstream_529_count: 5, request_count: 10, token_consumed: 100, qps: 2.5, tps: 2500, switch_count: 2 }
 

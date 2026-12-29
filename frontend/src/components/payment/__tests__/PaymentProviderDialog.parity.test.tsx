@@ -30,7 +30,7 @@ const { messages, translate, notices } = vi.hoisted(() => {
   }
   return { messages, translate, notices: { showError: vi.fn() } }
 })
-vi.mock('@/lib/vueCompatServices', () => ({
+vi.mock('@/lib/compatServices', () => ({
   useAppStore: () => notices,
 }))
 vi.mock('i18next', () => ({

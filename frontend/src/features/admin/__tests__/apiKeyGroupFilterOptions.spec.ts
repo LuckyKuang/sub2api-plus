@@ -73,7 +73,7 @@ describe('buildApiKeyGroupFilterOptions', () => {
     expect(exclIdx).toBeLessThan(disabledItemIdx)
   })
 
-  it('section headers use distinct negative values (no duplicate Vue :key)', () => {
+  it('section headers use distinct negative values (no duplicate legacy :key)', () => {
     const groups = [
       g({ id: 1, name: 'E', is_exclusive: true }),
       g({ id: 2, name: 'P', is_exclusive: false }),

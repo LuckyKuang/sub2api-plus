@@ -1,11 +1,10 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/views/user/ChannelStatusV2View.vue
-import { useSetup, ref, computed, watch, onMounted, onBeforeUnmount, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, onMounted, onBeforeUnmount, useI18n, cls, sty, vFor } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
-import { useRoute, useRouter } from '@/lib/vueCompatServices'
+import { useRoute, useRouter } from '@/lib/compatServices'
 import type { MatrixViewState } from '@/features/channel-monitor-v2/monitorZoom'
-import { useUserView as useAuthStore } from '@/lib/vueCompatServices'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useUserView as useAuthStore } from '@/lib/compatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { isChannelMonitorThroughputHidden, isChannelMonitorUserRankingHidden } from '@/utils/featureFlags'
 import * as api from '@/api/channelMonitorV2'

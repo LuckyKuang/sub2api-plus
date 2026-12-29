@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/payment/PaymentProviderList.vue
-import { useSetup, ref, watch, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, watch, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import type { ProviderInstance } from '@/types/payment'
 import type { TypeOption } from './providerConfig'
 import { getAvailableTypes } from './providerConfig'

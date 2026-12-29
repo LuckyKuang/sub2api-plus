@@ -23,8 +23,8 @@ const mocks = vi.hoisted(() => ({
   setups: [] as Record<string, any>[],
 }))
 
-vi.mock('@/lib/vueCompat', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/vueCompat')>()
+vi.mock('@/lib/compatRuntime', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
   return { ...actual, useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
     const state = actual.useSetup(setup, props)
     mocks.setups.push(state)
@@ -33,8 +33,8 @@ vi.mock('@/lib/vueCompat', async importOriginal => {
 })
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }))
-vi.mock('@/lib/vueCompatServices', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/lib/vueCompatServices')>(),
+vi.mock('@/lib/compatServices', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/compatServices')>(),
   useAppStore: () => ({ showError: mocks.error, showWarning: mocks.warning, showSuccess: mocks.success, showInfo: vi.fn() }),
   useAuthStore: () => ({ get isSimpleMode() { return mocks.simpleMode.value } }),
 }))
@@ -985,7 +985,7 @@ describe('validation, failure retention and duplicate prevention', async () => {
   })
 })
 
-// Provider payloads below follow the Vue counterpart's create contract. Each
+// Provider payloads below follow the legacy counterpart's create contract. Each
 // case pairs an accepted payload with rejected input or a forbidden side effect.
 describe('second wave: provider and credential partitions', () => {
   async function openAnthropicKey() {

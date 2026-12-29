@@ -650,7 +650,7 @@ describe('BulkEditAccountModal validation, scalar fields and confirmations', () 
     expect(api.bulkUpdate).toHaveBeenCalledTimes(1)
   })
 
-  // Vue BulkEditAccountModal header override submission: invalid/blocked rows
+  // legacy BulkEditAccountModal header override submission: invalid/blocked rows
   // are rejected before writing, valid rows are normalized, and disabling clears.
   it('validates and submits header override rows, including clearing via disable toggle', async () => {
     render(modal(['kimi'], ['apikey']))
@@ -690,7 +690,7 @@ describe('BulkEditAccountModal validation, scalar fields and confirmations', () 
     })
   })
 
-  // Vue BulkEditAccountModal model mapping rows and presets: adding a manual row,
+  // legacy BulkEditAccountModal model mapping rows and presets: adding a manual row,
   // removing it and deduplicating a preset must persist the preset mapping.
   it('adds, deduplicates, removes and submits model mapping rows and presets', async () => {
     render(modal(['antigravity'], ['apikey']))
@@ -718,7 +718,7 @@ describe('BulkEditAccountModal validation, scalar fields and confirmations', () 
     })
   })
 
-  // Vue BulkEditAccountModal Ollama base URL mapping: base URL variants and the
+  // legacy BulkEditAccountModal Ollama base URL mapping: base URL variants and the
   // allowed_models clear must ship together with an empty mapping restriction.
   it('maps Ollama Cloud base URLs and clears allowed_models when applying model restriction', async () => {
     render(modal(['ollama_cloud'], ['apikey']))
@@ -741,7 +741,7 @@ describe('BulkEditAccountModal validation, scalar fields and confirmations', () 
     })
   })
 
-  // Vue BulkEditAccountModal RPM/UMQ boundary sequence: explicit sticky_exempt,
+  // legacy BulkEditAccountModal RPM/UMQ boundary sequence: explicit sticky_exempt,
   // explicit reset sentinels, and user message queue throttle/clear payloads.
   it('persists RPM tier settings, resets them when disabled, and handles user message queue mode toggles', async () => {
     render(modal(['anthropic'], ['oauth']))
@@ -784,7 +784,7 @@ describe('BulkEditAccountModal validation, scalar fields and confirmations', () 
     })
   })
 
-  // Vue BulkEditAccountModal generic failure reporting: a response with zero
+  // legacy BulkEditAccountModal generic failure reporting: a response with zero
   // successes and failures must surface the bulk-failed notice without closing.
   it('reports unsuccessful bulk update results', async () => {
     api.bulkUpdate.mockResolvedValueOnce({ success: 0, failed: 2, results: [] })

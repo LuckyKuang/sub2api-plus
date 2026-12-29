@@ -13,7 +13,7 @@ vi.mock('@/api', () => ({
     initiateSetup: mocks.initiateSetup, enable: mocks.enable, disable: mocks.disable,
   },
 }))
-vi.mock('@/lib/vueCompatServices', () => ({ useAppStore: () => ({ showSuccess: mocks.showSuccess, showError: mocks.showError }) }))
+vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showSuccess: mocks.showSuccess, showError: mocks.showError }) }))
 vi.mock('i18next', () => ({
   default: { t: (key: string) => key, resolvedLanguage: 'en', language: 'en', on: vi.fn(), off: vi.fn() },
 }))

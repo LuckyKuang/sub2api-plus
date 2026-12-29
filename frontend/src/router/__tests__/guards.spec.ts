@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { accessRedirect, type AccessState } from '../access'
 
-// Vue router guard matrix: allowed, denied, guest, admin, pending and setup
+// legacy router guard matrix: allowed, denied, guest, admin, pending and setup
 // transitions. Use the application decision function without a second router.
 describe('路由守卫逻辑', () => {
   // --- 未认证用户 ---

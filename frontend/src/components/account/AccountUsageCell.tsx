@@ -77,7 +77,6 @@ export interface AccountUsageCellProps {
   onUsageLoaded?: (usage: AccountUsageInfo) => void
 }
 
-/** Port of components/account/AccountUsageCell.vue. */
 export default function AccountUsageCell(props: AccountUsageCellProps) {
   const { id, platform, type } = props.account
   // A recycled row cannot reuse a pending request or a snapshot owned by

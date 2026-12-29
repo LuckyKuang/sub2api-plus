@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '@/stores/app'
-import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
+import { getPersistedPageSize } from '@/hooks/usePersistedPageSize'
 import { formatDateTime, formatDateTimeLocalInput, parseDateTimeLocalInput } from '@/utils/format'
 import type { AdminGroup, Announcement, AnnouncementTargeting } from '@/types'
 import type { DataColumn } from '@/components/common/DataTable'
@@ -24,7 +24,6 @@ const errorDetail = (error: unknown, fallback: string) => {
   return response?.data?.detail || fallback
 }
 
-/** Port of Vue views/admin/AnnouncementsView.vue. */
 export default function AnnouncementsPage() {
   const { t } = useTranslation()
   const showError = useAppStore(state => state.showError)

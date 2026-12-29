@@ -20,7 +20,6 @@ const expiryMs = (value?: string): number => {
   return Number.isNaN(ms) ? Number.POSITIVE_INFINITY : ms
 }
 
-/** Port of components/account/ClaudeResetCreditsCell.vue (`#pre-actions` slot -> `preActions`). */
 export function ClaudeResetCreditsCell({ account, onRedeemed, preActions, className }: {
   account: Account
   onRedeemed?: (outcome: ClaudeResetOutcome) => void

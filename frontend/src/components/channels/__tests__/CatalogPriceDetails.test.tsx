@@ -5,7 +5,7 @@ import { catalogModels } from '../catalog'
 import { group, offer, pricing } from './catalogFixtures'
 
 const copy = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/vueCompatServices', () => ({ useClipboard: () => ({ copyToClipboard: copy }) }))
+vi.mock('@/lib/compatServices', () => ({ useClipboard: () => ({ copyToClipboard: copy }) }))
 vi.mock('i18next', () => ({
   default: {
     t: (key: string, params?: unknown) => key + (params ? JSON.stringify(params) : ''),

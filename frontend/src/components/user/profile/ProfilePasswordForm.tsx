@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/user/profile/ProfilePasswordForm.vue
-import { useSetup, ref, useI18n, cls, withDefaults } from '@/lib/vueCompat'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useSetup, ref, useI18n, cls, withDefaults } from '@/lib/compatRuntime'
+import { useAppStore } from '@/lib/compatServices'
 import { userAPI } from '@/api'
 import { extractApiErrorMessage } from '@/utils/apiError'
 

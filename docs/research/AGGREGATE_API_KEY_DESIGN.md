@@ -57,7 +57,7 @@
 | 模型列表 | Composite 会合并平台可用模型与精确公开路由，经过组 allowlist；通用 `/v1/models` 不是逐模型端点能力的完整证明 | [列表实现](../../backend/internal/handler/gateway_handler.go#L1185)、[合并源](../../backend/internal/handler/gateway_handler.go#L1324) |
 | 原生与统一协议 | 默认原生；Key 可显式开启固定 Responses/Chat/Messages HTTP/SSE 转换；专用协议、WS 和 provider-owned continuation 有独立约束 | [访问政策](../../backend/internal/service/composite_access_policy.go#L39)、[续会话限制](../../backend/internal/service/composite_access_policy.go#L78)、[现行规范](../COMPOSITE_GROUPS.md#optional-unified-endpoint-and-native-access) |
 | 安全能力发现 | 已有授权后的 `/groups/:id/native-access`，返回公开模型及原生端点/可转换端点；整体转换选择取各模型能力交集，不泄漏账号或凭据 | [授权与投影](../../backend/internal/handler/api_key_native_access.go#L25)、[交集](../../backend/internal/handler/api_key_native_access.go#L141) |
-| 创建体验 | 已有分组搜索、分平台/计费单位报价、模型详情、原生/转换说明及配置示例；但 Composite 在厂商分类中归 `other`，初始分类为 Anthropic | [报价与能力组件](../../frontend/src/views/user/KeysView.vue#L555)、[原生/转换界面](../../frontend/src/components/keys/NativeAccessFields.vue#L1)、[分类](../../frontend/src/utils/keyGroupProviders.ts#L7)、[初始分类](../../frontend/src/views/user/KeysView.vue#L1510) |
+| 创建体验 | 已有分组搜索、分平台/计费单位报价、模型详情、原生/转换说明及配置示例；但 Composite 在厂商分类中归 `other`，初始分类为 Anthropic | [报价与能力组件](../../frontend/src/features/user/KeysPage.tsx)、[原生/转换界面](../../frontend/src/components/keys/NativeAccessFields.tsx)、[分类](../../frontend/src/utils/keyGroupProviders.ts#L7)、[初始分类](../../frontend/src/features/user/KeysPage.tsx) |
 
 现有 OpenAI advanced scheduler 已使用账号级 TTFT、错误率、优先级、负载、队列和可选上游成本因素，并支持会话账号偏好。
 它接受单个 `GroupID` 与账号候选集合，开关及权重来自管理员设置；上游成本是供应商成本，不能等同客户应付价格。
@@ -91,7 +91,7 @@
 5. 原有 Key 不自动改成聚合模式；新聚合 Key 的编辑只修改其范围和通用限制。首版无需提供旧 Key 与新类型互转。
 
 界面与复用依据：[选择控件约定](../../CONTRIBUTING.md#development-checks)、[现有报价](../AVAILABLE_CHANNELS.md#api-key-group-rate-disclosure)、
-[原生能力组件](../../frontend/src/components/keys/NativeAccessFields.vue#L38)。
+[原生能力组件](../../frontend/src/components/keys/NativeAccessFields.tsx)。
 
 ### 两种新聚合模式共用的执行规则
 

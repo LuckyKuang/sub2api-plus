@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/payment/ToggleSwitch.vue
-import { useSetup, cls } from '@/lib/vueCompat'
+import { useSetup, cls } from '@/lib/compatRuntime'
 import { Toggle } from '@/components/common/Toggle'
 
 interface Props { label: string; checked: boolean

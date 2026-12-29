@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DataTable, type DataColumn } from '@/components/common/DataTable'
 import { DetailWorkspace } from '@/components/common/DetailWorkspace'
-import VueEmptyState from '@/components/common/VueEmptyState'
+import EmptyStateAdapter from '@/components/common/EmptyStateAdapter'
 import { Pagination } from '@/components/common/Pagination'
 import UserErrorDetailModal from '@/components/user/UserErrorDetailModal'
 import { IpGeoCell } from '@/features/user/components/UserKeyTools'
@@ -24,7 +24,6 @@ interface Props {
   onSort?: (sortBy: string, sortOrder: 'asc' | 'desc') => void
 }
 
-/** Port of components/user/UserErrorRequestsTable.vue */
 export default function UserErrorRequestsTable({ rows, total, loading, page, pageSize, workspace, visibleColumnKeys, onPage, onPageSize, onSort }: Props) {
   const { t } = useTranslation()
   const [showDetail, setShowDetail] = useState(false)
@@ -104,7 +103,7 @@ export default function UserErrorRequestsTable({ rows, total, loading, page, pag
             'cell-user_agent': ({ row }: { row: UserErrorRequest }) => row.user_agent
               ? <span className="block max-w-[320px] truncate text-sm surface-muted" title={row.user_agent}>{row.user_agent}</span>
               : <span className="text-sm surface-muted">-</span>,
-            empty: () => <VueEmptyState message={t('usage.errors.empty')} />,
+            empty: () => <EmptyStateAdapter message={t('usage.errors.empty')} />,
           }}
         />
       </div>

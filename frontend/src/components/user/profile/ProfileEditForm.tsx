@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/user/profile/ProfileEditForm.vue
-import { useSetup, ref, watch, useI18n, cls, withDefaults } from '@/lib/vueCompat'
-import { useUserView as useAuthStore } from '@/lib/vueCompatServices'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useSetup, ref, watch, useI18n, cls, withDefaults } from '@/lib/compatRuntime'
+import { useUserView as useAuthStore } from '@/lib/compatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { userAPI } from '@/api'
 import { extractApiErrorMessage } from '@/utils/apiError'
 

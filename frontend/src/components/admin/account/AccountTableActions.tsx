@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '@/components/common/Icon'
 
-/** Port of components/admin/account/AccountTableActions.vue. */
 export function AccountTableActions({ loading, onRefresh, onCreate, before, after, beforeCreate, afterCreate }: {
   loading?: boolean; onRefresh: () => void; onCreate: () => void
   before?: ReactNode; after?: ReactNode; beforeCreate?: ReactNode; afterCreate?: ReactNode

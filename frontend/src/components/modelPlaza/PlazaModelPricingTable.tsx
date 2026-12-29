@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/modelPlaza/PlazaModelPricingTable.vue
-import { useSetup, computed, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
+import { useSetup, computed, useI18n, cls, sty, vFor } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
-import { useClipboard } from '@/lib/vueCompatServices'
+import { useClipboard } from '@/lib/compatServices'
 import { platformAccentColor, platformBadgeLightClass, platformLabel } from '@/utils/platformColors'
 import { BILLING_MODE_TOKEN, BILLING_MODE_IMAGE, BILLING_MODE_VIDEO } from '@/constants/channel'
 import type { PlazaModel, PlazaTimePricingPeriod } from '@/api/modelPlaza'

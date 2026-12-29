@@ -12,7 +12,7 @@ vi.mock('i18next', () => ({ default: { t: (key: string, options?: { from?: strin
 vi.mock('@/api/admin/accounts', () => ({ default: { ...api, syncUpstreamModels: api.sync, syncUpstreamModelsPreview: api.preview }, accountsAPI: { ...api, syncUpstreamModels: api.sync, syncUpstreamModelsPreview: api.preview } }))
 vi.mock('@/api/admin/cnOAuth', () => ({ cnOAuthModels: api.cn }))
 vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: object) => unknown) => selector(notices), { getState: () => notices }) }))
-vi.mock('@/lib/vueCompatServices', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/vueCompatServices')>(), useClipboard: () => ({ copyToClipboard: copy }) }))
+vi.mock('@/lib/compatServices', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/compatServices')>(), useClipboard: () => ({ copyToClipboard: copy }) }))
 
 const update = vi.fn()
 const finished = vi.fn()

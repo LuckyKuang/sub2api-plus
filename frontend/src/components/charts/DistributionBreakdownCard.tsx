@@ -6,7 +6,6 @@ export interface DistributionMetricItem {
   tone?: 'actual' | 'account' | 'standard'
 }
 
-/** Port of components/charts/DistributionBreakdownCard.vue. */
 export function DistributionBreakdownCard({
   color, title, tooltip = '', rank = '', primaryValue, primaryIsCost = false, shareLabel = null, sharePercent = 0,
   clickable = false, expanded = false, showChevron = false, requestsLabel, requestsValue, metrics = [], titleTestId, onSelect, expandedContent,

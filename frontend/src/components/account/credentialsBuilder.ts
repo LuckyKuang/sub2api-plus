@@ -193,7 +193,7 @@ const HEADER_OVERRIDE_VARIABLE_OPEN = '{{'
 const HEADER_OVERRIDE_VARIABLE_CLOSE = '}}'
 const HEADER_OVERRIDE_VARIABLE_SET: ReadonlySet<string> = new Set(HEADER_OVERRIDE_VARIABLES)
 
-/** 变量在覆写值中的写法。花括号会被 vue-i18n 当作插值解析，因此只在代码里拼接。 */
+/** 变量在覆写值中的写法。花括号会被 i18n 消息编译器当作插值解析，因此只在代码里拼接。 */
 export function headerOverrideVariableToken(name: HeaderOverrideVariable): string {
   return `${HEADER_OVERRIDE_VARIABLE_OPEN}${name}${HEADER_OVERRIDE_VARIABLE_CLOSE}`
 }
@@ -844,7 +844,7 @@ export function applyHeaderOverride(
 export interface PlanTypeOption {
   value: string
   label: string
-  // 兼容 common/Select.vue 的 SelectOption(含索引签名)
+  // 兼容 common/Select 的 SelectOption(含索引签名)
   [key: string]: unknown
 }
 

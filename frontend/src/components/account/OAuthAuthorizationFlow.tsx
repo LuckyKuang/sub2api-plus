@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-// Ported 1:1 from frontend/src/components/account/OAuthAuthorizationFlow.vue
-import { useSetup, ref, computed, watch, useI18n, cls, looseEq, withDefaults } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, useI18n, cls, looseEq, withDefaults } from '@/lib/compatRuntime'
 import { useImperativeHandle } from 'react'
-import { useClipboard } from '@/lib/vueCompatServices'
-import type { AddMethod, AuthInputMethod } from '@/lib/vue_useAccountOAuth'
+import { useClipboard } from '@/lib/compatServices'
+import type { AddMethod, AuthInputMethod } from '@/lib/useAccountOAuth'
 import type { AccountPlatform } from '@/types'
 import { adminAPI } from '@/api/admin'
 import { Icon } from '@/components/common/Icon'

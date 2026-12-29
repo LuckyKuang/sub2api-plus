@@ -119,7 +119,7 @@ afterEach(() => {
 })
 
 // Success/failure/boundary and forbidden-side-effect expectations follow the
-// Vue AuditLogView flow and the backend audit/TOTP contracts.
+// legacy AuditLogView flow and the backend audit/TOTP contracts.
 describe('AuditLogPage list and filters', () => {
   it('loads the default page once, disables actions while pending, then renders rows and fallbacks', async () => {
     const pending = deferred<AuditLogListResponse>()

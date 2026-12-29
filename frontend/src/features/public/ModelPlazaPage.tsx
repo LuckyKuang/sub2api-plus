@@ -7,7 +7,6 @@ import { modelPlazaLayout, useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useLocaleRefresh } from '@/utils/localeRefresh'
 
-/** Port of frontend/src/views/ModelPlazaView.vue. */
 export default function ModelPlazaPage() {
   const { search } = useLocation()
   const isAuthenticated = useAuthStore(state => state.isAuthenticated)

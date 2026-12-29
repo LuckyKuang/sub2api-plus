@@ -16,7 +16,7 @@ export interface ApiKeyGroupFilterLabels {
 }
 
 // Sentinel values for section-header rows (negative so they never collide with real group ids).
-// Select.vue generates :key from `${typeof value}:${String(value ?? '')}` — using distinct
+// Select generates :key from `${typeof value}:${String(value ?? '')}` — using distinct
 // numbers avoids the duplicate "object:" keys that null-valued headers would produce.
 const HEADER_EXCLUSIVE = -1
 const HEADER_PUBLIC = -2
@@ -33,7 +33,7 @@ const HEADER_DISABLED = -4
  * "all" option (value null) clears the filter.
  *
  * Section-header rows use negative sentinel values (-1 … -4) instead of null so
- * that Vue's v-for :key expression produces distinct strings and avoids duplicate-
+ * that legacy's v-for :key expression produces distinct strings and avoids duplicate-
  * key warnings (fixes F2).
  */
 export function buildApiKeyGroupFilterOptions(

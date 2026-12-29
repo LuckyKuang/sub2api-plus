@@ -7,7 +7,7 @@ import { DateRangePicker } from '@/components/common/DateRangePicker'
 import { Select } from '@/components/common/Select'
 import { DistributionBreakdownCard, type DistributionMetricItem } from '@/components/charts/DistributionBreakdownCard'
 import { TokenUsageTrend } from '@/components/charts/TokenUsageTrend'
-import { useDocumentDarkMode } from '@/composables/useDocumentDarkMode'
+import { useDocumentDarkMode } from '@/hooks/useDocumentDarkMode'
 import { chartTooltipStyle } from '@/utils/chartTooltip'
 import { formatCostFixed as formatCost, formatNumberLocaleString as formatNumber, formatTokensK as formatTokens } from '@/utils/format'
 import { formatTokenShare, tokenShare } from '@/utils/tokenShare'
@@ -18,7 +18,6 @@ ChartJS.register(ArcElement, Tooltip, Legend)
 
 const chartColors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#6366f1', '#84cc16', '#06b6d4', '#a855f7']
 
-/** Port of components/user/dashboard/UserDashboardCharts.vue. */
 export function UserDashboardCharts({ workspace, showToolbar, loading, startDate, endDate, granularity, trend, models, onDateRangeChange, onGranularityChange, onRefresh }: {
   workspace?: boolean
   showToolbar?: boolean

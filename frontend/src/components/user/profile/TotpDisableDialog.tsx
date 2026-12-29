@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/user/profile/TotpDisableDialog.vue
-import { useSetup, ref, computed, onMounted, onUnmounted, useI18n, cls } from '@/lib/vueCompat'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useSetup, ref, computed, onMounted, onUnmounted, useI18n, cls } from '@/lib/compatRuntime'
+import { useAppStore } from '@/lib/compatServices'
 import { totpAPI } from '@/api'
 import { extractApiErrorMessage } from '@/utils/apiError'
 

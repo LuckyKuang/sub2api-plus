@@ -27,8 +27,8 @@ vi.mock('@/api/admin', () => ({ adminAPI: {
 } }))
 vi.mock('@/api/admin/codexCliRuntime', () => ({ getCodexCLIRuntime: vi.fn().mockResolvedValue({ execution_available: false, bridge_enabled: false }) }))
 vi.mock('@/api/admin/accounts', () => ({ default: { syncUpstreamModelsPreview: vi.fn() }, getAntigravityDefaultModelMapping: vi.fn().mockResolvedValue([]) }))
-vi.mock('@/lib/vueCompatServices', async importOriginal => ({
-  ...await importOriginal<typeof import('@/lib/vueCompatServices')>(),
+vi.mock('@/lib/compatServices', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/compatServices')>(),
   useAppStore: () => ({ showError: api.error, showSuccess: api.success, showWarning: api.warning, showInfo: vi.fn() }),
   useAuthStore: () => ({ isSimpleMode: true }),
 }))

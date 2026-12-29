@@ -16,12 +16,12 @@ export interface DataColumn<T = Record<string, unknown>> {
   sortable?: boolean
   sticky?: 'left' | 'right' | false
   width?: number | string
-  /** Vue `column.class`. */
+  /** legacy `column.class`. */
   className?: string
   formatter?: (value: unknown, row: T) => ReactNode
-  /** Vue `cell-<key>` slot. */
+  /** legacy `cell-<key>` slot. */
   render?: (row: T, value: unknown) => ReactNode
-  /** Vue `header-<key>` slot. */
+  /** legacy `header-<key>` slot. */
   renderHeader?: (column: DataColumn<T>, state: { sortKey: string; sortOrder: 'asc' | 'desc' }) => ReactNode
 }
 
@@ -118,12 +118,12 @@ export interface DataTableProps<T = Record<string, unknown>> {
   selectedKeys?: RowKey[]
   onSelectionChange?: (keys: RowKey[]) => void
   selectionLabel?: string | ((row: T) => string)
-  /** Vue USER_TABLE_LAYOUT_KEY: fall back to cards when the table cannot fit. */
+  /** legacy USER_TABLE_LAYOUT_KEY: fall back to cards when the table cannot fit. */
   userTableLayout?: boolean
   forceMobile?: boolean
-  /** Vue `empty` slot. */
+  /** legacy `empty` slot. */
   emptyState?: ReactNode
-  /** Vue named slots (e.g. cell-*, header-*, empty) from 1:1 ports. */
+  /** legacy named slots (e.g. cell-*, header-*, empty) from 1:1 ports. */
   slots?: Record<string, (scope: any) => ReactNode>
   className?: string
 }
@@ -152,7 +152,6 @@ function IndeterminateCheckbox({ indeterminate, ...props }: InputHTMLAttributes<
   return <input ref={ref} type="checkbox" {...props} />
 }
 
-/** Port of Vue components/common/DataTable.vue (same DOM, classes and behaviour). */
 export function DataTable<T = Record<string, unknown>>({
   columns: available, data, loading = false, error, onRetry, preferencesKey, dataTest, stickyFirstColumn = true, stickyActionsColumn = true, rowKey, defaultSortKey, defaultSortOrder = 'asc',
   sortStorageKey, serverSideSort = false, onSortChange, clickableRows, onRowClick, activeRowKey, estimateRowHeight = 56, overscan = 5,
@@ -208,7 +207,7 @@ export function DataTable<T = Record<string, unknown>>({
     }
   }, [forceMobile])
 
-  // Keep the active sort consistent with the current columns (Vue columnsSignature watcher).
+  // Keep the active sort consistent with the current columns (legacy columnsSignature watcher).
   const columnsSignature = columns.map(column => `${column.key}:${column.sortable ? 1 : 0}`).join('|')
   useEffect(() => {
     if (sort && columns.some(column => column.sortable && column.key === sort.key)) return

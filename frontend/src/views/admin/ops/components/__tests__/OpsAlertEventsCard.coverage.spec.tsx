@@ -10,13 +10,13 @@ vi.mock('@/api/admin/ops', () => {
   const opsAPI = { listAlertEvents: api.list, getAlertEvent: api.detail, createAlertSilence: api.silence, updateAlertEventStatus: api.resolve }
   return { default: opsAPI, opsAPI }
 })
-vi.mock('@/lib/vueCompatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/vueCompatServices')>()),
+vi.mock('@/lib/compatServices', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
   useMediaQuery: () => desktop,
   useAppStore: () => notices,
 }))
-vi.mock('@/lib/vueCompat', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/vueCompat')>()
+vi.mock('@/lib/compatRuntime', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
   return {
     ...actual,
     useI18n: () => ({

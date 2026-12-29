@@ -4,7 +4,6 @@ import accountsAPI from '@/api/admin/accounts'
 import type { Account, OllamaCloudUsageState } from '@/types'
 import { UsageProgressBar } from './UsageProgressBar'
 
-/** Port of components/account/OllamaCloudUsageCell.vue. */
 export function OllamaCloudUsageCell({ account, onUpdated }: { account: Account; onUpdated?: (state: OllamaCloudUsageState) => void }) {
   const { t } = useTranslation()
   const [state, setState] = useState(account.ollama_cloud_usage)

@@ -5,8 +5,8 @@ import {
 } from 'chart.js'
 import { Line } from 'react-chartjs-2'
 import { Icon } from '@/components/common/Icon'
-import VueEmptyState from '@/components/common/VueEmptyState'
-import { useDocumentDarkMode } from '@/composables/useDocumentDarkMode'
+import EmptyStateAdapter from '@/components/common/EmptyStateAdapter'
+import { useDocumentDarkMode } from '@/hooks/useDocumentDarkMode'
 import { chartTooltipStyle } from '@/utils/chartTooltip'
 import type { MonitorCoverage, MonitorHealth, MonitorMetric } from '@/api/channelMonitorV2'
 import { formatMonitorMs, formatMonitorPercent } from './monitorFormat'
@@ -24,7 +24,6 @@ function smoothTrend(values: Array<number | null>): Array<number | null> {
   })
 }
 
-/** Port of frontend/src/features/channel-monitor-v2/MonitorTrendChart.vue. */
 export default function MonitorTrendChart({ trend, coverage, loading = false, className }: {
   trend: Array<{ bucket_start: string; metrics: MonitorMetric; health: MonitorHealth }>
   coverage: MonitorCoverage | null
@@ -161,7 +160,7 @@ export default function MonitorTrendChart({ trend, coverage, loading = false, cl
       </div> : chartData ? <div ref={chartRef} className="h-[280px] sm:h-[300px]" onWheel={onChartWheel}>
         <Line data={chartData} options={chartOptions} />
       </div> : <div className="flex h-[280px] items-center justify-center sm:h-[300px]">
-        <VueEmptyState title={t('channelMonitorV2.chart.emptyTitle')} description={t('channelMonitorV2.empty.description')} />
+        <EmptyStateAdapter title={t('channelMonitorV2.chart.emptyTitle')} description={t('channelMonitorV2.empty.description')} />
       </div>}
     </div>
   </section>

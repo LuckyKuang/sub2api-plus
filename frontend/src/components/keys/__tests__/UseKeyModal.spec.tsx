@@ -10,8 +10,8 @@ import { deferred, renderUser } from '@/features/user/__tests__/helpers'
 const mocks = vi.hoisted(() => ({ copy: vi.fn() }))
 vi.mock('file-saver', () => ({ saveAs: vi.fn() }))
 vi.mock('@/api/codex', async importOriginal => ({ ...await importOriginal<typeof import('@/api/codex')>(), fetchCodexModelsManifest: vi.fn() }))
-vi.mock('@/lib/vueCompatServices', async importOriginal => ({
-  ...await importOriginal<typeof import('@/lib/vueCompatServices')>(),
+vi.mock('@/lib/compatServices', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/compatServices')>(),
   useClipboard: () => ({ copyToClipboard: mocks.copy }),
 }))
 

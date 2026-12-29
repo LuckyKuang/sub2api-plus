@@ -10,14 +10,13 @@ function isInside(container: HTMLElement | null, target: EventTarget | null) {
   return target instanceof Node && !!container?.contains(target)
 }
 
-/** Port of components/common/HelpTooltip.vue: trigger icon + body-portaled tooltip panel. */
 export function HelpTooltip({ content, trigger = 'hover', widthClass = 'w-64', triggerContent, children }: {
   content?: string
   trigger?: 'hover' | 'click'
   widthClass?: string
-  /** Replaces the default info icon (Vue `#trigger` slot). */
+  /** Replaces the default info icon (legacy `#trigger` slot). */
   triggerContent?: ReactNode
-  /** Rich tooltip body (Vue default slot). */
+  /** Rich tooltip body (legacy default slot). */
   children?: ReactNode
 }) {
   const { t } = useTranslation()

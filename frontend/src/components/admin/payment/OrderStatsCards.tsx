@@ -9,7 +9,6 @@ function formatMoney(currency: string, amount: number): string {
   return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount)
 }
 
-/** Port of frontend/src/components/admin/payment/OrderStatsCards.vue. */
 export function OrderStatsCards({ stats }: { stats: DashboardStats }) {
   const { t } = useTranslation()
   return <div className="grid grid-cols-1 gap-4 min-[375px]:grid-cols-2 lg:grid-cols-4">

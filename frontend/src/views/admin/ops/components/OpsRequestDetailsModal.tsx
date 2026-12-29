@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// Ported 1:1 from frontend/src/views/admin/ops/components/OpsRequestDetailsModal.vue
-import { useSetup, ref, computed, watch, onBeforeUnmount, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { useMediaQuery } from '@/lib/vueCompatServices'
-import { useClipboard } from '@/lib/vueCompatServices'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useSetup, ref, computed, watch, onBeforeUnmount, useI18n, cls, vFor } from '@/lib/compatRuntime'
+import { useMediaQuery } from '@/lib/compatServices'
+import { useClipboard } from '@/lib/compatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { opsAPI, type OpsRequestDetailsParams, type OpsRequestDetail } from '@/api/admin/ops'
 import { parseTimeRangeMinutes, formatDateTime } from '../utils/opsFormatters'
 import { getAccountNameMap } from '../utils/accountNameMap'

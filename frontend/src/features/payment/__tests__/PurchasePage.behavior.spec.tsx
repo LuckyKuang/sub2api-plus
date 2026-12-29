@@ -322,7 +322,7 @@ async function mountPlanList(planCount: number) {
   return view
 }
 
-describe('PurchasePage Vue help and plan grid parity', () => {
+describe('PurchasePage legacy help and plan grid parity', () => {
   it('renders headings, emphasis, links, and lists in payment help without starting checkout', async () => {
     vi.mocked(paymentAPI.getCheckoutInfo).mockResolvedValue({ data: {
       ...checkout, plans: [], methods: {}, help_text: '## Recharge help\n\n**Read first**\n\n- [Contact support](https://example.com/help)',
@@ -396,7 +396,7 @@ describe('PurchasePage Vue help and plan grid parity', () => {
   })
 })
 
-describe('PurchasePage Vue subscription confirmation parity', () => {
+describe('PurchasePage legacy subscription confirmation parity', () => {
   it('does not create an order after leaving during subscription quote refresh', async () => {
     const { view } = await mountConfirm()
     let resolveQuote!: (value: { data: typeof checkout }) => void
@@ -541,7 +541,7 @@ describe('PurchasePage Vue subscription confirmation parity', () => {
   })
 })
 
-describe('PurchasePage Vue recovery, JSAPI and checkout tabs parity', () => {
+describe('PurchasePage legacy recovery, JSAPI and checkout tabs parity', () => {
   it('restores a custom EasyPay method as the selected payment method', async () => {
     vi.mocked(paymentAPI.cancelOrder).mockResolvedValue({ data: {} } as never)
     vi.mocked(paymentAPI.getCheckoutInfo).mockResolvedValue({ data: {

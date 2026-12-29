@@ -41,7 +41,7 @@ beforeEach(() => {
   mocks.errors.mockResolvedValue({ items: [] }); mocks.users.mockResolvedValue({ items: [] })
 })
 
-describe('ChannelStatusPage Vue parity', () => {
+describe('ChannelStatusPage port parity', () => {
   it('renders the V3 platform overview, observed cutoff and unresolved count', async () => {
     await renderUser(<ChannelStatusPage />)
     expect(await screen.findByRole('heading', { name: 'Service status' })).toBeInTheDocument()

@@ -1,4 +1,3 @@
-/* Ported from the scoped styles of frontend/src/views/admin/ops/components/OpsErrorLogTable.vue */
 .ops-error-log-table.error-compact table { table-layout: fixed; min-width: var(--error-table-width); }
 .ops-error-log-table.error-compact th,
 .ops-error-log-table.error-compact td { width: 160px; padding-inline: 10px; white-space: normal; overflow-wrap: anywhere; }

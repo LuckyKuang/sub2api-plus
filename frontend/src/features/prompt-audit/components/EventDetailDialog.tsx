@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/features/prompt-audit/components/EventDetailDialog.vue
-import { useSetup, ref, watch, useI18n, sty, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, watch, useI18n, sty, vFor } from '@/lib/compatRuntime'
 import type { PromptAuditEvent, PromptIssueSummary } from '../types'
 import { SCANNER_CATALOG } from '../viewModel'
 import { Dialog as BaseDialog } from '@/components/common/overlay'

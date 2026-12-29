@@ -16,7 +16,6 @@ const fields: Array<{ key: NumericKey; min: number; max: number; step?: number }
   { key: 'recovery_windows', min: 1, max: 10 },
 ]
 
-/** Port of features/channel-monitor-v3/StatusSettingsPanel.vue. */
 export default function StatusSettingsPanel({ className }: { className?: string }) {
   const { t } = useTranslation()
   const [draft, setDraft] = useState<StatusConfig | null>(null)

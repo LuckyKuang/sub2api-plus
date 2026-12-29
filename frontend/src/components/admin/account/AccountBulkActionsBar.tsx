@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
 
-/** Port of components/admin/account/AccountBulkActionsBar.vue. */
 export function AccountBulkActionsBar({ selectedIds, totalResults, selectingAll, allResultsSelected, onDelete, onResetStatus, onRefreshToken, onEditSelected, onEditFiltered, onClear, onSelectPage, onSelectAllResults, onToggleSchedulable }: {
   selectedIds: number[]; totalResults: number; selectingAll: boolean; allResultsSelected: boolean
   onDelete: () => void; onResetStatus: () => void; onRefreshToken: () => void; onEditSelected: () => void; onEditFiltered: () => void

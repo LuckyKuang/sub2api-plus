@@ -35,7 +35,7 @@ describe('QualityInspectionPage requirements', () => {
     expect(within(screen.getByTestId('quality-results')).getByText('started')).toBeVisible()
     expect(screen.queryByRole('dialog')).toBeNull()
   })
-  // Vue permits either status to open confirmation. The initial click cannot
+  // legacy permits either status to open confirmation. The initial click cannot
   // delete, and the action stays locked throughout the confirmed request.
   it('requires confirmation before deleting an enabled plan and forbids a second submission', async () => {
     api.list.mockResolvedValue({ plans: [{ ...plan, enabled: true }], settings: {}, questions: [] })

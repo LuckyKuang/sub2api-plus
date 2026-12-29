@@ -13,7 +13,6 @@ const toNumber = (raw: string) => raw === '' ? Number.NaN : Number(raw)
 const validThreshold = (value: number) => Number.isInteger(value) && value >= 0 && value <= 1e9
 const validPrice = (value?: number) => value === undefined || (Number.isFinite(value) && value >= 0 && value <= 999999.9999)
 
-/** Port of components/admin/group/LongContextPolicyFields.vue. */
 export const LongContextPolicyFields = forwardRef<LongContextPolicyFieldsHandle, {
   value: BillingRatePolicy
   onChange: (value: BillingRatePolicy) => void

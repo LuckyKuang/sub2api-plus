@@ -32,7 +32,7 @@ vi.mock('@/api/admin', () => ({
   },
 }))
 
-vi.mock('@/lib/vueCompatServices', () => ({
+vi.mock('@/lib/compatServices', () => ({
   useAppStore: () => ({ showError, showSuccess }),
   useClipboard: () => ({ copyToClipboard }),
 }))

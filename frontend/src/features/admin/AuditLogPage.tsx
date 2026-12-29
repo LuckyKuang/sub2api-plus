@@ -1,4 +1,3 @@
-// Ported 1:1 from frontend/src/views/admin/AuditLogView.vue
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { adminAPI, type AuditLog } from '@/api/admin'
@@ -255,7 +254,7 @@ export default function AuditLogPage() {
 
   useEffect(() => {
     void fetchLogs()
-    // Initial load only (Vue onMounted).
+    // Initial load only (legacy onMounted).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

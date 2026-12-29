@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/features/prompt-audit/components/PolicyPanel.vue
-import { useSetup, ref, computed, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, computed, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import type { PromptAuditDraft, PromptAuditGroup } from '../types'
 import { cloneData, SCANNER_CATALOG } from '../viewModel'
 

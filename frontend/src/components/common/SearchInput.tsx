@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Icon } from './Icon'
 
-/** Port of components/common/SearchInput.vue: controlled text input that debounces the `onSearch` callback. */
 export function SearchInput({ modelValue, onChange, onSearch, placeholder = 'Search...', debounceMs = 300 }: {
   modelValue: string; onChange: (value: string) => void; onSearch?: (value: string) => void; placeholder?: string; debounceMs?: number
 }) {

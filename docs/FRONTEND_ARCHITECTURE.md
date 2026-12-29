@@ -8,9 +8,9 @@ existing Go `embed.FS` delivery contract, public-config injection, CSP nonce,
 ETag, SPA fallback and hashed-asset caching. React Router owns client routing;
 TanStack Query owns server state; Zustand owns cross-page client state.
 
-The production tree must not import Vue runtime, Vue Router, Pinia, Vue I18n or
-Vue SFC files. Historical Vue sources remain available only through Git history
-and the archived migration evidence under
+The production tree is React only and must not import legacy runtime, router,
+state, i18n or SFC frontend modules. Upstream Vue sources are inspected through
+`tools/frontend-migrate/` for selective synchronization; see
 [`frontend-migration/`](frontend-migration/README.md).
 
 `FrontendServer` owns one embedded filesystem, HTML template and HTML cache at
@@ -20,12 +20,11 @@ cookie-based `Vary`; the frontend switcher, `frontend_default` setting and
 preference cookie APIs were removed in stage 2.
 
 Forms are implemented as React components. Some ported screens still use the
-local compatibility layer in `src/lib/vueCompat.ts` and
-`src/lib/vueCompatServices.ts`; new work should use direct React state and
+local compatibility layer in `src/lib/compatRuntime.ts` and
+`src/lib/compatServices.ts`; new work should use direct React state and
 effects unless it is repairing an existing port. Use
 `src/components/common/DataTable.tsx` and `Pagination.tsx` for console tables.
 Some screens still use the older record list in `features/admin/AdminUI.tsx`.
-Track those conversions in the historical migration ledger.
 
 The Ops dashboard reads the snapshot and advanced refresh settings. It
 refreshes the five-hour switch trend and concurrency on the same cadence.
@@ -75,6 +74,7 @@ the SPA shell.
 - `src/router/index.tsx`: lazy routes, redirects and access guards.
 - `src/api`: Axios transport, DTOs, errors, cancellation and auth headers.
 - `src/features/<domain>`: pages, feature components, hooks and tests.
+- `src/hooks`: shared React hooks.
 - `src/components/common`: shared accessible controls and table primitives.
 - `src/styles`: migrated CSS variables, Tailwind v4 layer sources and console tokens.
 - `src/i18n`: dynamic English/Chinese resources and runtime helpers.
@@ -83,14 +83,6 @@ Shared modules must not import pages. Query keys include user, assistance
 target, locale and relevant environment dimensions. Mutating requests do not
 retry automatically. Effects cancel subscriptions, requests and timers on
 cleanup, including React StrictMode remounts.
-
-## Historical migration sources
-
-The pre-cutover Vue inventory, route ownership, feature matrix, acceptance
-matrix and ledger are preserved as historical snapshots under
-[`frontend-migration/`](frontend-migration/README.md). The current production
-frontend is the single React tree in `frontend/`; the archived Vue paths are not
-active source inputs.
 
 ## Design system
 

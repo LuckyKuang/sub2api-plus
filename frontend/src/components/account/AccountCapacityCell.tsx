@@ -9,7 +9,6 @@ const ORANGE = 'bg-orange-100/[0.15] text-orange-700 dark:bg-orange-900/30 dark:
 const YELLOW = 'bg-yellow-100/[0.15] text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'
 const GREEN = 'bg-emerald-100/[0.15] text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
 
-/** Port of components/account/AccountCapacityCell.vue. */
 export function AccountCapacityCell({ account }: { account: Account }) {
   const { t } = useTranslation()
   const currentConcurrency = account.current_concurrency || 0

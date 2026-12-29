@@ -4,7 +4,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import SettingsPage from '../SettingsPage'
 import { renderWithQuery } from '../testUtils'
-import { StepUpCancelledError } from '@/lib/vueStepUp'
+import { StepUpCancelledError } from '@/lib/stepUp'
 import i18next from 'i18next'
 import enCommon from '@/i18n/locales/en/common'
 import zhCommon from '@/i18n/locales/zh/common'
@@ -13,8 +13,8 @@ import zhSettings from '@/i18n/locales/zh/admin/settings'
 
 const api = vi.hoisted(() => ({ identity: vi.fn(), updateIdentity: vi.fn(), get: vi.fn(), update: vi.fn(), checkUpdates: vi.fn(), rollbackVersions: vi.fn(), list: vi.fn(), getS3: vi.fn(), getSchedule: vi.fn(), updateS3: vi.fn(), updateSchedule: vi.fn(), templates: vi.fn(), updateTemplate: vi.fn(), errorCatalog: vi.fn(), patchErrors: vi.fn(), panel: vi.fn(), updatePanel: vi.fn(), ollama: vi.fn(), updateOllama: vi.fn(), webGet: vi.fn(), webUpdate: vi.fn(), webTest: vi.fn(), webReset: vi.fn(), providers: vi.fn(), createProvider: vi.fn(), updateProvider: vi.fn(), deleteProvider: vi.fn(), affiliateUsers: vi.fn(), affiliateLookup: vi.fn(), affiliateUpdate: vi.fn(), affiliateClear: vi.fn(), affiliateBatch: vi.fn(), groups: vi.fn(), adminKey: vi.fn(), regenerateKey: vi.fn(), deleteKey: vi.fn(), smtpTest: vi.fn(), sendTestEmail: vi.fn(), overloadGet: vi.fn(), overloadUpdate: vi.fn(), rl429Get: vi.fn(), rl429Update: vi.fn(), streamGet: vi.fn(), streamUpdate: vi.fn(), rectifierGet: vi.fn(), rectifierUpdate: vi.fn(), betaGet: vi.fn(), betaUpdate: vi.fn() }))
 const setups = vi.hoisted(() => [] as Record<string, any>[])
-vi.mock('@/lib/vueCompat', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/vueCompat')>()
+vi.mock('@/lib/compatRuntime', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
   return { ...actual, useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
     const state = actual.useSetup(setup, props)
     setups.push(state)
@@ -79,7 +79,7 @@ vi.mock('@/api/admin/backup', () => {
 })
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ i18n: { language: 'en' }, t: (key: string) => key }) }))
 vi.mock('../stepUp', async importOriginal => ({ ...(await importOriginal<typeof import('../stepUp')>()), useStepUp: () => ({ run: (action: () => unknown) => action(), dialog: null }) }))
-vi.mock('@/lib/vueStepUp', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/vueStepUp')>()), useStepUp: () => ({ run: (action: () => unknown) => action(), dialog: null }) }))
+vi.mock('@/lib/stepUp', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/stepUp')>()), useStepUp: () => ({ run: (action: () => unknown) => action(), dialog: null }) }))
 vi.mock('@/components/auth/TotpStepUpDialog', () => ({ default: () => null }))
 
 describe('admin SettingsView payment visible method controls', { timeout: 30_000 }, () => {
@@ -1158,7 +1158,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   })
 
   // Second-wave requirements are the matching panels and handlers in
-  // frontend/src/views/admin/SettingsView.vue (prompt blocks, tag editors,
+  // frontend/src/features/admin-advanced/SettingsPage.tsx (prompt blocks, tag editors,
   // web search, affiliate users, payment providers, defaults and notifications).
   // Gateway prompt blocks: malformed JSON must recover to the documented defaults;
   // edits, reorder, removal and reset are draft-only until the single global save.

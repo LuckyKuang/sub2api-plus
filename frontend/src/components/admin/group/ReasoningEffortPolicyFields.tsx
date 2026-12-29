@@ -25,7 +25,6 @@ const iconButtonClass = 'flex h-11 w-11 items-center justify-center self-end rou
 const gridClass = 'grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1fr)_2.75rem]'
 const errorClass = 'mt-1 text-xs text-red-600 dark:text-red-400'
 
-/** Port of components/admin/group/ReasoningEffortPolicyFields.vue. */
 export const ReasoningEffortPolicyFields = forwardRef<ReasoningEffortPolicyFieldsHandle, {
   idPrefix: string
   platform: GroupPlatform

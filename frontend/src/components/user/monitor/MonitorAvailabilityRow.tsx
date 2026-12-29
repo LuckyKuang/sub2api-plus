@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/user/monitor/MonitorAvailabilityRow.vue
-import { useSetup, computed, useI18n, sty } from '@/lib/vueCompat'
-import { hslForPct } from '@/composables/useChannelMonitorFormat'
+import { useSetup, computed, useI18n, sty } from '@/lib/compatRuntime'
+import { hslForPct } from '@/hooks/useChannelMonitorFormat'
 
 interface Props {
   windowLabel: string

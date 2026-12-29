@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '@/components/common/Icon'
-import VueEmptyState from '@/components/common/VueEmptyState'
+import EmptyStateAdapter from '@/components/common/EmptyStateAdapter'
 import { formatCompactNumber } from '@/utils/format'
 import type { MonitorCoverage, MonitorHealth, MonitorMatrixBucket, MonitorMatrixRow, MonitorMetric } from '@/api/channelMonitorV2'
 import {
@@ -29,7 +29,6 @@ interface Props {
 
 function rowKey(row: MonitorMatrixRow) { return [row.platform, row.group_id || 0, row.model || ''].join(':') }
 
-/** Port of frontend/src/features/channel-monitor-v2/RelayPulseMatrix.vue (rows rendered in flow). */
 export default function RelayPulseMatrix({ rows, coverage, healthMode, showThroughput = true, dimensionKey, viewState, onUpdateViewState, onViewState, className }: Props) {
   const { t, i18n } = useTranslation()
   const locale = i18n.language || undefined
@@ -449,7 +448,7 @@ export default function RelayPulseMatrix({ rows, coverage, healthMode, showThrou
           </div>
         </div>
       </div> : <div className="flex min-h-[200px] items-center justify-center py-8">
-        <VueEmptyState title={t('channelMonitorV2.matrix.emptyTitle')} description={t('channelMonitorV2.empty.description')} />
+        <EmptyStateAdapter title={t('channelMonitorV2.matrix.emptyTitle')} description={t('channelMonitorV2.empty.description')} />
       </div>}
       <div className="mt-4 flex flex-col gap-2" aria-label={t('channelMonitorV2.matrix.legendAria')}>
         <div className="flex items-center gap-2 text-[11px] surface-muted">

@@ -13,8 +13,8 @@ const api = vi.hoisted(() => ({
 const notices = vi.hoisted(() => ({ showError: vi.fn(), showSuccess: vi.fn() }))
 vi.mock('@/api/admin/ops', () => ({ opsAPI: api }))
 vi.mock('@/api', () => ({ adminAPI: { groups: { getAll: api.getAll } } }))
-vi.mock('@/lib/vueCompatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/vueCompatServices')>()),
+vi.mock('@/lib/compatServices', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
   useMediaQuery: () => desktop,
   useAppStore: () => notices,
 }))

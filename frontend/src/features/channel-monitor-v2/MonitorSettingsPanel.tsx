@@ -1,10 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks */
-import './MonitorSettingsPanel.css'// Ported 1:1 from frontend/src/features/channel-monitor-v2/MonitorSettingsPanel.vue
-import { useSetup, ref, computed, onMounted, useI18n, cls, vFor, toNumber } from '@/lib/vueCompat'
+import './MonitorSettingsPanel.css'
+
+import { useSetup, ref, computed, onMounted, useI18n, cls, vFor, toNumber } from '@/lib/compatRuntime'
 import { platformLabel as getPlatformLabel } from '@/utils/platformColors'
 import MonitorPlatformManager from './MonitorPlatformManager'
 import { normalizePlatform } from './monitorModelSettings'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { getChannelMonitorMode, isChannelMonitorV2Mode } from '@/utils/featureFlags'
 import {

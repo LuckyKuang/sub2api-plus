@@ -1,4 +1,4 @@
-import { useTransparentTableClipping } from '@/composables/useTransparentTableClipping'
+import { useTransparentTableClipping } from '@/hooks/useTransparentTableClipping'
 import { useEffect, type ReactNode } from 'react'
 import { ToastProvider } from '@/components/common'
 import { AppRouter } from '@/router'

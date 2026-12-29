@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-// Ported 1:1 from frontend/src/components/account/EditAccountModal.vue
-import { useSetup, ref, reactive, computed, watch, onBeforeUnmount, onScopeDispose, nextTick, useI18n, cls, sty, vFor, toNumber, chkChecked, chkNext } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, watch, onBeforeUnmount, onScopeDispose, nextTick, useI18n, cls, sty, vFor, toNumber, chkChecked, chkNext } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 const __refCache = new WeakMap<object, (el: any) => void>()
 function __refSetter(refObj: any) { let fn = __refCache.get(refObj); if (!fn) { fn = (el: any) => { refObj.value = el }; __refCache.set(refObj, fn) } return fn }
@@ -14,9 +13,9 @@ import type { IdentitySelection } from '@/api/admin/outboundIdentity'
 import { accountOAuthOwnerSnapshot } from '@/utils/accountOAuthOwnerSnapshot'
 import { assertCredentialOwner, credentialOwner } from '@/features/admin/safety'
 import StepFunUsageSettings from './StepFunUsageSettings'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { adminAPI } from '@/api/admin'
-import { useQuotaNotifyState } from '@/lib/vueQuotaNotifyState'
+import { useQuotaNotifyState } from '@/lib/quotaNotifyState'
 import type {
   Account,
   Proxy,
@@ -135,7 +134,7 @@ import {
   buildModelMappingObject,
   splitModelMappingObject,
   isValidWildcardPattern
-} from '@/composables/useModelWhitelist'
+} from '@/hooks/useModelWhitelist'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
 import { Icon } from '@/components/common/Icon'
 import { HelpTooltip } from '@/components/common/HelpTooltip'
@@ -280,7 +279,7 @@ export default function EditAccountModal(rawProps: Props) {
       () => isGenericMultiProtocolAccount.value && props.account?.platform === 'ollama_cloud' && editAccountMode.value === 'ollama_credits'
     )
     // CnBaseUrlPresets 的 platform prop 是平台字面量联合类型，模板里不能写
-    // `as` 断言（其中的 `|` 会被 eslint 误判为 Vue2 filter 语法），经此 computed 传递。
+    // `as` 断言（其中的 `|` 会被 eslint 误判为 legacy filter 语法），经此 computed 传递。
     const cnPresetPlatform = computed<CnProviderPlatform>(() => {
       const platform = props.account?.platform
       if (isCNProviderPlatform(platform ?? '')) {

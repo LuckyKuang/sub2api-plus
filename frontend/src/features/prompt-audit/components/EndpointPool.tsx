@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/features/prompt-audit/components/EndpointPool.vue
-import { useSetup, ref, useI18n, cls, vFor, toNumber, chkChecked, chkNext } from '@/lib/vueCompat'
+import { useSetup, ref, useI18n, cls, vFor, toNumber, chkChecked, chkNext } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import type { PromptAuditEndpointDraft, PromptProbeResult } from '../types'
 import {

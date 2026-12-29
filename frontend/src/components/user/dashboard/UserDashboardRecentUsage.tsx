@@ -11,7 +11,6 @@ const requestCacheTokens = (log: UsageLog) => sumTokenBuckets(log.cache_creation
 const requestTokenTotal = (log: UsageLog) => sumTokenBuckets(log.input_tokens, log.output_tokens, log.cache_creation_tokens, log.cache_read_tokens)
 const requestTokenShare = (log: UsageLog, tokens: number | null | undefined) => formatTokenShare(tokens, requestTokenTotal(log))
 
-/** Port of components/user/dashboard/UserDashboardRecentUsage.vue. */
 export function UserDashboardRecentUsage({ data, loading, startDate, endDate, className }: {
   data: UsageLog[]
   loading: boolean

@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/views/admin/ops/components/OpsConcurrencyCard.vue
-import { useSetup, ref, computed, watch, useI18n, cls, sty, vFor, withDefaults } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, useI18n, cls, sty, vFor, withDefaults } from '@/lib/compatRuntime'
 import opsAPI, { type OpsAccountAvailabilityStatsResponse, type OpsConcurrencyStatsResponse, type OpsUserConcurrencyStatsResponse } from '@/api/admin/ops'
 
 interface SummaryRow {

@@ -34,7 +34,6 @@ const TYPE_FALLBACK = 'bg-blue-100/[0.15] text-blue-600 dark:bg-blue-900/30 dark
 const SHIELD_CHECK = 'M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z'
 const SHIELD_X = 'M12 9v3.75m0-10.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285zM12 18h.008v.008H12V18z'
 
-/** Port of components/common/PlatformTypeBadge.vue. */
 export function PlatformTypeBadge({ platform, type, authMode, planType, privacyMode, subscriptionExpiresAt }: {
   platform: AccountPlatform; type: AccountType; authMode?: string; planType?: string; privacyMode?: string; subscriptionExpiresAt?: string
 }) {

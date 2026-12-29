@@ -1,11 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/views/admin/ops/components/OpsErrorDistributionChart.vue
-import { useSetup, computed, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
+import { useSetup, computed, useI18n, cls, sty, vFor } from '@/lib/compatRuntime'
 import { chartTooltipStyle } from '@/utils/chartTooltip'
-import { useDocumentDarkMode } from '@/lib/vueCompatServices'
+import { useDocumentDarkMode } from '@/lib/compatServices'
 import { Chart as ChartJS, ArcElement, Legend, Tooltip } from 'chart.js'
-import { Doughnut } from '@/lib/vueChartShim'
+import { Doughnut } from '@/lib/chartShim'
 import type { OpsErrorDistributionResponse } from '@/api/admin/ops'
 import type { ChartState } from '../types'
 import { HelpTooltip } from '@/components/common/HelpTooltip'

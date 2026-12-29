@@ -1,21 +1,12 @@
-# Frontend migration historical archive
+# Frontend upstream sync baseline
 
-This directory preserves the evidence from the Vue-to-React frontend migration.
-The migration completed in stage 3: the production frontend is now the React
-application in `frontend/`, and Vue sources, dependencies, tests and dual-tree
-tooling have been removed.
+Retained for periodic upstream Vue-to-React synchronization. The production
+frontend is the React tree in `frontend/`; upstream `Wei-Shaw/sub2api` remains
+a Vue reference input. Never merge upstream Vue sources into production
+`frontend/`; inspect them in a temporary worktree instead.
 
-Historical artifacts:
+- `historical/frontend-migration.json` — Vue input-to-React target mapping baseline.
+- `historical/upstream-frontend-delta.json` — last recorded upstream frontend delta.
 
-- `historical/frontend-migration.json` — pre-cutover Vue input-to-React mapping.
-- `historical/frontend-unit-crosswalk.json` — reviewed Vue/React unit case crosswalk.
-- `historical/upstream-frontend-delta.json` — historical upstream synchronization delta.
-- `inventory/` — frozen pre-cutover inventory and feature matrix.
-- `ledger.md` — durable migration task ledger and cutover evidence.
-- `acceptance-matrix.md`, route/unit comparison reports and playbooks — review
-  records from the migration period.
-
-Historical Vue sources can be inspected through Git history or a temporary
-worktree; do not merge them back into the production `frontend/` tree. The
-archived tooling in `tools/frontend-migrate/` accepts `--root` so it can inspect
-such a reference worktree.
+Tooling lives in [`tools/frontend-migrate/`](../../tools/frontend-migrate/README.md).
+Earlier migration records remain available in Git history.

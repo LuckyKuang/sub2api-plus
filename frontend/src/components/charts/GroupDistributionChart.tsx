@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Doughnut } from 'react-chartjs-2'
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
 import { LoadingSpinner } from '@/components/common/primitives'
-import { useDocumentDarkMode } from '@/composables/useDocumentDarkMode'
+import { useDocumentDarkMode } from '@/hooks/useDocumentDarkMode'
 import { useChartTooltipStyle } from '@/utils/chartTooltip'
 import { formatTokenShare, tokenShare } from '@/utils/tokenShare'
 import { getUserBreakdown } from '@/api/admin/dashboard'
@@ -16,7 +16,6 @@ ChartJS.register(ArcElement, Tooltip, Legend)
 
 type DistributionMetric = 'tokens' | 'actual_cost'
 
-/** Port of components/charts/GroupDistributionChart.vue. */
 export function GroupDistributionChart({
   groupStats, loading = false, embedded = false, metric = 'tokens', showMetricToggle = false, enableBreakdown = true, showAccountCost = true,
   startDate, endDate, filters, onMetricChange,

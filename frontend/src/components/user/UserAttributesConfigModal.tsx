@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// Ported 1:1 from frontend/src/components/user/UserAttributesConfigModal.vue
-import { useSetup, ref, reactive, watch, useI18n, vFor, chkChecked, chkNext } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, watch, useI18n, vFor, chkChecked, chkNext } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { adminAPI } from '@/api/admin'
 import type { UserAttributeDefinition, UserAttributeType, UserAttributeOption } from '@/types'
 import { createStableObjectKeyResolver } from '@/utils/stableObjectKey'

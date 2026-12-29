@@ -3,7 +3,7 @@ import { Line } from 'react-chartjs-2'
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler } from 'chart.js'
 import { LoadingSpinner } from '@/components/common/primitives'
 import { Icon } from '@/components/common/Icon'
-import { useDocumentDarkMode } from '@/composables/useDocumentDarkMode'
+import { useDocumentDarkMode } from '@/hooks/useDocumentDarkMode'
 import { useChartTooltipStyle } from '@/utils/chartTooltip'
 import { formatTokenShare, sumTokenBuckets } from '@/utils/tokenShare'
 import type { TrendDataPoint } from '@/types'
@@ -25,7 +25,6 @@ const formatCost = (value: number): string => {
   return value.toFixed(4)
 }
 
-/** Port of components/charts/TokenUsageTrend.vue. */
 export function TokenUsageTrend({ workspace, fullWidth, trendData, loading }: {
   workspace?: boolean
   fullWidth?: boolean

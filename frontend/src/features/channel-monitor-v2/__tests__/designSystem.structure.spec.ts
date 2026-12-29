@@ -40,7 +40,7 @@ describe('channel monitor React design-system structure', () => {
   it('keeps the trend chart card shell and empty state', () => {
     const src = read('../MonitorTrendChart.tsx')
     expect(src).toContain('card flex min-h-[360px]')
-    expect(src).toContain('VueEmptyState')
+    expect(src).toContain('EmptyStateAdapter')
     expect(src).not.toContain('rounded-3xl!')
     expect(src).not.toContain('dark:bg-dark-800!')
   })

@@ -14,7 +14,7 @@ function sourceFiles(directory = sourceRoot, found: string[] = []): string[] {
     const path = resolve(directory, entry.name)
     if (entry.isDirectory()) {
       if (entry.name !== '__tests__') sourceFiles(path, found)
-    } else if (/\.(vue|ts|css)$/.test(entry.name)) {
+    } else if (/\.(ts|css)$/.test(entry.name)) {
       found.push(path)
     }
   }

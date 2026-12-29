@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/common/ModelIcon.vue
-import { useSetup, computed, sty, vFor, withDefaults } from '@/lib/vueCompat'
+import { useSetup, computed, sty, vFor, withDefaults } from '@/lib/compatRuntime'
 import './modelIcon.css'
 
 interface IconData {

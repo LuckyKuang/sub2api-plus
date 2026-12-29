@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ChannelStatusV1View from '../channelStatus/ChannelStatusV1View'
 import ChannelStatusV2View from '../channelStatus/ChannelStatusV2View'
 import ChannelStatusV3View from '../channelStatus/ChannelStatusV3View'
-import { __setCompatLocation } from '@/lib/vueCompatServices'
+import { __setCompatLocation } from '@/lib/compatServices'
 import { useAppStore } from '@/stores/app'
 import { renderUser } from './helpers'
 

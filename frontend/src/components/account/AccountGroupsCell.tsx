@@ -5,7 +5,6 @@ import { GroupBadge } from '@/components/common/GroupBadge'
 import { Icon } from '@/components/common/Icon'
 import type { Group } from '@/types'
 
-/** Port of components/account/AccountGroupsCell.vue. */
 export function AccountGroupsCell({ groups, maxDisplay = 4 }: { groups: Group[] | null | undefined; maxDisplay?: number }) {
   const { t } = useTranslation()
   const moreButtonRef = useRef<HTMLButtonElement>(null)

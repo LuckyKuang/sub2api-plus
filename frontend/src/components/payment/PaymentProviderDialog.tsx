@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/payment/PaymentProviderDialog.vue
-import { useSetup, ref, reactive, computed, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, useI18n, cls, sty, vFor } from '@/lib/compatRuntime'
 import { Fragment, useImperativeHandle } from 'react'
 import type { SelectOption } from '@/components/common/Select'
 import type { ProviderInstance } from '@/types/payment'
@@ -469,7 +468,7 @@ export default function PaymentProviderDialog(props: Props) {
     function emitValidationError(msg: string) {
       // Use a custom event or inject appStore — for now use window alert fallback
       // The parent handles this via the save event validation
-      import('@/lib/vueCompatServices').then(m => m.useAppStore().showError(msg))
+      import('@/lib/compatServices').then(m => m.useAppStore().showError(msg))
     }
 
     // --- Public API for parent to call ---

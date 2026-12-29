@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// OpenSpec 3.10, 3.17, 5.13 and Vue product.css / HomeView / AuthLayout.
+// OpenSpec 3.10, 3.17, 5.13 and legacy product.css / HomeView / AuthLayout.
 // Success: system palette and full/compact home. Failure: disabled or private plaza.
 // Boundaries: saved choice vs OS, mobile widths, blank/custom content.
 // Side effects: persist only manual changes, no form submit or premature plaza request.
@@ -97,7 +97,7 @@ test('dark locale panel and password visibility work without losing the draft', 
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(28, 26, 24)')
 })
 
-// Vue RegisterView, WechatCallbackView and KeyUsageView. A disabled registration
+// legacy RegisterView, WechatCallbackView and KeyUsageView. A disabled registration
 // explains the problem; a tokenless exchange never establishes a session. The
 // blank usage form stays compact on phones; showing a draft must never initiate a request.
 test('disabled registration has a branded subtitle and a warning, without a form', async ({ page }) => {
@@ -137,7 +137,7 @@ for (const width of [375, 1440]) {
   })
 }
 
-// Enabled email registration and sign-in retain Vue action icons and the
+// Enabled email registration and sign-in retain legacy action icons and the
 // password hint. Navigating between forms must not send a submission.
 test('auth forms show password guidance and the primary action icon', async ({ page }) => {
   await settings(page)

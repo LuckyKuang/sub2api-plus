@@ -28,8 +28,8 @@ vi.mock('@/api/batchImage', async importOriginal => ({
   getBatchImageItemContent: mocks.itemContent,
   saveBlob: mocks.saveBlob,
 }))
-vi.mock('@/lib/vueCompatServices', async importOriginal => ({
-  ...await importOriginal<typeof import('@/lib/vueCompatServices')>(),
+vi.mock('@/lib/compatServices', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/compatServices')>(),
   useClipboard: () => ({ copyToClipboard: vi.fn().mockResolvedValue(undefined) }),
 }))
 

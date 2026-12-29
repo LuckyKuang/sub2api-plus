@@ -8,7 +8,6 @@ const formatTokens = (tokens: number): string => {
   return tokens.toString()
 }
 
-/** Port of components/account/AccountTodayStatsCell.vue. */
 export function AccountTodayStatsCell({ stats = null, loading = false, error = null }: { stats?: WindowStats | null; loading?: boolean; error?: string | null }) {
   const { t } = useTranslation()
   return <div>

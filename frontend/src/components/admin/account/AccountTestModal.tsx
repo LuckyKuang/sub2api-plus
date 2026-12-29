@@ -1,13 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-// Ported 1:1 from frontend/src/components/admin/account/AccountTestModal.vue
-import { useSetup, ref, computed, watch, nextTick, useI18n, cls, vFor, onScopeDispose } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, nextTick, useI18n, cls, vFor, onScopeDispose } from '@/lib/compatRuntime'
 import { Fragment, type ChangeEvent } from 'react'
 import { Portal } from '@/components/common/overlay'
 import { Icon } from '@/components/common/Icon'
 import './AccountTestModal.css'
 const __refCache = new WeakMap<object, (el: any) => void>()
 function __refSetter(refObj: any) { let fn = __refCache.get(refObj); if (!fn) { fn = (el: any) => { refObj.value = el }; __refCache.set(refObj, fn) } return fn }
-import { useClipboard } from '@/lib/vueCompatServices'
+import { useClipboard } from '@/lib/compatServices'
 import { buildApiUrl } from '@/api/client'
 import { ADMIN_UI_REQUEST_HEADER } from '@/api/adminUIRequest'
 import { adminAPI } from '@/api/admin'

@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { Icon } from './Icon'
 import { fetchOne, getEntry } from '@/utils/ipGeoLookup'
 
-/** Port of components/common/IpGeoCell.vue */
 export function IpGeoCell({ ip }: { ip: string }) {
   const { t } = useTranslation()
   const [, setTick] = useState(0)

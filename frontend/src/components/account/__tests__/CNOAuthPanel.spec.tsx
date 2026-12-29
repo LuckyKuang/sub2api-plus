@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import CNOAuthPanel from '../CNOAuthPanel'
 const request = vi.hoisted(() => vi.fn())
 vi.mock('@/api/admin/cnOAuth', () => ({ cnOAuthRequest: request }))
-vi.mock('@/lib/vueCompat', async original => ({ ...await original<typeof import('@/lib/vueCompat')>(), useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('@/lib/compatRuntime', async original => ({ ...await original<typeof import('@/lib/compatRuntime')>(), useI18n: () => ({ t: (key: string) => key }) }))
 const session = () => ({ session_id: 's', user_code: 'CODE', authorize_url: 'https://platform.deepseek.com/dsh/authorize', expires_at: new Date(Date.now() + 60000).toISOString(), interval_seconds: 2, status: 'pending' })
 beforeEach(() => { vi.useFakeTimers(); request.mockReset().mockResolvedValue(session()) })
 afterEach(() => vi.useRealTimers())

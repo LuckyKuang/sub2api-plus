@@ -11,7 +11,6 @@ import './imageTasks/modes.css'
 
 type Mode = 'ordinary' | 'batch'
 
-/** Port of Vue views/user/ImageTasksView.vue (mode shell with embedded panels). */
 export default function ImageTasksPage() {
   const actor = useAuthStore(state => state.user?.id)
   const supportTarget = adminSupportContext.value?.userId

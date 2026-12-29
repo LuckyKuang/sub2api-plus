@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/views/admin/RiskControlView.vue
-import { useSetup, ref, reactive, computed, onMounted, onUnmounted, useI18n, cls, sty, vFor, toNumber } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, onMounted, onUnmounted, useI18n, cls, sty, vFor, toNumber } from '@/lib/compatRuntime'
 import { Fragment, type ChangeEvent, type ClipboardEvent as ReactClipboardEvent } from 'react'
 import { adminAPI } from '@/api/admin'
 import type {
@@ -21,7 +20,7 @@ import type {
   UpdateContentModerationConfig,
 } from '@/api/admin/riskControl'
 import type { AdminGroup, Proxy, SelectOption } from '@/types'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatDateTime as formatDateTimeValue } from '@/utils/format'
 import { WorkspaceTabs } from '@/components/common/WorkspaceTabs'

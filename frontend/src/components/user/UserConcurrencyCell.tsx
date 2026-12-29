@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// Ported 1:1 from frontend/src/components/user/UserConcurrencyCell.vue
-import { useSetup, computed, cls } from '@/lib/vueCompat'
+import { useSetup, computed, cls } from '@/lib/compatRuntime'
 
 interface Props {
   current: number

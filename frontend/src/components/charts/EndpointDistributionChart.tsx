@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Doughnut } from 'react-chartjs-2'
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
 import { LoadingSpinner } from '@/components/common/primitives'
-import { useDocumentDarkMode } from '@/composables/useDocumentDarkMode'
+import { useDocumentDarkMode } from '@/hooks/useDocumentDarkMode'
 import { useChartTooltipStyle } from '@/utils/chartTooltip'
 import { formatTokenShare, tokenShare } from '@/utils/tokenShare'
 import { getUserBreakdown } from '@/api/admin/dashboard'
@@ -17,7 +17,6 @@ ChartJS.register(ArcElement, Tooltip, Legend)
 type DistributionMetric = 'tokens' | 'actual_cost'
 export type EndpointSource = 'inbound' | 'upstream' | 'path'
 
-/** Port of components/charts/EndpointDistributionChart.vue. */
 export function EndpointDistributionChart({
   endpointStats, upstreamEndpointStats = [], endpointPathStats = [], loading = false, embedded = false, title = '', metric = 'tokens', source = 'inbound',
   showMetricToggle = false, showSourceToggle = false, enableBreakdown = true, showAccountCost = false, startDate, endDate, filters, onMetricChange, onSourceChange,

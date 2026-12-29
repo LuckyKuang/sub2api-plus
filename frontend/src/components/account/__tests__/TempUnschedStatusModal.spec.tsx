@@ -10,9 +10,9 @@ const mocks = vi.hoisted(() => ({
   showSuccess: vi.fn(),
 }))
 vi.mock('@/api/admin', () => ({ adminAPI: { accounts: { getTempUnschedulableStatus: mocks.getStatus, recoverState: mocks.recoverState } } }))
-vi.mock('@/lib/vueCompatServices', () => ({ useAppStore: () => ({ showError: mocks.showError, showSuccess: mocks.showSuccess }) }))
-vi.mock('@/lib/vueCompat', async original => ({
-  ...await original<typeof import('@/lib/vueCompat')>(),
+vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showError: mocks.showError, showSuccess: mocks.showSuccess }) }))
+vi.mock('@/lib/compatRuntime', async original => ({
+  ...await original<typeof import('@/lib/compatRuntime')>(),
   useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => params ? `${key} ${Object.values(params).join(' ')}` : key }),
 }))
 

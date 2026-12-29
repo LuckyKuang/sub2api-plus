@@ -1,14 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/user/MonitorDetailDialog.vue
-import { useSetup, ref, watch, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, watch, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import {
   status as fetchChannelMonitorDetail,
   type UserMonitorDetail,
 } from '@/api/channelMonitor'
-import { useChannelMonitorFormat } from '@/composables/useChannelMonitorFormat'
+import { useChannelMonitorFormat } from '@/hooks/useChannelMonitorFormat'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
 
 interface Props {

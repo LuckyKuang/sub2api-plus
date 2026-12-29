@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-// Ported 1:1 from frontend/src/components/admin/account/ScheduledTestsPanel.vue
-import { useSetup, ref, reactive, watch, onBeforeUnmount, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, watch, onBeforeUnmount, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import { adminAPI } from '@/api/admin'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { formatDateTime } from '@/utils/format'
 import type { ScheduledTestPlan, ScheduledTestResult } from '@/types'
 import { Dialog as BaseDialog } from '@/components/common/overlay'

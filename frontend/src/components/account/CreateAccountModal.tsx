@@ -1,13 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-// Ported 1:1 from frontend/src/components/account/CreateAccountModal.vue
-import { useSetup, ref, reactive, computed, watch, useI18n, cls, sty, vFor, toNumber, chkChecked, chkNext, looseEq, onScopeDispose } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, watch, useI18n, cls, sty, vFor, toNumber, chkChecked, chkNext, looseEq, onScopeDispose } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 const __refCache = new WeakMap<object, (el: any) => void>()
 function __refSetter(refObj: any) { let fn = __refCache.get(refObj); if (!fn) { fn = (el: any) => { refObj.value = el }; __refCache.set(refObj, fn) } return fn }
 import OutboundIdentityEditor from './OutboundIdentityEditor'
 import CodexCLICreateSettings from './CodexCLICreateSettings'
 import type { IdentitySelection } from '@/api/admin/outboundIdentity'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import {
   claudeModels,
   getPresetMappingsByPlatform,
@@ -16,18 +15,18 @@ import {
   buildModelMappingObject,
   fetchAntigravityDefaultMappings,
   isValidWildcardPattern
-} from '@/composables/useModelWhitelist'
+} from '@/hooks/useModelWhitelist'
 import { adminAPI } from '@/api/admin'
-import { useQuotaNotifyState } from '@/lib/vueQuotaNotifyState'
+import { useQuotaNotifyState } from '@/lib/quotaNotifyState'
 import {
   useAccountOAuth,
   type AddMethod,
   type AuthInputMethod
-} from '@/lib/vueAccountOAuth'
-import { useOpenAIOAuth, type OpenAITokenInfo } from '@/lib/vueAccountOAuth'
-import { useGeminiOAuth } from '@/lib/vueAccountOAuth'
-import { useAntigravityOAuth } from '@/lib/vueAccountOAuth'
-import { useGrokOAuth } from '@/lib/vueAccountOAuth'
+} from '@/lib/accountOAuth'
+import { useOpenAIOAuth, type OpenAITokenInfo } from '@/lib/accountOAuth'
+import { useGeminiOAuth } from '@/lib/accountOAuth'
+import { useAntigravityOAuth } from '@/lib/accountOAuth'
+import { useGrokOAuth } from '@/lib/accountOAuth'
 import type {
   Proxy,
   AdminGroup,
@@ -274,7 +273,7 @@ export default function CreateAccountModal(props: Props) {
       return allSelectedGroupsEnableLongContextPricing(form.group_ids, props.groups)
     })
 
-    // OAuth composables
+    // OAuth hooks
     const oauth = useAccountOAuth() // For Anthropic OAuth
     const openaiOAuth = useOpenAIOAuth() // For OpenAI OAuth
     const geminiOAuth = useGeminiOAuth() // For Gemini OAuth
@@ -394,7 +393,7 @@ export default function CreateAccountModal(props: Props) {
       return isOpenCodeGoPlatform.value ? openCodeAccountMode.value : accountMode.value
     }
     // CnBaseUrlPresets 的 platform prop 是平台字面量联合类型，模板里不能写
-    // `as` 断言（其中的 `|` 会被 eslint 误判为 Vue2 filter 语法），经此 computed 传递。
+    // `as` 断言（其中的 `|` 会被 eslint 误判为 legacy filter 语法），经此 computed 传递。
     const cnPresetPlatform = computed<CnProviderPlatform>(() => {
       if (isCNProviderPlatform(form.platform)) {
         return form.platform

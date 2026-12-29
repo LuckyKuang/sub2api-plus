@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import UpstreamRequestIdHeaderField from '../UpstreamRequestIdHeaderField'
 
-vi.mock('@/lib/vueCompat', async original => ({ ...await original<typeof import('@/lib/vueCompat')>(), useI18n: () => ({ t: (key: string, params?: { platform?: string }) => params?.platform ? `${key}:${params.platform}` : key }) }))
+vi.mock('@/lib/compatRuntime', async original => ({ ...await original<typeof import('@/lib/compatRuntime')>(), useI18n: () => ({ t: (key: string, params?: { platform?: string }) => params?.platform ? `${key}:${params.platform}` : key }) }))
 
 describe('UpstreamRequestIdHeaderField', () => {
   it('lists relay and official header examples for API key accounts', () => {

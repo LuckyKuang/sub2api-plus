@@ -133,7 +133,7 @@ describe('user page selection', () => {
   })
 })
 
-// Vue UsersView.vue owns the mutation contract: a status change or delete must
+// The users page owns the mutation contract: a status change or delete must
 // refetch only after success, while bulk deletion continues past individual
 // failures and reports both the deleted and failed counts.
 describe('admin user mutations', () => {

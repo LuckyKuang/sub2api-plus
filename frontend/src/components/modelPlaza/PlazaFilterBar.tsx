@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/modelPlaza/PlazaFilterBar.vue
-import { useSetup, ref, computed, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, computed, useI18n, cls, sty, vFor } from '@/lib/compatRuntime'
 import { useId } from 'react'
 import { platformLabel } from '@/utils/platformColors'
 import { Icon } from '@/components/common/Icon'

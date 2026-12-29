@@ -8,7 +8,7 @@ import { renderUser, testUser } from './helpers'
 
 const mocks = vi.hoisted(() => ({ detail: vi.fn(), transfer: vi.fn(), copy: vi.fn() }))
 vi.mock('@/api/user', () => ({ userAPI: { getAffiliateDetail: mocks.detail, transferAffiliateQuota: mocks.transfer } }))
-vi.mock('@/composables/useClipboard', () => ({ useClipboard: () => ({ copyToClipboard: mocks.copy }) }))
+vi.mock('@/hooks/useClipboard', () => ({ useClipboard: () => ({ copyToClipboard: mocks.copy }) }))
 
 const detail = {
   aff_code: 'AFF123', effective_rebate_rate_percent: 12.5, aff_count: 0, aff_quota: 0,

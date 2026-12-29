@@ -10,7 +10,7 @@ import { AccountActionMenu } from '@/components/admin/account/AccountActionMenu'
 
 const notice = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showSuccess: notice.success, showError: notice.error, showInfo: vi.fn() }) }))
-vi.mock('@/lib/vueCompatServices', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/vueCompatServices')>(), useAppStore: () => ({ showSuccess: notice.success, showError: notice.error, showInfo: vi.fn() }), useAuthStore: () => ({ isSimpleMode: true }) }))
+vi.mock('@/lib/compatServices', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/compatServices')>(), useAppStore: () => ({ showSuccess: notice.success, showError: notice.error, showInfo: vi.fn() }), useAuthStore: () => ({ isSimpleMode: true }) }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isSimpleMode: true }) }))
 vi.mock('i18next', () => ({ default: { t: (key: string) => key, exists: () => true, getResource: () => undefined } }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }))

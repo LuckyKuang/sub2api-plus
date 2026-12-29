@@ -1,13 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/views/admin/ops/components/OpsLatencyChart.vue
-import { useSetup, computed, useI18n, cls } from '@/lib/vueCompat'
+import { useSetup, computed, useI18n, cls } from '@/lib/compatRuntime'
 import { useRef } from 'react'
 import { useChartTooltipStyle } from '@/utils/chartTooltip'
-import { useDocumentDarkMode } from '@/composables/useDocumentDarkMode'
-import { useDocumentDarkMode as useVueDocumentDarkMode } from '@/lib/vueCompatServices'
+import { useDocumentDarkMode } from '@/hooks/useDocumentDarkMode'
+import { useDocumentDarkMode as useCompatDocumentDarkMode } from '@/lib/compatServices'
 import { Chart as ChartJS, BarElement, CategoryScale, Legend, LinearScale, Tooltip } from 'chart.js'
-import { Bar } from '@/lib/vueChartShim'
+import { Bar } from '@/lib/chartShim'
 import type { OpsLatencyHistogramResponse } from '@/api/admin/ops'
 import type { ChartState } from '../types'
 import { HelpTooltip } from '@/components/common/HelpTooltip'
@@ -33,7 +32,7 @@ export default function OpsLatencyChart(props: Props) {
 
     const { t } = useI18n()
 
-    const isDarkMode = useVueDocumentDarkMode()
+    const isDarkMode = useCompatDocumentDarkMode()
     const colors = computed(() => ({
       blue: '#3b82f6',
       grid: isDarkMode.value ? '#404040' : '#e5e5e5',

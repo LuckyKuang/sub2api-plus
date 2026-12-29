@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// Ported 1:1 from frontend/src/views/admin/QualityInspectionView.vue
-import { useSetup, ref, computed, onMounted, useI18n, cls, vFor, toNumber, chkChecked, chkNext } from '@/lib/vueCompat'
+import { useSetup, ref, computed, onMounted, useI18n, cls, vFor, toNumber, chkChecked, chkNext } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import type { GroupPlatform } from '@/types'
 import {
@@ -22,7 +21,7 @@ import {
 } from '@/api/admin/qualityInspection'
 import { Icon } from '@/components/common/Icon'
 import { Link as RouterLink } from 'react-router-dom'
-import VueEmptyState from '@/components/common/VueEmptyState'
+import EmptyStateAdapter from '@/components/common/EmptyStateAdapter'
 import PlatformIcon from '@/components/common/PlatformIcon'
 import { ActionMenu } from '@/components/common/ActionMenu'
 import { Pagination } from '@/components/common/Pagination'
@@ -420,7 +419,7 @@ export default function QualityInspectionView(props: any) {
                   {loading.value && !plans.value.length ? <div className="flex flex-col items-center justify-center gap-2 py-14 text-sm surface-muted">
                       <Icon className="animate-spin opacity-70" name="refresh" size="md" />
                       <span>{copy.value.loading}</span>
-                    </div> : !plans.value.length ? <VueEmptyState title={copy.value.empty}
+                    </div> : !plans.value.length ? <EmptyStateAdapter title={copy.value.empty}
                       description={copy.value.emptyHint}
                       icon={<Fragment><Icon className="empty-state-icon" name="shield" size="lg" /></Fragment>}
                       action={<Fragment><button className="btn btn-primary" type="button" disabled={loading.value || !settings.value?.enabled} onClick={startCreate}><Icon name="plus" size="sm" /><span>{copy.value.newPlan}</span></button></Fragment>} /> : <Fragment><div className="record-table-scroll overflow-x-auto">
@@ -769,7 +768,7 @@ export default function QualityInspectionView(props: any) {
                         {historyLoading.value ? <div className="surface-subcard flex items-center justify-center gap-2 p-6 text-sm surface-muted">
                             <Icon className="animate-spin" name="refresh" size="sm" />
                             <span>{copy.value.loading}</span>
-                          </div> : !runs.value.length ? <VueEmptyState size="sm" title={copy.value.noRuns} /> : null}
+                          </div> : !runs.value.length ? <EmptyStateAdapter size="sm" title={copy.value.noRuns} /> : null}
                         {runs.value.length ? <Pagination page={runPage.value}
                             pageSize={10}
                             total={runs.value.length}

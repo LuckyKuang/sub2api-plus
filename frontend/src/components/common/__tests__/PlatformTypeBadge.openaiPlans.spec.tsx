@@ -7,7 +7,7 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 const show = (planType: string, platform: AccountPlatform = 'openai') =>
   render(<PlatformTypeBadge type="oauth" platform={platform} planType={planType} />).container
 
-// Vue plan badges localize known SKUs, preserve unknowns and provider
+// legacy plan badges localize known SKUs, preserve unknowns and provider
 // naming, and never infer a subscription from a different platform.
 describe('PlatformTypeBadge ChatGPT plan tiers', () => {
   it('labels pro / chatgptpro as Pro 200 with the Pro color', () => {

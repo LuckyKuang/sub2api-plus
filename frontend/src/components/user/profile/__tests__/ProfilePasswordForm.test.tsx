@@ -6,7 +6,7 @@ const { changePassword, showSuccess, showError } = vi.hoisted(() => ({
   changePassword: vi.fn(), showSuccess: vi.fn(), showError: vi.fn(),
 }))
 vi.mock('@/api', () => ({ userAPI: { changePassword } }))
-vi.mock('@/lib/vueCompatServices', () => ({ useAppStore: () => ({ showSuccess, showError }) }))
+vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showSuccess, showError }) }))
 vi.mock('i18next', () => ({
   default: {
     t: (key: string) => ({

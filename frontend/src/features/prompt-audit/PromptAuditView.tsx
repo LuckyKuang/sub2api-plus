@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/features/prompt-audit/PromptAuditView.vue
-import { useSetup, ref, reactive, computed, onMounted, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, onMounted, useI18n, cls, sty, vFor } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { extractApiErrorCode, extractApiErrorMessage } from '@/utils/apiError'
 import RuntimeOverview from './components/RuntimeOverview'
 import EndpointPool from './components/EndpointPool'
@@ -394,7 +393,7 @@ export default function PromptAuditView() {
   )
 }
 
-// Local Vue render-function SaveToggle ported as a React component.
+// Local legacy render-function SaveToggle ported as a React component.
 function SaveToggle({ label, modelValue, disabled = false, onUpdateModelValue, 'data-test': dataTest }: {
   label: string; modelValue: boolean; disabled?: boolean
   onUpdateModelValue?: (value: boolean) => void; 'data-test'?: string

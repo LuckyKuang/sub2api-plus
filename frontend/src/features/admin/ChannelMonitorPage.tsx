@@ -9,7 +9,6 @@ import { getChannelMonitorMode, isChannelMonitorActiveProbeEnabled, isChannelMon
 
 type MonitorTab = 'v3' | 'v2' | 'legacy'
 
-/** Port of views/admin/ChannelMonitorView.vue shell. */
 export default function ChannelMonitorPage() {
   const { t } = useTranslation()
   const initialMode = getChannelMonitorMode()

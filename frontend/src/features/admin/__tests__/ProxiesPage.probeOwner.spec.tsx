@@ -13,8 +13,8 @@ vi.mock('@/api/admin', () => ({ adminAPI: { proxies: api } }))
 vi.mock('@/stores/app', () => ({
   useAppStore: Object.assign((selector?: (state: typeof notify) => unknown) => selector ? selector(notify) : notify, { getState: () => notify }),
 }))
-vi.mock('@/lib/vueCompatServices', async importOriginal => ({
-  ...await importOriginal<typeof import('@/lib/vueCompatServices')>(),
+vi.mock('@/lib/compatServices', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/compatServices')>(),
   useAppStore: Object.assign((selector?: (state: typeof notify) => unknown) => selector ? selector(notify) : notify, { getState: () => notify }),
 }))
 vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
@@ -126,7 +126,7 @@ describe('proxy management single and batch probe ownership', () => {
     notify.error.mockClear()
     notify.info.mockClear()
     view.unmount()
-    // vueCompat defers unmount hooks to a macrotask.
+    // compatRuntime defers unmount hooks to a macrotask.
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
     await act(async () => {
       if (outcome === 'success') pending.resolve(result('OLD PAGE'))

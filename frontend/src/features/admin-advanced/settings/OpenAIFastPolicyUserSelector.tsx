@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/views/admin/settings/OpenAIFastPolicyUserSelector.vue
-import { useSetup, ref, computed, watch, onMounted, onUnmounted, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, onMounted, onUnmounted, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import { Fragment, useCallback } from 'react'
 import { adminAPI } from "@/api/admin";
 import type { SimpleUser } from "@/api/admin/usage";

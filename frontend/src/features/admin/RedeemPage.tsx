@@ -4,8 +4,8 @@ import redeemAPI from '@/api/admin/redeem'
 import groupsAPI from '@/api/admin/groups'
 import adminPaymentAPI from '@/api/admin/payment'
 import { useAppStore } from '@/stores/app'
-import { useClipboard } from '@/composables/useClipboard'
-import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
+import { useClipboard } from '@/hooks/useClipboard'
+import { getPersistedPageSize } from '@/hooks/usePersistedPageSize'
 import {
   formatDateTime,
   getBrowserTimeZone,

@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/views/user/ChannelStatusV1View.vue
-import { useSetup, ref, reactive, computed, watch, onMounted, onBeforeUnmount, useI18n } from '@/lib/vueCompat'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useSetup, ref, reactive, computed, watch, onMounted, onBeforeUnmount, useI18n } from '@/lib/compatRuntime'
+import { useAppStore } from '@/lib/compatServices'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import {
   list as listChannelMonitorViews,
@@ -10,7 +9,7 @@ import {
   type UserMonitorDetail,
 } from '@/api/channelMonitor'
 import { DEFAULT_INTERVAL_SECONDS, STATUS_OPERATIONAL } from '@/constants/channelMonitor'
-import { useAutoRefresh } from '@/lib/vueAutoRefresh'
+import { useAutoRefresh } from '@/lib/autoRefresh'
 import MonitorHero, { type MonitorWindow, type OverallStatus } from '@/components/user/monitor/MonitorHero'
 import MonitorCardGrid from '@/components/user/monitor/MonitorCardGrid'
 import MonitorDetailDialog from '@/components/user/MonitorDetailDialog'

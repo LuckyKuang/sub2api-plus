@@ -9,7 +9,7 @@ const { bulkUpdate, showSuccess, showError } = vi.hoisted(() => ({
   bulkUpdate: vi.fn(), showSuccess: vi.fn(), showError: vi.fn(),
 }))
 vi.mock('@/api', () => ({ keysAPI: { bulkUpdate } }))
-vi.mock('@/lib/vueCompatServices', () => ({ useAppStore: () => ({ showSuccess, showError }) }))
+vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showSuccess, showError }) }))
 vi.mock('i18next', () => ({
   default: {
     t: (key: string, params?: unknown) => key + (params ? JSON.stringify(params) : ''),

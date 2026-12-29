@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/user/monitor/MonitorCardGrid.vue
-import { useSetup, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import type { UserMonitorView, UserMonitorDetail } from '@/api/channelMonitor'
-import VueEmptyState from '@/components/common/VueEmptyState'
+import EmptyStateAdapter from '@/components/common/EmptyStateAdapter'
 import MonitorCard from './MonitorCard'
 
 interface Props {
@@ -58,7 +57,7 @@ export default function MonitorCardGrid(props: Props) {
                       </div>
                       <div className="mt-6 h-5 w-full rounded surface-inset"></div>
                     </div>))}
-                </div> : props.items.length === 0 ? <VueEmptyState title={t('channelStatus.empty.title')} description={t('channelStatus.empty.description')} /> : <div className="grid gap-5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                </div> : props.items.length === 0 ? <EmptyStateAdapter title={t('channelStatus.empty.title')} description={t('channelStatus.empty.description')} /> : <div className="grid gap-5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                   {vFor(props.items, (item) => (<MonitorCard item={item}
                       window={props.window}
                       availabilityValue={resolveAvailability(item)}

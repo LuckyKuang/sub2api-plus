@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/common/ProxySelector.vue
-import { useSetup, ref, reactive, computed, watch, onMounted, onUnmounted, nextTick, useI18n, cls, vFor, withDefaults } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, watch, onMounted, onUnmounted, nextTick, useI18n, cls, vFor, withDefaults } from '@/lib/compatRuntime'
 import { Fragment, useCallback } from 'react'
 import { adminAPI } from '@/api/admin'
 import type { Proxy } from '@/types'

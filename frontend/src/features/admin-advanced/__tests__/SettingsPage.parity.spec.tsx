@@ -7,8 +7,8 @@ import { renderWithQuery } from '../testUtils'
 
 const api = vi.hoisted(() => ({ identity: vi.fn(), updateIdentity: vi.fn(), get: vi.fn(), update: vi.fn(), checkUpdates: vi.fn(), rollbackVersions: vi.fn(), list: vi.fn(), getS3: vi.fn(), getSchedule: vi.fn(), updateS3: vi.fn(), updateSchedule: vi.fn(), templates: vi.fn(), updateTemplate: vi.fn(), errorCatalog: vi.fn(), patchErrors: vi.fn(), panel: vi.fn(), updatePanel: vi.fn(), ollama: vi.fn(), updateOllama: vi.fn(), webGet: vi.fn(), webUpdate: vi.fn(), webTest: vi.fn(), webReset: vi.fn(), providers: vi.fn(), createProvider: vi.fn(), updateProvider: vi.fn(), deleteProvider: vi.fn(), affiliateUsers: vi.fn(), affiliateLookup: vi.fn(), affiliateUpdate: vi.fn(), affiliateClear: vi.fn(), affiliateBatch: vi.fn(), groups: vi.fn(), adminKey: vi.fn(), regenerateKey: vi.fn(), deleteKey: vi.fn(), smtpTest: vi.fn(), sendTestEmail: vi.fn(), overloadGet: vi.fn(), overloadUpdate: vi.fn(), rl429Get: vi.fn(), rl429Update: vi.fn(), streamGet: vi.fn(), streamUpdate: vi.fn(), rectifierGet: vi.fn(), rectifierUpdate: vi.fn(), betaGet: vi.fn(), betaUpdate: vi.fn(), proxiesList: vi.fn() }))
 const setups = vi.hoisted(() => [] as Record<string, any>[])
-vi.mock('@/lib/vueCompat', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/vueCompat')>()
+vi.mock('@/lib/compatRuntime', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
   return { ...actual, useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
     const state = actual.useSetup(setup, props)
     setups.push(state)
@@ -67,7 +67,7 @@ vi.mock('@/api/admin/backup', () => {
 })
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ i18n: { language: 'en' }, t: (key: string) => key }) }))
 vi.mock('../stepUp', async importOriginal => ({ ...(await importOriginal<typeof import('../stepUp')>()), useStepUp: () => ({ run: (action: () => unknown) => action(), dialog: null }) }))
-vi.mock('@/lib/vueStepUp', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/vueStepUp')>()), useStepUp: () => ({ run: (action: () => unknown) => action(), dialog: null }) }))
+vi.mock('@/lib/stepUp', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/stepUp')>()), useStepUp: () => ({ run: (action: () => unknown) => action(), dialog: null }) }))
 vi.mock('@/components/auth/TotpStepUpDialog', () => ({ default: () => null }))
 
 const state = () => setups.filter(candidate => typeof candidate.removeRegistrationEmailSuffixWhitelistTag === 'function').at(-1)!
@@ -334,7 +334,7 @@ describe('admin SettingsView web search and policy interactions', () => {
       await screen.findByDisplayValue('Sub2API')
       await tab('gateway')
       const section = screen.getByText('admin.settings.webSearchEmulation.title').closest('.card') as HTMLElement
-      // Vue's test stubs Toggle; the real Toggle also carries cursor-pointer.
+      // legacy's test stubs Toggle; the real Toggle also carries cursor-pointer.
       const headers = [...section.querySelectorAll<HTMLElement>('.cursor-pointer')].filter(node => node.getAttribute('role') !== 'switch')
       expect(headers.length).toBeGreaterThanOrEqual(2)
       fireEvent.click(headers[0]!)

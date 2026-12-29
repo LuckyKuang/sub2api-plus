@@ -10,7 +10,6 @@ export interface BillingRatePolicyFieldsHandle { validate: () => boolean }
 let rowKeyCounter = 0
 const newRowKey = () => ++rowKeyCounter
 
-/** Port of components/admin/group/BillingRatePolicyFields.vue. */
 export const BillingRatePolicyFields = forwardRef<BillingRatePolicyFieldsHandle, {
   value: BillingRatePolicy
   onChange: (value: BillingRatePolicy) => void

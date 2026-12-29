@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/common/MonitorQuotaView.vue
-import { useSetup, computed, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, computed, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import type { MonitorQuotaSnapshot, MonitorQuotaTier } from '@/api/admin/channelMonitor'
 import { UsageProgressBar } from '@/components/account/UsageProgressBar'

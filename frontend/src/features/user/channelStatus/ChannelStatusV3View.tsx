@@ -1,10 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/views/user/ChannelStatusV3View.vue
-import { useSetup, ref, computed, watch, onMounted, onBeforeUnmount, nextTick, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, onMounted, onBeforeUnmount, nextTick, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import { getStatusSnapshot, type ServiceStatus, type StatusPlatform, type StatusRange, type StatusSnapshot } from '@/api/channelMonitorV3'
 import { platformLabel, platformTextClass } from '@/utils/platformColors'
-import { useAutoRefresh } from '@/lib/vueAutoRefresh'
+import { useAutoRefresh } from '@/lib/autoRefresh'
 import { Icon } from '@/components/common/Icon'
 import { Select } from '@/components/common/Select'
 import ProviderIcon from '@/components/user/monitor/ProviderIcon'

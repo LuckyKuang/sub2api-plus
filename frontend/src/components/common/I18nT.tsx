@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-/** Minimal React port of the Vue <i18n-t> component used by 1:1 ports. */
+/** Minimal React port of the legacy <i18n-t> component used by 1:1 ports. */
 export function I18nT({ keypath, tag: Tag = 'span', plural, className, children: _children, ...slots }: {
   keypath: string
   tag?: any

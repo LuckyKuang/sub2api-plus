@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { paymentAPI } from '@/api/payment'
 
-/** Port of frontend/src/views/user/RedeemShopView.vue. */
 export default function RedeemShopPage() {
   const { t } = useTranslation()
   const checkout = useQuery({

@@ -1,9 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import type { AutoRefreshState } from '@/composables/useAutoRefresh'
+import type { AutoRefreshState } from '@/hooks/useAutoRefresh'
 import { AutoRefreshButton } from './AutoRefreshButton'
 import './refreshControl.css'
 
-/** Port of components/common/RefreshControl.vue. */
 export function RefreshControl({ state, manual, switchVisible }: { state: AutoRefreshState; manual?: boolean; switchVisible?: boolean }) {
   const { t } = useTranslation()
   return <div className="flex flex-wrap items-center gap-2 text-xs surface-muted">

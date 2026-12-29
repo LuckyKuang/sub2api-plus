@@ -37,7 +37,7 @@ describe('PlatformTypeBadge Grok plans', () => {
       const view = show(sku)
       expect(view).toHaveTextContent(label)
       expect(view.innerHTML).toContain('bg-' + color + '-100')
-      // PlatformTypeBadge.vue lists SuperGrok and Heavy for the bolt, but not Lite.
+      // The badge lists SuperGrok and Heavy for the bolt, but not Lite.
       const bolt = view.querySelector('[data-testid=grok-plan-icon]')
       if (sku === 'supergrok_lite') expect(bolt).toBeNull()
       else expect(bolt).toBeInTheDocument()

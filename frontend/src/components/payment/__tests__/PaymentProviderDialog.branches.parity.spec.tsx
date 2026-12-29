@@ -6,9 +6,9 @@ import type { ProviderInstance } from '@/types/payment'
 
 const notices = vi.hoisted(() => ({ showError: vi.fn() }))
 const setups = vi.hoisted(() => [] as Record<string, any>[])
-vi.mock('@/lib/vueCompatServices', () => ({ useAppStore: () => notices }))
-vi.mock('@/lib/vueCompat', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/vueCompat')>()
+vi.mock('@/lib/compatServices', () => ({ useAppStore: () => notices }))
+vi.mock('@/lib/compatRuntime', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
   return {
     ...actual,
     useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {

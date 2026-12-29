@@ -10,7 +10,7 @@ vi.mock('react-chartjs-2', () => ({ Line: ({ data }: { data: ChartData<'line'> }
 } }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
-// Vue charts: responsive tools, TPS in thousands and three independent error
+// legacy charts: responsive tools, TPS in thousands and three independent error
 // series. Empty/unavailable samples cannot open request details. Rate limits
 // alone still allow upstream drilldown. Never expand time buckets into rows.
 const props = { timeRange: '1h', loading: false, onPlatform: vi.fn(), onGroup: vi.fn(), onDetails: vi.fn() }

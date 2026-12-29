@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-// Ported 1:1 from frontend/src/components/account/CodexCLIEditor.vue
-import { useSetup, ref, reactive, computed, watch, onBeforeUnmount, useI18n, vFor, withDefaults } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, watch, onBeforeUnmount, useI18n, vFor, withDefaults } from '@/lib/compatRuntime'
 import { Fragment, useImperativeHandle } from 'react'
 import type { Account } from '@/types'
 import { getCodexCLIRuntime, type CodexCLIRuntimeStatus } from '@/api/admin/codexCliRuntime'

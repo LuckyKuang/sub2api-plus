@@ -1,12 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// Ported 1:1 from frontend/src/views/admin/GroupsView.vue
-import { useSetup, ref, reactive, computed, watch, onMounted, onUnmounted, useI18n, cls, vFor, toNumber, chkChecked, chkNext } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, watch, onMounted, onUnmounted, useI18n, cls, vFor, toNumber, chkChecked, chkNext } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import type { ComponentRef } from 'react'
-import { useRoute } from '@/lib/vueCompatServices';
-import { useAppStore } from '@/lib/vueCompatServices';
-import { useAuthStore } from '@/lib/vueCompatServices';
-import { useOnboardingStore } from '@/lib/vueCompatServices';
+import { useRoute } from '@/lib/compatServices';
+import { useAppStore } from '@/lib/compatServices';
+import { useAuthStore } from '@/lib/compatServices';
+import { useOnboardingStore } from '@/lib/compatServices';
 import { adminAPI } from "@/api/admin";
 import type {
   Account,
@@ -42,8 +41,8 @@ import {
 import type { ChannelModelPricing } from "@/api/admin/channels";
 import { createStableObjectKeyResolver } from "@/utils/stableObjectKey";
 import { extractApiErrorMessage } from "@/utils/apiError";
-import { createKeyedDebouncedSearch } from '@/composables/useKeyedDebouncedSearch';
-import { getPersistedPageSize } from '@/composables/usePersistedPageSize';
+import { createKeyedDebouncedSearch } from '@/hooks/useKeyedDebouncedSearch';
+import { getPersistedPageSize } from '@/hooks/usePersistedPageSize';
 import {
   createDefaultMessagesDispatchFormState,
   messagesDispatchConfigToFormState,
@@ -107,7 +106,7 @@ import { DataTable, type DataColumn as Column } from '@/components/common/DataTa
 import PlatformIcon from '@/components/common/PlatformIcon'
 import { GroupCapacityBadge } from '@/components/common/GroupCapacityBadge'
 import { ActionMenu, type ActionMenuItem } from '@/components/common/ActionMenu'
-import VueEmptyState from '@/components/common/VueEmptyState'
+import EmptyStateAdapter from '@/components/common/EmptyStateAdapter'
 import { Pagination } from '@/components/common/Pagination'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
 import { GroupI18nField } from '@/components/admin/group/GroupI18nField'
@@ -121,7 +120,7 @@ import PricingEntryCard from '@/components/admin/channel/PricingEntryCard'
 import { GroupModelRateFields } from '@/components/admin/group/GroupModelRateFields'
 import { CodexManifestAccountsField } from '@/components/admin/group/CodexManifestAccountsField'
 import { ConfirmDialog } from '@/components/common/overlay'
-import { VueDraggable } from '@/components/common/VueDraggable'
+import { DraggableList } from '@/components/common/DraggableList'
 import GroupRateMultipliersModal from '@/components/admin/group/GroupRateMultipliersModal'
 import GroupRPMOverridesModal from '@/components/admin/group/GroupRPMOverridesModal'
 
@@ -3266,7 +3265,7 @@ export default function GroupsView() {
                           </span>
                         </button> : null}
                       <ActionMenu items={groupRowActions(row)} onSelect={($event: any) => handleGroupRowAction(row, $event)} />
-                    </div></Fragment>), "empty": () => (<Fragment><VueEmptyState title={t('admin.groups.noGroupsYet')}
+                    </div></Fragment>), "empty": () => (<Fragment><EmptyStateAdapter title={t('admin.groups.noGroupsYet')}
                       description={t('admin.groups.createFirstGroup')}
                       actionText={t('admin.groups.createGroup')}
                       onAction={openCreateModal} /></Fragment>) }} /></Fragment>}
@@ -5353,7 +5352,7 @@ export default function GroupsView() {
                 </div></Fragment>}>
               <div className="space-y-4">
                 <p className="text-sm surface-muted">{t("admin.groups.sortOrderHint")}</p>
-                <VueDraggable className="space-y-2"
+                <DraggableList className="space-y-2"
                   animation={200}
                   modelValue={sortableGroups.value}
                   onChange={(v: any) => { sortableGroups.value = v }}>
@@ -5391,7 +5390,7 @@ export default function GroupsView() {
                       </div>
                       <div className="text-sm surface-muted">#{group.id}</div>
                     </div>))}
-                </VueDraggable>
+                </DraggableList>
               </div>
             </BaseDialog>
       <BaseDialog open={showCompositeRoutesModal.value}

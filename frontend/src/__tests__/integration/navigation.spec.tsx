@@ -3,9 +3,9 @@ import { Suspense, useEffect } from 'react'
 import { createMemoryRouter, Outlet as RouterOutlet, RouterProvider, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NavigationProgress } from '@/components/common/NavigationProgress'
-import { ANTI_FLICKER_DELAY, endNavigation, resetNavigationLoading, startNavigation, useNavigationLoading } from '@/composables/useNavigationLoading'
+import { ANTI_FLICKER_DELAY, endNavigation, resetNavigationLoading, startNavigation, useNavigationLoading } from '@/hooks/useNavigationLoading'
 import { prefetchRoute } from '@/app/prefetch'
-import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
+import { useRoutePrefetch } from '@/hooks/useRoutePrefetch'
 
 vi.mock('@/app/prefetch', async importOriginal => {
   const actual = await importOriginal<typeof import('@/app/prefetch')>()
@@ -49,7 +49,7 @@ afterEach(() => { resetNavigationLoading(); vi.useRealTimers() })
 
 // Exercise React Router with the actual pending/progress controller. Assertions
 // observe rendered destinations, loading visibility and lazy-loader behavior,
-// rather than Vue-specific hook call counts.
+// rather than legacy-specific hook call counts.
 describe('React navigation loading and prefetch integration', () => {
   it('shows progress only after the anti-flicker delay and hides it when navigation settles', async () => {
     const router = createMemoryRouter([{ path: '/', element: <Pending /> }, { path: '/dashboard', element: <Dashboard /> }], { initialEntries: ['/'] })

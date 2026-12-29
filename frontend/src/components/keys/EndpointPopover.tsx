@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/keys/EndpointPopover.vue
-import { useSetup, ref, computed, onBeforeUnmount, useI18n, cls, vFor } from '@/lib/vueCompat'
-import { useClipboard } from '@/lib/vueCompatServices'
+import { useSetup, ref, computed, onBeforeUnmount, useI18n, cls, vFor } from '@/lib/compatRuntime'
+import { useClipboard } from '@/lib/compatServices'
 import type { CustomEndpoint } from '@/types'
 
 interface Props {

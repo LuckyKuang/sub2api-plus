@@ -41,7 +41,7 @@ beforeEach(() => {
 })
 afterEach(async () => { await act(async () => { await i18next.changeLanguage('en') }) })
 
-describe('Prompt Audit event details (Vue parity)', () => {
+describe('Prompt Audit event details (port parity)', () => {
   it('shows truncated retention, risk evidence and boundary durations without pretending content is complete', async () => {
     const u = userEvent.setup()
     const detail = event({ snapshot: { ...event().snapshot, full_prompt_truncated: true }, scanner_evidence: { pii: 'PII' } })
@@ -121,7 +121,7 @@ describe('Prompt Audit event details (Vue parity)', () => {
   })
 })
 
-describe('Prompt Audit event workspace (Vue parity)', () => {
+describe('Prompt Audit event workspace (port parity)', () => {
   function props(overrides: Record<string, unknown> = {}) {
     return {
       events: [event(), event({ id: 12 })], total: 42, page: 2, pageSize: 20,

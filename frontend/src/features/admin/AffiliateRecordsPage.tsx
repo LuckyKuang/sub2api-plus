@@ -44,7 +44,6 @@ function OverviewStat({ label, value, mono = false }: { label: string; value: st
   </div>
 }
 
-/** Port of Vue views/admin/affiliates/AdminAffiliateRecordsTable.vue. */
 export default function AffiliateRecordsPage({ type }: { type: RecordType }) {
   const { t } = useTranslation()
   const showError = useAppStore(state => state.showError)

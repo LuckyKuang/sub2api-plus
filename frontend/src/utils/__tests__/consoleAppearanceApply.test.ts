@@ -3,7 +3,7 @@ import { defaultConsoleAppearance } from '@/types/appearance'
 import { applyConsoleAppearance } from '../consoleAppearanceApply'
 import { consoleCardAlpha } from '../consoleAppearanceState'
 
-// OpenSpec 3.10 and Vue useConsoleAppearance.spec.ts. Check both primary gradients,
+// OpenSpec 3.10 and legacy useConsoleAppearance.spec.ts. Check both primary gradients,
 // out-of-range masks, invalid settings and asynchronous failure/replacement.
 // A failed or superseded image must never paint over the current canvas.
 const root = document.documentElement

@@ -1,10 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// Ported 1:1 from frontend/src/views/admin/ops/OpsDashboard.vue
-import { useSetup, ref, computed, watch, onMounted, onUnmounted, useI18n, cls, sty } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, onMounted, onUnmounted, useI18n, cls, sty } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
-import { useDebounceFn, useIntervalFn } from '@/lib/vueCompatServices'
-import { useRoute, useRouter } from '@/lib/vueCompatServices'
-import { useProductAppearance } from '@/lib/vueCompatServices'
+import { useDebounceFn, useIntervalFn } from '@/lib/compatServices'
+import { useRoute, useRouter } from '@/lib/compatServices'
+import { useProductAppearance } from '@/lib/compatServices'
 import {
   opsAPI,
   type OpsDashboardOverview,
@@ -14,7 +13,7 @@ import {
   type OpsThroughputTrendResponse,
   type OpsMetricThresholds
 } from '@/api/admin/ops'
-import { useAdminSettingsStore, useAppStore } from '@/lib/vueCompatServices'
+import { useAdminSettingsStore, useAppStore } from '@/lib/compatServices'
 import OpsDashboardSkeleton from '@/views/admin/ops/components/OpsDashboardSkeleton'
 import OpsDashboardHeader from '@/views/admin/ops/components/OpsDashboardHeader'
 import { WorkspaceTabs } from '@/components/common/WorkspaceTabs'

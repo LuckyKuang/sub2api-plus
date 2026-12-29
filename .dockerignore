@@ -60,6 +60,9 @@ config.local.yaml
 # Local plans and browser evidence are never build inputs.
 /openspec/
 
+# Repository development and validation tooling is not a runtime build input.
+/tools/
+
 # Logs
 *.log
 logs/

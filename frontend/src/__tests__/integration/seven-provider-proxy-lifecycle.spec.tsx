@@ -8,8 +8,8 @@ import ProxiesPage from '@/features/admin/ProxiesPage'
 import EditAccountModal from '@/components/account/EditAccountModal'
 
 const messages = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
-vi.mock('@/lib/vueCompatServices', async importOriginal => ({
-  ...await importOriginal<typeof import('@/lib/vueCompatServices')>(),
+vi.mock('@/lib/compatServices', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/compatServices')>(),
   useAppStore: () => ({ showError: messages.error, showSuccess: messages.success, showInfo: vi.fn() }),
   useAuthStore: () => ({ isSimpleMode: true }),
 }))
@@ -93,7 +93,7 @@ beforeEach(() => {
 })
 afterEach(async () => {
   cleanup()
-  // vueCompat defers scope disposal to a macrotask.
+  // compatRuntime defers scope disposal to a macrotask.
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
   apiClient.defaults.adapter = originalAdapter
 })

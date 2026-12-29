@@ -70,7 +70,7 @@ describe('account preference requirements', () => {
     }
   })
 
-  it('uses Vue-compatible sort and hidden-column defaults', async () => {
+  it('uses compatible sort and hidden-column defaults', async () => {
     render(<AccountsPage />, { wrapper })
     expect(await screen.findByText('Primary')).toBeInTheDocument()
     expect(accountsAPI.list).toHaveBeenCalledWith(1, 20, expect.objectContaining({ sort_by: 'name', sort_order: 'asc', include_scheduler_score: '0' }), expect.anything())

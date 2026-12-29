@@ -1,13 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/account/ModelWhitelistSelector.vue
-import { useSetup, ref, computed, watch, useI18n, cls, vFor, withDefaults } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, useI18n, cls, vFor, withDefaults } from '@/lib/compatRuntime'
 import { useEffect, useImperativeHandle, useRef, type CSSProperties } from 'react'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { accountsAPI } from '@/api/admin/accounts'
 import type { SyncUpstreamPreviewParams } from '@/api/admin/accounts'
 import { cnOAuthModels } from '@/api/admin/cnOAuth'
-import { useClipboard } from '@/lib/vueCompatServices'
-import { allModels, getModelsByPlatform } from '@/composables/useModelWhitelist'
+import { useClipboard } from '@/lib/compatServices'
+import { allModels, getModelsByPlatform } from '@/hooks/useModelWhitelist'
 import { supportsUpstreamModelSync } from '@/constants/platformCatalog'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import ModelIcon from '@/components/common/ModelIcon'

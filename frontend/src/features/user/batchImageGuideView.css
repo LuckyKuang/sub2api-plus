@@ -1,4 +1,3 @@
-/* Ported scoped style from frontend/src/views/user/BatchImageGuideView.vue */
 .batch-prompt-trigger:focus {
   outline: none;
   box-shadow: none;

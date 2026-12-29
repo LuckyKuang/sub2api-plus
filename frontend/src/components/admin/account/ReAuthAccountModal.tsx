@@ -1,20 +1,19 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-// Ported 1:1 from frontend/src/components/admin/account/ReAuthAccountModal.vue
-import { useSetup, ref, computed, watch, useI18n, cls, looseEq, onScopeDispose } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, useI18n, cls, looseEq, onScopeDispose } from '@/lib/compatRuntime'
 import { Fragment, useState } from 'react'
 const __refCache = new WeakMap<object, (el: any) => void>()
 function __refSetter(refObj: any) { let fn = __refCache.get(refObj); if (!fn) { fn = (el: any) => { refObj.value = el }; __refCache.set(refObj, fn) } return fn }
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { adminAPI } from '@/api/admin'
 import {
   useAccountOAuth,
   type AddMethod,
   type AuthInputMethod
-} from '@/lib/vueAccountOAuth'
-import { useOpenAIOAuth, type OpenAITokenInfo } from '@/lib/vueAccountOAuth'
-import { useGeminiOAuth } from '@/lib/vueAccountOAuth'
-import { useAntigravityOAuth } from '@/lib/vueAccountOAuth'
-import { useGrokOAuth } from '@/lib/vueAccountOAuth'
+} from '@/lib/accountOAuth'
+import { useOpenAIOAuth, type OpenAITokenInfo } from '@/lib/accountOAuth'
+import { useGeminiOAuth } from '@/lib/accountOAuth'
+import { useAntigravityOAuth } from '@/lib/accountOAuth'
+import { useGrokOAuth } from '@/lib/accountOAuth'
 import type { Account } from '@/types'
 import { isCNOAuthPlatform } from '@/api/admin/cnOAuth'
 import { accountOAuthOwnerSnapshot } from '@/utils/accountOAuthOwnerSnapshot'
@@ -54,7 +53,7 @@ export default function ReAuthAccountModal(props: Props) {
     const appStore = useAppStore()
     const { t } = useI18n()
 
-    // OAuth composables
+    // OAuth hooks
     const claudeOAuth = useAccountOAuth()
     const openaiOAuth = useOpenAIOAuth()
     const geminiOAuth = useGeminiOAuth()

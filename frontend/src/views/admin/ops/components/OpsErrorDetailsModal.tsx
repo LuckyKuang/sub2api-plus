@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// Ported 1:1 from frontend/src/views/admin/ops/components/OpsErrorDetailsModal.vue
-import { useSetup, ref, computed, watch, useI18n } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, useI18n } from '@/lib/compatRuntime'
 import { opsAPI, type OpsErrorLog } from '@/api/admin/ops'
 import { buildOpsErrorTimeParams } from '../utils/opsErrorParams'
 import { Dialog as BaseDialog } from '@/components/common/overlay'

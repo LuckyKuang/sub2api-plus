@@ -5,7 +5,6 @@ import type { UserBreakdownItem } from '@/types'
 import { formatTokenShare } from '@/utils/tokenShare'
 import { formatCost, formatTokens } from './chartFormat'
 
-/** Port of components/charts/UserBreakdownRows.vue. */
 export function UserBreakdownRows({ items, loading = false, showAccountCost = true, totalTokens = 0 }: {
   items: UserBreakdownItem[]
   loading?: boolean
@@ -68,5 +67,5 @@ export function UserBreakdownRows({ items, loading = false, showAccountCost = tr
   </div>
 }
 
-// Vue's UserBreakdownRows.formatCost renders null/undefined as "0.0000" (same as formatCost(0)).
+// legacy's UserBreakdownRows.formatCost renders null/undefined as "0.0000" (same as formatCost(0)).
 const formatCostOrZero = (value: number | null | undefined) => value == null ? '0.0000' : formatCost(value)

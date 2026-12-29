@@ -1,4 +1,3 @@
-/* Ported from the scoped styles of frontend/src/components/user/UserCardScroll.vue */
 .user-card-scroll-frame { min-width: 0; border-radius: var(--surface-radius); }
 .user-card-scroll-content { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .user-card-scroll-content > * { flex-shrink: 0; margin-block: 0; }

@@ -9,7 +9,6 @@ type MenuHandler = (account: Account) => void
 const ITEM = 'flex w-full items-center gap-2 px-4 py-2 text-sm hover:surface-hover surface-control'
 const viewportPadding = 8
 
-/** Port of components/admin/account/AccountActionMenu.vue (anchored, body-portaled action menu). */
 export function AccountActionMenu({ show, account, anchorRect, onClose, onTest, onStats, onSchedule, onUsageAlert, onDuplicate, onReauth, onRefreshToken, onRecoverState, onResetQuota, onSetPrivacy, onCreateSparkShadow }: {
   show: boolean; account: Account | null; anchorRect: DOMRect | null; onClose: () => void
   onTest: MenuHandler; onStats: MenuHandler; onSchedule: MenuHandler; onUsageAlert: MenuHandler; onDuplicate: MenuHandler; onReauth: MenuHandler

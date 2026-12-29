@@ -10,10 +10,10 @@ import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { chartTooltipStyle } from '@/utils/chartTooltip'
 import { formatTokenShare, sumTokenBuckets } from '@/utils/tokenShare'
-import { useDocumentDarkMode } from '@/composables/useDocumentDarkMode'
-import { useMediaQuery } from '@/composables/useMediaQuery'
-import { useAutoRefresh } from '@/composables/useAutoRefresh'
-import { useColumnPreferenceKey } from '@/composables/useColumnPreferenceKey'
+import { useDocumentDarkMode } from '@/hooks/useDocumentDarkMode'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { useAutoRefresh } from '@/hooks/useAutoRefresh'
+import { useColumnPreferenceKey } from '@/hooks/useColumnPreferenceKey'
 import { DateRangePicker } from '@/components/common/DateRangePicker'
 import { Select } from '@/components/common/Select'
 import { RefreshControl } from '@/components/common/RefreshControl'
@@ -39,7 +39,6 @@ const getLast24HoursRangeDates = () => {
 const userTrendColors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#6366f1', '#84cc16', '#06b6d4', '#a855f7']
 const rankingLimit = 12
 
-/** Port of views/admin/DashboardView.vue. */
 export default function DashboardPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -74,7 +73,7 @@ export default function DashboardPage() {
   const [granularity, setGranularity] = useState<'day' | 'hour'>('hour')
   const [{ startDate, endDate }, setRange] = useState(() => { const range = getLast24HoursRangeDates(); return { startDate: range.start, endDate: range.end } })
 
-  // Loaders always read the freshest selection, like Vue's refs.
+  // Loaders always read the freshest selection, like legacy's refs.
   const live = useRef({ startDate, endDate, granularity, metric: userTrendMetric, stats: null as DashboardStats | null, chartsLoading: false, chartSeq: 0, usageSeq: 0, usersSeq: 0, rankingSeq: 0 })
   live.current.startDate = startDate
   live.current.endDate = endDate

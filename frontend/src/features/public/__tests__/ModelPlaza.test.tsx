@@ -45,7 +45,7 @@ function renderContent(layout?: CatalogLayout, embedded = false, data: ModelPlaz
 }
 const cardNames = (container: HTMLElement) => Array.from(container.querySelectorAll('.plaza-model-card .model-name')).map(e => e.textContent)
 
-describe('model plaza browsing (Vue parity)', () => {
+describe('model plaza browsing (port parity)', () => {
   it('uses the administrator layout in standalone and embedded views', async () => {
     const page = renderContent(undefined, false)
     expect(page.container.querySelectorAll('.plaza-model-card')).toHaveLength(4)
@@ -138,7 +138,7 @@ const pricingModel = (name: string, officialOutput: number | null, overrides: Pa
     ...overrides,
   })
 
-describe('model plaza pricing (Vue parity)', () => {
+describe('model plaza pricing (port parity)', () => {
   it('renders both header rows, paid and official columns, and sorts token models by official output price', () => {
     const page = render(<PlazaModelPricingTable models={[pricingModel('low', 5e-6), pricingModel('high', 20e-6), pricingModel('none', null)]} platform="openai" rateMultiplier={1} />)
     expect(within(page.container).getByText(i18next.t('modelPlaza.table.paidPrice'))).toBeInTheDocument()
@@ -220,7 +220,7 @@ describe('model plaza pricing (Vue parity)', () => {
   })
 })
 
-// Vue PlazaModelPricingTable pricing contracts: each paid tier uses the effective
+// legacy PlazaModelPricingTable pricing contracts: each paid tier uses the effective
 // rate, official tiers never do, and non-token meters never share token units.
 describe('model plaza pricing table missing parity', () => {
   const ladder = [

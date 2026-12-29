@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/admin/monitor/MonitorFormDialog.vue
-import { useSetup, ref, reactive, computed, watch, useI18n, cls, vFor, toNumber } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, watch, useI18n, cls, vFor, toNumber } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import { supportsStreamProbe } from '@/constants/channelMonitor'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { adminAPI } from '@/api/admin'
 import { keysAPI } from '@/api/keys'
@@ -20,7 +19,7 @@ import type {
 import type { ChannelMonitorTemplate } from '@/api/admin/channelMonitorTemplate'
 import type { ApiKey } from '@/types'
 import { getPlatformTextClass } from '@/components/admin/channel/types'
-import { useChannelMonitorFormat } from '@/composables/useChannelMonitorFormat'
+import { useChannelMonitorFormat } from '@/hooks/useChannelMonitorFormat'
 import {
   PROVIDER_OPENAI,
   PROVIDER_ANTHROPIC,

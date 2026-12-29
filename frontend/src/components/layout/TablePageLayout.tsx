@@ -5,7 +5,6 @@ import { cx } from '@/components/common/primitives'
 import './TablePageLayout.css'
 
 /**
- * Port of Vue components/layout/TablePageLayout.vue: fixed actions / filters /
  * bulk-actions zones, one scrollable table zone and a fixed pagination zone.
  */
 export function TablePageLayout({ actions, filters, bulkActions, table, pagination }: {

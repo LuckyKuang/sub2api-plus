@@ -58,7 +58,7 @@ beforeEach(() => {
   useAppStore.setState({ showError: notices.error, showSuccess: notices.success })
 })
 
-// Vue source: frontend/src/__tests__/integration/proxy-data-import.spec.ts.
+// Legacy source: frontend/src/__tests__/integration/proxy-data-import.spec.ts.
 // Partial creation/reuse refreshes once on close, never before; a failed retry
 // cannot erase that pending refresh, while a successful retry refreshes now.
 describe('proxy import refresh boundaries', () => {

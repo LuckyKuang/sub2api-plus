@@ -18,8 +18,8 @@ store, or registry authentication. After the selected strict tag gate
 or branch-metadata gate succeeds, it uploads the verified source plan and
 records the preparation stage. Current React sources build the single production
 bundle in a fresh disposable validation container on the same runner and image,
-timed separately; historical Vue-only sources build their single bundle from the
-same `frontend/` package.
+timed separately; older tags build their bundle from the same `frontend/`
+package.
 The build and distribution upload must both succeed; neither is failure-tolerant. Binary
 jobs depend on the complete successful preparation job, so provenance, frontend
 or upload failure and cancellation cannot start a downstream build or authorize

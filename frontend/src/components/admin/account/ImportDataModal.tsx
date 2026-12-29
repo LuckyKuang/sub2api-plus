@@ -1,11 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-// Ported 1:1 from frontend/src/components/admin/account/ImportDataModal.vue
-import { useSetup, ref, computed, watch, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import { Fragment, type ChangeEvent } from 'react'
 const __refCache = new WeakMap<object, (el: any) => void>()
 function __refSetter(refObj: any) { let fn = __refCache.get(refObj); if (!fn) { fn = (el: any) => { refObj.value = el }; __refCache.set(refObj, fn) } return fn }
 import { adminAPI } from '@/api/admin'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import type { AdminDataImportResult, AdminDataPayload } from '@/types'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
 

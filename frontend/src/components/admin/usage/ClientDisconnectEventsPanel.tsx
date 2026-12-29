@@ -13,7 +13,7 @@ import type {
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatDateTime } from '@/utils/format'
-import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
+import { getPersistedPageSize } from '@/hooks/usePersistedPageSize'
 import { DateTimePicker } from '@/components/common/DateTimePicker'
 import { Pagination } from '@/components/common/Pagination'
 import { Select, type SelectOption, type SelectValue } from '@/components/common/Select'

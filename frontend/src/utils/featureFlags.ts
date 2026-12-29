@@ -7,10 +7,10 @@
  * `public settings` reach the frontend through two channels:
  *
  *   1. **SSR injection** — the backend embeds `window.__APP_CONFIG__` into the
- *      HTML. `main.ts` calls `appStore.initFromInjectedConfig()` synchronously
- *      before Vue mounts, so `cachedPublicSettings` is populated on first
+ *      HTML. `main.tsx` calls `appStore.initFromInjectedConfig()` synchronously
+ *      before React mounts, so `cachedPublicSettings` is populated on first
  *      render.
- *   2. **Async API** — `App.vue` awaits `appStore.fetchPublicSettings()` on
+ *   2. **Async API** — `App.tsx` awaits `appStore.fetchPublicSettings()` on
  *      mount as a fallback (used when injection is missing or stale).
  *
  * If the SSR injection struct forgets to include a feature flag field — the
@@ -51,8 +51,8 @@
  *   7. Frontend `types/index.ts`               → `PublicSettings` typings
  *   8. Frontend `api/admin/settings.ts`        → admin DTO typings
  *   9. **Frontend `utils/featureFlags.ts` (this file)** → register via `defineFlag`
- *  10. Frontend `views/admin/SettingsView.vue` → Toggle UI + form defaults + save payload
- *  11. Frontend `components/layout/AppSidebar.vue` → attach via `makeSidebarFlag`
+ *  10. Frontend `features/admin-advanced/SettingsPage.tsx` → Toggle UI + form defaults + save payload
+ *  11. Frontend `components/layout/AppSidebar.tsx` → attach via `makeSidebarFlag`
  *
  * ## Usage
  *

@@ -14,7 +14,7 @@ const charts = vi.hoisted(() => ({
 const dark = vi.hoisted(() => ({ state: { value: false } }))
 
 vi.mock('@/api/admin', () => ({ adminAPI: { accounts: { getStats: api.getStats } } }))
-vi.mock('@/lib/vueChartShim', async () => {
+vi.mock('@/lib/chartShim', async () => {
   const { forwardRef } = await import('react')
   return {
     Line: forwardRef(function LineMock(props: { data: Record<string, unknown>; options: Record<string, any> }, _ref: unknown) {
@@ -29,12 +29,12 @@ vi.mock('@/components/charts/ModelDistributionChart', () => ({
 vi.mock('@/components/charts/EndpointDistributionChart', () => ({
   EndpointDistributionChart: (props: Record<string, unknown>) => { charts.endpoints.push(props); return <div data-testid="endpoint-chart" /> },
 }))
-vi.mock('@/lib/vueCompatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/vueCompatServices')>()),
+vi.mock('@/lib/compatServices', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
   useDocumentDarkMode: () => dark.state,
 }))
-vi.mock('@/lib/vueCompat', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/vueCompat')>()),
+vi.mock('@/lib/compatRuntime', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/compatRuntime')>()),
   useI18n: () => ({ t: (key: string) => key }),
 }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))

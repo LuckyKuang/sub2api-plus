@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/views/admin/ops/components/OpsOpenAITokenStatsCard.vue
-import { useSetup, ref, computed, watch, useI18n, cls, vFor, withDefaults } from '@/lib/vueCompat'
-import { useMediaQuery } from '@/lib/vueCompatServices'
+import { useSetup, ref, computed, watch, useI18n, cls, vFor, withDefaults } from '@/lib/compatRuntime'
+import { useMediaQuery } from '@/lib/compatServices'
 import opsAPI, { type OpsOpenAITokenStatsResponse, type OpsOpenAITokenStatsTimeRange } from '@/api/admin/ops'
 import { formatNumber } from '@/utils/format'
 import { formatTokenShare } from '@/utils/tokenShare'

@@ -196,11 +196,11 @@
   .workspace-tab { padding-inline: 12px; }
 }
 
-/* Vue TablePageLayout scoped cell padding: horizontal 20px for table-slot pages. */
+/* legacy TablePageLayout scoped cell padding: horizontal 20px for table-slot pages. */
 .table-page-layout .table-scroll-container :is(th, td) { padding-inline: 1.25rem; }
 .table-page-layout .table-scroll-container .table-wrapper { scrollbar-gutter: stable; }
 
-/* Vue TablePageLayout mobile-mode: table pages release the fixed viewport height
+/* legacy TablePageLayout mobile-mode: table pages release the fixed viewport height
    below 1024px and let tables size to their content width. */
 @media (max-width: 1023px) {
   .table-page-layout .layout-section-scrollable { flex: none; min-height: fit-content; }

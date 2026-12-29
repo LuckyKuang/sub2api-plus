@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from ../../../../../../parity/tmp/ProfileInfoCard2.vue
-import { useSetup, computed, useI18n, cls, sty, vFor, withDefaults } from '@/lib/vueCompat'
+import { useSetup, computed, useI18n, cls, sty, vFor, withDefaults } from '@/lib/compatRuntime'
 import type { User, UserAuthBindingStatus, UserAuthProvider, UserProfileSourceContext } from '@/types'
 import type { GroupBalanceSummary } from '@/api/redeem'
 import { Icon } from '@/components/common/Icon'

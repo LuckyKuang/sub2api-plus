@@ -35,7 +35,7 @@ const api = vi.hoisted(() => ({
 vi.mock('@/api/admin', () => ({
   adminAPI: { accounts: api.accounts, gemini: api.gemini, antigravity: api.antigravity, grok: api.grok },
 }))
-vi.mock('@/lib/vueCompatServices', () => ({
+vi.mock('@/lib/compatServices', () => ({
   useAppStore: () => api.notices,
   useClipboard: () => ({ copyToClipboard: vi.fn() }),
 }))

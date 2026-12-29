@@ -4,7 +4,7 @@ import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { performUpdate, restartService, getRollbackVersions, rollback as rollbackAPI, type RollbackVersionInfo } from '@/api/admin/system'
 import { buildGatewayUrl } from '@/api/url'
-import { useClipboard } from '@/composables/useClipboard'
+import { useClipboard } from '@/hooks/useClipboard'
 import { normalizeDisplayVersion, toDockerImageTag } from '@/utils/version'
 import { Icon } from './Icon'
 

@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/channels/CatalogPriceTable.vue
-import { useSetup, computed, useI18n, cls, vFor, withDefaults } from '@/lib/vueCompat'
+import { useSetup, computed, useI18n, cls, vFor, withDefaults } from '@/lib/compatRuntime'
 import type { UserSupportedModelPricing } from '@/api/channels'
 import { catalogMoney } from './catalog'
 

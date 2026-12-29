@@ -25,7 +25,7 @@ vi.mock('@/api/admin', () => ({ adminAPI: {
 } }))
 vi.mock('@/api/admin/dashboard', () => ({ getUserBreakdown: mocks.breakdown }))
 vi.mock('@/stores/app', () => ({ useAppStore: Object.assign(() => ({ showError: mocks.showError, showSuccess: mocks.showSuccess }), { getState: () => ({ showError: mocks.showError, showSuccess: mocks.showSuccess }) }) }))
-vi.mock('@/lib/vueCompatServices', () => ({ useAppStore: () => ({ showError: mocks.showError, showSuccess: mocks.showSuccess }) }))
+vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showError: mocks.showError, showSuccess: mocks.showSuccess }) }))
 vi.mock('@/components/admin/user/UserBalanceHistoryModal', () => ({ default: ({ show, user }: { show: boolean; user: { email: string } | null }) => show ? <div role="dialog" aria-label="Balance history">{user?.email}</div> : null }))
 vi.mock('@/views/admin/ops/components/OpsErrorDetailModal', () => ({ default: ({ show, errorId, onUpdateShow }: { show: boolean; errorId: number | null; onUpdateShow?: (value: boolean) => void }) => show ? <div role="dialog" aria-label="Error detail">error detail {errorId}<button type="button" onClick={() => onUpdateShow?.(false)}>close detail</button></div> : null }))
 vi.mock('xlsx', () => ({ default: { utils: { aoa_to_sheet: mocks.aoaToSheet, book_new: mocks.bookNew, book_append_sheet: mocks.bookAppendSheet }, write: mocks.write }, utils: { aoa_to_sheet: mocks.aoaToSheet, book_new: mocks.bookNew, book_append_sheet: mocks.bookAppendSheet }, write: mocks.write }))

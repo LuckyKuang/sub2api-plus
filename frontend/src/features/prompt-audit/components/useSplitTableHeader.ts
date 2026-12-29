@@ -10,7 +10,7 @@ export interface SplitHeaderGeometry {
 }
 
 /**
- * React equivalent of the Vue global `useStaticTableHeaders` split for the
+ * React equivalent of the legacy global `useStaticTableHeaders` split for the
  * hand-written prompt-audit event table: lifts the <thead> into a sibling rail
  * above the scrollport (rendered by the component) and keeps both scroll
  * positions in sync. Only splits when the viewport really overflows vertically.

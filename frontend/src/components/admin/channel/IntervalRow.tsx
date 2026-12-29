@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// Ported 1:1 from frontend/src/components/admin/channel/IntervalRow.vue
-import { useSetup, computed, useI18n, cls } from '@/lib/vueCompat'
+import { useSetup, computed, useI18n, cls } from '@/lib/compatRuntime'
 import './IntervalRow.css'
 import { Fragment } from 'react'
 import type { IntervalFormEntry } from './types'

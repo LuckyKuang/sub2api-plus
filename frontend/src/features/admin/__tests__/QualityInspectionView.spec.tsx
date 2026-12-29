@@ -43,7 +43,7 @@ async function action(label: string, more = 'More') {
   return within(await screen.findByRole('dialog'))
 }
 
-// The Vue workflow uses the loaded bank once, never infers opt-in from the
+// The legacy workflow uses the loaded bank once, never infers opt-in from the
 // global switch and confirms billable/destructive actions. Empty or failed
 // history is harmless. Pagination and stale replies cannot mix plan results.
 describe('quality inspection admin workflow', () => {

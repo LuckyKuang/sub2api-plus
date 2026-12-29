@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/admin/settings/RechargeBonusTierEditor.vue
-import { useSetup, computed, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, computed, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import {
   MAX_RECHARGE_BONUS_PERCENT,
   MAX_RECHARGE_BONUS_TIERS,

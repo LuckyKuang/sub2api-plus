@@ -1,10 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/user/profile/ProfilePasskeyCard.vue
-import { useSetup, ref, watch, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, watch, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import { passkeyAPI, type PasskeyCredentialSummary } from '@/api'
 import { Icon } from '@/components/common/Icon'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 
 interface Props { enabled: boolean
   className?: string

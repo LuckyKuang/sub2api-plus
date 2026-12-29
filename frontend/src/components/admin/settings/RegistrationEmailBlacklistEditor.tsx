@@ -1,10 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/admin/settings/RegistrationEmailBlacklistEditor.vue
-import { useSetup, ref, computed, onMounted, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, computed, onMounted, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import { adminAPI } from '@/api'
 import type { BlacklistedEmailUser } from '@/api/admin/users'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { mergeIntoBlacklist, parseBlacklistInput } from '@/utils/registrationEmailBlacklist'
 import { Icon } from '@/components/common/Icon'

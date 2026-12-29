@@ -57,7 +57,7 @@ describe('structured quality plan editor', () => {
     expect(qualityAPI.updateQualityPlan).not.toHaveBeenCalled()
   })
 
-  // Vue shows ten rounds and twenty results inline. Page boundaries must
+  // legacy shows ten rounds and twenty results inline. Page boundaries must
   // preserve checked records and never compare unchecked or off-page rows.
   it('paginates runs and results and compares checkbox-selected records across result pages', async () => {
     const runs = Array.from({ length: 12 }, (_, index) => ({ id: index + 1, plan_id: 1, trigger: 'manual', status: 'completed', model: 'gpt-5', effort: 'medium', request_count: index + 11, message: '', stats: null, resolved_platform: 'openai', resolved_upstream_model: 'gpt-5', resolved_endpoint: 'responses', resolved_source: 'group', started_at: '2026-01-01', finished_at: '2026-01-01' }))

@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/keys/KeyTestModal.vue
-import { useSetup, ref, computed, watch, onBeforeUnmount, useI18n, cls, vFor, withDefaults } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, onBeforeUnmount, useI18n, cls, vFor, withDefaults } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import type { ApiKey } from '@/types'
 import { adminSupportContext } from '@/utils/adminSupportContext'

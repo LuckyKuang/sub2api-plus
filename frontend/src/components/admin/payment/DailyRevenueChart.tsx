@@ -5,7 +5,7 @@ import {
 } from 'chart.js'
 import { Line } from 'react-chartjs-2'
 import { LoadingSpinner } from '@/components/common/primitives'
-import { useDocumentDarkMode } from '@/composables/useDocumentDarkMode'
+import { useDocumentDarkMode } from '@/hooks/useDocumentDarkMode'
 import { useChartTooltipStyle } from '@/utils/chartTooltip'
 import type { DailyPaymentStats } from '@/types/payment'
 
@@ -18,7 +18,6 @@ const colors = [
   ['rgb(239, 68, 68)', 'rgba(239, 68, 68, 0.1)'],
 ]
 
-/** Port of frontend/src/components/admin/payment/DailyRevenueChart.vue. */
 export function DailyRevenueChart({ data, loading = false }: { data: DailyPaymentStats[]; loading?: boolean }) {
   const { t } = useTranslation()
   const isDarkMode = useDocumentDarkMode()

@@ -1,13 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/views/admin/settings/EmailTemplateEditor.vue
-import { useSetup, ref, computed, watch, onMounted, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, onMounted, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import { adminAPI } from "@/api";
 import type {
   EmailTemplateEventOption,
   EmailTemplateOption,
 } from "@/api/admin/settings";
-import { useAppStore } from '@/lib/vueCompatServices';
+import { useAppStore } from '@/lib/compatServices';
 import { extractApiErrorMessage } from "@/utils/apiError";
 import { Select } from '@/components/common/Select'
 

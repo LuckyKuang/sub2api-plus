@@ -3,13 +3,12 @@ import { useTranslation } from 'react-i18next'
 import accountsAPI from '@/api/admin/accounts'
 import { Icon } from '@/components/common/Icon'
 import { Toggle } from '@/components/common/Toggle'
-import { useKeyedDebouncedSearch } from '@/composables/useKeyedDebouncedSearch'
+import { useKeyedDebouncedSearch } from '@/hooks/useKeyedDebouncedSearch'
 import type { CodexModelsManifestConfig } from '@/types'
 
 export interface CodexManifestAccountsFieldHandle { validate: () => boolean; resetValidation: () => void }
 interface SimpleAccount { id: number; name: string }
 
-/** Port of components/admin/group/CodexManifestAccountsField.vue. */
 export const CodexManifestAccountsField = forwardRef<CodexManifestAccountsFieldHandle, {
   groupId: number
   value: CodexModelsManifestConfig

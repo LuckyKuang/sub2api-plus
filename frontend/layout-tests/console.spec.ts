@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// Vue AppLayout, console.css, nav locales, OpenSpec 3.10 and 3.17.
+// legacy AppLayout, console.css, nav locales, OpenSpec 3.10 and 3.17.
 // Success: readable navigation and reversible theme. Failure: usage requests fail
 // without escaping the page. Boundary: mobile drawer vs desktop sidebar.
 // No real account, service writes or external provider calls in this layout fixture.

@@ -12,8 +12,8 @@ vi.mock('@/api/admin', () => ({ adminAPI: {
   tlsFingerprintProfiles: { list: api.tlsList, create: api.tlsCreate, update: api.tlsUpdate, delete: api.tlsDelete },
   errorPassthrough: { list: api.ruleList, create: api.ruleCreate, update: api.ruleUpdate, delete: api.ruleDelete, toggleEnabled: api.ruleToggle },
 } }))
-vi.mock('@/lib/vueCompatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/vueCompatServices')>()),
+vi.mock('@/lib/compatServices', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
   useAppStore: () => ({ showError: api.showError, showSuccess: api.showSuccess }),
 }))
 

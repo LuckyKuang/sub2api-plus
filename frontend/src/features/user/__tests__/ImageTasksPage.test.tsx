@@ -53,7 +53,7 @@ beforeEach(() => {
   mocks.cancel.mockResolvedValue({ status: 'cancelled' })
 })
 
-describe('ImageTasksPage (1:1 Vue view)', () => {
+describe('ImageTasksPage (1:1 legacy view)', () => {
   it('stacks the mode switcher vertically at 359px and below', () => {
     expect(modesStyles).toMatch(/@media \(max-width: 359px\)\s*\{\s*\.image-tasks-shell \.mode-switcher-track\s*\{\s*flex-direction: column;\s*\}\s*\}/)
   })

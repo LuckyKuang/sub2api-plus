@@ -5,9 +5,9 @@ import { renderWithQuery } from '@/features/admin-advanced/testUtils'
 
 const api = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn(), test: vi.fn(), success: vi.fn(), error: vi.fn(), refresh: vi.fn() }))
 vi.mock('@/api/imageTasks', () => ({ getImageTaskSettings: api.get, updateImageTaskSettings: api.update, testImageTaskStorage: api.test }))
-vi.mock('@/lib/vueCompatServices', () => ({ useAppStore: () => ({ showSuccess: api.success, showError: api.error }) }))
-vi.mock('@/lib/vueImageTaskModes', () => ({ useImageTaskModes: () => ({ refreshImageTaskModes: api.refresh }) }))
-vi.mock('@/lib/vueStepUp', () => ({ useStepUp: () => ({ run: (fn: () => unknown) => fn(), dialog: null }), isStepUpBlocked: () => false, isStepUpCancelled: () => false, stepUpBlockReason: () => '' }))
+vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showSuccess: api.success, showError: api.error }) }))
+vi.mock('@/lib/imageTaskModes', () => ({ useImageTaskModes: () => ({ refreshImageTaskModes: api.refresh }) }))
+vi.mock('@/lib/stepUp', () => ({ useStepUp: () => ({ run: (fn: () => unknown) => fn(), dialog: null }), isStepUpBlocked: () => false, isStepUpCancelled: () => false, stepUpBlockReason: () => '' }))
 vi.mock('@/components/auth/TotpStepUpDialog', () => ({ default: () => null }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 

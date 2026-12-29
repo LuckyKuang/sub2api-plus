@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { getPersistedPageSize, setPersistedPageSize } from '@/composables/usePersistedPageSize'
+import { getPersistedPageSize, setPersistedPageSize } from '@/hooks/usePersistedPageSize'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { adminSupportContext, supportRequestGeneration, supportTransitioning } from '@/utils/adminSupportContext'

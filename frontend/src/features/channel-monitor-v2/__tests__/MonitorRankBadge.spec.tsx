@@ -2,8 +2,8 @@ import { render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import MonitorRankBadge from '../MonitorRankBadge'
 
-vi.mock('@/lib/vueCompat', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/vueCompat')>()
+vi.mock('@/lib/compatRuntime', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
   return {
     ...actual,
     useI18n: () => ({

@@ -1,13 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/admin/settings/AdminAccessKeysSettings.vue
-import { useSetup, ref, computed, watch, onMounted, useI18n, cls, vFor, chkChecked, chkNext } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, onMounted, useI18n, cls, vFor, chkChecked, chkNext } from '@/lib/compatRuntime'
 import { Fragment, type ChangeEvent } from 'react'
 import * as api from '@/api/admin/adminAccessKeys'
 import type { AccessRule, AdminKey, AdminKeyInput, Permission } from '@/api/admin/adminAccessKeys'
 import { getAllIncludingInactive } from '@/api/admin/groups'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
-import { useAdminAccessKeyPermissions } from '@/lib/vueAdminAccessKeyPermissions'
-import { isStepUpCancelled, useStepUp } from '@/lib/vueStepUp'
+import { useAdminAccessKeyPermissions } from '@/lib/adminAccessKeyPermissions'
+import { isStepUpCancelled, useStepUp } from '@/lib/stepUp'
 import { CheckboxDropdown } from '@/components/common/Select'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog'

@@ -39,7 +39,7 @@ afterEach(() => vi.useRealTimers())
 // Completed sessions, simple mode and assistance must not start a tour. Unmount
 // cancels timers without marking completion. Replay clears only the active key.
 describe('Onboarding requirement scenarios', () => {
-  it('starts the admin tour and persists the Vue-compatible per-user completion key', () => {
+  it('starts the admin tour and persists the compatible per-user completion key', () => {
     document.body.innerHTML = '<div id="sidebar-group-manage"></div>'
     show('/admin/users')
     act(() => vi.advanceTimersByTime(1000))

@@ -7,7 +7,6 @@ import { GroupBadge } from './GroupBadge'
 import { cx } from './primitives'
 import './GroupOptionItem.css'
 
-/** Port of Vue components/common/GroupOptionItem.vue. */
 export function GroupOptionItem({ name, platform, subscriptionType = 'standard', rateMultiplier, userRateMultiplier = null, peakRateEnabled = false, peakStart, peakEnd, peakRateMultiplier, description, selected = false, showCheckmark = true, rates, children }: {
   name: string
   platform: GroupPlatform

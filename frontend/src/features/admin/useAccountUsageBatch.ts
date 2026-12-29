@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import accountsAPI, { type BatchAccountUsageResponse } from '@/api/admin/accounts'
-import { useMediaQuery } from '@/composables/useMediaQuery'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import type { Account, AccountUsageInfo } from '@/types'
 import { buildAccountUsageRefreshKey } from '@/utils/accountUsageRefresh'
 import { adminSupportContext, supportRequestGeneration, supportTransitioning } from '@/utils/adminSupportContext'

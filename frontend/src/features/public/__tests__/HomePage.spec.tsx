@@ -6,7 +6,7 @@ import type { PublicSettings } from '@/types'
 import { renderPage } from './helpers'
 import HomePage from '../HomePage'
 
-// Vue HomeView renders a usable default during loading and configuration
+// legacy HomeView renders a usable default during loading and configuration
 // failures. Custom content takes priority over compact mode. Auth and model
 // plaza policy determine destinations. A cached configuration is not fetched
 // again and a missing configuration must not enable private links.

@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// Ported 1:1 from frontend/src/components/user/UserAttributeForm.vue
-import { useSetup, ref, watch, onMounted, vFor, toNumber } from '@/lib/vueCompat'
+import { useSetup, ref, watch, onMounted, vFor, toNumber } from '@/lib/compatRuntime'
 import { adminAPI } from '@/api/admin'
 import type { UserAttributeDefinition, UserAttributeValuesMap } from '@/types'
 import { DateTimePicker } from '@/components/common/DateTimePicker'

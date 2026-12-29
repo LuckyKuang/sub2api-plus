@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import cnProvidersAPI, { type ZhipuStartPlanEntitlement } from '@/api/admin/cnProviders'
 import type { Account } from '@/types'
 
-/** Port of components/account/ZhipuStartPlanCell.vue. */
 export function ZhipuStartPlanCell({ account }: { account: Account }) {
   const { t } = useTranslation()
   const visible = account.platform === 'zhipu' && account.type === 'oauth' && account.credentials?.plan_kind === 'start-plan' &&

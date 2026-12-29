@@ -6,7 +6,6 @@ const PURPLE = 'bg-purple-100/[0.15] text-purple-600 dark:bg-purple-900/40 dark:
 const BLUE = 'bg-blue-100/[0.15] text-blue-600 dark:bg-blue-900/40 dark:text-blue-300'
 const MUTED = 'surface-inset surface-muted'
 
-/** Port of components/account/AccountQuotaInfo.vue. */
 export function AccountQuotaInfo({ account }: { account: Account }) {
   const { t } = useTranslation()
   const [now, setNow] = useState(() => new Date())

@@ -56,7 +56,6 @@ type ModelStatusItem = { kind: 'rate_limit' | 'credits_exhausted' | 'credits_act
 
 const TIP = 'pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2 rounded-[var(--surface-radius-panel)] px-3 py-2 text-center text-xs leading-relaxed text-white opacity-0 transition-opacity group-hover:opacity-100 surface-panel'
 
-/** Port of components/account/AccountStatusIndicator.vue. */
 export function AccountStatusIndicator({ account, onShowTempUnsched }: { account: Account; onShowTempUnsched?: (account: Account) => void }) {
   const { t } = useTranslation()
   const isRateLimited = !!account.rate_limit_reset_at && new Date(account.rate_limit_reset_at) > new Date()

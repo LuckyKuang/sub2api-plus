@@ -1,10 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from ../../../../../../parity/tmp/ProfileAvatarCard2.vue
-import { useSetup, ref, computed, watch, useI18n, cls, withDefaults } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, useI18n, cls, withDefaults } from '@/lib/compatRuntime'
 import type { ChangeEvent } from 'react'
 import { userAPI } from '@/api'
-import { useAppStore } from '@/lib/vueCompatServices'
-import { useUserView as useAuthStore } from '@/lib/vueCompatServices'
+import { useAppStore } from '@/lib/compatServices'
+import { useUserView as useAuthStore } from '@/lib/compatServices'
 import type { User } from '@/types'
 import { extractApiErrorMessage } from '@/utils/apiError'
 

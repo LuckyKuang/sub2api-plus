@@ -39,7 +39,6 @@ function formatMoney(currency: string, amount: number): string {
   return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount)
 }
 
-/** Port of frontend/src/views/admin/orders/AdminPaymentDashboardView.vue. */
 export default function PaymentDashboardPage() {
   const { t } = useTranslation()
   const showError = useAppStore(state => state.showError)

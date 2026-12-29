@@ -25,9 +25,8 @@ related Vitest tests, deployment checks, and security lanes from changed paths.
 The single production React tree in `frontend/` is classified by source path:
 focused changes run related Vitest tests and the frontend gates, while shared
 entrypoints, dynamic imports and any non-source package/lock/test configuration
-escalate to the full matrix. `tools/frontend-migrate/` is a validation-owned
-high-risk path; the archived migration manifests under
-`docs/frontend-migration/` are historical evidence. Existing
+escalate to the full matrix. `tools/frontend-migrate/` is validation-owned
+upstream-sync tooling; its tests run in repository policy. Existing
 workflow/security/provider high-risk and unknown/empty-path escalation remains
 unchanged. A focused proof binds the exact base/head and canonical schema-3
 scope digest, including selected frontend files and the full-suite flag.
@@ -217,9 +216,10 @@ host `NODE_OPTIONS`. It is a per-process old-space limit, not a total RSS cap;
 the 8-GiB container limit and existing heavy-step serialization remain in force.
 WSL local checks require an independent checkout on the WSL2 Linux filesystem,
 reject `/mnt/*` Windows mounts, and use disposable exact-commit Linux checkouts
-inside the validation container. Host edits are pushed before the WSL checkout is
-pulled and validated. Local and CI checks share streaming output, report mounts
-and scoped cleanup. See [validation operations](VALIDATION_OPERATIONS.md) for
+inside the validation container. Repository `.gitattributes` enforces LF for all
+text files, so validation checkouts use LF on every platform. Host edits are
+pushed before the WSL checkout is pulled and validated. Local and CI checks
+share streaming output, report mounts and scoped cleanup. See [validation operations](VALIDATION_OPERATIONS.md) for
 lifecycle, network handling and evidence retention.
 
 Colima runtime regressions verify profile/socket/context selection, resource

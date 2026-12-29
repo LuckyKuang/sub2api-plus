@@ -7,7 +7,6 @@ import { EndpointDistributionChart, type EndpointSource } from './EndpointDistri
 type DistributionView = 'group' | 'endpoint'
 type DistributionMetric = 'tokens' | 'actual_cost'
 
-/** Port of components/charts/GroupEndpointDistributionCard.vue. */
 export function GroupEndpointDistributionCard({
   workspace = false, groupStats, inboundEndpointStats = [], upstreamEndpointStats = [], endpointPathStats = [], groupLoading = false, endpointLoading = false, startDate, endDate,
 }: {

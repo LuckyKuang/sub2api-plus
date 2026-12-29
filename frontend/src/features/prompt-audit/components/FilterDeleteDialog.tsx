@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/features/prompt-audit/components/FilterDeleteDialog.vue
-import { useSetup, ref, reactive, computed, watch, useI18n, vFor, looseEq } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, watch, useI18n, vFor, looseEq } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import type { PromptDeletePreview, PromptEventFilters } from '../types'
 import {

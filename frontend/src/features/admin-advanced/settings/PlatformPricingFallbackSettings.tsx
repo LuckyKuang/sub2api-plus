@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/views/admin/settings/PlatformPricingFallbackSettings.vue
-import { useSetup, computed, useI18n, cls, vFor, withDefaults } from '@/lib/vueCompat'
+import { useSetup, computed, useI18n, cls, vFor, withDefaults } from '@/lib/compatRuntime'
 import { listPlatforms } from '@/constants/platformCatalog'
-import { getModelsByPlatform } from '@/composables/useModelWhitelist'
+import { getModelsByPlatform } from '@/hooks/useModelWhitelist'
 import type { PricingFallbackModels } from '@/api/admin/settings'
 import { Select, type SelectOption } from '@/components/common/Select'
 

@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-// Ported 1:1 from frontend/src/components/account/ZhipuLinkPanel.vue
-import { useSetup, ref, computed, watch, onMounted, useI18n, cls, toNumber } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, onMounted, useI18n, cls, toNumber } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
-import { useZhipuOAuth, zhipuPlanNeedsTeamScope } from '@/lib/vue_useZhipuOAuth'
+import { useZhipuOAuth, zhipuPlanNeedsTeamScope } from '@/lib/useZhipuOAuth'
 import type { ZhipuPlanKind, ZhipuProvider } from '@/api/admin/zhipu'
 import { Select } from '@/components/common/Select'
 

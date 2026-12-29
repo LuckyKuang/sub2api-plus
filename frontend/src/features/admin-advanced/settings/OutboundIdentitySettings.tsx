@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/views/admin/settings/OutboundIdentitySettings.vue
-import { useSetup, ref, reactive, computed, onMounted, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, onMounted, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import { Fragment, useImperativeHandle } from 'react'
 import { hasIdentityTimezone, getOutboundIdentity, updateOutboundIdentity, identityNames, identityPresets, versionlessIdentityPresets, type IdentityDeclaration, type IdentityPreset, type IdentitySelection, type OutboundIdentityView } from '@/api/admin/outboundIdentity'
 import IdentityRuntimeField from '@/components/account/IdentityRuntimeField'

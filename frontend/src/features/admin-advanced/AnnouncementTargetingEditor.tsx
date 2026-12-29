@@ -18,7 +18,6 @@ function defaultBalanceCondition(): AnnouncementCondition {
   return { type: 'balance', operator: 'gte', value: 0 }
 }
 
-/** Port of Vue components/admin/announcements/AnnouncementTargetingEditor.vue. */
 export default function AnnouncementTargetingEditor({ value, groups, onChange }: {
   value: AnnouncementTargeting
   groups: AdminGroup[]

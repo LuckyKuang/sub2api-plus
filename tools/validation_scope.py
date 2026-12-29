@@ -48,7 +48,7 @@ HIGH_RISK_PARTS = (
 )
 FRONTEND_FULL_PREFIXES = (
     "src/main.tsx", "src/App.tsx", "src/router/", "src/stores/", "src/api/",
-    "src/components/common/", "src/composables/", "src/styles/", "src/i18n/",
+    "src/components/common/", "src/hooks/", "src/styles/", "src/i18n/",
 )
 FRONTEND_SOURCE_SUFFIXES = (".ts", ".tsx", ".js", ".jsx")
 DYNAMIC_IMPORT_RE = re.compile(r"\bimport\s*\(|import\.meta\.glob\s*\(")

@@ -9,7 +9,7 @@ const { updateProfile, showError, showSuccess, authState } = vi.hoisted(() => ({
   authState: { user: { username: 'alice' } },
 }))
 vi.mock('@/api', () => ({ userAPI: { updateProfile } }))
-vi.mock('@/lib/vueCompatServices', () => ({
+vi.mock('@/lib/compatServices', () => ({
   useAppStore: () => ({ showError, showSuccess }),
   useUserView: () => ({
     get user() { return authState.user },

@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/user/profile/ProfileTotpCard.vue
-import { useSetup, ref, onMounted, useI18n, cls } from '@/lib/vueCompat'
+import { useSetup, ref, onMounted, useI18n, cls } from '@/lib/compatRuntime'
 import { totpAPI } from '@/api'
 import type { TotpStatus } from '@/types'
 import TotpSetupModal from './TotpSetupModal'

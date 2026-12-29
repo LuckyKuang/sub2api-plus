@@ -7,7 +7,6 @@ import { Icon } from '@/components/common/Icon'
 import { PlanModelCatalogList } from './PlanModelCatalogList'
 
 /**
- * Port of frontend components/payment/PlanModelCatalog.vue. Purchase cards open
  * the summary in a dialog that points to the full list on available channels;
  * other hosts (already inside a dialog or checkout panel) keep the inline
  * disclosure.

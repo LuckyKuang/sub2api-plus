@@ -21,7 +21,6 @@ type TimeRange = '5m' | '30m' | '1h' | '6h' | '24h'
 type QueryMode = 'auto' | 'raw' | 'preagg'
 type OpsTab = 'overview' | 'alerts' | 'logs'
 
-/** Port of views/admin/ops/OpsDashboard.vue using the shared header and chart components. */
 export default function OpsPage() {
   const { t } = useTranslation()
   const [tab, setTab] = useState<OpsTab>('overview')

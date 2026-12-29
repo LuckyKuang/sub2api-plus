@@ -6,7 +6,6 @@ import { cloneBillingRatePolicy } from '@/utils/billingRate'
 
 type Row = BillingRatePolicy['model_multipliers'][number]
 
-/** Port of components/admin/group/GroupModelRateFields.vue. */
 export function GroupModelRateFields({ value, onChange, models, platform, selectablePlatform = false, idPrefix, onPlatformChange, onRateOnly }: {
   value: BillingRatePolicy
   onChange: (value: BillingRatePolicy) => void

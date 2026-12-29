@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/features/prompt-audit/components/EventWorkspace.vue
-import { useSetup, ref, reactive, computed, watch, useI18n, cls, sty, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, reactive, computed, watch, useI18n, cls, sty, vFor } from '@/lib/compatRuntime'
 import { useId, useRef, useState } from 'react'
 import type { PromptAuditEvent, PromptEventFilters } from '../types'
 import { cloneData, emptyEventFilters, SCANNER_CATALOG } from '../viewModel'
@@ -388,7 +387,7 @@ export default function EventWorkspace(props: Props) {
   )
 }
 
-// Local Vue render-functions (FilterInput / CopyLine) ported as React components.
+// Local legacy render-functions (FilterInput / CopyLine) ported as React components.
 function FilterInput({ label, modelValue, type = 'text', onUpdateModelValue, onChange }: {
   label: string; modelValue?: string; type?: string
   onUpdateModelValue?: (value: string) => void; onChange?: () => void

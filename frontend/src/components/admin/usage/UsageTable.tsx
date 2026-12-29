@@ -98,7 +98,6 @@ function formatTpsDisplay(value: number | null): string {
   return `${formatTpsNumber(value)} tok/s`
 }
 
-/** Port of components/admin/usage/UsageTable.vue (same DOM, classes and behaviour). */
 export function UsageTable({
   data, loading = false, columns, serverSideSort = false, defaultSortKey = '', defaultSortOrder = 'asc',
   showServiceTier = false, showAccountBilling = true, showUpstreamEndpoint = true, modelMetadata = false,

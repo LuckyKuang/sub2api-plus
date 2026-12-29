@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/admin/channel/ModelTagInput.vue
-import { useSetup, ref, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import type { ClipboardEvent, KeyboardEvent } from 'react'
 import { getPlatformTagClass } from './types'
 import { Icon } from '@/components/common/Icon'

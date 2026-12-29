@@ -9,7 +9,7 @@
 export interface DropdownOption {
   value: string
   label: string
-  // 兼容 common/Select.vue 的 SelectOption（要求 string 索引签名）。
+  // 兼容 common/Select 的 SelectOption（要求 string 索引签名）。
   [key: string]: unknown
 }
 

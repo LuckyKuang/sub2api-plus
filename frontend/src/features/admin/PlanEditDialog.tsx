@@ -33,7 +33,6 @@ interface PlanForm {
 const emptyForm = (): PlanForm => ({ name: '', group_id: null, description: '', price: 0, original_price: 0, currency: '', validity_days: 30, validity_unit: 'days', sort_order: 0, for_sale: true })
 const numberValue = (value: string): NumberInput => value === '' ? '' : Number(value)
 
-/** Port of Vue views/admin/orders/PlanEditDialog.vue. */
 export function PlanEditDialog({ show, plan, groups, paymentConfig, onClose, onSaved }: {
   show: boolean; plan: SubscriptionPlan | null; groups: AdminGroup[]; paymentConfig?: AdminPaymentConfig | null
   onClose: () => void; onSaved: () => void
@@ -56,7 +55,7 @@ export function PlanEditDialog({ show, plan, groups, paymentConfig, onClose, onS
       setPlanForm(emptyForm())
       setPlanFeaturesText('')
     }
-    // Vue resets on the `show` transition only.
+    // legacy resets on the `show` transition only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show])
 

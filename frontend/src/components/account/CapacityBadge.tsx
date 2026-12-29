@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 
-/** Port of components/account/CapacityBadge.vue. */
 export function CapacityBadge({ colorClass, tooltip, current, max, suffix, children }: {
   colorClass: string; tooltip?: string; current: string | number; max: string | number; suffix?: string; children?: ReactNode
 }) {

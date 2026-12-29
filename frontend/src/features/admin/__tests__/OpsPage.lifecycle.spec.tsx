@@ -24,7 +24,7 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>
 }
 
-// Vue OpsDashboard loads a snapshot and the configured refresh cadence.
+// legacy OpsDashboard loads a snapshot and the configured refresh cadence.
 // Disabled/failed settings must not open sockets or schedule refreshes.
 // Prevent overlapping requests and abort unfinished dashboard reads on exit.
 describe('Ops snapshot lifecycle', () => {

@@ -38,7 +38,7 @@ vi.mock('@/utils/format', () => ({
   formatDateTime: (value: string) => value,
 }))
 
-vi.mock('@/composables/usePersistedPageSize', () => ({
+vi.mock('@/hooks/usePersistedPageSize', () => ({
   getPersistedPageSize: () => 20,
 }))
 

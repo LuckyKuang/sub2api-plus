@@ -7,5 +7,5 @@
   @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md;
 }
 
-/* Match Vue account name column intrinsic width. */
+/* Match legacy account name column intrinsic width. */
 .accounts-page .table-scroll-container table.record-table :is(th, td)[data-field="name"] { min-width: 224px; }

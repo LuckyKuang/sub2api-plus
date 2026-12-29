@@ -23,7 +23,7 @@ function formFromProfile(profile: TLSFingerprintProfile): FormState {
   return { ...profile }
 }
 
-/** Matches the Vue tool's flat tls-fingerprint-web YAML subset without adding a runtime YAML dependency. */
+/** Matches the legacy tool's flat tls-fingerprint-web YAML subset without adding a runtime YAML dependency. */
 export function parseTlsFingerprintYaml(text: string): Partial<FormState> | null {
   const result: Partial<FormState> = {}
   for (const line of text.split('\n')) {

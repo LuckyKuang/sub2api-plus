@@ -1,12 +1,11 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/modelPlaza/ModelPlazaContent.vue
-import { useSetup, ref, computed, watch, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import type { PlazaOffer } from './pricing'
 import type { ModelPlazaGroup, ModelPlazaResponse, PlazaModel } from '@/api/modelPlaza'
-import { useAuthStore } from '@/lib/vueCompatServices'
+import { useAuthStore } from '@/lib/compatServices'
 import type { CatalogLayout } from '@/types'
 import { Icon } from '@/components/common/Icon'
 import PlazaFilterBar from './PlazaFilterBar'

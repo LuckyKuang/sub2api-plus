@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import grokAPI, { type GrokQuotaProbeResult } from '@/api/admin/grok'
 import type { Account } from '@/types'
 
-/** Port of components/account/GrokQuotaProbeCell.vue. */
 export function GrokQuotaProbeCell({ account, compact = false, onProbed }: { account: Account; compact?: boolean; onProbed?: (result: GrokQuotaProbeResult) => void }) {
   const { t } = useTranslation()
   const visible = account.platform === 'grok' && account.type === 'oauth'

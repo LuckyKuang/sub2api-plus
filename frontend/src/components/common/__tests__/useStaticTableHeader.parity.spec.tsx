@@ -176,7 +176,7 @@ describe('static table headers', () => {
     expect(wroteBeforeSecondRead).toBe(false)
   })
 
-  it('preserves separated body layout while Vue rewrites its root classes during a resize render', () => {
+  it('preserves separated body layout while legacy rewrites its root classes during a resize render', () => {
     const view = render(<DataTable columns={columns} data={rows} className="root-class" />)
     const frame = view.container.querySelector('.static-table-frame')!
     const viewport = view.container.querySelector<HTMLElement>('.record-table-scroll')!
@@ -296,7 +296,7 @@ describe('static table headers', () => {
       .toEqual(['80px', '120px', '200px', '200px'])
   })
 
-  it('does not reinsert an obsolete real header when Vue replaces the table header', () => {
+  it('does not reinsert an obsolete real header when legacy replaces the table header', () => {
     const view = render(<DataTable columns={columns} data={rows} />)
     expect(view.container.querySelector('.static-table-header-rail thead')).toHaveTextContent('Account')
     const next: DataColumn<Row>[] = [{ key: 'name', label: 'Model', sortable: true }, { key: 'id', label: 'Cost' }]
@@ -311,7 +311,7 @@ describe('static table headers', () => {
     expect(view.container.querySelectorAll('thead')).toHaveLength(2)
   })
 
-  it('discovers a returning header after Vue removes it without a table resize', () => {
+  it('discovers a returning header after legacy removes it without a table resize', () => {
     function Conditional({ show }: { show: boolean }) {
       return show ? <DataTable columns={columns} data={rows} /> : <div>No table</div>
     }
@@ -325,7 +325,7 @@ describe('static table headers', () => {
     expect(view.container.querySelector('table.record-table thead')).toHaveClass('static-table-measure-head')
   })
 
-  it('preserves the replacement Vue root when desktop tables switch to mobile cards', () => {
+  it('preserves the replacement legacy root when desktop tables switch to mobile cards', () => {
     const view = render(<DataTable columns={columns} data={rows} />)
     expect(view.container.querySelector('.static-table-frame')).not.toBeNull()
     view.rerender(<DataTable columns={columns} data={rows} forceMobile />)

@@ -6,7 +6,6 @@ import { AuthLayout } from '@/components/layout/AuthLayout'
 import { resetPassword } from '@/api/auth'
 import { useAppStore } from '@/stores/app'
 
-/** Port of frontend/src/views/auth/ResetPasswordView.vue. */
 export default function ResetPasswordPage() {
   const { t } = useTranslation()
   const [params] = useSearchParams()

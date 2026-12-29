@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-// Ported 1:1 from frontend/src/components/admin/monitor/MonitorRunResultDialog.vue
-import { useSetup, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import { Fragment } from 'react'
 import type { CheckResult } from '@/api/admin/channelMonitor'
-import { useChannelMonitorFormat } from '@/composables/useChannelMonitorFormat'
+import { useChannelMonitorFormat } from '@/hooks/useChannelMonitorFormat'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
 import MonitorQuotaView from '@/components/common/MonitorQuotaView'
 

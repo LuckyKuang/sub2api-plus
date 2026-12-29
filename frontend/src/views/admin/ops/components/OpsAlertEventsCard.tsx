@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-// Ported 1:1 from frontend/src/views/admin/ops/components/OpsAlertEventsCard.vue
-import { useSetup, ref, computed, watch, onMounted, onBeforeUnmount, useI18n, cls, vFor } from '@/lib/vueCompat'
+import { useSetup, ref, computed, watch, onMounted, onBeforeUnmount, useI18n, cls, vFor } from '@/lib/compatRuntime'
 import type { UIEvent } from 'react'
-import { useMediaQuery } from '@/lib/vueCompatServices'
-import { useAppStore } from '@/lib/vueCompatServices'
+import { useMediaQuery } from '@/lib/compatServices'
+import { useAppStore } from '@/lib/compatServices'
 import { opsAPI, type AlertEventsQuery } from '@/api/admin/ops'
 import type { AlertEvent } from '../types'
 import { formatDateTime } from '../utils/opsFormatters'
