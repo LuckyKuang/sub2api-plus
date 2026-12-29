@@ -65,7 +65,7 @@ export default {
         desc: 'Sign in to the console and issue a platform key with its own quota, group and limits.'
       },
       two: {
-        title: 'Point your client at the gateway',
+        title: 'Connect your client',
         desc: 'Use the OpenAI-, Claude- or Gemini-compatible endpoint with your key. No client rewrite required.'
       },
       three: {
