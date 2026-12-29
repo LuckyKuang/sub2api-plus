@@ -21,7 +21,7 @@ export default {
         accent: '全局强调色', chooseAccent: '选择强调色', accentHex: '强调色色值',
         accentHint: '默认绿色 #14B8A6，统一按钮、选中状态、悬停和焦点颜色。',
         accentInvalid: '请输入六位 HEX 色值，例如 #14B8A6。',
-        accentGreen: '默认绿色', accentBlue: '蓝色', accentIndigo: '靛蓝', accentPurple: '紫色', accentPink: '粉色', accentAmber: '琥珀色',
+        accentDefault: '默认', accentTeal: '青色', accentIndigo: '靛蓝', accentPurple: '紫色', accentPink: '粉色', accentAmber: '琥珀色',
         transparency: '全局卡片透明度', opaque: '0% · 不透明', transparent: '100% · 透明',
         transparencyHint: '统一调整卡片、下拉框、弹层、展开区域、表格与按钮的背景透明度，文字、图标和边框保持清晰。',
         upload: '上传 / 替换背景', processing: '正在处理图片…',

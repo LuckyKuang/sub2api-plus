@@ -10,8 +10,8 @@ async function settings(page: Page, overrides: Record<string, unknown> = {}) {
 }
 
 for (const [scheme, canvas, field] of [
-  ['light', 'rgb(244, 241, 237)', 'rgb(255, 255, 255)'],
-  ['dark', 'rgb(28, 26, 24)', 'rgb(41, 38, 36)'],
+  ['light', 'rgb(255, 255, 255)', 'rgb(255, 255, 255)'],
+  ['dark', 'rgb(10, 10, 7)', 'rgb(10, 10, 7)'],
 ] as const) {
   test(`system ${scheme} palette applies to the login page before any user choice`, async ({ page }) => {
     await settings(page)
@@ -33,15 +33,15 @@ test('home to login keeps the user theme and permits reversing it without submit
   await page.getByRole('button', { name: 'Switch to Dark Mode' }).click()
   await page.getByRole('link', { name: 'Get Started' }).click()
   await page.reload()
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(28, 26, 24)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(10, 10, 7)')
   await page.locator('#email').fill('draft@example.test')
   await page.getByRole('button', { name: 'Switch to Light Mode' }).click()
   await expect(page.locator('#email')).toHaveValue('draft@example.test')
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(244, 241, 237)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.reload()
   await expect(page.getByRole('button', { name: 'Switch to Dark Mode' })).toBeVisible()
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(244, 241, 237)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
 })
 
 test('compact home uses branding and omits the full landing content', async ({ page }) => {
@@ -88,13 +88,13 @@ test('dark locale panel and password visibility work without losing the draft', 
   await expect(page.locator('#password')).toHaveAttribute('type', 'password')
   await page.getByRole('combobox', { name: 'English' }).click()
   const panel = page.getByRole('listbox')
-  await expect(panel).toHaveCSS('border-radius', '10px')
-  await expect(panel).toHaveCSS('background-color', 'rgba(41, 38, 36, 0.97)')
+  await expect(panel).toHaveCSS('border-radius', '16px')
+  await expect(panel).toHaveCSS('background-color', 'rgba(10, 10, 7, 0.97)')
   await expect(panel.getByRole('option').first()).toHaveCSS('display', 'flex')
   await panel.getByRole('option', { name: /中文/ }).click()
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh')
   await expect(page.locator('#password')).toHaveValue('example')
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(28, 26, 24)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(10, 10, 7)')
 })
 
 // legacy RegisterView, WechatCallbackView and KeyUsageView. A disabled registration

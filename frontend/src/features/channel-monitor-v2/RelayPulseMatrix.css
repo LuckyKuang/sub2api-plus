@@ -89,7 +89,7 @@
 }
 .pulse-cell.has-data:hover,
 .pulse-cell.has-data:focus-visible {
-  outline: 2px solid rgb(var(--console-accent-500, 20 184 166) / 0.55);
+  outline: 2px solid rgb(var(--console-accent-500, 37 99 235) / 0.55);
   outline-offset: 1px;
   z-index: 5;
 }

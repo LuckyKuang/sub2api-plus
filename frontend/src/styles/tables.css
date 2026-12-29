@@ -27,10 +27,10 @@ table.record-table {
   /* Card fills and state tints keep a fixed strength so records stay
      distinct even when the user makes the enclosing cards fully transparent. */
   --record-row-fill: var(--record-card-fill);
-  --record-row-hover: rgb(var(--console-accent-500, 20 184 166) / 10%);
-  --record-row-selected: rgb(var(--console-accent-500, 20 184 166) / 16%);
+  --record-row-hover: rgb(var(--console-accent-500, 37 99 235) / 10%);
+  --record-row-selected: rgb(var(--console-accent-500, 37 99 235) / 16%);
   --record-row-edge-rest: var(--surface-edge);
-  --record-row-edge-active: rgb(var(--console-accent-500, 20 184 166) / 55%);
+  --record-row-edge-active: rgb(var(--console-accent-500, 37 99 235) / 55%);
   --record-row-radius: var(--surface-radius-item);
   --record-row-gap: 2px;
   --record-row-indent: 16px;
@@ -206,8 +206,8 @@ table.record-table .sticky-col::after {
 .table-actions > :is(span, div) { min-width: 0; max-width: 100%; }
 .table-actions > span { display: inline-flex; }
 .table-action {
-  --table-action-accent: var(--console-accent-500, 20 184 166);
-  --table-action-ink: var(--console-accent-readable, #0f766e);
+  --table-action-accent: var(--console-accent-500, 37 99 235);
+  --table-action-ink: var(--console-accent-readable, #1f41ac);
   display: inline-flex;
   min-width: 0;
   max-width: 100%;
@@ -239,14 +239,14 @@ table.record-table .sticky-col::after {
 .dark .table-action-danger { --table-action-ink: #f87171; }
 .table-action-warning { --table-action-accent: 245 158 11; --table-action-ink: #b45309; }
 .dark .table-action-warning { --table-action-ink: #fbbf24; }
-.table-action-neutral { --table-action-accent: 120 112 102; --table-action-ink: var(--surface-text); }
+.table-action-neutral { --table-action-accent: 114 115 108; --table-action-ink: var(--surface-text); }
 .table-action:not(:disabled):not([aria-disabled="true"]):is(:hover, .table-action-active) {
   border-color: rgb(var(--table-action-accent) / 45%);
   background-color: rgb(var(--table-action-accent) / calc(.13 * var(--console-card-alpha, 1)));
   color: var(--table-action-ink);
 }
 .table-action:focus-visible {
-  outline: 2px solid rgb(var(--console-accent-500, 20 184 166) / 70%);
+  outline: 2px solid rgb(var(--console-accent-500, 37 99 235) / 70%);
   outline-offset: 2px;
 }
 .table-action:is(:disabled, [aria-disabled="true"]) { cursor: not-allowed; opacity: .5; }
@@ -324,12 +324,12 @@ table.record-table .sticky-col::after {
   transition: background-color 150ms, border-color 150ms, color 150ms;
 }
 .pagination-button:not(:disabled):hover { background-color: var(--surface-hover); color: var(--surface-text); }
-.pagination-button:focus-visible { outline: 2px solid rgb(var(--console-accent-500, 20 184 166) / 70%); outline-offset: 2px; }
+.pagination-button:focus-visible { outline: 2px solid rgb(var(--console-accent-500, 37 99 235) / 70%); outline-offset: 2px; }
 .pagination-button:disabled { cursor: not-allowed; opacity: .4; }
 .pagination-button--current,
 .pagination-button--current:disabled {
-  border-color: rgb(var(--console-accent-500, 20 184 166) / 45%);
-  background-color: rgb(var(--console-accent-500, 20 184 166) / 14%);
+  border-color: rgb(var(--console-accent-500, 37 99 235) / 45%);
+  background-color: rgb(var(--console-accent-500, 37 99 235) / 14%);
   color: var(--console-accent-readable);
   font-weight: 600;
   opacity: 1;

@@ -13,7 +13,7 @@ html {
   color-scheme: dark;
   /* Focus rings keep a dark offset color so .btn and pagination rings do
      not render a white halo on dark surfaces (Tailwind defaults to #fff). */
-  --tw-ring-offset-color: #282828;
+  --tw-ring-offset-color: #0a0a07;
 }
 
 body {
@@ -34,7 +34,7 @@ button,
 input::placeholder,
 textarea::placeholder {
   opacity: 1;
-  color: #a3a3a3;
+  color: #a1a19b;
 }
 
 /* 自定义滚动条 - 仅针对 Firefox，避免 Chrome 取消 webkit 的全局定制 */

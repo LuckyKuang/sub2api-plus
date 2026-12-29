@@ -15,7 +15,7 @@
 }
 
 .catalog-model-card:hover{
-  border-color: rgb(var(--console-accent-500, 20 184 166) / 60%);
+  border-color: rgb(var(--console-accent-500, 37 99 235) / 60%);
   box-shadow: 0 6px 20px -8px rgb(0 0 0 / 28%), inset 0 1px 0 var(--surface-glint);
 }
 
@@ -236,8 +236,8 @@
 }
 
 .catalog-model-card .catalog-card-details-btn:hover{
-  background: rgb(var(--console-accent-500, 20 184 166) / 14%);
-  border-color: rgb(var(--console-accent-500, 20 184 166) / 40%);
+  background: rgb(var(--console-accent-500, 37 99 235) / 14%);
+  border-color: rgb(var(--console-accent-500, 37 99 235) / 40%);
 }
 
 .catalog-model-card .catalog-detail-arrow{

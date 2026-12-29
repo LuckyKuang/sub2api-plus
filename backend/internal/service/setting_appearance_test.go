@@ -65,7 +65,7 @@ func TestConsoleAppearancePublishReplaceAndRestore(t *testing.T) {
 	svc.SetOnUpdateCallback(func() { invalidations++ })
 	defaults, err := svc.GetConsoleAppearance(ctx)
 	require.NoError(t, err)
-	require.Equal(t, ConsoleAppearance{LightMask: 30, DarkMask: 48, AccentColor: "#14b8a6"}, defaults)
+	require.Equal(t, ConsoleAppearance{LightMask: 30, DarkMask: 48, AccentColor: "#2563eb"}, defaults)
 	imageURL := appearancePNG(t, 4, color.NRGBA{R: 255, A: 255})
 	transparency := 45
 	appearance, err := svc.UpdateConsoleAppearance(ctx, ConsoleAppearanceUpdate{BackgroundImage: &imageURL, LightMask: 30, DarkMask: 48, CardTransparency: &transparency})
@@ -179,7 +179,7 @@ func TestConsoleAppearanceCorruptStorageAndAuditPrivacy(t *testing.T) {
 		svc := NewSettingService(repo, &config.Config{})
 		result, err := svc.GetConsoleAppearance(context.Background())
 		require.NoError(t, err)
-		require.Equal(t, ConsoleAppearance{LightMask: 30, DarkMask: 48, AccentColor: "#14b8a6"}, result)
+		require.Equal(t, ConsoleAppearance{LightMask: 30, DarkMask: 48, AccentColor: "#2563eb"}, result)
 	}
 	body := RedactAuditBody([]byte(`{"background_image":"private-user-image","light_mask":30}`), "application/json")
 	require.NotContains(t, body, "private-user-image")
@@ -224,10 +224,10 @@ func TestConsoleAppearanceAccentPublishPreserveAndRestore(t *testing.T) {
 	reset := ""
 	result, err = svc.UpdateConsoleAppearance(ctx, ConsoleAppearanceUpdate{LightMask: 12, DarkMask: 58, AccentColor: &reset})
 	require.NoError(t, err)
-	require.Equal(t, "#14b8a6", result.AccentColor)
+	require.Equal(t, "#2563eb", result.AccentColor)
 	reloaded, err = svc.GetConsoleAppearance(ctx)
 	require.NoError(t, err)
-	require.Equal(t, "#14b8a6", reloaded.AccentColor)
+	require.Equal(t, "#2563eb", reloaded.AccentColor)
 }
 
 // Existing installations keep all their valid appearance metadata when the
@@ -239,12 +239,12 @@ func TestConsoleAppearanceAccentStorageFallbackPreservesBackground(t *testing.T)
 		field  string
 		accent string
 	}{
-		{name: "legacy", accent: "#14b8a6"},
-		{name: "null", field: `,"accent_color":null`, accent: "#14b8a6"},
-		{name: "empty", field: `,"accent_color":""`, accent: "#14b8a6"},
-		{name: "invalid color", field: `,"accent_color":"#fff"`, accent: "#14b8a6"},
-		{name: "number", field: `,"accent_color":42`, accent: "#14b8a6"},
-		{name: "object", field: `,"accent_color":{}`, accent: "#14b8a6"},
+		{name: "legacy", accent: "#2563eb"},
+		{name: "null", field: `,"accent_color":null`, accent: "#2563eb"},
+		{name: "empty", field: `,"accent_color":""`, accent: "#2563eb"},
+		{name: "invalid color", field: `,"accent_color":"#fff"`, accent: "#2563eb"},
+		{name: "number", field: `,"accent_color":42`, accent: "#2563eb"},
+		{name: "object", field: `,"accent_color":{}`, accent: "#2563eb"},
 		{name: "uppercase", field: `,"accent_color":"#AABBCC"`, accent: "#aabbcc"},
 	} {
 		t.Run(test.name, func(t *testing.T) {

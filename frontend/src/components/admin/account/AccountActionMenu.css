@@ -11,5 +11,5 @@
 }
 .action-menu-content button:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 2px rgb(var(--color-primary-500, 20 184 166) / 0.5);
+  box-shadow: inset 0 0 0 2px rgb(var(--color-primary-500, 37 99 235) / 0.5);
 }

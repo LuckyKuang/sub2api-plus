@@ -226,11 +226,14 @@ padding.
 
 Console shapes and control sizes come from one set of tokens in
 `frontend/src/styles/console.css`. Every rounded element takes exactly one step
-of the radius ladder by role: container `--surface-radius` (12px: shell chrome,
-page zones, dialogs, toasts) > card/panel (10px: business cards, floating menus,
-popovers) > control/item (6px: buttons, fields, select and date triggers, tabs,
-menu items, table rows) > tag (4px: badges, chips, segmented options, compact
-buttons) > xs (3px: checkboxes, inline code). No breakpoint enlarges a step.
+of the radius ladder by role: container `--surface-radius` (20px: shell chrome,
+page zones, dialogs, toasts) > card/panel (16px: business cards, floating menus,
+popovers) > control/item (12px: buttons, fields, select and date triggers, tabs,
+menu items, table rows) > tag (8px: badges, chips, segmented options, compact
+buttons) > xs (6px: checkboxes, inline code). No breakpoint enlarges a step.
+The default ocean-breeze palette uses a white canvas, the `#2563eb` blue accent
+and this 1rem card radius; Plus Jakarta Sans is self-hosted under
+`frontend/public/fonts`.
 Tailwind `rounded-*` utilities resolve to these tokens (`sm`/default xs, `md`
 tag, `lg` control, `xl` card, `2xl` container) and pages use `rounded-md`,
 `rounded-lg` or `rounded-xl`; the container radius belongs to the shared

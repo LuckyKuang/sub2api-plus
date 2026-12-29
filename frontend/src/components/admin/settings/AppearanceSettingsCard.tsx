@@ -10,12 +10,12 @@ import { Button } from '@/components/common/primitives'
 
 const id = 'console-appearance'
 const presets = [
-  [DEFAULT_CONSOLE_ACCENT,'accentGreen'], ['#3b82f6','accentBlue'], ['#6366f1','accentIndigo'],
+  [DEFAULT_CONSOLE_ACCENT,'accentDefault'], ['#14b8a6','accentTeal'], ['#6366f1','accentIndigo'],
   ['#a855f7','accentPurple'], ['#ec4899','accentPink'], ['#f59e0b','accentAmber'],
 ] as const
 const themes = [
-  { key:'light', mask:'light_mask', color:'244,241,237', card:'255,255,255' },
-  { key:'dark', mask:'dark_mask', color:'28,26,24', card:'41,38,36' },
+  { key:'light', mask:'light_mask', color:'255,255,255', card:'255,255,255' },
+  { key:'dark', mask:'dark_mask', color:'10,10,7', card:'10,10,7' },
 ] as const
 function normalize(value: ConsoleAppearance) {
   return { ...value, accent_color:normalizeConsoleAccent(value.accent_color), card_transparency:value.card_transparency ?? 0 }

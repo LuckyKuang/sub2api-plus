@@ -76,8 +76,8 @@ describe('record table appearance requirements', () => {
     expect(recordTable.get('--record-row-gap')).toBe('2px')
     expect(recordTable.get('--record-row-fill')).toBe('var(--record-card-fill)')
     // Hover and selection tints keep their strength at any card transparency.
-    expect(recordTable.get('--record-row-hover')).toBe('rgb(var(--console-accent-500, 20 184 166) / 10%)')
-    expect(recordTable.get('--record-row-selected')).toBe('rgb(var(--console-accent-500, 20 184 166) / 16%)')
+    expect(recordTable.get('--record-row-hover')).toBe('rgb(var(--console-accent-500, 37 99 235) / 10%)')
+    expect(recordTable.get('--record-row-selected')).toBe('rgb(var(--console-accent-500, 37 99 235) / 16%)')
     for (const row of container.querySelectorAll('tbody > tr')) {
       const first = paint(row.firstElementChild!)
       const last = paint(row.lastElementChild!)

@@ -33,7 +33,7 @@
 .image-tasks-shell .mode-card:hover { background: var(--surface-hover); }
 .image-tasks-shell .mode-card-active {
   background: var(--surface-selected);
-  border-color: rgb(var(--console-accent-500, 20 184 166) / 45%);
+  border-color: rgb(var(--console-accent-500, 37 99 235) / 45%);
   box-shadow: 0 1px 2px rgb(15 23 42 / 8%);
 }
 .image-tasks-shell .mode-card-icon {

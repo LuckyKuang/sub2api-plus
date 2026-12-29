@@ -23,7 +23,7 @@ export default {
         accent: 'Global accent color', chooseAccent: 'Choose accent color', accentHex: 'Accent HEX value',
         accentHint: 'Default green #14B8A6. Applies to buttons, selected states, hover and focus.',
         accentInvalid: 'Enter a six-digit HEX color, for example #14B8A6.',
-        accentGreen: 'Default green', accentBlue: 'Blue', accentIndigo: 'Indigo', accentPurple: 'Purple', accentPink: 'Pink', accentAmber: 'Amber',
+        accentDefault: 'Default', accentTeal: 'Teal', accentIndigo: 'Indigo', accentPurple: 'Purple', accentPink: 'Pink', accentAmber: 'Amber',
         transparency: 'Global card transparency', opaque: '0% · Opaque', transparent: '100% · Transparent',
         transparencyHint: 'Adjust backgrounds of cards, dropdowns, popovers, expanded content, tables and buttons. Text, icons and border outlines stay visible.',
         upload: 'Upload / replace background', processing: 'Processing image…',

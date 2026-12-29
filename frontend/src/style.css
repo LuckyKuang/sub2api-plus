@@ -21,6 +21,24 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Ocean-breeze UI face: Plus Jakarta Sans for Latin, system CJK fallback. */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('/fonts/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('/fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 /* Tailwind v4 CSS-first theme. The built-in v3 palette is pinned so the
    upgrade preserves the exact v3 sRGB colors instead of adopting v4's OKLCH
    palette, and the existing console tokens remain the runtime source of truth. */
@@ -256,7 +274,7 @@
   --color-rose-800: #9f1239;
   --color-rose-900: #881337;
   --color-rose-950: #4c0519;
-  --color-canvas: #ededed;
+  --color-canvas: #ffffff;
   --color-gray-50: #fafafa;
   --color-gray-100: #f5f5f5;
   --color-gray-200: #e5e5e5;
@@ -279,18 +297,18 @@
   --color-accent-800: #262626;
   --color-accent-900: #171717;
   --color-accent-950: #0a0a0a;
-  --color-dark-50: #fafafa;
-  --color-dark-100: #f5f5f5;
-  --color-dark-200: #e5e5e5;
-  --color-dark-300: #d4d4d4;
-  --color-dark-400: #a3a3a3;
-  --color-dark-500: #737373;
-  --color-dark-600: #525252;
-  --color-dark-700: #404040;
-  --color-dark-800: #282828;
-  --color-dark-900: #202020;
-  --color-dark-950: #181818;
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --color-dark-50: #fcfcf8;
+  --color-dark-100: #f5f5f1;
+  --color-dark-200: #e6e6e1;
+  --color-dark-300: #d4d4ce;
+  --color-dark-400: #a1a19b;
+  --color-dark-500: #72736c;
+  --color-dark-600: #54544e;
+  --color-dark-700: #41413c;
+  --color-dark-800: #272723;
+  --color-dark-900: #191916;
+  --color-dark-950: #0a0a07;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --shadow-glass: 0 8px 32px rgba(0, 0, 0, 0.08);
   --shadow-glass-sm: 0 4px 16px rgba(0, 0, 0, 0.06);
@@ -333,23 +351,23 @@
     100% { background-position: 200% 0; }
   }
   @keyframes glow {
-    0% { box-shadow: 0 0 20px rgb(var(--console-accent-500, 20 184 166) / .25); }
-    100% { box-shadow: 0 0 30px rgb(var(--console-accent-500, 20 184 166) / .4); }
+    0% { box-shadow: 0 0 20px rgb(var(--console-accent-500, 37 99 235) / .25); }
+    100% { box-shadow: 0 0 30px rgb(var(--console-accent-500, 37 99 235) / .4); }
   }
 }
 
 @theme inline {
-  --color-primary-50: rgb(var(--console-accent-50, 240 253 250));
-  --color-primary-100: rgb(var(--console-accent-100, 204 251 241));
-  --color-primary-200: rgb(var(--console-accent-200, 153 246 228));
-  --color-primary-300: rgb(var(--console-accent-300, 94 234 212));
-  --color-primary-400: rgb(var(--console-accent-400, 45 212 191));
-  --color-primary-500: rgb(var(--console-accent-500, 20 184 166));
-  --color-primary-600: rgb(var(--console-accent-600, 13 148 136));
-  --color-primary-700: rgb(var(--console-accent-700, 15 118 110));
-  --color-primary-800: rgb(var(--console-accent-800, 17 94 89));
-  --color-primary-900: rgb(var(--console-accent-900, 19 78 74));
-  --color-primary-950: rgb(var(--console-accent-950, 4 47 46));
+  --color-primary-50: rgb(var(--console-accent-50, 240 246 254));
+  --color-primary-100: rgb(var(--console-accent-100, 221 234 252));
+  --color-primary-200: rgb(var(--console-accent-200, 193 219 250));
+  --color-primary-300: rgb(var(--console-accent-300, 149 197 251));
+  --color-primary-400: rgb(var(--console-accent-400, 93 163 249));
+  --color-primary-500: rgb(var(--console-accent-500, 37 99 235));
+  --color-primary-600: rgb(var(--console-accent-600, 30 79 214));
+  --color-primary-700: rgb(var(--console-accent-700, 31 65 172));
+  --color-primary-800: rgb(var(--console-accent-800, 33 59 133));
+  --color-primary-900: rgb(var(--console-accent-900, 24 38 80));
+  --color-primary-950: rgb(var(--console-accent-950, 17 25 49));
   --radius-none: 0px;
   --radius: var(--surface-radius-xs);
   --radius-sm: var(--surface-radius-xs);
@@ -358,15 +376,15 @@
   --radius-xl: var(--surface-radius-card);
   --radius-2xl: var(--surface-radius);
   --radius-full: 9999px;
-  --shadow-glow: 0 0 20px rgb(var(--console-accent-500, 20 184 166) / .25);
-  --shadow-glow-lg: 0 0 40px rgb(var(--console-accent-500, 20 184 166) / .35);
+  --shadow-glow: 0 0 20px rgb(var(--console-accent-500, 37 99 235) / .25);
+  --shadow-glow-lg: 0 0 40px rgb(var(--console-accent-500, 37 99 235) / .35);
 }
 
 @utility bg-gradient-radial {
   background-image: radial-gradient(var(--tw-gradient-stops));
 }
 @utility bg-gradient-primary {
-  background-image: linear-gradient(135deg, rgb(var(--console-accent-500, 20 184 166)) 0%, rgb(var(--console-accent-600, 13 148 136)) 100%);
+  background-image: linear-gradient(135deg, rgb(var(--console-accent-500, 37 99 235)) 0%, rgb(var(--console-accent-600, 30 79 214)) 100%);
 }
 @utility bg-gradient-dark {
   background-image: linear-gradient(135deg, #282828 0%, #202020 100%);
@@ -385,9 +403,9 @@
 }
 :root :is(.input, [class~="!input"], .select-trigger, .date-picker-trigger, .date-picker-input):not(.input-error):not(.select-trigger-error):not([aria-invalid=true]):not(:disabled):is(:focus, :focus-visible, .select-trigger-open, .date-picker-trigger-open),
 :root .date-time-picker:not(.input-error):not([aria-invalid=true]):focus-within {
-  border-color: rgb(var(--console-accent-500, 20 184 166));
+  border-color: rgb(var(--console-accent-500, 37 99 235));
 }
-input:is([type=range], [type=checkbox], [type=radio]) { accent-color: rgb(var(--console-accent-500, 20 184 166)); }
+input:is([type=range], [type=checkbox], [type=radio]) { accent-color: rgb(var(--console-accent-500, 37 99 235)); }
 
 .detail-dialog.modal-content {
   position: absolute;

@@ -36,17 +36,17 @@
 .workspace-tab[aria-selected="false"] { border-color: transparent; }
 .workspace-tab:hover:not(:disabled) { background: var(--surface-hover); color: var(--surface-text); }
 .workspace-tab[aria-selected="true"] {
-  background: rgb(var(--console-accent-500, 20 184 166) / calc(.18 * var(--console-card-alpha, 1)));
-  border-color: rgb(var(--console-accent-500, 20 184 166) / 45%);
+  background: rgb(var(--console-accent-500, 37 99 235) / calc(.18 * var(--console-card-alpha, 1)));
+  border-color: rgb(var(--console-accent-500, 37 99 235) / 45%);
   box-shadow: 0 1px 3px rgb(0 0 0 / calc(.15 * var(--console-card-alpha, 1)));
   color: var(--console-accent-readable, var(--surface-text));
 }
 .workspace-tab[aria-selected="true"]:is(:hover, :active, :focus, :focus-visible) {
-  background: rgb(var(--console-accent-500, 20 184 166) / calc(.24 * var(--console-card-alpha, 1)));
-  border-color: rgb(var(--console-accent-500, 20 184 166) / 60%);
+  background: rgb(var(--console-accent-500, 37 99 235) / calc(.24 * var(--console-card-alpha, 1)));
+  border-color: rgb(var(--console-accent-500, 37 99 235) / 60%);
   color: var(--console-accent-readable, var(--surface-text));
 }
-.workspace-tab:focus-visible { outline: 2px solid rgb(var(--console-accent-500, 20 184 166) / 75%); outline-offset: 2px; }
+.workspace-tab:focus-visible { outline: 2px solid rgb(var(--console-accent-500, 37 99 235) / 75%); outline-offset: 2px; }
 .workspace-tab:disabled { opacity: .5; cursor: not-allowed; }
 
 @media (min-width: 1024px) {
@@ -148,9 +148,9 @@
   transition: all 200ms;
 }
 .date-time-trigger:focus-visible {
-  border-color: var(--primary-500, rgb(var(--console-accent-500, 20 184 166)));
+  border-color: var(--primary-500, rgb(var(--console-accent-500, 37 99 235)));
   outline: none;
-  box-shadow: 0 0 0 2px rgb(var(--console-accent-500, 20 184 166) / .3);
+  box-shadow: 0 0 0 2px rgb(var(--console-accent-500, 37 99 235) / .3);
 }
 .date-time-trigger-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .filter-field :where(.input, .select-trigger, .date-picker-trigger, .date-time-trigger),

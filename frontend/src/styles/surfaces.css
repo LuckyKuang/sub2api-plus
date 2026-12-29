@@ -5,7 +5,7 @@
 .surface-card { background-color: var(--surface-fill); }
 .surface-control { background-color: var(--surface-field); color: var(--surface-text); }
 :where(.surface-control) { border-radius: var(--surface-radius-control); }
-/* Nested sub-cards inside a 12px card or 16px zone take the 8px control/item radius so corners stay concentric. */
+/* Nested sub-cards inside a card or zone take the control/item radius so corners stay concentric. */
 .surface-subcard,
 .surface-subcard-interactive {
   border: 1px solid var(--surface-edge);
@@ -57,14 +57,7 @@
   border-bottom: 0 !important;
 }
 :is(.surface-card, .surface-inset, .surface-control, .surface-panel) {
-  background-image: linear-gradient(135deg, var(--surface-glint), transparent 65%);
   border-color: var(--surface-edge);
-}
-.card, .glass-surface, .shell-surface, .stat-card, .settings-tabs-shell, .input, .select-trigger, .btn-secondary {
-  background-image: linear-gradient(135deg, var(--surface-glint), transparent 65%);
-}
-.surface-control {
-  box-shadow: inset 0 1px 0 var(--surface-glint), 0 2px 7px rgb(0 0 0 / calc(.05 * var(--console-card-alpha, 1)));
 }
 .surface-control:where(:hover:not(:disabled):not([aria-disabled=true])) {
   background-color: var(--surface-hover);
@@ -75,7 +68,7 @@
 .surface-panel {
   background-color: var(--surface-panel);
   color: var(--surface-text);
-  box-shadow: 0 14px 42px -12px rgb(0 0 0 / calc(.25 * var(--console-card-alpha, 1))), inset 0 1px 0 var(--surface-glint);
+  box-shadow: 0 12px 32px -12px rgb(0 0 0 / calc(.25 * var(--console-card-alpha, 1))), 0 2px 6px -2px rgb(0 0 0 / .08);
 }
 .surface-overlay {
   background: var(--surface-overlay);
@@ -87,7 +80,6 @@
 .modal-content, .dialog-container {
   z-index: 0;
   background-color: var(--surface-panel);
-  background-image: linear-gradient(135deg, var(--surface-glint), transparent 65%);
 }
 .modal-header, .modal-footer, .dialog-header, .dialog-footer {
   background-color: var(--surface-soft);

@@ -148,19 +148,19 @@ describe('shared transparent surface rendering', () => {
     for (const property of fills) {
       expect(lastValue(root, property), property).toBe('var(--surface-solid)')
     }
-    expect(lastValue(root, '--surface-solid')).toBe('rgb(253 251 248 / var(--console-card-alpha, 1))')
-    expect(lastValue(root, '--surface-soft')).toBe('rgb(240 237 232 / var(--console-card-alpha, 1))')
-    expect(lastValue(root, '--surface-edge')).toBe('rgb(120 112 102 / 30%)')
+    expect(lastValue(root, '--surface-solid')).toBe('rgb(255 255 255 / var(--console-card-alpha, 1))')
+    expect(lastValue(root, '--surface-soft')).toBe('rgb(245 245 241 / var(--console-card-alpha, 1))')
+    expect(lastValue(root, '--surface-edge')).toBe('rgb(230 230 225)')
     const dark = declarationsFor(fixture('<div class="dark"></div>'))
-    expect(lastValue(dark, '--surface-solid')).toBe('rgb(41 38 36 / var(--console-card-alpha, 1))')
-    expect(lastValue(dark, '--surface-soft')).toBe('rgb(34 31 29 / var(--console-card-alpha, 1))')
-    expect(lastValue(dark, '--surface-edge')).toBe('rgb(170 162 152 / 30%)')
+    expect(lastValue(dark, '--surface-solid')).toBe('rgb(10 10 7 / var(--console-card-alpha, 1))')
+    expect(lastValue(dark, '--surface-soft')).toBe('rgb(25 25 22 / var(--console-card-alpha, 1))')
+    expect(lastValue(dark, '--surface-edge')).toBe('rgb(39 39 35)')
     // Floating layers and the dialog scrim sit over content: they stay readable
     // and dim by a fixed amount whatever card transparency the user picks.
-    expect(lastValue(root, '--surface-panel')).toBe('rgb(253 251 248 / 97%)')
-    expect(lastValue(dark, '--surface-panel')).toBe('rgb(41 38 36 / 97%)')
-    expect(lastValue(root, '--surface-overlay')).toBe('rgb(24 20 18 / 32%)')
-    expect(lastValue(dark, '--surface-overlay')).toBe('rgb(4 3 2 / 55%)')
+    expect(lastValue(root, '--surface-panel')).toBe('rgb(255 255 255 / 97%)')
+    expect(lastValue(dark, '--surface-panel')).toBe('rgb(10 10 7 / 97%)')
+    expect(lastValue(root, '--surface-overlay')).toBe('rgb(0 0 0 / 32%)')
+    expect(lastValue(dark, '--surface-overlay')).toBe('rgb(0 0 0 / 55%)')
 
     // Check every override, including media queries and custom appearance rules,
     // so a page-specific preference cannot restore an opaque surface or fade
@@ -217,7 +217,7 @@ describe('shared transparent surface rendering', () => {
     // arc than the box clipping it, cutting the corner mid-arc.
     expect(lastValue(declarations, 'border-radius')).toBe('var(--surface-radius)')
     expect(lastValue(declarations, 'background-color')).toBe('var(--surface-fill)')
-    expect(lastValue(declarationsFor(container.querySelector('.surface-control')!), 'box-shadow')).toContain('inset 0 1px 0 var(--surface-glint)')
+    expect(lastValue(declarationsFor(container.querySelector('.surface-control')!), 'box-shadow')).toBeUndefined()
     container.remove()
   })
 
@@ -251,15 +251,15 @@ describe('rounded card surfaces', () => {
     expect(lastValue(declarationsFor(panel), 'border-radius')).toBe('var(--surface-radius-panel)')
     card.remove()
     panel.remove()
-    // The approved ladder: container 12 > card/panel 10 > control/item 6 > tag 4 > xs 3.
+    // The ocean-breeze ladder: container 20 > card/panel 16 > control/item 12 > tag 8 > xs 6.
     const root = declarationsFor(document.documentElement)
-    expect(lastValue(root, '--surface-radius')).toBe('12px')
-    expect(lastValue(root, '--surface-radius-card')).toBe('10px')
-    expect(lastValue(root, '--surface-radius-panel')).toBe('10px')
-    expect(lastValue(root, '--surface-radius-control')).toBe('6px')
-    expect(lastValue(root, '--surface-radius-item')).toBe('6px')
-    expect(lastValue(root, '--surface-radius-tag')).toBe('4px')
-    expect(lastValue(root, '--surface-radius-xs')).toBe('3px')
+    expect(lastValue(root, '--surface-radius')).toBe('20px')
+    expect(lastValue(root, '--surface-radius-card')).toBe('16px')
+    expect(lastValue(root, '--surface-radius-panel')).toBe('16px')
+    expect(lastValue(root, '--surface-radius-control')).toBe('12px')
+    expect(lastValue(root, '--surface-radius-item')).toBe('12px')
+    expect(lastValue(root, '--surface-radius-tag')).toBe('8px')
+    expect(lastValue(root, '--surface-radius-xs')).toBe('6px')
     expect(lastValue(declarationsFor(fixture('<header class="shell-surface"></header>')), 'border-radius')).toBe('var(--surface-radius)')
   })
 

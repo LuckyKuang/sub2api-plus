@@ -34,20 +34,17 @@
   @apply disabled:transform-none disabled:cursor-not-allowed disabled:opacity-50;
 }
 
-.btn-primary { --control-accent: var(--console-accent-500, 20 184 166); }
+.btn-primary { --control-accent: var(--console-accent-500, 37 99 235); }
 
 .btn-secondary {
   background-color: var(--surface-field);
   color: var(--surface-text);
   border: 1px solid var(--surface-edge);
-  box-shadow: 0 1px 2px rgb(0 0 0 / calc(.1 * var(--console-card-alpha, 1)));
-  background-image: linear-gradient(135deg, var(--surface-glint), transparent 65%);
 }
 
 .btn-ghost {
-  background-color: var(--surface-field);
+  background-color: transparent;
   color: var(--surface-text);
-
 }
 
 .btn-danger { --control-accent: 239 68 68; }
@@ -58,7 +55,7 @@
 
 .btn-stripe { --control-accent: 99 91 255; }
 
-.btn-airwallex { --control-accent: 20 184 166; }
+.btn-airwallex { --control-accent: 37 99 235; }
 
 .btn-alipay { --control-accent: 0 174 239; }
 
@@ -102,28 +99,23 @@
 }
 
 .btn-danger, .btn-success, .btn-warning, .btn-stripe, .btn-airwallex, .btn-alipay, .btn-wxpay {
-  background-color: rgb(var(--control-accent) / calc(.2 * var(--console-card-alpha, 1)));
-  background-image: linear-gradient(135deg, var(--surface-glint), transparent 65%);
-  color: color-mix(in srgb, rgb(var(--control-accent)) 64%, #102d30);
-  border: 1px solid rgb(var(--control-accent) / 42%);
-  box-shadow: inset 0 1px 0 var(--surface-glint), 0 2px 7px rgb(0 0 0 / 5%);
+  background-color: rgb(var(--control-accent) / calc(.14 * var(--console-card-alpha, 1)));
+  color: color-mix(in srgb, rgb(var(--control-accent)) 68%, #0b1220);
+  border: 1px solid rgb(var(--control-accent) / 35%);
 }
 .btn-primary {
-  background-color: transparent;
-  background-image: linear-gradient(135deg, rgb(var(--console-accent-500, 20 184 166) / var(--console-card-alpha, 1)), rgb(var(--console-primary-end, var(--console-accent-400, 45 212 191)) / var(--console-card-alpha, 1)));
-  border: 1px solid rgb(var(--control-accent) / 60%);
-  color: var(--console-primary-foreground, #000000);
-  box-shadow: 0 2px 6px rgb(var(--control-accent) / calc(.25 * var(--console-card-alpha, 1))), inset 0 1px 0 var(--surface-glint);
+  background-color: rgb(var(--console-accent-500, 37 99 235) / var(--console-card-alpha, 1));
+  border: 1px solid transparent;
+  color: var(--console-primary-foreground, #ffffff);
 }
 .dark .btn-primary {
-  --console-primary-foreground: var(--console-primary-dark-foreground, #000000);
-  --console-primary-end: var(--console-primary-dark-end, var(--console-accent-400, 45 212 191));
+  --console-primary-foreground: var(--console-primary-dark-foreground, #ffffff);
 }
 .btn-primary:hover:not(:disabled) {
-  box-shadow: 0 3px 9px rgb(var(--control-accent) / calc(.32 * var(--console-card-alpha, 1))), inset 0 1px 0 var(--surface-glint);
+  background-color: rgb(var(--console-accent-600, 30 79 214) / var(--console-card-alpha, 1));
 }
 :is(.btn-danger, .btn-success, .btn-warning, .btn-stripe, .btn-airwallex, .btn-alipay, .btn-wxpay):hover:not(:disabled) {
-  background-color: rgb(var(--control-accent) / calc(.32 * var(--console-card-alpha, 1)));
+  background-color: rgb(var(--control-accent) / calc(.24 * var(--console-card-alpha, 1)));
 }
 .dark :is(.btn-danger, .btn-success, .btn-warning, .btn-stripe, .btn-airwallex, .btn-alipay, .btn-wxpay) {
   color: color-mix(in srgb, rgb(var(--control-accent)) 35%, white);

@@ -53,7 +53,7 @@
   border-radius: var(--surface-radius-item);
   background: var(--record-card-fill);
   border: 1px solid color-mix(in srgb, var(--surface-edge) 65%, transparent);
-  border-left: 3px solid rgb(var(--console-accent-500, 20 184 166) / 70%);
+  border-left: 3px solid rgb(var(--console-accent-500, 37 99 235) / 70%);
   font-size: 12px;
   line-height: 1.55;
   color: var(--surface-muted);
@@ -98,8 +98,8 @@
 }
 
 .catalog-toggle-all-btn[aria-pressed='true'] {
-  background: rgb(var(--console-accent-500, 20 184 166) / 14%);
-  border-color: rgb(var(--console-accent-500, 20 184 166) / 50%);
+  background: rgb(var(--console-accent-500, 37 99 235) / 14%);
+  border-color: rgb(var(--console-accent-500, 37 99 235) / 50%);
   color: var(--console-accent-readable, var(--surface-text));
 }
 
@@ -116,8 +116,8 @@ table.catalog-comparison tbody tr.catalog-comparison-row {
 }
 
 table.catalog-comparison tbody tr.is-selected > :is(th, td) {
-  --record-row-tint: rgb(var(--console-accent-500, 20 184 166) / 14%);
-  --record-row-edge: rgb(var(--console-accent-500, 20 184 166) / 60%);
+  --record-row-tint: rgb(var(--console-accent-500, 37 99 235) / 14%);
+  --record-row-edge: rgb(var(--console-accent-500, 37 99 235) / 60%);
 }
 
 .catalog-row-toggle {
@@ -170,7 +170,7 @@ table.catalog-comparison tbody tr.is-selected > :is(th, td) {
 
 .catalog-quote-summary:hover,
 .catalog-quote-summary.is-open {
-  border-color: rgb(var(--console-accent-500, 20 184 166) / 45%);
+  border-color: rgb(var(--console-accent-500, 37 99 235) / 45%);
 }
 
 .catalog-summary-action {
