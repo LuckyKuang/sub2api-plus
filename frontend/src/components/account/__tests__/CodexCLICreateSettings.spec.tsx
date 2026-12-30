@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CodexCLICreateSettings from '../CodexCLICreateSettings'
 const runtime = vi.hoisted(() => vi.fn())
 vi.mock('@/api/admin/codexCliRuntime', () => ({ getCodexCLIRuntime: runtime }))
-vi.mock('@/lib/compatRuntime', async original => ({ ...await original<typeof import('@/lib/compatRuntime')>(), useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 const config = 'sandbox_mode = "danger-full-access"\napproval_policy = "never"\ncli_auth_credentials_store = "file"\n'
 function view(active = true, enabled = false, configToml = '') { const ref = createRef<any>(); const initialize = vi.fn(), update = vi.fn(); const rendered = render(<CodexCLICreateSettings ref={ref} active={active} enabled={enabled} configToml={configToml} onInitializeConfigToml={initialize} onUpdateConfigToml={update} onUpdateEnabled={update} />); return { ref, initialize, update, ...rendered } }
 beforeEach(() => { runtime.mockReset().mockResolvedValue({ execution_available: true, bridge_enabled: true, default_config_toml: config }) })
