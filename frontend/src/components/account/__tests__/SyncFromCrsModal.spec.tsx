@@ -11,13 +11,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/api/admin', () => ({
   adminAPI: { accounts: { previewFromCrs: mocks.preview, syncFromCrs: mocks.sync } },
 }))
-vi.mock('@/lib/compatServices', () => ({
-  useAppStore: () => ({ showError: mocks.showError, showSuccess: mocks.showSuccess }),
-}))
-vi.mock('@/lib/compatRuntime', async original => ({
-  ...await original<typeof import('@/lib/compatRuntime')>(),
-  useI18n: () => ({ t: (key: string) => key }),
-}))
+vi.mock('@/stores/app', () => {
+  const state = { showError: mocks.showError, showSuccess: mocks.showSuccess }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
+})
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
 const preview = {
   existing_accounts: [{ crs_account_id: 'old', platform: 'openai', type: 'oauth', name: 'Existing' }],
