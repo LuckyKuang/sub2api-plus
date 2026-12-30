@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/stores/app'
 import { useOnboardingStore } from '@/stores/onboarding'
-import { notifyLocaleChanged } from '@/lib/localeRefreshCompat'
+import { notifyLocaleChanged } from '@/utils/localeRefresh'
 import type { Group } from '@/types'
 import { authAPI } from '@/api/auth'
 import { apiClient } from '@/api/client'
@@ -62,6 +62,7 @@ beforeEach(() => {
   vi.spyOn(authAPI, 'getPublicSettings').mockImplementation(() => mocks.settings())
   writeText = vi.fn().mockResolvedValue(undefined)
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+  Object.defineProperty(window, 'isSecureContext', { configurable: true, value: true })
   vi.stubGlobal('fetch', vi.fn())
   showError = vi.spyOn(useAppStore.getState(), 'showError')
   showSuccess = vi.spyOn(useAppStore.getState(), 'showSuccess')

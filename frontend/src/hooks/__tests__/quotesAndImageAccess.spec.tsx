@@ -1,6 +1,5 @@
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useSetup } from '@/lib/compatRuntime'
 import { setAdminSupportContext } from '@/utils/adminSupportContext'
 import { useAuthStore } from '@/stores/auth'
 
@@ -20,7 +19,7 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 const flush = async () => { await act(async () => { await vi.advanceTimersByTimeAsync(0); await Promise.resolve() }) }
-const quotes = () => renderHook(() => useSetup(() => useGroupRateQuotes()))
+const quotes = () => renderHook(() => useGroupRateQuotes())
 
 let identity = 7
 beforeEach(() => {
@@ -42,22 +41,22 @@ describe('authorized group rate quotes', () => {
     let old!: ReturnType<typeof result.current.refresh>
     act(() => { old = result.current.refresh() })
     await act(async () => { await result.current.refresh() })
-    expect(result.current.groups.value.map(group => group.id)).toEqual([2])
+    expect(result.current.groups.map(group => group.id)).toEqual([2])
     await act(async () => { first({ groups: [{ id: 1 }], user_rate_status: 'loaded' }); await old })
-    expect(result.current.groups.value.map(group => group.id)).toEqual([2])
+    expect(result.current.groups.map(group => group.id)).toEqual([2])
     await act(async () => { await result.current.refresh() })
-    expect(result.current.groups.value).toEqual([])
-    expect(result.current.failed.value).toBe(true)
-    expect(result.current.loading.value).toBe(false)
+    expect(result.current.groups).toEqual([])
+    expect(result.current.failed).toBe(true)
+    expect(result.current.loading).toBe(false)
   })
 
   it('discards all quotes when personal rate resolution is unavailable', async () => {
     api.getKeyQuotes.mockResolvedValue({ groups: [{ id: 1 }], user_rate_status: 'unavailable' })
     const { result } = quotes()
     await act(async () => { await result.current.refresh() })
-    expect(result.current.groups.value).toEqual([])
-    expect(result.current.failed.value).toBe(true)
-    expect(result.current.loading.value).toBe(false)
+    expect(result.current.groups).toEqual([])
+    expect(result.current.failed).toBe(true)
+    expect(result.current.loading).toBe(false)
   })
 })
 

@@ -1,51 +1,37 @@
 /* Shared quote state helpers for migrated pages. */
-import { ref, onScopeDispose } from '@/lib/compatRuntime'
+import { useEffect, useRef, useState } from 'react'
 import { getKeyQuotes, type CatalogGroup } from '@/api/channels'
 
 export function useGroupRateQuotes() {
-  const groups = ref<CatalogGroup[]>([])
-  const loading = ref(false)
-  const failed = ref(false)
-  let request = 0
-  let controller: AbortController | undefined
+  const [groups, setGroups] = useState<CatalogGroup[]>([])
+  const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const requestRef = useRef(0)
+  const controllerRef = useRef<AbortController | undefined>(undefined)
+
   async function refresh() {
-    const current = ++request
-    controller?.abort()
-    controller = new AbortController()
-    groups.value = []
-    loading.value = true
-    failed.value = false
+    const current = ++requestRef.current
+    controllerRef.current?.abort()
+    controllerRef.current = new AbortController()
+    setGroups([])
+    setLoading(true)
+    setFailed(false)
     try {
-      const catalog = await getKeyQuotes({ signal: controller.signal })
-      if (current !== request) return
-      if (catalog.user_rate_status === 'unavailable') failed.value = true
-      else groups.value = catalog.groups
+      const catalog = await getKeyQuotes({ signal: controllerRef.current.signal })
+      if (current !== requestRef.current) return
+      if (catalog.user_rate_status === 'unavailable') setFailed(true)
+      else setGroups(catalog.groups)
     } catch {
-      if (current === request) failed.value = true
+      if (current === requestRef.current) setFailed(true)
     } finally {
-      if (current === request) loading.value = false
+      if (current === requestRef.current) setLoading(false)
     }
   }
-  onScopeDispose(() => { request++; controller?.abort() })
-  return { groups, loading, failed, refresh }
-}
 
-export function useQuoteRefresh(refresh: () => void | Promise<unknown>): void {
-  let running = false
-  let disposed = false
-  const update = async () => {
-    if (disposed || running || document.visibilityState === 'hidden') return
-    running = true
-    try { await refresh() } catch { /* The owning page renders its own error state. */ }
-    finally { running = false }
-  }
-  const interval = window.setInterval(() => { void update() }, 60_000)
-  window.addEventListener('focus', update)
-  document.addEventListener('visibilitychange', update)
-  onScopeDispose(() => {
-    disposed = true
-    window.clearInterval(interval)
-    window.removeEventListener('focus', update)
-    document.removeEventListener('visibilitychange', update)
-  })
+  useEffect(() => () => {
+    requestRef.current++
+    controllerRef.current?.abort()
+  }, [])
+
+  return { groups, loading, failed, refresh }
 }
