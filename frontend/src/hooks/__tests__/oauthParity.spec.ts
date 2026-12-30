@@ -142,7 +142,7 @@ describe('Antigravity credentials and subscription metadata', () => {
 
 const zhipuSession = { session_id: 's-1', provider: 'bigmodel' as const, authorize_url: 'https://bigmodel.cn/login?appId=zcode&state=st-1', expires_at: '2026-01-01T00:10:00Z', interval_seconds: 2 }
 const zhipuReady = { provider: 'bigmodel' as const, access_token: 'bm-token', refresh_token: 'rt', zcode_jwt_token: 'zcode-jwt', user: { user_id: 'u-1', user_name: 'Ada' } }
-const zhipu = () => renderHook(() => useSetup(() => useZhipuOAuth()))
+const zhipu = () => renderHook(() => useZhipuOAuth())
 
 // Server owns polling credentials. Timer work must stop on ready/expiry/dispose;
 // cancelled responses must never restore credentials or create accounts.
@@ -157,8 +157,8 @@ describe('Zhipu link polling and account creation', () => {
     const { result } = zhipu()
     await act(async () => { expect(await result.current.startLink('bigmodel')).toBe(true) })
     expect(api.zhipu.startZhipuLink).toHaveBeenCalledWith({ provider: 'bigmodel' })
-    expect(result.current.session.value?.session_id).toBe('s-1')
-    expect(result.current.polling.value).toBe(true)
+    expect(result.current.session?.session_id).toBe('s-1')
+    expect(result.current.polling).toBe(true)
     await act(async () => { await vi.advanceTimersByTimeAsync(1999) })
     expect(api.zhipu.pollZhipuLink).not.toHaveBeenCalled()
     await act(async () => { await vi.advanceTimersByTimeAsync(1) })
@@ -170,8 +170,8 @@ describe('Zhipu link polling and account creation', () => {
     const { result } = zhipu()
     await act(async () => { await result.current.startLink('bigmodel') })
     await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
-    expect(result.current.ready.value?.access_token).toBe('bm-token')
-    expect(result.current.polling.value).toBe(false)
+    expect(result.current.ready?.access_token).toBe('bm-token')
+    expect(result.current.polling).toBe(false)
     api.zhipu.pollZhipuLink.mockClear()
     await act(async () => { await vi.advanceTimersByTimeAsync(10000) })
     expect(api.zhipu.pollZhipuLink).not.toHaveBeenCalled()
@@ -182,10 +182,10 @@ describe('Zhipu link polling and account creation', () => {
     const { result } = zhipu()
     await act(async () => { await result.current.startLink('bigmodel') })
     await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
-    expect(result.current.error.value).toBe('gateway unavailable')
-    expect(result.current.session.value?.session_id).toBe('s-1')
+    expect(result.current.error).toBe('gateway unavailable')
+    expect(result.current.session?.session_id).toBe('s-1')
     await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
-    expect(result.current.ready.value?.access_token).toBe('bm-token')
+    expect(result.current.ready?.access_token).toBe('bm-token')
   })
 
   it('stops polling on disposal', async () => {
@@ -203,7 +203,7 @@ describe('Zhipu link polling and account creation', () => {
     api.zhipu.exchangeZhipuLink.mockResolvedValue({ pending: false, ready: { ...zhipuReady, provider: 'zai' } })
     await act(async () => { expect(await result.current.exchangeLink('https://zcode.z.ai/app/oauth/login?code=c&state=s')).toBe(true) })
     expect(api.zhipu.exchangeZhipuLink).toHaveBeenCalledWith('s-1', 'https://zcode.z.ai/app/oauth/login?code=c&state=s', undefined)
-    expect(result.current.ready.value?.provider).toBe('zai')
+    expect(result.current.ready?.provider).toBe('zai')
     api.zhipu.pollZhipuLink.mockClear()
     await act(async () => { await vi.advanceTimersByTimeAsync(10000) })
     expect(api.zhipu.pollZhipuLink).not.toHaveBeenCalled()
@@ -212,10 +212,10 @@ describe('Zhipu link polling and account creation', () => {
   it('rejects empty callbacks and unauthorized creates without writing', async () => {
     const { result } = zhipu()
     await act(async () => { expect(await result.current.createAccount({ plan_kind: 'individual-coding-plan' })).toBe(false) })
-    expect(result.current.error.value).toContain('Authorize')
+    expect(result.current.error).toContain('Authorize')
     await act(async () => { await result.current.startLink('bigmodel') })
     await act(async () => { expect(await result.current.exchangeLink('   ')).toBe(false) })
-    expect(result.current.error.value).toContain('required')
+    expect(result.current.error).toContain('required')
     expect(api.zhipu.createZhipuAccountFromLink).not.toHaveBeenCalled()
   })
 
@@ -226,22 +226,22 @@ describe('Zhipu link polling and account creation', () => {
     await act(async () => { await result.current.startLink('bigmodel'); await result.current.pollOnce() })
     await act(async () => { expect(await result.current.createAccount({ name: 'GLM', plan_kind: 'individual-coding-plan', concurrency: 3 })).toBe(true) })
     expect(api.zhipu.createZhipuAccountFromLink).toHaveBeenCalledWith({ name: 'GLM', plan_kind: 'individual-coding-plan', concurrency: 3, session_id: 's-1', provider: 'bigmodel', access_token: 'bm-token', refresh_token: 'rt', zcode_jwt_token: 'zcode-jwt' })
-    expect(result.current.session.value).toBeUndefined()
+    expect(result.current.session).toBeUndefined()
   })
 
   it('surfaces server messages and ignores a late cancelled start', async () => {
     const { result } = zhipu()
     api.zhipu.startZhipuLink.mockRejectedValueOnce({ response: { data: { message: 'plan cannot be linked yet' } } })
     await act(async () => { expect(await result.current.startLink('bigmodel')).toBe(false) })
-    expect(result.current.error.value).toBe('plan cannot be linked yet')
+    expect(result.current.error).toBe('plan cannot be linked yet')
     let resolve!: (value: typeof zhipuSession) => void
     api.zhipu.startZhipuLink.mockReturnValueOnce(new Promise(done => { resolve = done }))
     let pending!: Promise<boolean>
     act(() => { pending = result.current.startLink('bigmodel') })
     act(() => result.current.cancelLink())
     await act(async () => { resolve(zhipuSession); expect(await pending).toBe(false) })
-    expect(result.current.session.value).toBeUndefined()
-    expect(result.current.loading.value).toBe(false)
+    expect(result.current.session).toBeUndefined()
+    expect(result.current.loading).toBe(false)
   })
 
   it('deduplicates polls and discards their responses after cancellation', async () => {
@@ -255,8 +255,8 @@ describe('Zhipu link polling and account creation', () => {
     expect(api.zhipu.pollZhipuLink).toHaveBeenCalledTimes(1)
     act(() => result.current.cancelLink())
     await act(async () => { resolve({ pending: false, ready: zhipuReady }); await Promise.all([first, second]) })
-    expect(result.current.ready.value).toBeUndefined()
-    expect(result.current.session.value).toBeUndefined()
+    expect(result.current.ready).toBeUndefined()
+    expect(result.current.session).toBeUndefined()
   })
 
   it('expires ready credentials and forbids their submission', async () => {
@@ -264,8 +264,8 @@ describe('Zhipu link polling and account creation', () => {
     api.zhipu.pollZhipuLink.mockResolvedValue({ pending: false, ready: zhipuReady })
     await act(async () => { await result.current.startLink('bigmodel'); await result.current.pollOnce() })
     await act(async () => { await vi.advanceTimersByTimeAsync(600000) })
-    expect(result.current.expired.value).toBe(true)
-    expect(result.current.ready.value).toBeUndefined()
+    expect(result.current.expired).toBe(true)
+    expect(result.current.ready).toBeUndefined()
     await act(async () => { expect(await result.current.createAccount({ plan_kind: 'start-plan' })).toBe(false) })
     expect(api.zhipu.createZhipuAccountFromLink).not.toHaveBeenCalled()
   })
@@ -276,8 +276,8 @@ describe('Zhipu link polling and account creation', () => {
     await act(async () => { await result.current.startLink('bigmodel') })
     await act(async () => { await vi.advanceTimersByTimeAsync(10000) })
     expect(api.zhipu.pollZhipuLink).toHaveBeenCalledTimes(1)
-    expect(result.current.session.value).toBeUndefined()
-    expect(result.current.error.value).toBe('Authorization denied')
+    expect(result.current.session).toBeUndefined()
+    expect(result.current.error).toBe('Authorization denied')
   })
 
   it('resumes polling after failed exchange and ignores late cancelled exchanges', async () => {
@@ -293,7 +293,7 @@ describe('Zhipu link polling and account creation', () => {
     act(() => { pending = result.current.exchangeLink('code') })
     act(() => result.current.cancelLink())
     await act(async () => { resolve({ pending: false, ready: zhipuReady }); expect(await pending).toBe(false) })
-    expect(result.current.ready.value).toBeUndefined()
+    expect(result.current.ready).toBeUndefined()
   })
 
   it('reports accepted create even when its response arrives after expiry', async () => {

@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment, @typescript-eslint/no-explicit-any */
-import { onScopeDispose, ref, shallowRef } from '@/lib/compatRuntime'
+import { useEffect, useRef, useState } from 'react'
 import {
   createZhipuAccountFromLink,
   exchangeZhipuLink,
@@ -31,185 +31,201 @@ export function zhipuPlanNeedsTeamScope(planKind: ZhipuPlanKind): boolean {
 /**
  * Drives the GLM account link.
  *
- * The server owns the poll credential, so this composable only forwards the
+ * The server owns the poll credential, so this hook only forwards the
  * session handle and stops polling as soon as the platform reports the
  * authorization is ready or the session expires. Polling is timer-based rather
  * than reactive so a slow platform interval never stacks requests, and it is
- * disposed with the owning component scope.
+ * cleaned up with the owning component.
  */
 export function useZhipuOAuth() {
-  const capabilities = shallowRef<ZhipuOAuthCapabilities | undefined>(undefined)
-  const session = ref<ZhipuLinkSession | undefined>(undefined)
-  const ready = shallowRef<ZhipuLinkToken | undefined>(undefined)
-  const loading = ref(false)
-  const polling = ref(false)
-  const error = ref('')
+  const [capabilities, setCapabilitiesState] = useState<ZhipuOAuthCapabilities | undefined>(undefined)
+  const [session, setSessionState] = useState<ZhipuLinkSession | undefined>(undefined)
+  const [ready, setReadyState] = useState<ZhipuLinkToken | undefined>(undefined)
+  const [loading, setLoadingState] = useState(false)
+  const [polling, setPollingState] = useState(false)
+  const [error, setErrorState] = useState('')
+  const [expired, setExpiredState] = useState(false)
+  const capabilitiesRef = useRef<ZhipuOAuthCapabilities | undefined>(undefined)
+  const sessionRef = useRef<ZhipuLinkSession | undefined>(undefined)
+  const readyRef = useRef<ZhipuLinkToken | undefined>(undefined)
+  const loadingRef = useRef(false)
+  const pollingRef = useRef(false)
+  const expiredRef = useRef(false)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const expiryTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const generationRef = useRef(0)
+  const disposedRef = useRef(false)
+  const pollRequestRef = useRef<Promise<ZhipuLinkPoll | undefined> | undefined>(undefined)
 
-  let timer: ReturnType<typeof setTimeout> | undefined
-  let expiryTimer: ReturnType<typeof setTimeout> | undefined
-  let generation = 0
-  let disposed = false
-  let pollRequest: Promise<ZhipuLinkPoll | undefined> | undefined
-  const expired = ref(false)
+  const setCapabilities = (value: ZhipuOAuthCapabilities | undefined) => { capabilitiesRef.current = value; setCapabilitiesState(value) }
+  const setSession = (value: ZhipuLinkSession | undefined) => { sessionRef.current = value; setSessionState(value) }
+  const setReady = (value: ZhipuLinkToken | undefined) => { readyRef.current = value; setReadyState(value) }
+  const setLoading = (value: boolean) => { loadingRef.current = value; setLoadingState(value) }
+  const setPolling = (value: boolean) => { pollingRef.current = value; setPollingState(value) }
+  const setError = (value: string) => { setErrorState(value) }
+  const setExpired = (value: boolean) => { expiredRef.current = value; setExpiredState(value) }
+
+  function clearTimer() {
+    if (timerRef.current) clearTimeout(timerRef.current)
+    timerRef.current = undefined
+  }
 
   function stopPolling() {
-    generation += 1
-    polling.value = false
-    loading.value = false
-    pollRequest = undefined
-    if (timer) clearTimeout(timer)
-    timer = undefined
+    generationRef.current += 1
+    setPolling(false)
+    setLoading(false)
+    pollRequestRef.current = undefined
+    clearTimer()
   }
 
   function cancelLink() {
     stopPolling()
-    if (expiryTimer) clearTimeout(expiryTimer)
-    expiryTimer = undefined
-    session.value = undefined
-    ready.value = undefined
-    expired.value = false
-    error.value = ''
+    if (expiryTimerRef.current) clearTimeout(expiryTimerRef.current)
+    expiryTimerRef.current = undefined
+    setSession(undefined)
+    setReady(undefined)
+    setExpired(false)
+    setError('')
   }
 
   function expireSession(): boolean {
-    if (!session.value || Date.parse(session.value.expires_at) > Date.now()) return false
+    if (!sessionRef.current || Date.parse(sessionRef.current.expires_at) > Date.now()) return false
     cancelLink()
-    expired.value = true
+    setExpired(true)
     return true
   }
 
   function scheduleExpiry() {
-    if (expiryTimer) clearTimeout(expiryTimer)
-    if (session.value) expiryTimer = setTimeout(expireSession, Math.max(0, Date.parse(session.value.expires_at) - Date.now()))
+    if (expiryTimerRef.current) clearTimeout(expiryTimerRef.current)
+    if (sessionRef.current) expiryTimerRef.current = setTimeout(expireSession, Math.max(0, Date.parse(sessionRef.current.expires_at) - Date.now()))
   }
 
   async function loadCapabilities(): Promise<ZhipuOAuthCapabilities | undefined> {
     try {
       const result = await getZhipuOAuthCapabilities()
-      if (disposed) return undefined
-      capabilities.value = result
+      if (disposedRef.current) return undefined
+      setCapabilities(result)
       return result
     } catch (err) {
-      if (!disposed) error.value = describeError(err, 'Failed to load GLM link capabilities')
+      if (!disposedRef.current) setError(describeError(err, 'Failed to load GLM link capabilities'))
       return undefined
     }
   }
 
   async function startLink(provider: ZhipuProvider, proxyId?: number): Promise<boolean> {
     cancelLink()
-    const run = generation
-    loading.value = true
+    const run = generationRef.current
+    setLoading(true)
     try {
       const result = await startZhipuLink({ provider, ...(proxyId ? { proxy_id: proxyId } : {}) })
-      if (disposed || run !== generation) return false
-      session.value = result
+      if (disposedRef.current || run !== generationRef.current) return false
+      setSession(result)
       if (!Number.isFinite(Date.parse(result.expires_at)) || expireSession()) {
         cancelLink()
-        expired.value = true
+        setExpired(true)
         return false
       }
       scheduleExpiry()
       schedulePoll()
       return true
     } catch (err) {
-      if (run === generation) error.value = describeError(err, 'Failed to start the GLM authorization')
+      if (run === generationRef.current) setError(describeError(err, 'Failed to start the GLM authorization'))
       return false
     } finally {
-      if (run === generation) loading.value = false
+      if (run === generationRef.current) setLoading(false)
     }
   }
 
   function schedulePoll() {
-    if (timer) clearTimeout(timer)
-    const current = session.value
-    if (!current || ready.value || expireSession()) return
-    const run = generation
-    polling.value = true
-    timer = setTimeout(async () => {
-      if (run !== generation) return
+    if (timerRef.current) clearTimeout(timerRef.current)
+    const current = sessionRef.current
+    if (!current || readyRef.current || expireSession()) return
+    const run = generationRef.current
+    setPolling(true)
+    timerRef.current = setTimeout(async () => {
+      if (run !== generationRef.current) return
       await pollOnce()
-      if (run === generation && session.value && !ready.value) schedulePoll()
+      if (run === generationRef.current && sessionRef.current && !readyRef.current) schedulePoll()
     }, Math.max(1, current.interval_seconds || 2) * 1000)
   }
 
   function pollOnce(): Promise<ZhipuLinkPoll | undefined> {
-    const current = session.value
-    if (!current || loading.value || expireSession()) return Promise.resolve(undefined)
-    if (ready.value) return Promise.resolve({ pending: false, ready: ready.value })
-    if (pollRequest) return pollRequest
-    const run = generation
-    pollRequest = (async () => {
+    const current = sessionRef.current
+    if (!current || loadingRef.current || expireSession()) return Promise.resolve(undefined)
+    if (readyRef.current) return Promise.resolve({ pending: false, ready: readyRef.current })
+    if (pollRequestRef.current) return pollRequestRef.current
+    const run = generationRef.current
+    pollRequestRef.current = (async () => {
       try {
         const result = await pollZhipuLink(current.session_id)
-        if (run !== generation || expireSession()) return undefined
+        if (run !== generationRef.current || expireSession()) return undefined
         if (result.ready) {
-          ready.value = result.ready
-          polling.value = false
-          if (timer) clearTimeout(timer)
-          timer = undefined
+          setReady(result.ready)
+          setPolling(false)
+          clearTimer()
         }
-        error.value = ''
+        setError('')
         return result
       } catch (err) {
-        if (run !== generation || expireSession()) return undefined
+        if (run !== generationRef.current || expireSession()) return undefined
         // The server uses 400 for expired/denied sessions; 5xx is retryable.
         if ((err as { response?: { status?: number } }).response?.status === 400) cancelLink()
-        error.value = describeError(err, 'Failed to check the GLM authorization')
+        setError(describeError(err, 'Failed to check the GLM authorization'))
         return { pending: true }
       } finally {
-        if (run === generation) pollRequest = undefined
+        if (run === generationRef.current) pollRequestRef.current = undefined
       }
     })()
-    return pollRequest
+    return pollRequestRef.current
   }
 
   async function exchangeLink(callback: string, proxyId?: number): Promise<boolean> {
-    const current = session.value
-    if (loading.value || expireSession()) return false
+    const current = sessionRef.current
+    if (loadingRef.current || expireSession()) return false
     if (!current || !callback.trim()) {
-      error.value = 'An authorization code or callback URL is required'
+      setError('An authorization code or callback URL is required')
       return false
     }
     stopPolling()
-    const run = generation
-    loading.value = true
-    error.value = ''
+    const run = generationRef.current
+    setLoading(true)
+    setError('')
     try {
       const result = await exchangeZhipuLink(current.session_id, callback.trim(), proxyId)
-      if (run !== generation || expireSession()) return false
+      if (run !== generationRef.current || expireSession()) return false
       if (result.ready) {
-        ready.value = result.ready
+        setReady(result.ready)
         return true
       }
-      error.value = 'The authorization did not return a usable credential'
+      setError('The authorization did not return a usable credential')
       return false
     } catch (err) {
-      if (run === generation) error.value = describeError(err, 'Failed to exchange the GLM authorization code')
+      if (run === generationRef.current) setError(describeError(err, 'Failed to exchange the GLM authorization code'))
       return false
     } finally {
-      if (run === generation) {
-        loading.value = false
-        if (!ready.value) schedulePoll()
+      if (run === generationRef.current) {
+        setLoading(false)
+        if (!readyRef.current) schedulePoll()
       }
     }
   }
 
   async function createAccount(payload: Omit<ZhipuCreateAccountRequest, 'session_id' | 'provider'>): Promise<boolean> {
-    const current = session.value
-    const token = ready.value
-    if (loading.value || expireSession()) return false
+    const current = sessionRef.current
+    const token = readyRef.current
+    if (loadingRef.current || expireSession()) return false
     if (!current || !token) {
-      error.value = 'Authorize the account before creating it'
+      setError('Authorize the account before creating it')
       return false
     }
     stopPolling()
-    const run = generation
-    loading.value = true
-    error.value = ''
+    const run = generationRef.current
+    setLoading(true)
+    setError('')
     // Once submitted, let the server decide whether consumption preceded expiry.
     // A successful create must still be reported when its response arrives later.
-    if (expiryTimer) clearTimeout(expiryTimer)
-    expiryTimer = undefined
+    if (expiryTimerRef.current) clearTimeout(expiryTimerRef.current)
+    expiryTimerRef.current = undefined
     try {
       await createZhipuAccountFromLink({
         ...payload,
@@ -219,21 +235,25 @@ export function useZhipuOAuth() {
         ...(token.refresh_token ? { refresh_token: token.refresh_token } : {}),
         ...(token.zcode_jwt_token ? { zcode_jwt_token: token.zcode_jwt_token } : {})
       })
-      if (run !== generation) return false
+      if (run !== generationRef.current) return false
       cancelLink()
       return true
     } catch (err) {
-      if (run === generation) error.value = describeError(err, 'Failed to create the GLM account')
+      if (run === generationRef.current) setError(describeError(err, 'Failed to create the GLM account'))
       return false
     } finally {
-      if (run === generation) {
-        loading.value = false
+      if (run === generationRef.current) {
+        setLoading(false)
         if (!expireSession()) scheduleExpiry()
       }
     }
   }
 
-  onScopeDispose(() => { disposed = true; cancelLink() })
+  useEffect(() => {
+    disposedRef.current = false
+    return () => { disposedRef.current = true; cancelLink() }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   return {
     capabilities,

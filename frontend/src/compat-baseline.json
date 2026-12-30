@@ -1,7 +1,6 @@
 [
   "components/account/CreateAccountModal.tsx",
   "components/account/EditAccountModal.tsx",
-  "components/account/ZhipuLinkPanel.tsx",
   "components/admin/account/ReAuthAccountModal.tsx",
   "features/admin-advanced/SettingsPage.tsx",
   "lib/quotaNotifyState.ts",
@@ -10,6 +9,5 @@
   "lib/useGeminiOAuth.ts",
   "lib/useGrokOAuth.ts",
   "lib/useOpenAIOAuth.ts",
-  "lib/useZhipuOAuth.ts",
   "router/index.tsx"
 ]
