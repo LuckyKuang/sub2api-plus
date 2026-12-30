@@ -149,7 +149,6 @@ export default function UseKeyModal(props: Props) {
   const codexManifestContext = !showCodexModelCatalog
     ? ''
     : `${props.platform}|${props.baseUrl}|${props.apiKey}`
-  const defaultClientTab = defaultClientTabFor(props)
 
   const codexModelManifestController = useRef<AbortController | null>(null)
   const codexModelManifestRequestID = useRef(0)

@@ -3,7 +3,6 @@
   "components/account/EditAccountModal.tsx",
   "components/account/ZhipuLinkPanel.tsx",
   "components/admin/account/ReAuthAccountModal.tsx",
-  "components/keys/UseKeyModal.tsx",
   "features/admin-advanced/RiskControlPage.tsx",
   "features/admin-advanced/SettingsPage.tsx",
   "features/admin/GroupsView.tsx",
