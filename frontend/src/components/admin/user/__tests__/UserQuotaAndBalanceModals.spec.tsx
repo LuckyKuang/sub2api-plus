@@ -10,6 +10,10 @@ const users = vi.hoisted(() => ({
 const notices = vi.hoisted(() => ({ showError: vi.fn(), showSuccess: vi.fn() }))
 vi.mock('@/api/admin', () => ({ adminAPI: { users } }))
 vi.mock('@/api/admin/users', () => ({ platformQuotaPlatforms: () => ['openai', 'anthropic'] }))
+vi.mock('@/stores/app', () => {
+  const state = { showError: notices.showError, showSuccess: notices.showSuccess }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
+})
 vi.mock('@/lib/compatServices', async importOriginal => ({
   ...(await importOriginal<typeof import('@/lib/compatServices')>()),
   useAppStore: () => notices,
