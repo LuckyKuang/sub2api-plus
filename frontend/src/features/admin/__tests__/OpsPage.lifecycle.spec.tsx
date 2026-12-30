@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import OpsDashboardView from '../OpsDashboardView'
 
@@ -21,7 +22,7 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, opti
 
 function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  return <MemoryRouter><QueryClientProvider client={client}>{children}</QueryClientProvider></MemoryRouter>
 }
 
 // legacy OpsDashboard loads a snapshot and the configured refresh cadence.
@@ -42,7 +43,7 @@ describe('Ops snapshot lifecycle', () => {
     ops.listErrorLogs.mockResolvedValue({ items: [], total: 0 })
     ops.listSystemLogs.mockResolvedValue({ items: [], total: 0 })
     ops.listAlertRules.mockResolvedValue({ items: [], total: 0 })
-    ops.listAlertEvents.mockResolvedValue({ items: [], total: 0 })
+    ops.listAlertEvents.mockResolvedValue([])
     ops.getAlertRuntimeSettings.mockResolvedValue({})
     ops.getRuntimeLogConfig.mockResolvedValue({})
     ops.getDashboardSnapshotV2.mockResolvedValue({ overview: { request_count_total: 0, sla: 100, token_consumed: 0, qps: { current: 0 }, tps: { current: 0 }, ttft: {}, duration: {} }, throughput_trend: { points: [] }, error_trend: { points: [] } })
