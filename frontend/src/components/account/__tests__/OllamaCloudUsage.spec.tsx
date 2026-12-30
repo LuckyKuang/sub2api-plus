@@ -12,7 +12,6 @@ vi.mock('@/api/admin/accounts', () => ({ default: api }))
 vi.mock('@/api/admin', () => ({ adminAPI: { accounts: api } }))
 vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: object) => unknown) => selector(notices), { getState: () => notices }) }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: translate }) }))
-vi.mock('@/lib/compatRuntime', async original => ({ ...await original<typeof import('@/lib/compatRuntime')>(), useI18n: () => ({ t: translate }) }))
 
 function usage(overrides: Partial<OllamaCloudUsageState> = {}): OllamaCloudUsageState {
   return { account_id: 7, eligible: true, mode: 'ollama_legacy', configured: true, auto_refresh_enabled: false, encryption_key_configured: true,

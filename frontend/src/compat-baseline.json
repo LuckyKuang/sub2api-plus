@@ -6,7 +6,6 @@
   "components/account/HeaderOverrideEditor.tsx",
   "components/account/ModelWhitelistSelector.tsx",
   "components/account/OAuthAuthorizationFlow.tsx",
-  "components/account/OllamaCloudUsageSettings.tsx",
   "components/account/SyncFromCrsModal.tsx",
   "components/account/ZhipuLinkPanel.tsx",
   "components/admin/ErrorPassthroughRulesModal.tsx",
@@ -32,7 +31,6 @@
   "components/keys/BulkEditKeysModal.tsx",
   "components/keys/KeyTestModal.tsx",
   "components/keys/UseKeyModal.tsx",
-  "components/modelPlaza/ModelPlazaContent.tsx",
   "components/modelPlaza/PlazaModelPricingTable.tsx",
   "components/payment/PaymentProviderDialog.tsx",
   "components/user/UserAttributesConfigModal.tsx",
@@ -58,7 +56,6 @@
   "features/prompt-audit/PromptAuditView.tsx",
   "features/prompt-audit/components/EventDetailDialog.tsx",
   "features/prompt-audit/components/EventWorkspace.tsx",
-  "features/prompt-audit/components/FilterDeleteDialog.tsx",
   "features/user/AsyncImageView.tsx",
   "features/user/AvailableChannelsPage.tsx",
   "features/user/BatchImageGuideView.tsx",
@@ -85,6 +82,5 @@
   "views/admin/ops/components/OpsOpenAITokenStatsCard.tsx",
   "views/admin/ops/components/OpsRequestDetailsModal.tsx",
   "views/admin/ops/components/OpsSettingsDialog.tsx",
-  "views/admin/ops/components/OpsSystemLogTable.tsx",
-  "views/admin/ops/components/OpsThroughputTrendChart.tsx"
+  "views/admin/ops/components/OpsSystemLogTable.tsx"
 ]
