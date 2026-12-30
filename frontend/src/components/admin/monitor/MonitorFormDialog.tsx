@@ -19,7 +19,7 @@ import type {
 import type { ChannelMonitorTemplate } from '@/api/admin/channelMonitorTemplate'
 import type { ApiKey } from '@/types'
 import { getPlatformTextClass } from '@/components/admin/channel/types'
-import { providerPickerClass } from '@/hooks/useChannelMonitorFormat'
+import { providerPickerClass as channelProviderPickerClass } from '@/hooks/useChannelMonitorFormat'
 import {
   PROVIDER_OPENAI,
   PROVIDER_ANTHROPIC,
@@ -670,7 +670,7 @@ export default function MonitorFormDialog(props: Props) {
       }
     }
 
-    return { t, handleSubmit, form, selectCheckMode, providerPickerClass, selectProvider, onAccountSearch, useCurrentDomain, openMyKeyPicker, pickMyKey, editing, submitting, windowEnabled, windowStart, windowEnd, checkModeOptions, providerOptions, accountOptions, accountsLoading, accountSelectValue, accountHydrationFailed, accountSearchQuery, usesQuotaMode, apiModeOptions, usesProbePart, maxJitterSeconds, templateOptions, templateSelectValue, showKeyPicker, myKeysLoading, myActiveKeys, userGroupRates }
+    return { t, handleSubmit, form, selectCheckMode, providerPickerClass: channelProviderPickerClass, selectProvider, onAccountSearch, useCurrentDomain, openMyKeyPicker, pickMyKey, editing, submitting, windowEnabled, windowStart, windowEnd, checkModeOptions, providerOptions, accountOptions, accountsLoading, accountSelectValue, accountHydrationFailed, accountSearchQuery, usesQuotaMode, apiModeOptions, usesProbePart, maxJitterSeconds, templateOptions, templateSelectValue, showKeyPicker, myKeysLoading, myActiveKeys, userGroupRates }
   }, props)
   const { t, handleSubmit, form, selectCheckMode, providerPickerClass, selectProvider, onAccountSearch, useCurrentDomain, openMyKeyPicker, pickMyKey, editing, submitting, windowEnabled, windowStart, windowEnd, checkModeOptions, providerOptions, accountOptions, accountsLoading, accountSelectValue, accountHydrationFailed, accountSearchQuery, usesQuotaMode, apiModeOptions, usesProbePart, maxJitterSeconds, templateOptions, templateSelectValue, showKeyPicker, myKeysLoading, myActiveKeys, userGroupRates } = $s
   const $emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }

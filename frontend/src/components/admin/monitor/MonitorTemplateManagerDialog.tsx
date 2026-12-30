@@ -11,7 +11,7 @@ import type {
   Provider,
 } from '@/api/admin/channelMonitor'
 import type { ChannelMonitorTemplate } from '@/api/admin/channelMonitorTemplate'
-import { providerPickerClass } from '@/hooks/useChannelMonitorFormat'
+import { providerPickerClass as channelProviderPickerClass } from '@/hooks/useChannelMonitorFormat'
 import {
   PROVIDER_ANTHROPIC,
   PROVIDER_OPENAI,
@@ -324,7 +324,7 @@ export default function MonitorTemplateManagerDialog(props: Props) {
       return 'bg-emerald-100/[0.15] text-emerald-700 dark:bg-emerald-500/[0.15] dark:text-emerald-300'
     }
 
-    return { t, backToList, handleSubmit, openCreateForm, modeBadgeClass, modeLabel, apiModeBadgeClass, apiModeLabel, confirmApply, openEditForm, handleDelete, form, providerPickerClass, apiModeButtonClass, applyPicker, onApplied, confirmDelete, doDelete, editing, submitting, providerTabs, activeProvider, countByProvider, loading, templatesForActiveProvider, apiModeOptions, confirmDeleteMessage }
+    return { t, backToList, handleSubmit, openCreateForm, modeBadgeClass, modeLabel, apiModeBadgeClass, apiModeLabel, confirmApply, openEditForm, handleDelete, form, providerPickerClass: channelProviderPickerClass, apiModeButtonClass, applyPicker, onApplied, confirmDelete, doDelete, editing, submitting, providerTabs, activeProvider, countByProvider, loading, templatesForActiveProvider, apiModeOptions, confirmDeleteMessage }
   }, props)
   const { t, backToList, handleSubmit, openCreateForm, modeBadgeClass, modeLabel, apiModeBadgeClass, apiModeLabel, confirmApply, openEditForm, handleDelete, form, providerPickerClass, apiModeButtonClass, applyPicker, onApplied, confirmDelete, doDelete, editing, submitting, providerTabs, activeProvider, countByProvider, loading, templatesForActiveProvider, apiModeOptions, confirmDeleteMessage } = $s
   const $emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
