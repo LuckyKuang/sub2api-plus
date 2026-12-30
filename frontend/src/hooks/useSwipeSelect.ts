@@ -493,7 +493,6 @@ export function useSwipeSelect(
   }
 
   function onWheel() {
-    const drag = dragRef.current
     if (!isDraggingRef.current) return
     const findIdx = optionsRef.current.virtualContext ? findRowIndexAtYVirtual : findRowIndexAtY
     const apply = optionsRef.current.virtualContext ? applyRangeVirtual : applyRange
