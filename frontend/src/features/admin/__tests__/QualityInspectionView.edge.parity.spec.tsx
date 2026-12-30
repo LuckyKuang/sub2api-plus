@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import i18next from 'i18next'
 import { initI18n, setLocale } from '@/i18n'
 import { MemoryRouter } from 'react-router-dom'
 import { renderWithQuery } from '@/features/admin-advanced/testUtils'
@@ -8,18 +9,6 @@ import type { QualityPlan, QualityResult, QualityRun } from '@/api/admin/quality
 import QualityInspectionView from '../QualityInspectionView'
 
 vi.mock('@/api/admin/qualityInspection')
-const setups = vi.hoisted(() => [] as Record<string, any>[])
-vi.mock('@/lib/compatRuntime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
-  return {
-    ...actual,
-    useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
-      const state = actual.useSetup(setup, props)
-      setups.push(state)
-      return state
-    },
-  }
-})
 
 const question = { id: 'numeric', version: 'bank-2', title: 'Calculation', kind: 'number' as const, prompt: '17 * 19', instructions: '', expected: '323', choices: [] as string[], unit: '', rounds: 1, enabled: true }
 function plan(id: number): QualityPlan {
@@ -34,13 +23,12 @@ function run(id: number): QualityRun {
   return { id, plan_id: 1, trigger: 'manual', status: 'completed', model: 'gpt-5.1-codex', effort: 'medium', request_count: 1, message: '', stats: { verdict: 'pass' }, resolved_platform: 'openai', resolved_upstream_model: '', resolved_endpoint: '', resolved_source: '', started_at: null, finished_at: null }
 }
 const response = () => ({ plans: [plan(1)], questions: [question], settings: { enabled: true, quarantine_enabled: false, quarantine_cooldown_minutes: 60, max_requests_per_round: 30, stability_rounds: 5 } })
-const state = () => setups.filter(candidate => typeof candidate.savePlan === 'function').at(-1)!
+const copyText = (key: string) => String(i18next.t(`admin.qualityInspection.${key}`))
 
 beforeAll(async () => { await initI18n() })
 beforeEach(async () => {
   await setLocale('en')
   vi.resetAllMocks()
-  setups.length = 0
   vi.mocked(api.listQualityPlans).mockResolvedValue(response())
   vi.mocked(api.listQualityGroupOptions).mockResolvedValue([{ id: 1, name: 'Group one', platform: 'openai' }])
   vi.mocked(api.listQualityRuns).mockResolvedValue([])
@@ -116,8 +104,8 @@ describe('quality inspection edge states and interactions', () => {
     expect(toggles).toHaveLength(3)
     fireEvent.click(toggles[1]!)
     fireEvent.click(toggles[2]!)
-    expect(state().draft.value.schedule_enabled).toBe(true)
-    expect(state().draft.value.quarantine_enabled).toBe(true)
+    expect(toggles[1]).toHaveAttribute('aria-checked', 'true')
+    expect(toggles[2]).toHaveAttribute('aria-checked', 'true')
 
     fireEvent.change(modal.querySelector('input[name="plan-name"]')!, { target: { value: 'Interactive plan' } })
     fireEvent.change(modal.querySelector('input[name="plan-model"]')!, { target: { value: 'gpt-5.1-codex' } })
@@ -176,7 +164,9 @@ describe('quality inspection edge states and interactions', () => {
     await mount()
     fireEvent.click(screen.getByText('History'))
     expect((await screen.findAllByText('Scheduled')).length).toBeGreaterThan(0)
-    expect(state().pagedRuns.value).toHaveLength(10)
+    const rounds = document.querySelector<HTMLElement>('[data-testid="quality-rounds"]')!
+    const resultPanel = document.querySelector<HTMLElement>('[data-testid="quality-results"]')!
+    expect(rounds.querySelectorAll('.surface-subcard-interactive')).toHaveLength(10)
     expect(screen.getAllByText('Recheck').length).toBeGreaterThan(0)
     expect(screen.getAllByText('custom').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Request error').length).toBeGreaterThan(0)
@@ -186,16 +176,14 @@ describe('quality inspection edge states and interactions', () => {
     expect(screen.getAllByText('raw-json').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Expected answer: —').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Expected answer: b').length).toBeGreaterThan(0)
-    expect(state().pagedResults.value).toHaveLength(20)
+    expect(resultPanel.querySelectorAll('tbody tr')).toHaveLength(20)
 
-    const rounds = document.querySelector<HTMLElement>('[data-testid="quality-rounds"]')!
-    const resultPanel = document.querySelector<HTMLElement>('[data-testid="quality-results"]')!
     await act(async () => { fireEvent.click(within(rounds).getAllByRole('button', { name: 'Go to page 2' })[0]!) })
-    expect(state().pagedRuns.value).toHaveLength(2)
+    expect(rounds.querySelectorAll('.surface-subcard-interactive')).toHaveLength(2)
     await act(async () => { fireEvent.click(within(resultPanel).getAllByRole('button', { name: 'Go to page 2' })[0]!) })
-    expect(state().pagedResults.value).toHaveLength(1)
+    expect(resultPanel.querySelectorAll('tbody tr')).toHaveLength(1)
     await act(async () => { fireEvent.click(within(resultPanel).getAllByRole('button', { name: 'Go to page 1' })[0]!) })
-    expect(state().pagedResults.value).toHaveLength(20)
+    expect(resultPanel.querySelectorAll('tbody tr')).toHaveLength(20)
 
     const viewButtons = screen.getAllByRole('button', { name: 'View artifact' })
     expect(viewButtons.length).toBeGreaterThanOrEqual(2)
@@ -203,18 +191,19 @@ describe('quality inspection edge states and interactions', () => {
     expect(await screen.findByTitle('Artifact preview · q1')).toHaveAttribute('src', 'https://artifact.example/1')
     const artifactCard = screen.getByTitle('Artifact preview · q1').closest('.surface-subcard')!
     fireEvent.click(within(artifactCard as HTMLElement).getByRole('button', { name: 'Close' }))
-    expect(state().previewItems.value).toEqual([])
+    expect(screen.queryByTitle('Artifact preview · q1')).not.toBeInTheDocument()
 
     await act(async () => { fireEvent.click(viewButtons[1]!) })
     expect(await screen.findByRole('alert')).toHaveTextContent('Artifact unavailable')
     fireEvent.click(screen.getByRole('button', { name: 'Close modal' }))
 
-    const compareBoxes = screen.getAllByRole('checkbox', { name: /^Compare q/ })
-    await act(async () => { fireEvent.click(compareBoxes[0]!) })
-    await act(async () => { fireEvent.click(compareBoxes[3]!) })
-    await act(async () => { fireEvent.click(compareBoxes[0]!) })
-    await act(async () => { fireEvent.click(compareBoxes[0]!) })
-    expect(state().compareIds.value).toEqual([4, 1])
+    const compareBoxes = () => screen.getAllByRole('checkbox', { name: /^Compare q/ })
+    await act(async () => { fireEvent.click(compareBoxes()[0]!) })
+    await act(async () => { fireEvent.click(compareBoxes()[3]!) })
+    await act(async () => { fireEvent.click(compareBoxes()[0]!) })
+    await act(async () => { fireEvent.click(compareBoxes()[0]!) })
+    expect(compareBoxes()[0]).toBeChecked()
+    expect(compareBoxes()[3]).toBeChecked()
     vi.mocked(api.compareQualityResults).mockResolvedValueOnce([results[0]!, results[3]!])
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Compare (2)' })) })
     await waitFor(() => expect(api.compareQualityResults).toHaveBeenCalledWith([4, 1]))
@@ -223,13 +212,17 @@ describe('quality inspection edge states and interactions', () => {
     expect(screen.getByText('Compare over time: different question versions are not directly comparable')).toBeInTheDocument()
     expect(screen.getAllByText('r').length).toBeGreaterThan(0)
 
-    await act(async () => { state().compareIds.value = [1, 2] })
+    fireEvent.click(screen.getByRole('button', { name: 'Close modal' }))
+    await act(async () => { fireEvent.click(compareBoxes()[3]!) })
+    await act(async () => { fireEvent.click(compareBoxes()[1]!) })
     vi.mocked(api.compareQualityResults).mockRejectedValueOnce('compare string error')
-    await act(async () => { await state().runCompare() })
-    expect(state().error.value).toBe(state().copy.value.compareFailed)
-    await act(async () => { state().compareIds.value = [1] })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Compare (2)' })) })
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(copyText('compareFailed')))
+    await act(async () => { fireEvent.click(compareBoxes()[1]!) })
     vi.mocked(api.compareQualityResults).mockClear()
-    await act(async () => { await state().runCompare() })
+    const compareOne = screen.getByRole('button', { name: 'Compare (1)' })
+    expect(compareOne).toBeDisabled()
+    await act(async () => { fireEvent.click(compareOne) })
     expect(api.compareQualityResults).not.toHaveBeenCalled()
   })
 
@@ -238,7 +231,6 @@ describe('quality inspection edge states and interactions', () => {
     vi.mocked(api.listQualityRuns).mockReturnValueOnce(new Promise(resolve => { resolveRuns = resolve }))
     await mount()
     fireEvent.click(screen.getByText('History'))
-    expect(state().historyLoading.value).toBe(true)
     expect(screen.getByText('Loading…')).toBeInTheDocument()
     await act(async () => { resolveRuns([]) })
     expect(await screen.findByText('No inspection history yet.')).toBeInTheDocument()
@@ -247,106 +239,132 @@ describe('quality inspection edge states and interactions', () => {
     vi.mocked(api.listQualityRuns).mockResolvedValueOnce([run(1)])
     vi.mocked(api.getQualityRun).mockReturnValueOnce(new Promise(resolve => { resolveRound = resolve }))
     fireEvent.click(screen.getByText('History'))
-    await waitFor(() => expect(state().resultsLoading.value).toBe(true))
+    await waitFor(() => expect(within(document.querySelector<HTMLElement>('[data-testid="quality-results"]')!).getByText('Loading…')).toBeInTheDocument())
     await act(async () => { resolveRound({ run: run(1), results: [] }) })
     expect(await screen.findByText('No results for this round yet.')).toBeInTheDocument()
 
     vi.mocked(api.listQualityRuns).mockRejectedValueOnce({ not: 'error' })
     fireEvent.click(screen.getByText('History'))
-    await waitFor(() => expect(state().error.value).toBe(state().copy.value.historyFailed))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(copyText('historyFailed')))
 
     vi.mocked(api.listQualityRuns).mockResolvedValueOnce([run(1)])
     fireEvent.click(screen.getByText('History'))
-    await waitFor(() => expect(state().activePlan.value?.id).toBe(1))
+    await waitFor(() => expect(screen.getByText(/History · Plan 1/)).toBeInTheDocument())
     vi.mocked(api.listQualityPlans).mockResolvedValueOnce({ ...response(), plans: [] })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Refresh' })) })
-    await waitFor(() => expect(state().activePlan.value).toBeNull())
+    await waitFor(() => expect(screen.queryByText(/History · Plan 1/)).not.toBeInTheDocument())
 
     vi.mocked(api.getQualityRun).mockRejectedValueOnce({ not: 'error' })
     vi.mocked(api.listQualityRuns).mockResolvedValueOnce([run(1)])
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Refresh' })) })
     fireEvent.click(screen.getByText('History'))
-    await waitFor(() => expect(state().error.value).toBe(state().copy.value.roundFailed))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(copyText('roundFailed')))
 
     vi.mocked(api.listQualityPlans).mockRejectedValueOnce('plans string error')
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
-    await waitFor(() => expect(state().error.value).toBe(state().copy.value.loadFailed))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(copyText('loadFailed')))
   })
 
   it('covers save defaults, validation fallbacks and action error labels', async () => {
     await mount()
-    await act(async () => { await state().savePlan() })
     expect(api.createQualityPlan).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByText('New plan'))
-    await act(async () => {
-      state().draft.value = { id: 0, group_id: '1', questions: [{ ...question, choices: undefined }] } as never
-    })
-    await act(async () => { await state().savePlan() })
-    expect(api.createQualityPlan).toHaveBeenLastCalledWith(expect.objectContaining({
-      group_id: 1, name: '', model: '', endpoint: 'any', effort: 'medium', enabled: false, schedule_enabled: false,
+    const modal = screen.getByRole('dialog')
+    fireEvent.click(within(modal).getAllByRole('switch')[0]!)
+    fireEvent.change(modal.querySelector('input[name="plan-name"]')!, { target: { value: 'Defaults plan' } })
+    fireEvent.change(modal.querySelector('input[name="plan-model"]')!, { target: { value: 'gpt-defaults' } })
+    fireEvent.click(within(modal).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.createQualityPlan).toHaveBeenLastCalledWith(expect.objectContaining({
+      group_id: 1, name: 'Defaults plan', model: 'gpt-defaults', endpoint: 'any', effort: 'medium', enabled: false, schedule_enabled: false,
       interval_minutes: 60, pause_start: '22:00', pause_end: '09:00', timezone: 'Asia/Shanghai', max_accounts: 1,
       max_saved_rounds: 20, quarantine_enabled: false, quarantine_cooldown_minutes: 60, quarantine_fail_rounds: 2, revision: 0,
-    }))
+    })))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
     vi.mocked(api.createQualityPlan).mockRejectedValueOnce('save string')
     fireEvent.click(screen.getByText('New plan'))
-    await act(async () => {
-      state().draft.value = { group_id: 1, questions: [{ ...question }] } as never
-      await state().savePlan()
-    })
-    expect(state().error.value).toBe(state().copy.value.saveFailed)
-    await act(async () => { state().closeDraft() })
+    const failModal = screen.getByRole('dialog')
+    fireEvent.change(failModal.querySelector('input[name="plan-name"]')!, { target: { value: 'Will fail' } })
+    fireEvent.change(failModal.querySelector('input[name="plan-model"]')!, { target: { value: 'gpt-fail' } })
+    fireEvent.click(within(failModal).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(copyText('saveFailed')))
+    fireEvent.click(within(failModal).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     vi.mocked(api.listQualityGroupOptions).mockResolvedValueOnce([])
     vi.mocked(api.listQualityPlans).mockResolvedValueOnce({ ...response(), settings: { ...response().settings, quarantine_enabled: true } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Refresh' })) })
-    await act(async () => { fireEvent.click(screen.getByText('New plan')) })
-    expect(state().draft.value.group_id).toBe(0)
+    fireEvent.click(screen.getByText('New plan'))
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
-    await act(async () => { state().draft.value = null })
     vi.mocked(api.listQualityPlans).mockResolvedValueOnce({
       plans: [{ ...plan(2), questions: [{ ...question, choices: undefined }] }],
       questions: [question], settings: { ...response().settings, quarantine_enabled: true },
     })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Refresh' })) })
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Edit' })) })
-    expect(state().draft.value.questions[0].choices).toEqual([])
-    await act(async () => { state().closeDraft() })
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    const editModal = screen.getByRole('dialog')
+    expect(within(editModal).getByText('Calculation')).toBeInTheDocument()
+    fireEvent.click(within(editModal).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.updateQualityPlan).toHaveBeenLastCalledWith(2, expect.objectContaining({
+      questions: [expect.objectContaining({ choices: [] })],
+    })))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
     vi.mocked(api.runQualityPlan).mockRejectedValueOnce('run string')
     let dialog = await action('Run one round')
     await act(async () => { fireEvent.click(dialog.getByText('Confirm')) })
-    await waitFor(() => expect(state().error.value).toBe(state().copy.value.runFailed))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(copyText('runFailed')))
 
     vi.mocked(api.deleteQualityPlan).mockRejectedValueOnce('delete string')
     dialog = await action('Delete')
     await act(async () => { fireEvent.click(dialog.getByText('Confirm')) })
-    await waitFor(() => expect(state().error.value).toBe(state().copy.value.deleteFailed))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(copyText('deleteFailed')))
 
     vi.mocked(api.deleteQualityPlan).mockResolvedValueOnce({} as never)
     dialog = await action('Delete')
     await act(async () => { fireEvent.click(dialog.getByText('Cancel')) })
-    expect(state().confirmation.value).toBeNull()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
-    expect(state().statusClass('fail')).toBe('badge-danger')
-    expect(state().statusClass('quota')).toBe('badge-warning')
-    expect(state().statusClass('unknown')).toBe('badge-gray')
-    expect(state().statusLabel('unknown-status')).toBe('unknown-status')
-    expect(state().triggerLabel('other')).toBe('other')
-    expect(state().kindLabel('unknown-kind')).toBe('unknown-kind')
-    expect(state().formatTime(null)).toBe('—')
-    expect(state().showExpectedField({ ...question, kind: 'number', expected: '' })).toBe(true)
+    // Presentation variants: statuses, triggers, unknown labels, empty times and numeric expected field.
+    vi.mocked(api.listQualityPlans).mockResolvedValueOnce({
+      plans: [{ ...plan(1), questions: [{ ...question, kind: 'number', expected: '' }] }],
+      questions: [question], settings: response().settings,
+    })
+    vi.mocked(api.listQualityRuns).mockResolvedValueOnce([{ ...run(1), trigger: 'other', status: 'unknown-status', stats: {}, started_at: null } as unknown as QualityRun])
+    vi.mocked(api.getQualityRun).mockResolvedValueOnce({
+      run: run(1),
+      results: [
+        { id: 21, question_id: 'q-fail', bank_version: 'v1', kind: 'unknown-kind', status: 'fail', answer: '', expected: '', response: '', error_code: '', duration_ms: null, has_artifact: false },
+        { id: 22, question_id: 'q-quota', bank_version: 'v1', kind: 'number', status: 'quota', answer: '', expected: '', response: '', error_code: '', duration_ms: null, has_artifact: false },
+        { id: 23, question_id: 'q-unknown', bank_version: 'v1', kind: 'json', status: 'unknown', answer: '', expected: '', response: '', error_code: '', duration_ms: null, has_artifact: false },
+      ] as unknown as QualityResult[],
+    })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Refresh' })) })
+    fireEvent.click(screen.getByText('History'))
+    await waitFor(() => expect(screen.getByText('other')).toBeInTheDocument())
+    expect(screen.getByText('unknown-status')).toBeInTheDocument()
+    expect(screen.getByText('Incorrect answer')).toHaveClass('badge-danger')
+    expect(screen.getByText('Quota exhausted')).toHaveClass('badge-warning')
+    expect(screen.getByText('Unrecognized')).toHaveClass('badge-gray')
+    expect(screen.getAllByText('unknown-kind').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('—').length).toBeGreaterThan(0)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    const expectedInput = within(screen.getByRole('dialog')).getAllByLabelText('Expected answer')[0]!
+    expect(expectedInput).toHaveValue('')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
   })
 
   it('wires dialog toggle/question round models and reloads active history plans', async () => {
     vi.mocked(api.listQualityRuns).mockResolvedValue([run(1), run(2)])
     await mount()
     fireEvent.click(screen.getByText('History'))
-    await waitFor(() => expect(state().activePlan.value?.id).toBe(1))
+    await waitFor(() => expect(screen.getByText(/History · Plan 1/)).toBeInTheDocument())
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Refresh' })) })
-    await waitFor(() => expect(state().activePlan.value?.id).toBe(1))
+    await waitFor(() => expect(screen.getByText(/History · Plan 1/)).toBeInTheDocument())
     expect(vi.mocked(api.listQualityRuns).mock.calls.length).toBeGreaterThanOrEqual(2)
 
     fireEvent.click(screen.getByText('New plan'))
@@ -355,10 +373,10 @@ describe('quality inspection edge states and interactions', () => {
     expect(toggles).toHaveLength(3)
     fireEvent.click(toggles[0]!)
     fireEvent.click(toggles[1]!)
-    expect(state().draft.value.enabled).toBe(false)
-    expect(state().draft.value.schedule_enabled).toBe(true)
+    expect(toggles[0]).toHaveAttribute('aria-checked', 'false')
+    expect(toggles[1]).toHaveAttribute('aria-checked', 'true')
     const roundInput = modal.querySelector<HTMLInputElement>('input.w-20')!
     fireEvent.change(roundInput, { target: { value: '2' } })
-    expect(state().draft.value.questions[0].rounds).toBe(2)
+    expect(roundInput).toHaveValue(2)
   })
 })

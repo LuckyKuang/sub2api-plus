@@ -11,7 +11,6 @@
   "features/admin/ChannelsView.tsx",
   "features/admin/GroupsView.tsx",
   "features/admin/ProxiesPage.tsx",
-  "features/admin/QualityInspectionView.tsx",
   "features/admin/UsersView.tsx",
   "features/user/AsyncImageView.tsx",
   "features/user/BatchImageGuideView.tsx",
