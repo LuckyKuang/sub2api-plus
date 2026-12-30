@@ -561,7 +561,7 @@ export default function PaymentProviderDialog(props: Props) {
       ? extractBaseUrl(provider.config['returnUrl'], paths.returnUrl)
       : '')
     // Parse existing limits
-    let parsedLimits: Record<string, Record<string, number>> = {}
+    const parsedLimits: Record<string, Record<string, number>> = {}
     let expanded = false
     if (provider.limits) {
       try {
