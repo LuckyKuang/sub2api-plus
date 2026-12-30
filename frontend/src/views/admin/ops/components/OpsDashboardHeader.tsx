@@ -286,7 +286,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
   const totalTokensLabel = formatNumber(overview?.token_consumed ?? 0)
 
   const [realtimeTrafficSummary, setRealtimeTrafficSummary] = useState<OpsRealtimeTrafficSummary | null>(null)
-  const [realtimeTrafficLoading, setRealtimeTrafficLoading] = useState(false)
+  const [, setRealtimeTrafficLoading] = useState(false)
   const realtimeTrafficLoadingRef = useRef(false)
 
   function makeZeroRealtimeTrafficSummary(): OpsRealtimeTrafficSummary {

@@ -110,7 +110,7 @@ export default function AccountTestModal(props: Props) {
 
   const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
-  const terminalRef = useRef<HTMLElement | null>(null)
+  const terminalRef = useRef<HTMLDivElement | null>(null)
   const [status, setStatus] = useState<TestStatus>('idle')
   const [outputLines, setOutputLines] = useState<OutputLine[]>([])
   const outputLinesRef = useRef<OutputLine[]>([])
@@ -135,13 +135,11 @@ export default function AccountTestModal(props: Props) {
   const [testMode, setTestMode] = useState<'default' | 'compact'>('default')
   const [grokTestMode, setGrokTestMode] = useState<GrokTestMode>('text')
   const grokTestModeRef = useRef<GrokTestMode>('text')
-  const [uploadImageDataURL, setUploadImageDataURL] = useState('')
   const uploadImageDataURLRef = useRef('')
   const [uploadImagePreview, setUploadImagePreview] = useState('')
   const uploadImagePreviewRef = useRef('')
   const [uploadImageName, setUploadImageName] = useState('')
   const uploadImageNameRef = useRef('')
-  const [uploadAudioDataURL, setUploadAudioDataURL] = useState('')
   const uploadAudioDataURLRef = useRef('')
   const [uploadAudioName, setUploadAudioName] = useState('')
   const uploadAudioNameRef = useRef('')
@@ -217,7 +215,6 @@ export default function AccountTestModal(props: Props) {
       uploadImageDataURLRef.current = ''
       uploadImagePreviewRef.current = ''
       uploadImageNameRef.current = ''
-      setUploadImageDataURL('')
       setUploadImagePreview('')
       setUploadImageName('')
       return
@@ -233,14 +230,12 @@ export default function AccountTestModal(props: Props) {
       uploadImageDataURLRef.current = dataURL
       uploadImagePreviewRef.current = dataURL
       uploadImageNameRef.current = file.name
-      setUploadImageDataURL(dataURL)
       setUploadImagePreview(dataURL)
       setUploadImageName(file.name)
     } catch {
       uploadImageDataURLRef.current = ''
       uploadImagePreviewRef.current = ''
       uploadImageNameRef.current = ''
-      setUploadImageDataURL('')
       setUploadImagePreview('')
       setUploadImageName('')
       setErrorMessage(tRef.current('admin.accounts.grok.fileReadFailed'))
@@ -254,7 +249,6 @@ export default function AccountTestModal(props: Props) {
     if (!file) {
       uploadAudioDataURLRef.current = ''
       uploadAudioNameRef.current = ''
-      setUploadAudioDataURL('')
       setUploadAudioName('')
       return
     }
@@ -268,12 +262,10 @@ export default function AccountTestModal(props: Props) {
       const dataURL = await readFileAsDataURL(file)
       uploadAudioDataURLRef.current = dataURL
       uploadAudioNameRef.current = file.name
-      setUploadAudioDataURL(dataURL)
       setUploadAudioName(file.name)
     } catch {
       uploadAudioDataURLRef.current = ''
       uploadAudioNameRef.current = ''
-      setUploadAudioDataURL('')
       setUploadAudioName('')
       setErrorMessage(tRef.current('admin.accounts.grok.fileReadFailed'))
       setStatus('error')
@@ -286,10 +278,8 @@ export default function AccountTestModal(props: Props) {
     uploadImageNameRef.current = ''
     uploadAudioDataURLRef.current = ''
     uploadAudioNameRef.current = ''
-    setUploadImageDataURL('')
     setUploadImagePreview('')
     setUploadImageName('')
-    setUploadAudioDataURL('')
     setUploadAudioName('')
     if (imageFileInput.current) imageFileInput.current.value = ''
     if (audioFileInput.current) audioFileInput.current.value = ''
