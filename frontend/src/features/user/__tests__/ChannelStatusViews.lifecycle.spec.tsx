@@ -46,15 +46,23 @@ afterEach(() => {
 })
 
 describe('channel status stale and cancellation requirements', () => {
-  // Stale/cancellation: manual reload aborts the old list read and a late rejection cannot report an error.
+  // Stale/cancellation: a newer reload aborts the old list read and a late rejection cannot report an error.
   it('ignores a superseded V1 list response and its cancellation error', async () => {
+    vi.useFakeTimers()
+    localStorage.setItem('channel-status-auto-refresh', JSON.stringify({ enabled: true, interval_seconds: 30 }))
+    await renderUser(<ChannelStatusV1View />)
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    expect(screen.getByText('Monitor')).toBeInTheDocument()
     const old = deferred<{ items: typeof monitor[] }>()
     mocks.list.mockReturnValueOnce(old.promise).mockResolvedValueOnce({ items: [{ ...monitor, id: 2, name: 'Current monitor' }] })
     const error = vi.spyOn(useAppStore.getState(), 'showError')
-    await renderUser(<ChannelStatusV1View />)
+    // The silent auto-refresh read starts in the background without blocking the manual refresh.
+    await act(async () => { await vi.advanceTimersByTimeAsync(30000) })
+    expect(mocks.list).toHaveBeenCalledTimes(2)
     fireEvent.click(screen.getByTitle('Refresh'))
-    await screen.findByText('Current monitor')
-    expect(mocks.list.mock.calls[0][0].signal.aborted).toBe(true)
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    expect(screen.getByText('Current monitor')).toBeInTheDocument()
+    expect(mocks.list.mock.calls[1][0].signal.aborted).toBe(true)
     await act(async () => old.reject(Object.assign(new Error('aborted'), { name: 'AbortError' })))
     expect(screen.queryByText('Monitor')).not.toBeInTheDocument()
     expect(screen.getByText('Current monitor')).toBeInTheDocument()
