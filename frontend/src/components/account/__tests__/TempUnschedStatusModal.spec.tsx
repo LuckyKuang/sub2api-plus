@@ -10,10 +10,12 @@ const mocks = vi.hoisted(() => ({
   showSuccess: vi.fn(),
 }))
 vi.mock('@/api/admin', () => ({ adminAPI: { accounts: { getTempUnschedulableStatus: mocks.getStatus, recoverState: mocks.recoverState } } }))
-vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showError: mocks.showError, showSuccess: mocks.showSuccess }) }))
-vi.mock('@/lib/compatRuntime', async original => ({
-  ...await original<typeof import('@/lib/compatRuntime')>(),
-  useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => params ? `${key} ${Object.values(params).join(' ')}` : key }),
+vi.mock('@/stores/app', () => {
+  const state = { showError: mocks.showError, showSuccess: mocks.showSuccess }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
+})
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string, params?: Record<string, unknown>) => params ? `${key} ${Object.values(params).join(' ')}` : key }),
 }))
 
 const account = { id: 9, name: 'Temp account', platform: 'anthropic', type: 'oauth' } as Account
