@@ -6,7 +6,7 @@ import NativeAccessFields from '../NativeAccessFields'
 const api = vi.hoisted(() => ({ get: vi.fn() }))
 const copyToClipboard = vi.hoisted(() => vi.fn())
 vi.mock('@/api/client', () => ({ apiClient: api }))
-vi.mock('@/lib/compatServices', () => ({ useClipboard: () => ({ copyToClipboard }) }))
+vi.mock('@/hooks/useClipboard', () => ({ useClipboard: () => ({ copied: false, copyToClipboard }) }))
 vi.mock('i18next', () => ({
   default: {
     t: (key: string) => key,

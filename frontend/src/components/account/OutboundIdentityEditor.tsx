@@ -128,13 +128,13 @@ export default function OutboundIdentityEditor(props: Props) {
           onChange={v => selectPreset(String(v || ''))} /> : <p className="text-sm" data-testid="fixed-identity-family">
           {t('admin.settings.outboundIdentity.fixedClient', { client: identityNames[policy.native_preset] })}
         </p>}{props.modelValue ? <button className="text-xs text-primary-600 surface-control" type="button" onClick={() => selectPreset('')}>{t('admin.settings.outboundIdentity.inherit')}</button> : null}{isVersionlessSelection ? <p className="text-xs surface-muted">{t('admin.settings.outboundIdentity.versionlessHint')}</p> : effectivePreset === 'minimax_apikey' ? <p className="text-xs surface-muted">{t('admin.settings.outboundIdentity.pinnedSdkHint')}</p> : !(props.platform === 'openai' && effectivePreset === 'codex') ? <Fragment><input className="input font-mono"
-          value={props.modelValue?.version}
+          value={props.modelValue?.version ?? ''}
           aria-label={t('admin.settings.outboundIdentity.version')}
           placeholder={t('admin.settings.outboundIdentity.version')}
           onInput={($event: any) => update('version', ($event.target as HTMLInputElement).value)} /><details>
           <summary className="cursor-pointer text-sm">{t('admin.settings.outboundIdentity.advanced')}</summary>
           <input className="input mt-2 font-mono text-sm"
-            value={props.modelValue?.user_agent}
+            value={props.modelValue?.user_agent ?? ''}
             placeholder="User-Agent"
             onInput={($event: any) => update('user_agent', ($event.target as HTMLInputElement).value)} />
         </details></Fragment> : null}{effectivePreset === 'deepseek' ? <label className="block text-xs">
