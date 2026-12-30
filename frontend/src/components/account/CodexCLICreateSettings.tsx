@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getCodexCLIRuntime, type CodexCLIRuntimeStatus } from '@/api/admin/codexCliRuntime'
 import { Toggle } from '@/components/common/Toggle'
@@ -44,7 +44,7 @@ export default function CodexCLICreateSettings(props: Props) {
   }, [props.active])
   useEffect(() => () => { generation.current += 1 }, [])
 
-  function prepareCreate() {
+  const prepareCreate = useCallback(() => {
     setErrorKey('')
     if (!props.active || !runtime?.bridge_enabled) return null
     if (props.enabled && !runtime?.execution_available) {
@@ -52,9 +52,9 @@ export default function CodexCLICreateSettings(props: Props) {
       throw new Error(t('codexCli.account.runtimeUnavailable'))
     }
     return { enabled: props.enabled, config_toml: props.configToml }
-  }
+  }, [props.active, props.enabled, props.configToml, runtime, t])
 
-  useImperativeHandle((props as any).ref, () => ({ prepareCreate }), [props.active, props.enabled, props.configToml, runtime, t])
+  useImperativeHandle((props as any).ref, () => ({ prepareCreate }), [prepareCreate])
 
   return (
     props.active && runtime?.bridge_enabled ? <section className="space-y-4 border-t border-[var(--surface-edge)] pt-4" data-testid="codex-cli-create-settings">

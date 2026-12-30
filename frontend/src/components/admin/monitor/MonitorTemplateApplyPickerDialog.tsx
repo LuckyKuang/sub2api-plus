@@ -117,6 +117,7 @@ export default function MonitorTemplateApplyPickerDialog(props: Props) {
               key={m.id}>
               <input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                 type="checkbox"
+                readOnly
                 checked={selectedSet.has(m.id)}
                 onClick={($event: any) => { $event.stopPropagation(); toggle(m.id) }} />
               <span className="font-medium text-gray-900 dark:text-white">{m.name}</span>
