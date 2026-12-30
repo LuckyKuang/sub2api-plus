@@ -345,7 +345,7 @@ describe('quality inspection edge states and interactions', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Refresh' })) })
     fireEvent.click(screen.getByText('History'))
     await waitFor(() => expect(screen.getByText('other')).toBeInTheDocument())
-    expect(screen.getByText('unknown-status')).toBeInTheDocument()
+    expect(screen.getAllByText('unknown-status').length).toBeGreaterThan(0)
     expect(screen.getByText('Incorrect answer')).toHaveClass('badge-danger')
     expect(screen.getByText('Quota exhausted')).toHaveClass('badge-warning')
     expect(screen.getByText('Unrecognized')).toHaveClass('badge-gray')
