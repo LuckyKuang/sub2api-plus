@@ -1,11 +1,16 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-import { useSetup, ref, computed, onMounted, useI18n, cls } from '@/lib/compatRuntime'
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { cls } from '@/utils/classNames'
 import { useQuery } from '@tanstack/react-query'
 import { isWeChatWebOAuthEnabled } from '@/api/auth'
 import { redeemAPI } from '@/api/redeem'
 import { userQueryKey } from './hooks/useUserData'
-import { useAppStore } from '@/lib/compatServices'
-import { useUserView as useAuthStore } from '@/lib/compatServices'
+import { useAppStore } from '@/stores/app'
+import { useAuthStore } from '@/stores/auth'
+import { useAdminSupportViewStore } from '@/stores/adminSupportView'
+import { adminSupportContext } from '@/utils/adminSupportContext'
+import { useUserView } from '@/hooks/useUserView'
 import ProfileInfoCard from '@/components/user/profile/ProfileInfoCard'
 import { Icon } from '@/components/common/Icon'
 import ProfilePasswordForm from '@/components/user/profile/ProfilePasswordForm'
@@ -17,98 +22,96 @@ import './profilePage.css'
 
 export default function ProfilePage({ className }: { className?: string } = {}) {
   useSupportReadonlyDom()
+  const { t } = useTranslation()
+  const { user } = useUserView()
   const groupBalancesQuery = useQuery({
     queryKey: userQueryKey('group-balances'),
     queryFn: () => redeemAPI.getGroupBalances(),
   })
   const groupBalances = groupBalancesQuery.data ?? []
-  const $s = useSetup(function useSetupState() {
 
+  const [contactInfo, setContactInfo] = useState('')
+  const [balanceLowNotifyEnabled, setBalanceLowNotifyEnabled] = useState(false)
+  const [systemDefaultThreshold, setSystemDefaultThreshold] = useState(0)
+  const [linuxdoOAuthEnabled, setLinuxdoOAuthEnabled] = useState(false)
+  const [dingtalkOAuthEnabled, setDingtalkOAuthEnabled] = useState(false)
+  const [wechatOAuthEnabled, setWechatOAuthEnabled] = useState(false)
+  const [wechatOAuthOpenEnabled, setWechatOAuthOpenEnabled] = useState<boolean | undefined>(undefined)
+  const [wechatOAuthMPEnabled, setWechatOAuthMPEnabled] = useState<boolean | undefined>(undefined)
+  const [oidcOAuthEnabled, setOidcOAuthEnabled] = useState(false)
+  const [oidcOAuthProviderName, setOidcOAuthProviderName] = useState('OIDC')
+  const [passkeyEnabled, setPasskeyEnabled] = useState(false)
 
-    const { t } = useI18n()
-    const appStore = useAppStore()
-    const authStore = useAuthStore()
-    const user = computed(() => authStore.user)
-
-    const contactInfo = ref('')
-    const balanceLowNotifyEnabled = ref(false)
-    const systemDefaultThreshold = ref(0)
-    const linuxdoOAuthEnabled = ref(false)
-    const dingtalkOAuthEnabled = ref(false)
-    const wechatOAuthEnabled = ref(false)
-    const wechatOAuthOpenEnabled = ref<boolean | undefined>(undefined)
-    const wechatOAuthMPEnabled = ref<boolean | undefined>(undefined)
-    const oidcOAuthEnabled = ref(false)
-    const oidcOAuthProviderName = ref('OIDC')
-    const passkeyEnabled = ref(false)
-
-    onMounted(async () => {
-      const profileRefresh = authStore.refreshUser().catch((error) => {
-        console.error('Failed to refresh profile:', error)
-      })
-
-      const settingsLoad = appStore.fetchPublicSettings()
-        .then((settings) => {
-          if (!settings) {
-            return
-          }
-          contactInfo.value = settings.contact_info || ''
-          balanceLowNotifyEnabled.value = settings.balance_low_notify_enabled ?? false
-          systemDefaultThreshold.value = settings.balance_low_notify_threshold ?? 0
-          linuxdoOAuthEnabled.value = settings.linuxdo_oauth_enabled ?? false
-          dingtalkOAuthEnabled.value = settings.dingtalk_oauth_enabled ?? false
-          wechatOAuthEnabled.value = isWeChatWebOAuthEnabled(settings)
-          wechatOAuthOpenEnabled.value = typeof settings.wechat_oauth_open_enabled === 'boolean'
-            ? settings.wechat_oauth_open_enabled
-            : undefined
-          wechatOAuthMPEnabled.value = typeof settings.wechat_oauth_mp_enabled === 'boolean'
-            ? settings.wechat_oauth_mp_enabled
-            : undefined
-          oidcOAuthEnabled.value = settings.oidc_oauth_enabled ?? false
-          oidcOAuthProviderName.value = settings.oidc_oauth_provider_name || 'OIDC'
-          passkeyEnabled.value = settings.passkey_enabled === true
-        })
-        .catch((error) => {
-          console.error('Failed to load settings:', error)
-        })
-
-      await Promise.all([profileRefresh, settingsLoad])
+  useEffect(() => {
+    let active = true
+    const context = adminSupportContext.value
+    const profileRefresh = (context
+      ? useAdminSupportViewStore.getState().loadTarget(context.userId)
+      : useAuthStore.getState().refreshUser()
+    ).catch((error) => {
+      console.error('Failed to refresh profile:', error)
     })
 
-    return { t, user, linuxdoOAuthEnabled, dingtalkOAuthEnabled, oidcOAuthEnabled, oidcOAuthProviderName, wechatOAuthEnabled, wechatOAuthOpenEnabled, wechatOAuthMPEnabled, contactInfo, systemDefaultThreshold, balanceLowNotifyEnabled, passkeyEnabled }
-  })
-  const { t, user, linuxdoOAuthEnabled, dingtalkOAuthEnabled, oidcOAuthEnabled, oidcOAuthProviderName, wechatOAuthEnabled, wechatOAuthOpenEnabled, wechatOAuthMPEnabled, contactInfo, systemDefaultThreshold, balanceLowNotifyEnabled, passkeyEnabled } = $s
+    const settingsLoad = useAppStore.getState().fetchPublicSettings()
+      .then((settings) => {
+        if (!active || !settings) {
+          return
+        }
+        setContactInfo(settings.contact_info || '')
+        setBalanceLowNotifyEnabled(settings.balance_low_notify_enabled ?? false)
+        setSystemDefaultThreshold(settings.balance_low_notify_threshold ?? 0)
+        setLinuxdoOAuthEnabled(settings.linuxdo_oauth_enabled ?? false)
+        setDingtalkOAuthEnabled(settings.dingtalk_oauth_enabled ?? false)
+        setWechatOAuthEnabled(isWeChatWebOAuthEnabled(settings))
+        setWechatOAuthOpenEnabled(typeof settings.wechat_oauth_open_enabled === 'boolean'
+          ? settings.wechat_oauth_open_enabled
+          : undefined)
+        setWechatOAuthMPEnabled(typeof settings.wechat_oauth_mp_enabled === 'boolean'
+          ? settings.wechat_oauth_mp_enabled
+          : undefined)
+        setOidcOAuthEnabled(settings.oidc_oauth_enabled ?? false)
+        setOidcOAuthProviderName(settings.oidc_oauth_provider_name || 'OIDC')
+        setPasskeyEnabled(settings.passkey_enabled === true)
+      })
+      .catch((error) => {
+        console.error('Failed to load settings:', error)
+      })
+
+    void Promise.all([profileRefresh, settingsLoad])
+    return () => { active = false }
+  }, [])
+
   return (
     <>
       <div className={cls("space-y-6", className)} data-testid="profile-shell">
-              <ProfileInfoCard user={user.value}
-                groupBalances={groupBalances}
-                linuxdoEnabled={linuxdoOAuthEnabled.value}
-                dingtalkEnabled={dingtalkOAuthEnabled.value}
-                oidcEnabled={oidcOAuthEnabled.value}
-                oidcProviderName={oidcOAuthProviderName.value}
-                wechatEnabled={wechatOAuthEnabled.value}
-                wechatOpenEnabled={wechatOAuthOpenEnabled.value}
-                wechatMpEnabled={wechatOAuthMPEnabled.value} />
-              {contactInfo.value ? <div className="card workspace-shell bg-primary-50/[0.15] p-5 sm:p-6 dark:bg-primary-900/20">
-                  <div className="flex items-center gap-4">
-                    <div className="shrink-0 rounded-lg bg-primary-100/[0.15] p-3 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400"><Icon name="chat" size="lg" /></div>
-                    <div className="min-w-0">
-                      <h3 className="font-semibold text-primary-800 dark:text-primary-200">{t('common.contactSupport')}</h3>
-                      <p className="break-words text-sm font-medium [overflow-wrap:anywhere]">{contactInfo.value}</p>
-                    </div>
-                  </div>
-                </div> : null}
-              <ProfilePasswordForm className="workspace-shell" />
-              {user.value && balanceLowNotifyEnabled.value ? <ProfileBalanceNotifyCard className="workspace-shell"
-                  enabled={user.value.balance_notify_enabled ?? true}
-                  threshold={user.value.balance_notify_threshold}
-                  extraEmails={user.value.balance_notify_extra_emails ?? []}
-                  systemDefaultThreshold={systemDefaultThreshold.value}
-                  userEmail={user.value.email} /> : null}
-              <ProfileTotpCard className="workspace-shell" />
-              <ProfilePasskeyCard className="workspace-shell" enabled={passkeyEnabled.value} />
+        <ProfileInfoCard user={user}
+          groupBalances={groupBalances}
+          linuxdoEnabled={linuxdoOAuthEnabled}
+          dingtalkEnabled={dingtalkOAuthEnabled}
+          oidcEnabled={oidcOAuthEnabled}
+          oidcProviderName={oidcOAuthProviderName}
+          wechatEnabled={wechatOAuthEnabled}
+          wechatOpenEnabled={wechatOAuthOpenEnabled}
+          wechatMpEnabled={wechatOAuthMPEnabled} />
+        {contactInfo ? <div className="card workspace-shell bg-primary-50/[0.15] p-5 sm:p-6 dark:bg-primary-900/20">
+          <div className="flex items-center gap-4">
+            <div className="shrink-0 rounded-lg bg-primary-100/[0.15] p-3 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400"><Icon name="chat" size="lg" /></div>
+            <div className="min-w-0">
+              <h3 className="font-semibold text-primary-800 dark:text-primary-200">{t('common.contactSupport')}</h3>
+              <p className="break-words text-sm font-medium [overflow-wrap:anywhere]">{contactInfo}</p>
             </div>
+          </div>
+        </div> : null}
+        <ProfilePasswordForm className="workspace-shell" />
+        {user && balanceLowNotifyEnabled ? <ProfileBalanceNotifyCard className="workspace-shell"
+          enabled={user.balance_notify_enabled ?? true}
+          threshold={user.balance_notify_threshold}
+          extraEmails={user.balance_notify_extra_emails ?? []}
+          systemDefaultThreshold={systemDefaultThreshold}
+          userEmail={user.email} /> : null}
+        <ProfileTotpCard className="workspace-shell" />
+        <ProfilePasskeyCard className="workspace-shell" enabled={passkeyEnabled} />
+      </div>
     </>
   )
 }

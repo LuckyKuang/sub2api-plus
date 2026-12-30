@@ -9,13 +9,15 @@ const { updateProfile, showError, showSuccess, authState } = vi.hoisted(() => ({
   authState: { user: { username: 'alice' } },
 }))
 vi.mock('@/api', () => ({ userAPI: { updateProfile } }))
-vi.mock('@/lib/compatServices', () => ({
-  useAppStore: () => ({ showError, showSuccess }),
-  useUserView: () => ({
-    get user() { return authState.user },
-    set user(value: { username: string }) { authState.user = value },
-    isAdmin: false,
-  }),
+vi.mock('@/stores/app', () => {
+  const state = { showError, showSuccess }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
+})
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: Object.assign(
+    (selector?: (state: { user: { username: string } }) => unknown) => selector ? selector({ user: authState.user }) : { user: authState.user },
+    { getState: () => ({ user: authState.user }), setState: (patch: { user?: { username: string } }) => { if (patch.user) authState.user = patch.user }, subscribe: () => () => {} },
+  ),
 }))
 vi.mock('i18next', () => ({
   default: { t: (key: string) => key, resolvedLanguage: 'en', language: 'en', on: vi.fn(), off: vi.fn() },
