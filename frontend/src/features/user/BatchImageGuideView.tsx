@@ -323,6 +323,13 @@ export default function BatchImageGuideView(rawProps: Props) {
   const promptPopoverOpenTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const activePromptPopoverTarget = useRef<HTMLElement | null>(null)
 
+  function referenceImageLimitForModel(model: string) {
+    const normalized = String(model || '').toLowerCase()
+    if (normalized.includes('pro-image')) return 14
+    if (normalized.includes('flash-image')) return 3
+    return 0
+  }
+
   const columns: DataColumn<BatchImageJobRow>[] = [
     { key: 'select', label: '', sortable: false, className: 'w-12 text-center' },
     { key: 'id', label: t('batchImage.columns.taskName'), sortable: false, className: 'w-[240px] max-w-[240px]' },
