@@ -32,8 +32,5 @@
   "lib/useOpenAIOAuth.ts",
   "lib/useZhipuOAuth.ts",
   "router/index.tsx",
-  "views/admin/ops/components/OpsAlertEventsCard.tsx",
-  "views/admin/ops/components/OpsAlertRulesCard.tsx",
-  "views/admin/ops/components/OpsDashboardHeader.tsx",
-  "views/admin/ops/components/OpsSystemLogTable.tsx"
+  "views/admin/ops/components/OpsDashboardHeader.tsx"
 ]

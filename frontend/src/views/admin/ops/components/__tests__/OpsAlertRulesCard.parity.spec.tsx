@@ -13,11 +13,11 @@ const api = vi.hoisted(() => ({
 const notices = vi.hoisted(() => ({ showError: vi.fn(), showSuccess: vi.fn() }))
 vi.mock('@/api/admin/ops', () => ({ opsAPI: api }))
 vi.mock('@/api', () => ({ adminAPI: { groups: { getAll: api.getAll } } }))
-vi.mock('@/lib/compatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
-  useMediaQuery: () => desktop,
-  useAppStore: () => notices,
-}))
+vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => desktop }))
+vi.mock('@/stores/app', () => {
+  const state = { showError: notices.showError, showSuccess: notices.showSuccess }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
+})
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }))
 
 function rule(overrides: Record<string, unknown> = {}) {

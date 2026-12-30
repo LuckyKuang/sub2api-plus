@@ -17,16 +17,12 @@ vi.mock('@/api/admin/ops', () => {
   return { default: opsAPI, opsAPI }
 })
 vi.mock('@/api', () => ({ adminAPI: { groups: { getAll: api.groups } } }))
-vi.mock('@/lib/compatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
-  useMediaQuery: () => desktop,
-  useAppStore: () => api.notices,
-}))
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, values?: Record<string, unknown>) => values && Object.keys(values).length ? `${key}:${JSON.stringify(values)}` : key }) }))
-vi.mock('@/lib/compatRuntime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
-  return { ...actual, useI18n: () => ({ t: (key: string, values?: Record<string, unknown>) => values && Object.keys(values).length ? `${key}:${JSON.stringify(values)}` : key, te: () => false, locale: { value: 'en' } }) }
+vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => desktop }))
+vi.mock('@/stores/app', () => {
+  const state = { showError: api.notices.showError, showSuccess: api.notices.showSuccess }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
 })
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, values?: Record<string, unknown>) => values && Object.keys(values).length ? `${key}:${JSON.stringify(values)}` : key }) }))
 
 const click = async (el: Element) => { await act(async () => { fireEvent.click(el) }) }
 const change = async (el: Element, value: string) => { await act(async () => { fireEvent.change(el, { target: { value } }) }) }

@@ -1,9 +1,10 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-import { useSetup, ref, reactive, computed, watch, onMounted, useI18n, cls, sty, vFor, toNumber, chkChecked, chkNext, withDefaults } from '@/lib/compatRuntime'
-import { Fragment } from 'react'
-import { useMediaQuery } from '@/lib/compatServices'
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { cls, sty } from '@/utils/classNames'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { opsAPI, type OpsRuntimeLogConfig, type OpsSystemLog, type OpsSystemLogSinkHealth } from '@/api/admin/ops'
-import { useAppStore } from '@/lib/compatServices'
+import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { Select } from '@/components/common/Select'
 import { DateTimePicker } from '@/components/common/DateTimePicker'
@@ -19,404 +20,445 @@ interface Props {
   [key: `on${string}`]: ((...args: any[]) => void) | undefined
 }
 
+interface SystemLogFilters {
+  time_range: '5m' | '30m' | '1h' | '6h' | '24h' | '7d' | '30d'
+  start_time: string
+  end_time: string
+  host: string
+  level: string
+  component: string
+  request_id: string
+  client_request_id: string
+  user_id: string
+  api_key_id: string
+  account_id: string
+  platform: string
+  model: string
+  q: string
+}
+
+function defaultFilters(): SystemLogFilters {
+  return {
+    time_range: '1h',
+    start_time: '',
+    end_time: '',
+    host: '',
+    level: '',
+    component: '',
+    request_id: '',
+    client_request_id: '',
+    user_id: '',
+    api_key_id: '',
+    account_id: '',
+    platform: '',
+    model: '',
+    q: ''
+  }
+}
+
+function toRuntimeConfig(cfg: OpsRuntimeLogConfig): OpsRuntimeLogConfig {
+  return {
+    level: cfg.level,
+    persist_access_logs: cfg.persist_access_logs,
+    enable_sampling: cfg.enable_sampling,
+    sampling_initial: cfg.sampling_initial,
+    sampling_thereafter: cfg.sampling_thereafter,
+    caller: cfg.caller,
+    stacktrace_level: cfg.stacktrace_level,
+    retention_days: cfg.retention_days
+  }
+}
+
+const runtimeLevelOptions = [
+  { value: 'debug', label: 'debug' },
+  { value: 'info', label: 'info' },
+  { value: 'warn', label: 'warn' },
+  { value: 'error', label: 'error' }
+]
+
+const stacktraceLevelOptions = [
+  { value: 'none', label: 'none' },
+  { value: 'error', label: 'error' },
+  { value: 'fatal', label: 'fatal' }
+]
+
+const timeRangeOptions = [
+  { value: '5m', label: '5m' },
+  { value: '30m', label: '30m' },
+  { value: '1h', label: '1h' },
+  { value: '6h', label: '6h' },
+  { value: '24h', label: '24h' },
+  { value: '7d', label: '7d' },
+  { value: '30d', label: '30d' }
+]
+
 export default function OpsSystemLogTable(rawProps: Props) {
-  const props = withDefaults(rawProps, {
-  platformFilter: '',
-  refreshToken: 0
-})
-  const $s = useSetup(function useSetupState(props: Props) {
+  const platformFilter = rawProps.platformFilter ?? ''
+  const refreshToken = rawProps.refreshToken ?? 0
+  const { t } = useTranslation()
+  const tRef = useRef(t)
+  tRef.current = t
 
+  // 与 DataTable 一致：< 768px 切换为卡片视图，避免宽表在移动端被截断。
+  const isDesktopViewport = useMediaQuery('(min-width: 768px)')
 
-    const appStore = useAppStore()
-    const { t } = useI18n()
+  const [loading, setLoading] = useState(false)
+  const [logs, setLogs] = useState<OpsSystemLog[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
 
-    // 与 DataTable 一致：< 768px 切换为卡片视图，避免宽表在移动端被截断。
-    const isDesktopViewport = useMediaQuery('(min-width: 768px)')
+  const [health, setHealth] = useState<OpsSystemLogSinkHealth>({
+    queue_depth: 0,
+    queue_capacity: 0,
+    dropped_count: 0,
+    write_failed_count: 0,
+    written_count: 0,
+    avg_write_delay_ms: 0
+  })
 
-    const loading = ref(false)
-    const logs = ref<OpsSystemLog[]>([])
-    const total = ref(0)
-    const page = ref(1)
-    const pageSize = ref(20)
+  const [runtimeLoading, setRuntimeLoading] = useState(false)
+  const [runtimeSaving, setRuntimeSaving] = useState(false)
+  const runtimeSavingRef = useRef(false)
+  const [showRuntimeConfigDialog, setShowRuntimeConfigDialog] = useState(false)
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false)
+  const [runtimeConfig, setRuntimeConfig] = useState<OpsRuntimeLogConfig>({
+    level: 'info',
+    persist_access_logs: false,
+    enable_sampling: false,
+    sampling_initial: 100,
+    sampling_thereafter: 100,
+    caller: true,
+    stacktrace_level: 'error',
+    retention_days: 30
+  })
 
-    const health = ref<OpsSystemLogSinkHealth>({
-      queue_depth: 0,
-      queue_capacity: 0,
-      dropped_count: 0,
-      write_failed_count: 0,
-      written_count: 0,
-      avg_write_delay_ms: 0
+  const [filters, setFilters] = useState<SystemLogFilters>(defaultFilters)
+  const filtersRef = useRef(filters)
+  filtersRef.current = filters
+  const pageRef = useRef(page)
+  pageRef.current = page
+  const pageSizeRef = useRef(pageSize)
+  pageSizeRef.current = pageSize
+
+  function updateFilter<K extends keyof SystemLogFilters>(key: K, value: SystemLogFilters[K]) {
+    const next = { ...filtersRef.current, [key]: value }
+    filtersRef.current = next
+    setFilters(next)
+  }
+
+  function replaceFilters(next: SystemLogFilters) {
+    filtersRef.current = next
+    setFilters(next)
+  }
+
+  function updatePage(next: number) {
+    pageRef.current = next
+    setPage(next)
+  }
+
+  function updatePageSize(next: number) {
+    pageSizeRef.current = next
+    setPageSize(next)
+  }
+
+  const filterLevelOptions = [
+    { value: '', label: t('admin.ops.systemLogs.all') },
+    { value: 'debug', label: 'debug' },
+    { value: 'info', label: 'info' },
+    { value: 'warn', label: 'warn' },
+    { value: 'error', label: 'error' }
+  ]
+
+  const levelBadgeClass = (level: string) => {
+    const v = String(level || '').toLowerCase()
+    if (v === 'error' || v === 'fatal') return 'bg-red-100/[0.15] text-red-700 dark:bg-red-900/30 dark:text-red-300'
+    if (v === 'warn' || v === 'warning') return 'bg-amber-100/[0.15] text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
+    if (v === 'debug') return 'border border-[var(--surface-edge)] text-slate-700 dark:text-slate-300'
+    return 'bg-blue-100/[0.15] text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
+  }
+
+  const formatTime = (value: string) => {
+    if (!value) return '-'
+    const d = new Date(value)
+    if (Number.isNaN(d.getTime())) return value
+    return d.toLocaleString()
+  }
+
+  const getExtraString = (extra: Record<string, any> | undefined, key: string) => {
+    if (!extra) return ''
+    const v = extra[key]
+    if (v == null) return ''
+    if (typeof v === 'string') return v.trim()
+    if (typeof v === 'number' || typeof v === 'boolean') return String(v)
+    return ''
+  }
+
+  const formatSystemLogDetail = (row: OpsSystemLog) => {
+    const parts: string[] = []
+    const msg = String(row.message || '').trim()
+    if (msg) parts.push(msg)
+
+    const extra = row.extra || {}
+    const statusCode = getExtraString(extra, 'status_code')
+    const latencyMs = getExtraString(extra, 'latency_ms')
+    const method = getExtraString(extra, 'method')
+    const path = getExtraString(extra, 'path')
+    const clientIP = getExtraString(extra, 'client_ip')
+    const protocol = getExtraString(extra, 'protocol')
+
+    const accessParts: string[] = []
+    if (statusCode) accessParts.push(`status=${statusCode}`)
+    if (latencyMs) accessParts.push(`latency_ms=${latencyMs}`)
+    if (method) accessParts.push(`method=${method}`)
+    if (path) accessParts.push(`path=${path}`)
+    if (clientIP) accessParts.push(`ip=${clientIP}`)
+    if (protocol) accessParts.push(`proto=${protocol}`)
+    if (accessParts.length > 0) parts.push(accessParts.join(' '))
+
+    const corrParts: string[] = []
+    if (row.request_id) corrParts.push(`req=${row.request_id}`)
+    if (row.client_request_id) corrParts.push(`client_req=${row.client_request_id}`)
+    if (row.user_id != null) corrParts.push(`user=${row.user_id}`)
+    if (row.api_key_id != null) corrParts.push(`key=${row.api_key_id}`)
+    if (row.account_id != null) corrParts.push(`acc=${row.account_id}`)
+    if (row.platform) corrParts.push(`platform=${row.platform}`)
+    if (row.model) corrParts.push(`model=${row.model}`)
+    if (corrParts.length > 0) parts.push(corrParts.join(' '))
+
+    const errors = getExtraString(extra, 'errors')
+    if (errors) parts.push(`errors=${errors}`)
+    const err = getExtraString(extra, 'err') || getExtraString(extra, 'error')
+    if (err) parts.push(`error=${err}`)
+
+    // 用空格拼接，交给 CSS 自动换行，尽量“填满再换行”。
+    return parts.join('  ')
+  }
+
+  const toRFC3339 = (value: string) => {
+    if (!value) return undefined
+    const d = new Date(value)
+    if (Number.isNaN(d.getTime())) return undefined
+    return d.toISOString()
+  }
+
+  const buildQuery = () => {
+    const f = filtersRef.current
+    const query: Record<string, any> = {
+      page: pageRef.current,
+      page_size: pageSizeRef.current,
+      time_range: f.time_range
+    }
+
+    if (f.time_range === '30d') {
+      query.time_range = '30d'
+    }
+    if (f.start_time) query.start_time = toRFC3339(f.start_time)
+    if (f.end_time) query.end_time = toRFC3339(f.end_time)
+    if (f.host.trim()) query.host = f.host.trim()
+    if (f.level.trim()) query.level = f.level.trim()
+    if (f.component.trim()) query.component = f.component.trim()
+    if (f.request_id.trim()) query.request_id = f.request_id.trim()
+    if (f.client_request_id.trim()) query.client_request_id = f.client_request_id.trim()
+    if (f.user_id.trim()) {
+      const v = Number.parseInt(f.user_id.trim(), 10)
+      if (Number.isFinite(v) && v > 0) query.user_id = v
+    }
+    if (f.api_key_id.trim()) {
+      const v = Number.parseInt(f.api_key_id.trim(), 10)
+      if (Number.isFinite(v) && v > 0) query.api_key_id = v
+    }
+    if (f.account_id.trim()) {
+      const v = Number.parseInt(f.account_id.trim(), 10)
+      if (Number.isFinite(v) && v > 0) query.account_id = v
+    }
+    if (f.platform.trim()) query.platform = f.platform.trim()
+    if (f.model.trim()) query.model = f.model.trim()
+    if (f.q.trim()) query.q = f.q.trim()
+    return query
+  }
+
+  const fetchLogs = async () => {
+    setLoading(true)
+    try {
+      const res = await opsAPI.listSystemLogs(buildQuery())
+      setLogs(res.items || [])
+      setTotal(res.total || 0)
+    } catch (err: any) {
+      console.error('[OpsSystemLogTable] Failed to fetch logs', err)
+      useAppStore.getState().showError(err?.response?.data?.detail || tRef.current('admin.ops.systemLogs.loadFailed'))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const fetchHealth = async () => {
+    try {
+      setHealth(await opsAPI.getSystemLogSinkHealth())
+    } catch {
+      // 忽略健康数据读取失败，不影响主流程。
+    }
+  }
+
+  const loadRuntimeConfig = async () => {
+    setRuntimeLoading(true)
+    try {
+      const cfg = await opsAPI.getRuntimeLogConfig()
+      setRuntimeConfig(toRuntimeConfig(cfg))
+    } catch (err: any) {
+      console.error('[OpsSystemLogTable] Failed to load runtime log config', err)
+    } finally {
+      setRuntimeLoading(false)
+    }
+  }
+
+  const saveRuntimeConfig = async () => {
+    if (runtimeSavingRef.current) return
+    runtimeSavingRef.current = true
+    setRuntimeSaving(true)
+    try {
+      const saved = await opsAPI.updateRuntimeLogConfig({ ...runtimeConfig })
+      setRuntimeConfig(toRuntimeConfig(saved))
+      useAppStore.getState().showSuccess(tRef.current('admin.ops.systemLogs.runtimeConfigActive'))
+    } catch (err: any) {
+      console.error('[OpsSystemLogTable] Failed to save runtime log config', err)
+      useAppStore.getState().showError(err?.response?.data?.detail || tRef.current('admin.ops.systemLogs.runtimeConfigSaveFailed'))
+    } finally {
+      runtimeSavingRef.current = false
+      setRuntimeSaving(false)
+    }
+  }
+
+  const resetRuntimeConfig = async () => {
+    const ok = window.confirm(tRef.current('admin.ops.systemLogs.resetRuntimeConfigConfirm'))
+    if (!ok) return
+    if (runtimeSavingRef.current) return
+
+    runtimeSavingRef.current = true
+    setRuntimeSaving(true)
+    try {
+      const saved = await opsAPI.resetRuntimeLogConfig()
+      setRuntimeConfig(toRuntimeConfig(saved))
+      useAppStore.getState().showSuccess(tRef.current('admin.ops.systemLogs.runtimeConfigReset'))
+      await fetchHealth()
+    } catch (err: any) {
+      console.error('[OpsSystemLogTable] Failed to reset runtime log config', err)
+      useAppStore.getState().showError(err?.response?.data?.detail || tRef.current('admin.ops.systemLogs.runtimeConfigResetFailed'))
+    } finally {
+      runtimeSavingRef.current = false
+      setRuntimeSaving(false)
+    }
+  }
+
+  const cleanupCurrentFilter = async () => {
+    const ok = window.confirm(tRef.current('admin.ops.systemLogs.cleanupConfirm'))
+    if (!ok) return
+    try {
+      const f = filtersRef.current
+      const payload = {
+        start_time: toRFC3339(f.start_time),
+        end_time: toRFC3339(f.end_time),
+        host: f.host.trim() || undefined,
+        level: f.level.trim() || undefined,
+        component: f.component.trim() || undefined,
+        request_id: f.request_id.trim() || undefined,
+        client_request_id: f.client_request_id.trim() || undefined,
+        user_id: f.user_id.trim() ? Number.parseInt(f.user_id.trim(), 10) : undefined,
+        api_key_id: f.api_key_id.trim() ? Number.parseInt(f.api_key_id.trim(), 10) : undefined,
+        account_id: f.account_id.trim() ? Number.parseInt(f.account_id.trim(), 10) : undefined,
+        platform: f.platform.trim() || undefined,
+        model: f.model.trim() || undefined,
+        q: f.q.trim() || undefined
+      }
+      const res = await opsAPI.cleanupSystemLogs(payload)
+      useAppStore.getState().showSuccess(tRef.current('admin.ops.systemLogs.cleanupSuccess', { count: res.deleted || 0 }))
+      updatePage(1)
+      await Promise.all([fetchLogs(), fetchHealth()])
+    } catch (err: any) {
+      console.error('[OpsSystemLogTable] Failed to cleanup logs', err)
+      useAppStore.getState().showError(
+        extractApiErrorMessage(err, tRef.current('admin.ops.systemLogs.cleanupFailed'), {
+          OPS_SYSTEM_LOG_CLEANUP_FILTER_REQUIRED: tRef.current('admin.ops.systemLogs.cleanupFilterRequired')
+        })
+      )
+    }
+  }
+
+  const resetFilters = () => {
+    replaceFilters({
+      ...defaultFilters(),
+      platform: platformFilter || ''
     })
+    updatePage(1)
+    void fetchLogs()
+  }
 
-    const runtimeLoading = ref(false)
-    const runtimeSaving = ref(false)
-    const showRuntimeConfigDialog = ref(false)
-    const showAdvancedFilters = ref(false)
-    const runtimeConfig = reactive<OpsRuntimeLogConfig>({
-      level: 'info',
-      persist_access_logs: false,
-      enable_sampling: false,
-      sampling_initial: 100,
-      sampling_thereafter: 100,
-      caller: true,
-      stacktrace_level: 'error',
-      retention_days: 30
-    })
+  const previousPlatformFilter = useRef(platformFilter)
+  useEffect(() => {
+    const prev = previousPlatformFilter.current
+    previousPlatformFilter.current = platformFilter
+    if (prev === platformFilter) return
+    if (platformFilter && !filtersRef.current.platform) {
+      updateFilter('platform', platformFilter)
+      updatePage(1)
+      void fetchLogs()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [platformFilter])
 
-    const filters = reactive({
-      time_range: '1h' as '5m' | '30m' | '1h' | '6h' | '24h' | '7d' | '30d',
-      start_time: '',
-      end_time: '',
-      host: '',
-      level: '',
-      component: '',
-      request_id: '',
-      client_request_id: '',
-      user_id: '',
-      api_key_id: '',
-      account_id: '',
-      platform: '',
-      model: '',
-      q: ''
-    })
+  const previousRefreshToken = useRef(refreshToken)
+  useEffect(() => {
+    const prev = previousRefreshToken.current
+    previousRefreshToken.current = refreshToken
+    if (prev === refreshToken) return
+    void fetchLogs()
+    void fetchHealth()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshToken])
 
-    const runtimeLevelOptions = [
-      { value: 'debug', label: 'debug' },
-      { value: 'info', label: 'info' },
-      { value: 'warn', label: 'warn' },
-      { value: 'error', label: 'error' }
+  const onPageChange = (next: number) => {
+    updatePage(next)
+    void fetchLogs()
+  }
+
+  const onPageSizeChange = (next: number) => {
+    updatePageSize(next)
+    updatePage(1)
+    void fetchLogs()
+  }
+
+  const applyFilters = () => {
+    updatePage(1)
+    void fetchLogs()
+  }
+
+  const hasData = logs.length > 0
+
+  const activeAdvancedFilterCount = (() => {
+    const keys = [
+      filters.start_time,
+      filters.end_time,
+      filters.host,
+      filters.platform,
+      filters.model,
+      filters.request_id,
+      filters.client_request_id,
+      filters.user_id,
+      filters.api_key_id,
+      filters.account_id
     ]
+    return keys.filter((value) => String(value ?? '').trim() !== '').length
+  })()
 
-    const stacktraceLevelOptions = [
-      { value: 'none', label: 'none' },
-      { value: 'error', label: 'error' },
-      { value: 'fatal', label: 'fatal' }
-    ]
+  useEffect(() => {
+    if (platformFilter) updateFilter('platform', platformFilter)
+    void Promise.all([fetchLogs(), fetchHealth(), loadRuntimeConfig()])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
-    const timeRangeOptions = [
-      { value: '5m', label: '5m' },
-      { value: '30m', label: '30m' },
-      { value: '1h', label: '1h' },
-      { value: '6h', label: '6h' },
-      { value: '24h', label: '24h' },
-      { value: '7d', label: '7d' },
-      { value: '30d', label: '30d' }
-    ]
-
-    const filterLevelOptions = computed(() => [
-      { value: '', label: t('admin.ops.systemLogs.all') },
-      { value: 'debug', label: 'debug' },
-      { value: 'info', label: 'info' },
-      { value: 'warn', label: 'warn' },
-      { value: 'error', label: 'error' }
-    ])
-
-    const levelBadgeClass = (level: string) => {
-      const v = String(level || '').toLowerCase()
-      if (v === 'error' || v === 'fatal') return 'bg-red-100/[0.15] text-red-700 dark:bg-red-900/30 dark:text-red-300'
-      if (v === 'warn' || v === 'warning') return 'bg-amber-100/[0.15] text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
-      if (v === 'debug') return 'border border-[var(--surface-edge)] text-slate-700 dark:text-slate-300'
-      return 'bg-blue-100/[0.15] text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
-    }
-
-    const formatTime = (value: string) => {
-      if (!value) return '-'
-      const d = new Date(value)
-      if (Number.isNaN(d.getTime())) return value
-      return d.toLocaleString()
-    }
-
-    const getExtraString = (extra: Record<string, any> | undefined, key: string) => {
-      if (!extra) return ''
-      const v = extra[key]
-      if (v == null) return ''
-      if (typeof v === 'string') return v.trim()
-      if (typeof v === 'number' || typeof v === 'boolean') return String(v)
-      return ''
-    }
-
-    const formatSystemLogDetail = (row: OpsSystemLog) => {
-      const parts: string[] = []
-      const msg = String(row.message || '').trim()
-      if (msg) parts.push(msg)
-
-      const extra = row.extra || {}
-      const statusCode = getExtraString(extra, 'status_code')
-      const latencyMs = getExtraString(extra, 'latency_ms')
-      const method = getExtraString(extra, 'method')
-      const path = getExtraString(extra, 'path')
-      const clientIP = getExtraString(extra, 'client_ip')
-      const protocol = getExtraString(extra, 'protocol')
-
-      const accessParts: string[] = []
-      if (statusCode) accessParts.push(`status=${statusCode}`)
-      if (latencyMs) accessParts.push(`latency_ms=${latencyMs}`)
-      if (method) accessParts.push(`method=${method}`)
-      if (path) accessParts.push(`path=${path}`)
-      if (clientIP) accessParts.push(`ip=${clientIP}`)
-      if (protocol) accessParts.push(`proto=${protocol}`)
-      if (accessParts.length > 0) parts.push(accessParts.join(' '))
-
-      const corrParts: string[] = []
-      if (row.request_id) corrParts.push(`req=${row.request_id}`)
-      if (row.client_request_id) corrParts.push(`client_req=${row.client_request_id}`)
-      if (row.user_id != null) corrParts.push(`user=${row.user_id}`)
-      if (row.api_key_id != null) corrParts.push(`key=${row.api_key_id}`)
-      if (row.account_id != null) corrParts.push(`acc=${row.account_id}`)
-      if (row.platform) corrParts.push(`platform=${row.platform}`)
-      if (row.model) corrParts.push(`model=${row.model}`)
-      if (corrParts.length > 0) parts.push(corrParts.join(' '))
-
-      const errors = getExtraString(extra, 'errors')
-      if (errors) parts.push(`errors=${errors}`)
-      const err = getExtraString(extra, 'err') || getExtraString(extra, 'error')
-      if (err) parts.push(`error=${err}`)
-
-      // 用空格拼接，交给 CSS 自动换行，尽量“填满再换行”。
-      return parts.join('  ')
-    }
-
-    const toRFC3339 = (value: string) => {
-      if (!value) return undefined
-      const d = new Date(value)
-      if (Number.isNaN(d.getTime())) return undefined
-      return d.toISOString()
-    }
-
-    const buildQuery = () => {
-      const query: Record<string, any> = {
-        page: page.value,
-        page_size: pageSize.value,
-        time_range: filters.time_range
-      }
-
-      if (filters.time_range === '30d') {
-        query.time_range = '30d'
-      }
-      if (filters.start_time) query.start_time = toRFC3339(filters.start_time)
-      if (filters.end_time) query.end_time = toRFC3339(filters.end_time)
-      if (filters.host.trim()) query.host = filters.host.trim()
-      if (filters.level.trim()) query.level = filters.level.trim()
-      if (filters.component.trim()) query.component = filters.component.trim()
-      if (filters.request_id.trim()) query.request_id = filters.request_id.trim()
-      if (filters.client_request_id.trim()) query.client_request_id = filters.client_request_id.trim()
-      if (filters.user_id.trim()) {
-        const v = Number.parseInt(filters.user_id.trim(), 10)
-        if (Number.isFinite(v) && v > 0) query.user_id = v
-      }
-      if (filters.api_key_id.trim()) {
-        const v = Number.parseInt(filters.api_key_id.trim(), 10)
-        if (Number.isFinite(v) && v > 0) query.api_key_id = v
-      }
-      if (filters.account_id.trim()) {
-        const v = Number.parseInt(filters.account_id.trim(), 10)
-        if (Number.isFinite(v) && v > 0) query.account_id = v
-      }
-      if (filters.platform.trim()) query.platform = filters.platform.trim()
-      if (filters.model.trim()) query.model = filters.model.trim()
-      if (filters.q.trim()) query.q = filters.q.trim()
-      return query
-    }
-
-    const fetchLogs = async () => {
-      loading.value = true
-      try {
-        const res = await opsAPI.listSystemLogs(buildQuery())
-        logs.value = res.items || []
-        total.value = res.total || 0
-      } catch (err: any) {
-        console.error('[OpsSystemLogTable] Failed to fetch logs', err)
-        appStore.showError(err?.response?.data?.detail || t('admin.ops.systemLogs.loadFailed'))
-      } finally {
-        loading.value = false
-      }
-    }
-
-    const fetchHealth = async () => {
-      try {
-        health.value = await opsAPI.getSystemLogSinkHealth()
-      } catch {
-        // 忽略健康数据读取失败，不影响主流程。
-      }
-    }
-
-    const loadRuntimeConfig = async () => {
-      runtimeLoading.value = true
-      try {
-        const cfg = await opsAPI.getRuntimeLogConfig()
-        runtimeConfig.level = cfg.level
-        runtimeConfig.persist_access_logs = cfg.persist_access_logs
-        runtimeConfig.enable_sampling = cfg.enable_sampling
-        runtimeConfig.sampling_initial = cfg.sampling_initial
-        runtimeConfig.sampling_thereafter = cfg.sampling_thereafter
-        runtimeConfig.caller = cfg.caller
-        runtimeConfig.stacktrace_level = cfg.stacktrace_level
-        runtimeConfig.retention_days = cfg.retention_days
-      } catch (err: any) {
-        console.error('[OpsSystemLogTable] Failed to load runtime log config', err)
-      } finally {
-        runtimeLoading.value = false
-      }
-    }
-
-    const saveRuntimeConfig = async () => {
-      runtimeSaving.value = true
-      try {
-        const saved = await opsAPI.updateRuntimeLogConfig({ ...runtimeConfig })
-        runtimeConfig.level = saved.level
-        runtimeConfig.persist_access_logs = saved.persist_access_logs
-        runtimeConfig.enable_sampling = saved.enable_sampling
-        runtimeConfig.sampling_initial = saved.sampling_initial
-        runtimeConfig.sampling_thereafter = saved.sampling_thereafter
-        runtimeConfig.caller = saved.caller
-        runtimeConfig.stacktrace_level = saved.stacktrace_level
-        runtimeConfig.retention_days = saved.retention_days
-        appStore.showSuccess(t('admin.ops.systemLogs.runtimeConfigActive'))
-      } catch (err: any) {
-        console.error('[OpsSystemLogTable] Failed to save runtime log config', err)
-        appStore.showError(err?.response?.data?.detail || t('admin.ops.systemLogs.runtimeConfigSaveFailed'))
-      } finally {
-        runtimeSaving.value = false
-      }
-    }
-
-    const resetRuntimeConfig = async () => {
-      const ok = window.confirm(t('admin.ops.systemLogs.resetRuntimeConfigConfirm'))
-      if (!ok) return
-
-      runtimeSaving.value = true
-      try {
-        const saved = await opsAPI.resetRuntimeLogConfig()
-        runtimeConfig.level = saved.level
-        runtimeConfig.persist_access_logs = saved.persist_access_logs
-        runtimeConfig.enable_sampling = saved.enable_sampling
-        runtimeConfig.sampling_initial = saved.sampling_initial
-        runtimeConfig.sampling_thereafter = saved.sampling_thereafter
-        runtimeConfig.caller = saved.caller
-        runtimeConfig.stacktrace_level = saved.stacktrace_level
-        runtimeConfig.retention_days = saved.retention_days
-        appStore.showSuccess(t('admin.ops.systemLogs.runtimeConfigReset'))
-        await fetchHealth()
-      } catch (err: any) {
-        console.error('[OpsSystemLogTable] Failed to reset runtime log config', err)
-        appStore.showError(err?.response?.data?.detail || t('admin.ops.systemLogs.runtimeConfigResetFailed'))
-      } finally {
-        runtimeSaving.value = false
-      }
-    }
-
-    const cleanupCurrentFilter = async () => {
-      const ok = window.confirm(t('admin.ops.systemLogs.cleanupConfirm'))
-      if (!ok) return
-      try {
-        const payload = {
-          start_time: toRFC3339(filters.start_time),
-          end_time: toRFC3339(filters.end_time),
-          host: filters.host.trim() || undefined,
-          level: filters.level.trim() || undefined,
-          component: filters.component.trim() || undefined,
-          request_id: filters.request_id.trim() || undefined,
-          client_request_id: filters.client_request_id.trim() || undefined,
-          user_id: filters.user_id.trim() ? Number.parseInt(filters.user_id.trim(), 10) : undefined,
-          api_key_id: filters.api_key_id.trim() ? Number.parseInt(filters.api_key_id.trim(), 10) : undefined,
-          account_id: filters.account_id.trim() ? Number.parseInt(filters.account_id.trim(), 10) : undefined,
-          platform: filters.platform.trim() || undefined,
-          model: filters.model.trim() || undefined,
-          q: filters.q.trim() || undefined
-        }
-        const res = await opsAPI.cleanupSystemLogs(payload)
-        appStore.showSuccess(t('admin.ops.systemLogs.cleanupSuccess', { count: res.deleted || 0 }))
-        page.value = 1
-        await Promise.all([fetchLogs(), fetchHealth()])
-      } catch (err: any) {
-        console.error('[OpsSystemLogTable] Failed to cleanup logs', err)
-        appStore.showError(
-          extractApiErrorMessage(err, t('admin.ops.systemLogs.cleanupFailed'), {
-            OPS_SYSTEM_LOG_CLEANUP_FILTER_REQUIRED: t('admin.ops.systemLogs.cleanupFilterRequired')
-          })
-        )
-      }
-    }
-
-    const resetFilters = () => {
-      filters.time_range = '1h'
-      filters.start_time = ''
-      filters.end_time = ''
-      filters.host = ''
-      filters.level = ''
-      filters.component = ''
-      filters.request_id = ''
-      filters.client_request_id = ''
-      filters.user_id = ''
-      filters.api_key_id = ''
-      filters.account_id = ''
-      filters.platform = props.platformFilter || ''
-      filters.model = ''
-      filters.q = ''
-      page.value = 1
-      fetchLogs()
-    }
-
-    watch(() => props.platformFilter, (v) => {
-      if (v && !filters.platform) {
-        filters.platform = v
-        page.value = 1
-        fetchLogs()
-      }
-    })
-
-    watch(() => props.refreshToken, () => {
-      fetchLogs()
-      fetchHealth()
-    })
-
-    const onPageChange = (next: number) => {
-      page.value = next
-      fetchLogs()
-    }
-
-    const onPageSizeChange = (next: number) => {
-      pageSize.value = next
-      page.value = 1
-      fetchLogs()
-    }
-
-    const applyFilters = () => {
-      page.value = 1
-      fetchLogs()
-    }
-
-    const hasData = computed(() => logs.value.length > 0)
-
-    const activeAdvancedFilterCount = computed(() => {
-      const keys = [
-        filters.start_time,
-        filters.end_time,
-        filters.host,
-        filters.platform,
-        filters.model,
-        filters.request_id,
-        filters.client_request_id,
-        filters.user_id,
-        filters.api_key_id,
-        filters.account_id
-      ]
-      return keys.filter((value) => String(value ?? '').trim() !== '').length
-    })
-
-    onMounted(async () => {
-      if (props.platformFilter) {
-        filters.platform = props.platformFilter
-      }
-      await Promise.all([fetchLogs(), fetchHealth(), loadRuntimeConfig()])
-    })
-
-    return { t, timeRangeOptions, filters, applyFilters, resetFilters, cleanupCurrentFilter, fetchHealth, levelBadgeClass, formatTime, formatSystemLogDetail, isDesktopViewport, onPageChange, onPageSizeChange, resetRuntimeConfig, saveRuntimeConfig, runtimeLevelOptions, runtimeConfig, stacktraceLevelOptions, health, filterLevelOptions, showAdvancedFilters, activeAdvancedFilterCount, showRuntimeConfigDialog, loading, hasData, logs, total, page, pageSize, runtimeSaving, runtimeLoading }
-  }, props)
-  const { t, timeRangeOptions, filters, applyFilters, resetFilters, cleanupCurrentFilter, fetchHealth, levelBadgeClass, formatTime, formatSystemLogDetail, isDesktopViewport, onPageChange, onPageSizeChange, resetRuntimeConfig, saveRuntimeConfig, runtimeLevelOptions, runtimeConfig, stacktraceLevelOptions, health, filterLevelOptions, showAdvancedFilters, activeAdvancedFilterCount, showRuntimeConfigDialog, loading, hasData, logs, total, page, pageSize, runtimeSaving, runtimeLoading } = $s
   return (
     <>
-      <section className={cls("glass-surface border p-4", props.className)}>
+      <section className={cls("glass-surface border p-4", rawProps.className)}>
               <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-bold text-gray-900 dark:text-white">{t('admin.ops.systemLogs.title')}</h3>
@@ -426,26 +468,26 @@ export default function OpsSystemLogTable(rawProps: Props) {
                   <span className="rounded-md border border-[var(--surface-edge)] px-2 py-1 surface-muted">
                     {t('admin.ops.systemLogs.queue')}
                     {" "}
-                    {health.value.queue_depth}
+                    {health.queue_depth}
                     /
-                    {health.value.queue_capacity}
+                    {health.queue_capacity}
                   </span>
-                  <span className="rounded-md border border-[var(--surface-edge)] px-2 py-1 surface-muted">{t('admin.ops.systemLogs.written')}{" "}{health.value.written_count}</span>
-                  <span className="rounded-md bg-amber-100/[0.15] px-2 py-1 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">{t('admin.ops.systemLogs.dropped')}{" "}{health.value.dropped_count}</span>
-                  <span className="rounded-md bg-red-100/[0.15] px-2 py-1 text-red-700 dark:bg-red-900/30 dark:text-red-300">{t('admin.ops.systemLogs.failed')}{" "}{health.value.write_failed_count}</span>
+                  <span className="rounded-md border border-[var(--surface-edge)] px-2 py-1 surface-muted">{t('admin.ops.systemLogs.written')}{" "}{health.written_count}</span>
+                  <span className="rounded-md bg-amber-100/[0.15] px-2 py-1 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">{t('admin.ops.systemLogs.dropped')}{" "}{health.dropped_count}</span>
+                  <span className="rounded-md bg-red-100/[0.15] px-2 py-1 text-red-700 dark:bg-red-900/30 dark:text-red-300">{t('admin.ops.systemLogs.failed')}{" "}{health.write_failed_count}</span>
                 </div>
               </div>
-              {health.value.last_error ? <p className="mb-3 text-xs text-red-600 dark:text-red-400">{t('admin.ops.systemLogs.latestWriteError')}{" "}{health.value.last_error}</p> : null}
+              {health.last_error ? <p className="mb-3 text-xs text-red-600 dark:text-red-400">{t('admin.ops.systemLogs.latestWriteError')}{" "}{health.last_error}</p> : null}
               <div className="mb-3 flex flex-wrap items-end gap-2.5" data-testid="ops-system-logs-main-filters">
                 <label className="w-full text-xs surface-muted sm:w-[110px]">
                   {t('admin.ops.systemLogs.timeRange')}
                   {" "}
-                  <Select className="mt-1" options={timeRangeOptions} value={filters.time_range} onChange={(v: any) => { filters.time_range = v }} />
+                  <Select className="mt-1" options={timeRangeOptions} value={filters.time_range} onChange={(v: any) => { updateFilter('time_range', v) }} />
                 </label>
                 <label className="w-full text-xs surface-muted sm:w-[116px]">
                   {t('admin.ops.systemLogs.level')}
                   {" "}
-                  <Select className="mt-1" options={filterLevelOptions.value} value={filters.level} onChange={(v: any) => { filters.level = v }} />
+                  <Select className="mt-1" options={filterLevelOptions} value={filters.level} onChange={(v: any) => { updateFilter('level', v) }} />
                 </label>
                 <label className="w-full text-xs surface-muted sm:w-[152px]">
                   {t('admin.ops.systemLogs.component')}
@@ -454,7 +496,7 @@ export default function OpsSystemLogTable(rawProps: Props) {
                     type="text"
                     placeholder={t('admin.ops.systemLogs.componentPlaceholder')}
                     value={filters.component ?? ''}
-                    onChange={($event: any) => { filters.component = $event.target.value }} />
+                    onChange={($event: any) => { updateFilter('component', $event.target.value) }} />
                 </label>
                 <label className="w-full text-xs surface-muted sm:w-[180px]">
                   {t('admin.ops.systemLogs.keyword')}
@@ -463,16 +505,16 @@ export default function OpsSystemLogTable(rawProps: Props) {
                     type="text"
                     placeholder={t('admin.ops.systemLogs.keywordPlaceholder')}
                     value={filters.q ?? ''}
-                    onChange={($event: any) => { filters.q = $event.target.value }} />
+                    onChange={($event: any) => { updateFilter('q', $event.target.value) }} />
                 </label>
                 <button className="btn btn-secondary btn-sm inline-flex items-center gap-1.5"
                   type="button"
                   data-testid="ops-system-logs-advanced-toggle"
-                  aria-expanded={showAdvancedFilters.value}
-                  onClick={() => { showAdvancedFilters.value = !showAdvancedFilters.value }}>
+                  aria-expanded={showAdvancedFilters}
+                  onClick={() => { setShowAdvancedFilters(v => !v) }}>
                   <span>{t('admin.ops.systemLogs.advancedFilters')}</span>
-                  {activeAdvancedFilterCount.value > 0 ? <span className="rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-blue-600 dark:text-blue-300"
-                      data-testid="ops-system-logs-advanced-count">{activeAdvancedFilterCount.value}</span> : null}
+                  {activeAdvancedFilterCount > 0 ? <span className="rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-blue-600 dark:text-blue-300"
+                      data-testid="ops-system-logs-advanced-count">{activeAdvancedFilterCount}</span> : null}
                 </button>
                 <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                   <button className="btn btn-primary btn-sm" type="button" onClick={applyFilters}>{t('admin.ops.systemLogs.search')}</button>
@@ -482,12 +524,12 @@ export default function OpsSystemLogTable(rawProps: Props) {
                   <button className="btn btn-secondary btn-sm"
                     type="button"
                     data-testid="ops-system-logs-runtime-config-btn"
-                    onClick={() => { showRuntimeConfigDialog.value = true }}>{t('admin.ops.systemLogs.runtimeConfigBtn')}</button>
+                    onClick={() => { setShowRuntimeConfigDialog(true) }}>{t('admin.ops.systemLogs.runtimeConfigBtn')}</button>
                 </div>
               </div>
               <div className="surface-subcard mb-4 p-3"
                 data-testid="ops-system-logs-advanced-panel"
-                style={sty({ display: (showAdvancedFilters.value) ? undefined : 'none' })}>
+                style={sty({ display: (showAdvancedFilters) ? undefined : 'none' })}>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
                   <label className="text-xs surface-muted">
                     {t('admin.ops.systemLogs.startTime')}
@@ -496,7 +538,7 @@ export default function OpsSystemLogTable(rawProps: Props) {
                       aria-label={t('admin.ops.systemLogs.startTime')}
                       type="datetime-local"
                       value={filters.start_time}
-                      onChange={(v: any) => { filters.start_time = v }} />
+                      onChange={(v: any) => { updateFilter('start_time', v) }} />
                   </label>
                   <label className="text-xs surface-muted">
                     {t('admin.ops.systemLogs.endTime')}
@@ -505,7 +547,7 @@ export default function OpsSystemLogTable(rawProps: Props) {
                       aria-label={t('admin.ops.systemLogs.endTime')}
                       type="datetime-local"
                       value={filters.end_time}
-                      onChange={(v: any) => { filters.end_time = v }} />
+                      onChange={(v: any) => { updateFilter('end_time', v) }} />
                   </label>
                   <label className="text-xs surface-muted">
                     {t('admin.ops.systemLogs.host')}
@@ -513,7 +555,7 @@ export default function OpsSystemLogTable(rawProps: Props) {
                     <input className="input mt-1"
                       type="text"
                       value={filters.host ?? ''}
-                      onChange={($event: any) => { filters.host = $event.target.value }} />
+                      onChange={($event: any) => { updateFilter('host', $event.target.value) }} />
                   </label>
                   <label className="text-xs surface-muted">
                     {t('admin.ops.systemLogs.platform')}
@@ -521,7 +563,7 @@ export default function OpsSystemLogTable(rawProps: Props) {
                     <input className="input mt-1"
                       type="text"
                       value={filters.platform ?? ''}
-                      onChange={($event: any) => { filters.platform = $event.target.value }} />
+                      onChange={($event: any) => { updateFilter('platform', $event.target.value) }} />
                   </label>
                   <label className="text-xs surface-muted">
                     {t('admin.ops.systemLogs.model')}
@@ -529,28 +571,28 @@ export default function OpsSystemLogTable(rawProps: Props) {
                     <input className="input mt-1"
                       type="text"
                       value={filters.model ?? ''}
-                      onChange={($event: any) => { filters.model = $event.target.value }} />
+                      onChange={($event: any) => { updateFilter('model', $event.target.value) }} />
                   </label>
                   <label className="text-xs surface-muted">
                     {" request_id "}
                     <input className="input mt-1"
                       type="text"
                       value={filters.request_id ?? ''}
-                      onChange={($event: any) => { filters.request_id = $event.target.value }} />
+                      onChange={($event: any) => { updateFilter('request_id', $event.target.value) }} />
                   </label>
                   <label className="text-xs surface-muted">
                     {" client_request_id "}
                     <input className="input mt-1"
                       type="text"
                       value={filters.client_request_id ?? ''}
-                      onChange={($event: any) => { filters.client_request_id = $event.target.value }} />
+                      onChange={($event: any) => { updateFilter('client_request_id', $event.target.value) }} />
                   </label>
                   <label className="text-xs surface-muted">
                     {" user_id "}
                     <input className="input mt-1"
                       type="text"
                       value={filters.user_id ?? ''}
-                      onChange={($event: any) => { filters.user_id = $event.target.value }} />
+                      onChange={($event: any) => { updateFilter('user_id', $event.target.value) }} />
                   </label>
                   <label className="text-xs surface-muted">
                     {t('admin.ops.systemLogs.keyId')}
@@ -558,20 +600,20 @@ export default function OpsSystemLogTable(rawProps: Props) {
                     <input className="input mt-1"
                       type="text"
                       value={filters.api_key_id ?? ''}
-                      onChange={($event: any) => { filters.api_key_id = $event.target.value }} />
+                      onChange={($event: any) => { updateFilter('api_key_id', $event.target.value) }} />
                   </label>
                   <label className="text-xs surface-muted">
                     {" account_id "}
                     <input className="input mt-1"
                       type="text"
                       value={filters.account_id ?? ''}
-                      onChange={($event: any) => { filters.account_id = $event.target.value }} />
+                      onChange={($event: any) => { updateFilter('account_id', $event.target.value) }} />
                   </label>
                 </div>
               </div>
               <div className="workspace-shell overflow-hidden rounded-lg border border-[var(--surface-edge)]">
-                {loading.value ? <div className="px-4 py-8 text-center text-sm surface-muted">{t('common.loading')}</div> : !hasData.value ? <div className="px-4 py-8 text-center text-sm surface-muted">{t('admin.ops.systemLogs.empty')}</div> : !isDesktopViewport ? <div className="divide-y divide-[var(--surface-edge)]">
-                    {vFor(logs.value, (row) => (<div className="space-y-1.5 p-3" key={row.id}>
+                {loading ? <div className="px-4 py-8 text-center text-sm surface-muted">{t('common.loading')}</div> : !hasData ? <div className="px-4 py-8 text-center text-sm surface-muted">{t('admin.ops.systemLogs.empty')}</div> : !isDesktopViewport ? <div className="divide-y divide-[var(--surface-edge)]">
+                    {logs.map((row) => (<div className="space-y-1.5 p-3" key={row.id}>
                         <div className="flex items-center justify-between gap-2">
                           <span className={cls("inline-flex rounded-md px-2 py-0.5 text-xs font-semibold", levelBadgeClass(row.level))}>{row.level}</span>
                           <span className="text-xs tabular-nums surface-muted">{formatTime(row.created_at)}</span>
@@ -590,7 +632,7 @@ export default function OpsSystemLogTable(rawProps: Props) {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[var(--surface-edge)]">
-                        {vFor(logs.value, (row) => (<tr className="align-top" key={row.id}>
+                        {logs.map((row) => (<tr className="align-top" key={row.id}>
                             <td className="px-3 py-2 text-xs surface-muted">{formatTime(row.created_at)}</td>
                             <td className="px-3 py-2 text-xs surface-muted"><span className="block truncate" title={row.host || '-'}>{row.host || '-'}</span></td>
                             <td className="px-3 py-2 text-xs">
@@ -601,22 +643,22 @@ export default function OpsSystemLogTable(rawProps: Props) {
                       </tbody>
                     </table>
                   </div>}
-                <Pagination total={total.value}
-                  page={page.value}
-                  pageSize={pageSize.value}
+                <Pagination total={total}
+                  page={page}
+                  pageSize={pageSize}
                   onPageChange={onPageChange}
                   onPageSizeChange={onPageSizeChange} />
               </div>
-              <BaseDialog open={showRuntimeConfigDialog.value}
+              <BaseDialog open={showRuntimeConfigDialog}
                 title={t('admin.ops.systemLogs.runtimeConfig')}
                 width="wide"
-                onClose={() => { showRuntimeConfigDialog.value = false }}
+                onClose={() => { setShowRuntimeConfigDialog(false) }}
                 footer={<Fragment><div className="flex flex-wrap items-center justify-end gap-2">
-                    <button className="btn btn-secondary btn-sm" type="button" disabled={runtimeSaving.value} onClick={resetRuntimeConfig}>{t('admin.ops.systemLogs.resetDefaults')}</button>
-                    <button className="btn btn-primary btn-sm" type="button" disabled={runtimeSaving.value} onClick={saveRuntimeConfig}>{runtimeSaving.value ? t('common.saving') : t('admin.ops.systemLogs.saveAndApply')}</button>
+                    <button className="btn btn-secondary btn-sm" type="button" disabled={runtimeSaving} onClick={resetRuntimeConfig}>{t('admin.ops.systemLogs.resetDefaults')}</button>
+                    <button className="btn btn-primary btn-sm" type="button" disabled={runtimeSaving} onClick={saveRuntimeConfig}>{runtimeSaving ? t('common.saving') : t('admin.ops.systemLogs.saveAndApply')}</button>
                   </div></Fragment>}>
                 <div className="space-y-4" data-testid="ops-system-logs-runtime-config-form">
-                  {runtimeLoading.value ? <div className="text-xs surface-muted">{t('common.loading')}</div> : null}
+                  {runtimeLoading ? <div className="text-xs surface-muted">{t('common.loading')}</div> : null}
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     <label className="text-xs surface-muted">
                       {t('admin.ops.systemLogs.level')}
@@ -624,7 +666,7 @@ export default function OpsSystemLogTable(rawProps: Props) {
                       <Select className="mt-1"
                         options={runtimeLevelOptions}
                         value={runtimeConfig.level}
-                        onChange={(v: any) => { runtimeConfig.level = v }} />
+                        onChange={(v: any) => { setRuntimeConfig(current => ({ ...current, level: v })) }} />
                     </label>
                     <label className="text-xs surface-muted">
                       {t('admin.ops.systemLogs.stacktraceThreshold')}
@@ -632,7 +674,7 @@ export default function OpsSystemLogTable(rawProps: Props) {
                       <Select className="mt-1"
                         options={stacktraceLevelOptions}
                         value={runtimeConfig.stacktrace_level}
-                        onChange={(v: any) => { runtimeConfig.stacktrace_level = v }} />
+                        onChange={(v: any) => { setRuntimeConfig(current => ({ ...current, stacktrace_level: v })) }} />
                     </label>
                     <label className="text-xs surface-muted">
                       {t('admin.ops.systemLogs.samplingInitial')}
@@ -641,7 +683,7 @@ export default function OpsSystemLogTable(rawProps: Props) {
                         type="number"
                         min="1"
                         value={runtimeConfig.sampling_initial ?? ''}
-                        onChange={($event: any) => { runtimeConfig.sampling_initial = toNumber($event.target.value) }} />
+                        onChange={($event: any) => { const value = Number($event.target.value); setRuntimeConfig(current => ({ ...current, sampling_initial: value })) }} />
                     </label>
                     <label className="text-xs surface-muted">
                       {t('admin.ops.systemLogs.samplingThereafter')}
@@ -650,7 +692,7 @@ export default function OpsSystemLogTable(rawProps: Props) {
                         type="number"
                         min="1"
                         value={runtimeConfig.sampling_thereafter ?? ''}
-                        onChange={($event: any) => { runtimeConfig.sampling_thereafter = toNumber($event.target.value) }} />
+                        onChange={($event: any) => { const value = Number($event.target.value); setRuntimeConfig(current => ({ ...current, sampling_thereafter: value })) }} />
                     </label>
                     <label className="text-xs surface-muted sm:col-span-2">
                       {t('admin.ops.systemLogs.retentionDays')}
@@ -660,35 +702,35 @@ export default function OpsSystemLogTable(rawProps: Props) {
                         min="1"
                         max="3650"
                         value={runtimeConfig.retention_days ?? ''}
-                        onChange={($event: any) => { runtimeConfig.retention_days = toNumber($event.target.value) }} />
+                        onChange={($event: any) => { const value = Number($event.target.value); setRuntimeConfig(current => ({ ...current, retention_days: value })) }} />
                       <span className="mt-1 block text-[11px] surface-muted">{t('admin.ops.systemLogs.retentionDaysHint')}</span>
                     </label>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--surface-edge)] pt-3">
                     <label className="inline-flex items-center gap-2 text-xs surface-muted">
                       <input type="checkbox"
-                        checked={chkChecked(runtimeConfig.caller, undefined, undefined)}
-                        onChange={($event: any) => { runtimeConfig.caller = chkNext(runtimeConfig.caller, undefined, $event.target.checked, undefined) as any }} />
+                        checked={runtimeConfig.caller}
+                        onChange={($event: any) => { const checked = $event.target.checked; setRuntimeConfig(current => ({ ...current, caller: checked })) }} />
                       {" "}
                       {t('admin.ops.systemLogs.caller')}
                     </label>
                     <label className="inline-flex items-center gap-2 text-xs surface-muted">
                       <input type="checkbox"
-                        checked={chkChecked(runtimeConfig.enable_sampling, undefined, undefined)}
-                        onChange={($event: any) => { runtimeConfig.enable_sampling = chkNext(runtimeConfig.enable_sampling, undefined, $event.target.checked, undefined) as any }} />
+                        checked={runtimeConfig.enable_sampling}
+                        onChange={($event: any) => { const checked = $event.target.checked; setRuntimeConfig(current => ({ ...current, enable_sampling: checked })) }} />
                       {" "}
                       {t('admin.ops.systemLogs.sampling')}
                     </label>
                     <label className="inline-flex items-center gap-2 text-xs surface-muted">
                       <input type="checkbox"
-                        checked={chkChecked(runtimeConfig.persist_access_logs, undefined, undefined)}
-                        onChange={($event: any) => { runtimeConfig.persist_access_logs = chkNext(runtimeConfig.persist_access_logs, undefined, $event.target.checked, undefined) as any }} />
+                        checked={runtimeConfig.persist_access_logs}
+                        onChange={($event: any) => { const checked = $event.target.checked; setRuntimeConfig(current => ({ ...current, persist_access_logs: checked })) }} />
                       {" "}
                       {t('admin.ops.systemLogs.persistAccessLogs')}
                     </label>
                   </div>
                   <p className="text-xs surface-muted">{t('admin.ops.systemLogs.persistAccessLogsHint')}</p>
-                  {health.value.last_error ? <p className="text-xs text-red-600 dark:text-red-400">{t('admin.ops.systemLogs.latestWriteError')}{" "}{health.value.last_error}</p> : null}
+                  {health.last_error ? <p className="text-xs text-red-600 dark:text-red-400">{t('admin.ops.systemLogs.latestWriteError')}{" "}{health.last_error}</p> : null}
                 </div>
               </BaseDialog>
             </section>

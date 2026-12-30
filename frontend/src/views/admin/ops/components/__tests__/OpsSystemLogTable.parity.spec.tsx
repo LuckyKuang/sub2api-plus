@@ -22,11 +22,11 @@ vi.mock('@/api/admin/ops', () => {
   }
   return { default: opsAPI, opsAPI }
 })
-vi.mock('@/lib/compatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
-  useAppStore: () => notices,
-  useMediaQuery: () => true,
-}))
+vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => true }))
+vi.mock('@/stores/app', () => {
+  const state = { showError: notices.showError, showSuccess: notices.showSuccess }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
+})
 vi.mock('@/components/common/DateTimePicker', () => ({
   DateTimePicker: (props: { value?: string; onChange?: (value: string) => void; 'aria-label'?: string }) => (
     <input aria-label={props['aria-label']} value={props.value ?? ''} onChange={event => props.onChange?.(event.target.value)} />
