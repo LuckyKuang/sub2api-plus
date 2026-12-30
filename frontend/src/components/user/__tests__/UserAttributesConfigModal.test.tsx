@@ -8,7 +8,10 @@ const { userAttributes, showError, showSuccess } = vi.hoisted(() => ({
   showSuccess: vi.fn(),
 }))
 vi.mock('@/api/admin', () => ({ adminAPI: { userAttributes } }))
-vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showError, showSuccess }) }))
+vi.mock('@/stores/app', () => {
+  const state = { showError, showSuccess }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
+})
 vi.mock('i18next', () => ({
   default: { t: (key: string) => key, resolvedLanguage: 'en', language: 'en', on: vi.fn(), off: vi.fn() },
 }))
