@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/rules-of-hooks */
 import { act, cleanup, render } from '@testing-library/react'
+import { useRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref, useSetup } from '@/lib/compatRuntime'
 import { findRowIndexByDomPosition, useSwipeSelect, type SwipeSelectAdapter, type SwipeSelectVirtualContext } from '../useSwipeSelect'
 
 function makeScrollEl(rows: Array<{ index: number; top: number; bottom: number }>): Element {
@@ -82,10 +82,10 @@ async function settleUnmount() {
 function mountSwipe(initialSelected: number[] = [], batch = false, virtual = false, customVirtual?: SwipeSelectVirtualContext) {
   const selected = new Set(initialSelected)
   const data = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }]
-  let containerRef!: { value: HTMLElement | null }
+  let containerRef!: { current: HTMLElement | null }
   const virtualContext: SwipeSelectVirtualContext | undefined = virtual ? (customVirtual ?? {
     getVirtualizer: () => ({
-      scrollElement: containerRef.value,
+      scrollElement: containerRef.current,
       getVirtualItems: () => [
         { index: 0, start: 0, end: 150 },
         { index: 1, start: 150, end: 250 },
@@ -99,34 +99,36 @@ function mountSwipe(initialSelected: number[] = [], batch = false, virtual = fal
   }) : undefined
   let bindings: any
   function Harness() {
-    const b = useSetup(() => {
-      const container = ref<HTMLElement | null>(null)
-      containerRef = container
-      const adapter: SwipeSelectAdapter = {
-        isSelected: id => selected.has(id),
-        select: id => { selected.add(id) },
-        deselect: id => { selected.delete(id) },
-        ...(batch ? {
-          batchUpdate: (update: (draft: Set<number>) => void) => {
-            const draft = new Set(selected)
-            update(draft)
-            selected.clear()
-            draft.forEach(id => selected.add(id))
-          },
-        } : {}),
-      }
-      const { isDragging } = useSwipeSelect(container, adapter, virtualContext)
-      return { containerRef: container, setContainer: (el: HTMLElement | null) => { container.value = el }, isDragging, adapter }
-    })
-    bindings = b
-    return <div className="table-page-layout"><p>copyable</p><div ref={b.setContainer}><table><tbody>
+    const container = useRef<HTMLElement | null>(null)
+    containerRef = container
+    const adapter: SwipeSelectAdapter = {
+      isSelected: id => selected.has(id),
+      select: id => { selected.add(id) },
+      deselect: id => { selected.delete(id) },
+      ...(batch ? {
+        batchUpdate: (update: (draft: Set<number>) => void) => {
+          const draft = new Set(selected)
+          update(draft)
+          selected.clear()
+          draft.forEach(id => selected.add(id))
+        },
+      } : {}),
+    }
+    const { isDragging } = useSwipeSelect(container, adapter, virtualContext)
+    bindings = {
+      containerRef: container,
+      setContainer: (el: HTMLElement | null) => { container.current = el },
+      isDragging: { value: isDragging },
+      adapter,
+    }
+    return <div className="table-page-layout"><p>copyable</p><div ref={bindings.setContainer}><table><tbody>
       <tr data-row-id="1"><td>One</td></tr><tr data-row-id="2"><td>Two</td></tr>
       <tr data-row-id="3"><td>Three</td></tr><tr data-row-id="bad"><td>Invalid</td></tr>
     </tbody></table></div></div>
   }
   const view = render(<Harness />)
   if (virtual) {
-    Object.defineProperty(containerRef.value, 'getBoundingClientRect', {
+    Object.defineProperty(containerRef.current!, 'getBoundingClientRect', {
       value: () => new DOMRect(0, 0, 500, 1000),
     })
   }
@@ -630,16 +632,13 @@ describe('useSwipeSelect additional branches', () => {
     const { rows, selected, view } = mountSwipe()
     const selectedSet = new Set<number>()
     function Harness2() {
-      const b = useSetup(() => {
-        const container = ref<HTMLElement | null>(null)
-        useSwipeSelect(container, {
-          isSelected: id => selectedSet.has(id),
-          select: id => selectedSet.add(id),
-          deselect: id => selectedSet.delete(id),
-        })
-        return { setContainer: (el: HTMLElement | null) => { container.value = el } }
+      const container = useRef<HTMLElement | null>(null)
+      useSwipeSelect(container, {
+        isSelected: id => selectedSet.has(id),
+        select: id => selectedSet.add(id),
+        deselect: id => selectedSet.delete(id),
       })
-      return <div><div ref={b.setContainer}><table><tbody>
+      return <div><div ref={(el) => { container.current = el }}><table><tbody>
         <tr data-row-id="1"><td>One</td></tr><tr data-row-id="2"><td>Two</td></tr>
       </tbody></table><p className="spacer">   </p></div><p className="outside">outside</p></div>
     }

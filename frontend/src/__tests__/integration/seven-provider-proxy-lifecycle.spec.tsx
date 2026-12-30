@@ -7,10 +7,20 @@ import type { Account, Proxy } from '@/types'
 import ProxiesPage from '@/features/admin/ProxiesPage'
 import EditAccountModal from '@/components/account/EditAccountModal'
 
-const messages = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
+const messages = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }))
+const appStoreMock = vi.hoisted(() => {
+  const state = { showError: messages.error, showSuccess: messages.success, showInfo: messages.info }
+  return { state }
+})
+vi.mock('@/stores/app', () => ({
+  useAppStore: Object.assign(
+    (selector?: (state: typeof appStoreMock.state) => unknown) => selector ? selector(appStoreMock.state) : appStoreMock.state,
+    { getState: () => appStoreMock.state },
+  ),
+}))
 vi.mock('@/lib/compatServices', async importOriginal => ({
   ...await importOriginal<typeof import('@/lib/compatServices')>(),
-  useAppStore: () => ({ showError: messages.error, showSuccess: messages.success, showInfo: vi.fn() }),
+  useAppStore: () => ({ showError: messages.error, showSuccess: messages.success, showInfo: messages.info }),
   useAuthStore: () => ({ isSimpleMode: true }),
 }))
 vi.mock('i18next', () => ({ default: { t: (key: string, params?: { count?: number }) => key === 'admin.proxies.batchQualityDone' ? `${key}:${JSON.stringify(params)}` : key === 'admin.groups.accountsCount' ? `${key}:${params?.count}` : key, resolvedLanguage: 'en', language: 'en', exists: () => false, getResource: () => undefined, on: vi.fn(), off: vi.fn() } }))

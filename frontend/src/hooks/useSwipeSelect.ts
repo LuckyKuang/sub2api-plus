@@ -1,4 +1,4 @@
-import { onMounted, onUnmounted, ref } from '@/lib/compatRuntime'
+import { useEffect, useRef, useState } from 'react'
 
 /**
  * WeChat-style swipe/drag to select rows in a DataTable,
@@ -64,36 +64,62 @@ export function findRowIndexByDomPosition(scrollEl: Element, clientY: number): n
   return (clientY - rHi.bottom < rLo.top - clientY) ? idxOf(domRows[hi]) : idxOf(domRows[lo])
 }
 
+const DRAG_THRESHOLD = 5
+const SCROLL_ZONE = 60
+const SCROLL_SPEED = 8
+
+interface DragState {
+  dragMode: 'select' | 'deselect'
+  startRowIndex: number
+  lastEndIndex: number
+  startY: number
+  lastMouseY: number
+  pendingStartY: number
+  initialSelectedSnapshot: Map<number, boolean>
+  cachedRows: HTMLElement[]
+  marqueeEl: HTMLDivElement | null
+  cachedScrollParent: HTMLElement | null
+  moveRAF: number
+  scrollRAF: number
+}
+
 export function useSwipeSelect(
   containerRef: ContainerRef,
   adapter: SwipeSelectAdapter,
   virtualContext?: SwipeSelectVirtualContext
 ) {
-  const isDragging = ref(false)
+  const [isDragging, setIsDragging] = useState(false)
+  const isDraggingRef = useRef(false)
+  const dragRef = useRef<DragState>({
+    dragMode: 'select',
+    startRowIndex: -1,
+    lastEndIndex: -1,
+    startY: 0,
+    lastMouseY: 0,
+    pendingStartY: 0,
+    initialSelectedSnapshot: new Map(),
+    cachedRows: [],
+    marqueeEl: null,
+    cachedScrollParent: null,
+    moveRAF: 0,
+    scrollRAF: 0,
+  })
+  const optionsRef = useRef({ containerRef, adapter, virtualContext })
+  optionsRef.current = { containerRef, adapter, virtualContext }
 
-  let dragMode: 'select' | 'deselect' = 'select'
-  let startRowIndex = -1
-  let lastEndIndex = -1
-  let startY = 0
-  let lastMouseY = 0
-  let pendingStartY = 0
-  let initialSelectedSnapshot = new Map<number, boolean>()
-  let cachedRows: HTMLElement[] = []
-  let marqueeEl: HTMLDivElement | null = null
-  let cachedScrollParent: HTMLElement | null = null
-
-  const DRAG_THRESHOLD = 5
-  const SCROLL_ZONE = 60
-  const SCROLL_SPEED = 8
+  function setDragging(value: boolean) {
+    isDraggingRef.current = value
+    setIsDragging(value)
+  }
 
   function getActivationRoot(): HTMLElement | null {
-    const container = containerOf(containerRef)
+    const container = containerOf(optionsRef.current.containerRef)
     if (!container) return null
     return container.closest('.table-page-layout') as HTMLElement | null || container
   }
 
   function getDataRows(): HTMLElement[] {
-    const container = containerOf(containerRef)
+    const container = containerOf(optionsRef.current.containerRef)
     if (!container) return []
     return Array.from(container.querySelectorAll('tbody tr[data-row-id]'))
   }
@@ -106,6 +132,7 @@ export function useSwipeSelect(
   }
 
   function findRowIndexAtY(clientY: number): number {
+    const cachedRows = dragRef.current.cachedRows
     const len = cachedRows.length
     if (len === 0) return -1
 
@@ -130,7 +157,8 @@ export function useSwipeSelect(
   }
 
   function findRowIndexAtYVirtual(clientY: number): number {
-    const virt = virtualContext!.getVirtualizer()
+    const virtual = optionsRef.current.virtualContext!
+    const virt = virtual.getVirtualizer()
     if (!virt) return -1
     const scrollEl = virt.scrollElement
     if (!scrollEl) return -1
@@ -150,7 +178,7 @@ export function useSwipeSelect(
       if (domIdx >= 0) return domIdx
     }
 
-    const totalCount = virtualContext!.getSortedData().length
+    const totalCount = virtual.getSortedData().length
     if (totalCount === 0) return -1
     const est = virt.options.estimateSize(0)
     const guess = Math.floor(contentY / est)
@@ -161,7 +189,7 @@ export function useSwipeSelect(
 
   function createMarquee() {
     removeMarquee()
-    marqueeEl = document.createElement('div')
+    const marqueeEl = document.createElement('div')
     const isDark = document.documentElement.classList.contains('dark')
     Object.assign(marqueeEl.style, {
       position: 'fixed',
@@ -173,30 +201,36 @@ export function useSwipeSelect(
       transition: 'none',
     })
     document.body.appendChild(marqueeEl)
+    dragRef.current.marqueeEl = marqueeEl
   }
 
   function updateMarquee(currentY: number) {
-    const container = containerOf(containerRef)
-    if (!marqueeEl || !container) return
+    const drag = dragRef.current
+    const container = containerOf(optionsRef.current.containerRef)
+    if (!drag.marqueeEl || !container) return
     const containerRect = container.getBoundingClientRect()
-    const top = Math.min(startY, currentY)
-    const bottom = Math.max(startY, currentY)
-    marqueeEl.style.left = containerRect.left + 'px'
-    marqueeEl.style.width = containerRect.width + 'px'
-    marqueeEl.style.top = top + 'px'
-    marqueeEl.style.height = (bottom - top) + 'px'
+    const top = Math.min(drag.startY, currentY)
+    const bottom = Math.max(drag.startY, currentY)
+    drag.marqueeEl.style.left = containerRect.left + 'px'
+    drag.marqueeEl.style.width = containerRect.width + 'px'
+    drag.marqueeEl.style.top = top + 'px'
+    drag.marqueeEl.style.height = (bottom - top) + 'px'
   }
 
   function removeMarquee() {
-    if (marqueeEl) { marqueeEl.remove(); marqueeEl = null }
+    const drag = dragRef.current
+    if (drag.marqueeEl) { drag.marqueeEl.remove(); drag.marqueeEl = null }
   }
 
   function applyRange(endIndex: number) {
-    if (startRowIndex < 0 || endIndex < 0) return
-    const rangeMin = Math.min(startRowIndex, endIndex)
-    const rangeMax = Math.max(startRowIndex, endIndex)
-    const prevMin = lastEndIndex >= 0 ? Math.min(startRowIndex, lastEndIndex) : rangeMin
-    const prevMax = lastEndIndex >= 0 ? Math.max(startRowIndex, lastEndIndex) : rangeMax
+    const drag = dragRef.current
+    const adapter = optionsRef.current.adapter
+    const cachedRows = drag.cachedRows
+    if (drag.startRowIndex < 0 || endIndex < 0) return
+    const rangeMin = Math.min(drag.startRowIndex, endIndex)
+    const rangeMax = Math.max(drag.startRowIndex, endIndex)
+    const prevMin = drag.lastEndIndex >= 0 ? Math.min(drag.startRowIndex, drag.lastEndIndex) : rangeMin
+    const prevMax = drag.lastEndIndex >= 0 ? Math.max(drag.startRowIndex, drag.lastEndIndex) : rangeMax
     const lo = Math.min(rangeMin, prevMin)
     const hi = Math.max(rangeMax, prevMax)
 
@@ -206,8 +240,8 @@ export function useSwipeSelect(
           const id = getRowId(cachedRows[i])
           if (id === null) continue
           const shouldBeSelected = (i >= rangeMin && i <= rangeMax)
-            ? (dragMode === 'select')
-            : (initialSelectedSnapshot.get(id) ?? false)
+            ? (drag.dragMode === 'select')
+            : (drag.initialSelectedSnapshot.get(id) ?? false)
           if (shouldBeSelected) draft.add(id)
           else draft.delete(id)
         }
@@ -217,53 +251,56 @@ export function useSwipeSelect(
         const id = getRowId(cachedRows[i])
         if (id === null) continue
         if (i >= rangeMin && i <= rangeMax) {
-          if (dragMode === 'select') adapter.select(id)
+          if (drag.dragMode === 'select') adapter.select(id)
           else adapter.deselect(id)
         } else {
-          const wasSelected = initialSelectedSnapshot.get(id) ?? false
+          const wasSelected = drag.initialSelectedSnapshot.get(id) ?? false
           if (wasSelected) adapter.select(id)
           else adapter.deselect(id)
         }
       }
     }
-    lastEndIndex = endIndex
+    drag.lastEndIndex = endIndex
   }
 
   function applyRangeVirtual(endIndex: number) {
-    if (startRowIndex < 0 || endIndex < 0) return
-    const rangeMin = Math.min(startRowIndex, endIndex)
-    const rangeMax = Math.max(startRowIndex, endIndex)
-    const prevMin = lastEndIndex >= 0 ? Math.min(startRowIndex, lastEndIndex) : rangeMin
-    const prevMax = lastEndIndex >= 0 ? Math.max(startRowIndex, lastEndIndex) : rangeMax
+    const drag = dragRef.current
+    const adapter = optionsRef.current.adapter
+    const virtual = optionsRef.current.virtualContext!
+    if (drag.startRowIndex < 0 || endIndex < 0) return
+    const rangeMin = Math.min(drag.startRowIndex, endIndex)
+    const rangeMax = Math.max(drag.startRowIndex, endIndex)
+    const prevMin = drag.lastEndIndex >= 0 ? Math.min(drag.startRowIndex, drag.lastEndIndex) : rangeMin
+    const prevMax = drag.lastEndIndex >= 0 ? Math.max(drag.startRowIndex, drag.lastEndIndex) : rangeMax
     const lo = Math.min(rangeMin, prevMin)
     const hi = Math.max(rangeMax, prevMax)
-    const data = virtualContext!.getSortedData()
+    const data = virtual.getSortedData()
 
     if (adapter.batchUpdate) {
       adapter.batchUpdate((draft) => {
         for (let i = lo; i <= hi && i < data.length; i++) {
-          const id = virtualContext!.getRowId(data[i], i)
+          const id = virtual.getRowId(data[i], i)
           const shouldBeSelected = (i >= rangeMin && i <= rangeMax)
-            ? (dragMode === 'select')
-            : (initialSelectedSnapshot.get(id) ?? false)
+            ? (drag.dragMode === 'select')
+            : (drag.initialSelectedSnapshot.get(id) ?? false)
           if (shouldBeSelected) draft.add(id)
           else draft.delete(id)
         }
       })
     } else {
       for (let i = lo; i <= hi && i < data.length; i++) {
-        const id = virtualContext!.getRowId(data[i], i)
+        const id = virtual.getRowId(data[i], i)
         if (i >= rangeMin && i <= rangeMax) {
-          if (dragMode === 'select') adapter.select(id)
+          if (drag.dragMode === 'select') adapter.select(id)
           else adapter.deselect(id)
         } else {
-          const wasSelected = initialSelectedSnapshot.get(id) ?? false
+          const wasSelected = drag.initialSelectedSnapshot.get(id) ?? false
           if (wasSelected) adapter.select(id)
           else adapter.deselect(id)
         }
       }
     }
-    lastEndIndex = endIndex
+    drag.lastEndIndex = endIndex
   }
 
   function getScrollParent(el: HTMLElement): HTMLElement {
@@ -320,7 +357,7 @@ export function useSwipeSelect(
 
   function onMouseDown(e: MouseEvent) {
     if (e.button !== 0) return
-    if (!containerOf(containerRef)) return
+    if (!containerOf(optionsRef.current.containerRef)) return
 
     const target = e.target as HTMLElement
     const activationRoot = getActivationRoot()
@@ -332,35 +369,36 @@ export function useSwipeSelect(
     if (shouldPreferNativeTextSelection(target)) return
     if (shouldPreferNativeSelectionOutsideRows(target)) return
 
-    if (virtualContext) {
-      const data = virtualContext.getSortedData()
+    if (optionsRef.current.virtualContext) {
+      const data = optionsRef.current.virtualContext.getSortedData()
       if (data.length === 0) return
     } else {
-      cachedRows = getDataRows()
-      if (cachedRows.length === 0) return
+      dragRef.current.cachedRows = getDataRows()
+      if (dragRef.current.cachedRows.length === 0) return
     }
 
-    pendingStartY = e.clientY
+    dragRef.current.pendingStartY = e.clientY
     document.addEventListener('selectstart', onSelectStart)
     document.addEventListener('mousemove', onThresholdMove)
     document.addEventListener('mouseup', onThresholdUp)
   }
 
   function onThresholdMove(e: MouseEvent) {
-    if (Math.abs(e.clientY - pendingStartY) < DRAG_THRESHOLD) return
+    const drag = dragRef.current
+    if (Math.abs(e.clientY - drag.pendingStartY) < DRAG_THRESHOLD) return
     document.removeEventListener('mousemove', onThresholdMove)
     document.removeEventListener('mouseup', onThresholdUp)
 
-    if (virtualContext) {
-      beginDragVirtual(pendingStartY)
+    if (optionsRef.current.virtualContext) {
+      beginDragVirtual(drag.pendingStartY)
     } else {
-      beginDrag(pendingStartY)
+      beginDrag(drag.pendingStartY)
     }
 
-    lastMouseY = e.clientY
+    dragRef.current.lastMouseY = e.clientY
     updateMarquee(e.clientY)
-    const findIdx = virtualContext ? findRowIndexAtYVirtual : findRowIndexAtY
-    const apply = virtualContext ? applyRangeVirtual : applyRange
+    const findIdx = optionsRef.current.virtualContext ? findRowIndexAtYVirtual : findRowIndexAtY
+    const apply = optionsRef.current.virtualContext ? applyRangeVirtual : applyRange
     const rowIdx = findIdx(e.clientY)
     if (rowIdx >= 0) apply(rowIdx)
     autoScroll(e)
@@ -374,97 +412,107 @@ export function useSwipeSelect(
     document.removeEventListener('mousemove', onThresholdMove)
     document.removeEventListener('mouseup', onThresholdUp)
     document.removeEventListener('selectstart', onSelectStart)
-    cachedRows = []
+    dragRef.current.cachedRows = []
   }
 
   function beginDrag(clientY: number) {
-    startRowIndex = findRowIndexAtY(clientY)
-    const startRowId = startRowIndex >= 0 ? getRowId(cachedRows[startRowIndex]) : null
-    dragMode = (startRowId !== null && adapter.isSelected(startRowId)) ? 'deselect' : 'select'
+    const drag = dragRef.current
+    const adapter = optionsRef.current.adapter
+    const cachedRows = drag.cachedRows
+    drag.startRowIndex = findRowIndexAtY(clientY)
+    const startRowId = drag.startRowIndex >= 0 ? getRowId(cachedRows[drag.startRowIndex]) : null
+    drag.dragMode = (startRowId !== null && adapter.isSelected(startRowId)) ? 'deselect' : 'select'
 
-    initialSelectedSnapshot = new Map()
+    drag.initialSelectedSnapshot = new Map()
     for (const row of cachedRows) {
       const id = getRowId(row)
-      if (id !== null) initialSelectedSnapshot.set(id, adapter.isSelected(id))
+      if (id !== null) drag.initialSelectedSnapshot.set(id, adapter.isSelected(id))
     }
 
-    isDragging.value = true
-    startY = clientY
-    lastMouseY = clientY
-    lastEndIndex = -1
-    cachedScrollParent = cachedRows.length > 0
+    setDragging(true)
+    drag.startY = clientY
+    drag.lastMouseY = clientY
+    drag.lastEndIndex = -1
+    const container = containerOf(optionsRef.current.containerRef)
+    drag.cachedScrollParent = cachedRows.length > 0
       ? getScrollParent(cachedRows[0])
-      : (containerOf(containerRef) ? getScrollParent(containerOf(containerRef)!) : null)
+      : (container ? getScrollParent(container) : null)
 
     createMarquee()
     updateMarquee(clientY)
-    applyRange(startRowIndex)
+    applyRange(drag.startRowIndex)
     window.getSelection()?.removeAllRanges()
   }
 
   function beginDragVirtual(clientY: number) {
-    startRowIndex = findRowIndexAtYVirtual(clientY)
-    const data = virtualContext!.getSortedData()
-    const startRowId = startRowIndex >= 0 && startRowIndex < data.length
-      ? virtualContext!.getRowId(data[startRowIndex], startRowIndex)
+    const drag = dragRef.current
+    const adapter = optionsRef.current.adapter
+    const virtual = optionsRef.current.virtualContext!
+    drag.startRowIndex = findRowIndexAtYVirtual(clientY)
+    const data = virtual.getSortedData()
+    const startRowId = drag.startRowIndex >= 0 && drag.startRowIndex < data.length
+      ? virtual.getRowId(data[drag.startRowIndex], drag.startRowIndex)
       : null
-    dragMode = (startRowId !== null && adapter.isSelected(startRowId)) ? 'deselect' : 'select'
+    drag.dragMode = (startRowId !== null && adapter.isSelected(startRowId)) ? 'deselect' : 'select'
 
-    initialSelectedSnapshot = new Map()
+    drag.initialSelectedSnapshot = new Map()
     for (let i = 0; i < data.length; i++) {
-      const id = virtualContext!.getRowId(data[i], i)
-      initialSelectedSnapshot.set(id, adapter.isSelected(id))
+      const id = virtual.getRowId(data[i], i)
+      drag.initialSelectedSnapshot.set(id, adapter.isSelected(id))
     }
 
-    isDragging.value = true
-    startY = clientY
-    lastMouseY = clientY
-    lastEndIndex = -1
+    setDragging(true)
+    drag.startY = clientY
+    drag.lastMouseY = clientY
+    drag.lastEndIndex = -1
 
-    const virt = virtualContext!.getVirtualizer()
-    cachedScrollParent = virt?.scrollElement ?? (containerOf(containerRef) ? getScrollParent(containerOf(containerRef)!) : null)
+    const virt = virtual.getVirtualizer()
+    const container = containerOf(optionsRef.current.containerRef)
+    drag.cachedScrollParent = virt?.scrollElement ?? (container ? getScrollParent(container) : null)
 
     createMarquee()
     updateMarquee(clientY)
-    applyRangeVirtual(startRowIndex)
+    applyRangeVirtual(drag.startRowIndex)
     window.getSelection()?.removeAllRanges()
   }
 
-  let moveRAF = 0
-
   function onMouseMove(e: MouseEvent) {
-    if (!isDragging.value) return
-    lastMouseY = e.clientY
-    const findIdx = virtualContext ? findRowIndexAtYVirtual : findRowIndexAtY
-    const apply = virtualContext ? applyRangeVirtual : applyRange
-    cancelAnimationFrame(moveRAF)
-    moveRAF = requestAnimationFrame(() => {
-      updateMarquee(lastMouseY)
-      const rowIdx = findIdx(lastMouseY)
-      if (rowIdx >= 0 && rowIdx !== lastEndIndex) apply(rowIdx)
+    const drag = dragRef.current
+    if (!isDraggingRef.current) return
+    drag.lastMouseY = e.clientY
+    const findIdx = optionsRef.current.virtualContext ? findRowIndexAtYVirtual : findRowIndexAtY
+    const apply = optionsRef.current.virtualContext ? applyRangeVirtual : applyRange
+    cancelAnimationFrame(drag.moveRAF)
+    drag.moveRAF = requestAnimationFrame(() => {
+      const current = dragRef.current
+      updateMarquee(current.lastMouseY)
+      const rowIdx = findIdx(current.lastMouseY)
+      if (rowIdx >= 0 && rowIdx !== current.lastEndIndex) apply(rowIdx)
     })
     autoScroll(e)
   }
 
   function onWheel() {
-    if (!isDragging.value) return
-    const findIdx = virtualContext ? findRowIndexAtYVirtual : findRowIndexAtY
-    const apply = virtualContext ? applyRangeVirtual : applyRange
+    const drag = dragRef.current
+    if (!isDraggingRef.current) return
+    const findIdx = optionsRef.current.virtualContext ? findRowIndexAtYVirtual : findRowIndexAtY
+    const apply = optionsRef.current.virtualContext ? applyRangeVirtual : applyRange
     requestAnimationFrame(() => {
-      if (!isDragging.value) return
-      const rowIdx = findIdx(lastMouseY)
+      if (!isDraggingRef.current) return
+      const rowIdx = findIdx(dragRef.current.lastMouseY)
       if (rowIdx >= 0) apply(rowIdx)
     })
   }
 
   function cleanupDrag() {
-    isDragging.value = false
-    startRowIndex = -1
-    lastEndIndex = -1
-    cachedRows = []
-    initialSelectedSnapshot.clear()
-    cachedScrollParent = null
-    cancelAnimationFrame(moveRAF)
+    const drag = dragRef.current
+    setDragging(false)
+    drag.startRowIndex = -1
+    drag.lastEndIndex = -1
+    drag.cachedRows = []
+    drag.initialSelectedSnapshot.clear()
+    drag.cachedScrollParent = null
+    cancelAnimationFrame(drag.moveRAF)
     stopAutoScroll()
     removeMarquee()
     document.removeEventListener('selectstart', onSelectStart)
@@ -478,17 +526,16 @@ export function useSwipeSelect(
   }
 
   function onWindowBlur() {
-    if (isDragging.value) cleanupDrag()
+    if (isDraggingRef.current) cleanupDrag()
     document.removeEventListener('mousemove', onThresholdMove)
     document.removeEventListener('mouseup', onThresholdUp)
     document.removeEventListener('selectstart', onSelectStart)
   }
 
-  let scrollRAF = 0
-
   function autoScroll(e: MouseEvent) {
-    cancelAnimationFrame(scrollRAF)
-    const scrollEl = cachedScrollParent
+    const drag = dragRef.current
+    cancelAnimationFrame(drag.scrollRAF)
+    const scrollEl = drag.cachedScrollParent
     if (!scrollEl) return
 
     let dy = 0
@@ -502,38 +549,39 @@ export function useSwipeSelect(
     }
 
     if (dy !== 0) {
-      const findIdx = virtualContext ? findRowIndexAtYVirtual : findRowIndexAtY
-      const apply = virtualContext ? applyRangeVirtual : applyRange
+      const findIdx = optionsRef.current.virtualContext ? findRowIndexAtYVirtual : findRowIndexAtY
+      const apply = optionsRef.current.virtualContext ? applyRangeVirtual : applyRange
       const step = () => {
+        const current = dragRef.current
         const prevScrollTop = scrollEl.scrollTop
         scrollEl.scrollTop += dy
         if (scrollEl.scrollTop !== prevScrollTop) {
-          const rowIdx = findIdx(lastMouseY)
-          if (rowIdx >= 0 && rowIdx !== lastEndIndex) apply(rowIdx)
+          const rowIdx = findIdx(current.lastMouseY)
+          if (rowIdx >= 0 && rowIdx !== current.lastEndIndex) apply(rowIdx)
         }
-        scrollRAF = requestAnimationFrame(step)
+        current.scrollRAF = requestAnimationFrame(step)
       }
-      scrollRAF = requestAnimationFrame(step)
+      drag.scrollRAF = requestAnimationFrame(step)
     }
   }
 
   function stopAutoScroll() {
-    cancelAnimationFrame(scrollRAF)
+    cancelAnimationFrame(dragRef.current.scrollRAF)
   }
 
-  onMounted(() => {
+  useEffect(() => {
     document.addEventListener('mousedown', onMouseDown)
     window.addEventListener('blur', onWindowBlur)
-  })
-
-  onUnmounted(() => {
-    document.removeEventListener('mousedown', onMouseDown)
-    window.removeEventListener('blur', onWindowBlur)
-    document.removeEventListener('mousemove', onThresholdMove)
-    document.removeEventListener('mouseup', onThresholdUp)
-    document.removeEventListener('selectstart', onSelectStart)
-    cleanupDrag()
-  })
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown)
+      window.removeEventListener('blur', onWindowBlur)
+      document.removeEventListener('mousemove', onThresholdMove)
+      document.removeEventListener('mouseup', onThresholdUp)
+      document.removeEventListener('selectstart', onSelectStart)
+      cleanupDrag()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   return { isDragging }
 }
