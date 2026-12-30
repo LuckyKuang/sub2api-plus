@@ -2,14 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import GrokBaseUrlPresets from '../GrokBaseUrlPresets'
 
-vi.mock('i18next', () => ({
-  default: {
-    t: (key: string) => `translated:${key}`,
-    resolvedLanguage: 'en',
-    language: 'en',
-    on: vi.fn(),
-    off: vi.fn(),
-  },
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => `translated:${key}` }),
 }))
 
 describe('GrokBaseUrlPresets', () => {

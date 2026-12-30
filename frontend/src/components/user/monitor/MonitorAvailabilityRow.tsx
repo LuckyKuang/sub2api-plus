@@ -1,5 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-import { useSetup, computed, useI18n, sty } from '@/lib/compatRuntime'
+import { useTranslation } from 'react-i18next'
 import { hslForPct } from '@/hooks/useChannelMonitorFormat'
 
 interface Props {
@@ -13,33 +12,20 @@ interface Props {
 }
 
 export default function MonitorAvailabilityRow(props: Props) {
-  const $s = useSetup(function useSetupState(props: Props) {
+  const { t } = useTranslation()
+  const displayValue = props.value === null || Number.isNaN(props.value) ? t('monitorCommon.latencyEmpty') : props.value.toFixed(2)
+  const colour = hslForPct(props.value)
+  const colorStyle = colour ? { color: colour } : { color: 'rgb(156 163 175)' }
 
-
-    const { t } = useI18n()
-
-    const displayValue = computed(() => {
-      if (props.value === null || Number.isNaN(props.value)) return t('monitorCommon.latencyEmpty')
-      return props.value.toFixed(2)
-    })
-
-    const colorStyle = computed(() => {
-      const colour = hslForPct(props.value)
-      return colour ? { color: colour } : { color: 'rgb(156 163 175)' }
-    })
-
-    return { colorStyle, displayValue }
-  }, props)
-  const { colorStyle, displayValue } = $s
   return (
     <>
       <div className="mt-3 flex items-end justify-between">
-              <div className="text-[11px] uppercase tracking-widest surface-muted">{props.windowLabel}</div>
-              <div className="flex items-baseline gap-0.5">
-                <span className="text-3xl font-bold tabular-nums leading-none" style={sty(colorStyle.value)}>{displayValue.value}</span>
-                <span className="text-base font-semibold leading-none" style={sty(colorStyle.value)}>%</span>
-              </div>
-            </div>
+        <div className="text-[11px] uppercase tracking-widest surface-muted">{props.windowLabel}</div>
+        <div className="flex items-baseline gap-0.5">
+          <span className="text-3xl font-bold tabular-nums leading-none" style={colorStyle}>{displayValue}</span>
+          <span className="text-base font-semibold leading-none" style={colorStyle}>%</span>
+        </div>
+      </div>
       {props.samplesLabel ? <div className="mt-1 text-[11px] text-right surface-muted">{props.samplesLabel}</div> : null}
     </>
   )

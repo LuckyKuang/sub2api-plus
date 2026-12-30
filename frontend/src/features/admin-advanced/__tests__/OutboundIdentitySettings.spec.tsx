@@ -7,7 +7,7 @@ import { renderWithQuery } from '../testUtils'
 
 const api = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn() }))
 vi.mock('@/api/admin/outboundIdentity', async importOriginal => ({ ...(await importOriginal<typeof import('@/api/admin/outboundIdentity')>()), getOutboundIdentity: api.get, updateOutboundIdentity: api.update }))
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }))
 vi.mock('../stepUp', async importOriginal => ({ ...(await importOriginal<typeof import('../stepUp')>()), useStepUp: () => ({ run: (action: () => unknown) => action(), dialog: null }) }))
 const identity = (preset: string) => ({ preset, user_agent: `${preset}/1.2.3`, originator: preset, version: preset === 'minimax' || preset === 'stepfun' ? '' : '1.2.3', source: 'compiled_default', headers: { 'User-Agent': `${preset}/1.2.3` } })
 const fixture = () => ({ account_policies: [{ key: 'openai:upstream', native_preset: 'codex' as const, allowed_presets: ['claude' as const], allow_default_mapping: true }], settings: { profiles: {}, defaults: {}, future_setting: { keep: true } }, presets: identityPresets.map(identity), effective: identityPresets.map(identity), declarations: identityPresets.map(preset => ({ preset, headers: [{ name: 'X-Runtime', class: 'runtime' as const, editable: true, builtin: 'builtin', value: 'builtin' }] })) })

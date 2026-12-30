@@ -4,15 +4,6 @@ import { getPlatformTagClass, getPlatformTextClass } from '@/components/admin/ch
 import { platformAccentColor } from '@/utils/platformColors'
 import StepFunUsageSettings from '../StepFunUsageSettings'
 
-vi.mock('i18next', () => ({
-  default: {
-    t: (key: string) => key,
-    resolvedLanguage: 'en',
-    language: 'en',
-    on: vi.fn(),
-    off: vi.fn(),
-  },
-}))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
 describe('StepFunUsageSettings', () => {

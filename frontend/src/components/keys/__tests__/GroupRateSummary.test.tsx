@@ -3,11 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import GroupRateSummary from '../GroupRateSummary'
 import { group } from '@/components/channels/__tests__/catalogFixtures'
 
-vi.mock('i18next', () => ({
-  default: {
-    t: (key: string, params?: unknown) => key + (params ? JSON.stringify(params) : ''),
-    resolvedLanguage: 'en', language: 'en', on: vi.fn(), off: vi.fn(),
-  },
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string, params?: unknown) => key + (params ? JSON.stringify(params) : '') }),
 }))
 
 describe('API key group rates', () => {

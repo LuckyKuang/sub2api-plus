@@ -1,5 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-import { useSetup, useI18n } from '@/lib/compatRuntime'
+import { useTranslation } from 'react-i18next'
 import type { PlatformUsage } from '@/api/admin/dashboard'
 
 interface Props {
@@ -11,26 +10,16 @@ interface Props {
 }
 
 export default function PlatformCostCell(props: Props) {
-  const $s = useSetup(function useSetupState() {
+  const { t } = useTranslation()
 
-
-    const { t } = useI18n()
-
-    return { t }
-  }, props)
-  const { t } = $s
-  return (
-    <>
-      {props.usage ? <div className="text-sm">
-                <div className="flex items-center gap-1.5">
-                  <span className="surface-muted">{t('admin.users.today')}:</span>
-                  <span className="font-medium text-gray-900 dark:text-white">${props.usage.today_actual_cost.toFixed(4)}</span>
-                </div>
-                <div className="mt-0.5 flex items-center gap-1.5">
-                  <span className="surface-muted">{t('admin.users.total')}:</span>
-                  <span className="font-medium text-gray-900 dark:text-white">${props.usage.total_actual_cost.toFixed(4)}</span>
-                </div>
-              </div> : <span className="text-sm surface-muted">—</span>}
-    </>
-  )
+  return props.usage ? <div className="text-sm">
+    <div className="flex items-center gap-1.5">
+      <span className="surface-muted">{t('admin.users.today')}:</span>
+      <span className="font-medium text-gray-900 dark:text-white">${props.usage.today_actual_cost.toFixed(4)}</span>
+    </div>
+    <div className="mt-0.5 flex items-center gap-1.5">
+      <span className="surface-muted">{t('admin.users.total')}:</span>
+      <span className="font-medium text-gray-900 dark:text-white">${props.usage.total_actual_cost.toFixed(4)}</span>
+    </div>
+  </div> : <span className="text-sm surface-muted">—</span>
 }
