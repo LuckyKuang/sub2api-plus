@@ -288,7 +288,7 @@ describe('quality inspection edge states and interactions', () => {
     fireEvent.change(failModal.querySelector('input[name="plan-name"]')!, { target: { value: 'Will fail' } })
     fireEvent.change(failModal.querySelector('input[name="plan-model"]')!, { target: { value: 'gpt-fail' } })
     fireEvent.click(within(failModal).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(copyText('saveFailed')))
+    await waitFor(() => expect(within(failModal).getByRole('alert')).toHaveTextContent(copyText('saveFailed')))
     fireEvent.click(within(failModal).getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
