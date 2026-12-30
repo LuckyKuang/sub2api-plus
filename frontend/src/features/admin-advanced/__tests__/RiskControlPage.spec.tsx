@@ -719,7 +719,7 @@ describe('RiskControlPage remaining records and audit-test branches', () => {
     await screen.findByText('admin.riskControl.preBlockSyncStatus')
     let resolveOld!: (value: unknown) => void
     api.status.mockReset()
-    api.status.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve })).mockResolvedValueOnce({ ...config, process_status: 'running', queue_length: 0, queue_size: 100, processed: 12, mode: 'pre_block', pre_block_active: 2, pre_block_checked: 10, pre_block_allowed: 8, pre_block_blocked: 2, pre_block_errors: 1, pre_block_avg_latency_ms: 15 })
+    api.status.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve })).mockResolvedValueOnce({ ...config, process_status: 'running', queue_length: 0, queue_size: 100, processed: 12, mode: 'observe', active_workers: 1, idle_workers: 3, worker_count: 4 })
     const timer = intervals.filter(interval => interval.ms === 15000).at(-1)!
     await act(async () => {
       timer.cb()
@@ -729,7 +729,7 @@ describe('RiskControlPage remaining records and audit-test branches', () => {
     await waitFor(() => expect(screen.getByText('admin.riskControl.processed').nextElementSibling).toHaveTextContent('12'))
     expect(screen.getByRole('button', { name: 'admin.riskControl.refreshStatus' })).toBeEnabled()
     await act(async () => {
-      resolveOld?.({ ...config, process_status: 'running', queue_length: 0, queue_size: 100, processed: 1, mode: 'pre_block', pre_block_active: 2, pre_block_checked: 10, pre_block_allowed: 8, pre_block_blocked: 2, pre_block_errors: 1, pre_block_avg_latency_ms: 15 })
+      resolveOld?.({ ...config, process_status: 'running', queue_length: 0, queue_size: 100, processed: 1, mode: 'observe', active_workers: 1, idle_workers: 3, worker_count: 4 })
       await Promise.resolve()
     })
     expect(screen.getByText('admin.riskControl.processed').nextElementSibling).toHaveTextContent('12')
