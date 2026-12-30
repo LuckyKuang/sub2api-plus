@@ -1,6 +1,6 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-import { useSetup, ref, reactive, computed, watch, onBeforeUnmount, useI18n, vFor, withDefaults } from '@/lib/compatRuntime'
-import { Fragment, useImperativeHandle } from 'react'
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { Fragment, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { Account } from '@/types'
 import { getCodexCLIRuntime, type CodexCLIRuntimeStatus } from '@/api/admin/codexCliRuntime'
 import { accountOAuthOwnerSnapshot } from '@/utils/accountOAuthOwnerSnapshot'
@@ -28,241 +28,265 @@ interface Props { account: Account; active?: boolean; disabled?: boolean
   [key: `on${string}`]: ((...args: any[]) => void) | undefined
 }
 
-export default function CodexCLIEditor(rawProps: Props) {
-  const props = withDefaults(rawProps, {
-  active: true,
-  disabled: false,
-})
-  const $s = useSetup(function useSetupState(props: Props) {
+const SECRET_NAMES: CodexCLISecretName[] = ['access_token', 'refresh_token', 'id_token']
 
+function computeEligible(account: Account) {
+  const authModes = [account.credentials?.auth_mode, account.credentials?.openai_auth_mode]
+    .map(value => String(value || '').trim().replace(/_/g, '').toLowerCase())
+  return account.platform === 'openai' && ['oauth', 'apikey'].includes(account.type)
+    && account.parent_account_id == null
+    && !authModes.some(mode => ['agentidentity', 'personalaccesstoken', 'pat'].includes(mode))
+    && !account.credentials?.agent_private_key
+    && !account.credentials?.personal_access_token
+}
 
-    const { t } = useI18n()
-    const secretNames: CodexCLISecretName[] = ['access_token', 'refresh_token', 'id_token']
+export default function CodexCLIEditor(props: Props) {
+  const { t } = useTranslation()
+  const tRef = useRef(t)
+  tRef.current = t
+  const propsRef = useRef(props)
+  propsRef.current = props
+  const active = props.active ?? true
+  const disabled = props.disabled ?? false
 
-    const secretActions = reactive<Record<CodexCLISecretName, SecretAction>>({ access_token: 'keep', refresh_token: 'keep', id_token: 'keep' })
-    const secretValues = reactive<Record<CodexCLISecretName, string>>({ access_token: '', refresh_token: '', id_token: '' })
-    const configTOML = ref('')
-    const enabled = ref(false)
-    const workspaceID = ref('')
-    const view = ref<CodexCLIAccountView | null>(null)
-    const runtime = ref<CodexCLIRuntimeStatus | null>(null)
-    const loading = ref(false)
-    const saving = ref(false)
-    const loadFailed = ref(false)
-    const errorKey = ref('')
-    let generation = 0
-    let controller: AbortController | null = null
+  const [secretActions, setSecretActions] = useState<Record<CodexCLISecretName, SecretAction>>({ access_token: 'keep', refresh_token: 'keep', id_token: 'keep' })
+  const [secretValues, setSecretValues] = useState<Record<CodexCLISecretName, string>>({ access_token: '', refresh_token: '', id_token: '' })
+  const [configTOML, setConfigTOML] = useState('')
+  const [enabled, setEnabled] = useState(false)
+  const [workspaceID, setWorkspaceID] = useState('')
+  const [view, setView] = useState<CodexCLIAccountView | null>(null)
+  const [runtime, setRuntime] = useState<CodexCLIRuntimeStatus | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [errorKey, setErrorKey] = useState('')
+  const generationRef = useRef(0)
+  const controllerRef = useRef<AbortController | null>(null)
 
-    const eligible = computed(() => {
-      const authModes = [props.account.credentials?.auth_mode, props.account.credentials?.openai_auth_mode]
-        .map(value => String(value || '').trim().replace(/_/g, '').toLowerCase())
-      return props.account.platform === 'openai' && ['oauth', 'apikey'].includes(props.account.type)
-        && props.account.parent_account_id == null
-        && !authModes.some(mode => ['agentidentity', 'personalaccesstoken', 'pat'].includes(mode))
-        && !props.account.credentials?.agent_private_key
-        && !props.account.credentials?.personal_access_token
-    })
-    const secretActionOptions = computed(() => [
-      { value: 'keep', label: t('codexCli.account.keep') },
-      { value: 'replace', label: t('codexCli.account.replace') },
-      { value: 'clear', label: t('codexCli.account.clear') },
-    ])
+  const eligible = computeEligible(props.account)
+  const eligibleRef = useRef(eligible)
+  eligibleRef.current = eligible
+  const enabledRef = useRef(enabled)
+  enabledRef.current = enabled
+  const configRef = useRef(configTOML)
+  configRef.current = configTOML
+  const workspaceRef = useRef(workspaceID)
+  workspaceRef.current = workspaceID
+  const viewRef = useRef(view)
+  viewRef.current = view
+  const runtimeRef = useRef(runtime)
+  runtimeRef.current = runtime
+  const secretActionsRef = useRef(secretActions)
+  secretActionsRef.current = secretActions
+  const secretValuesRef = useRef(secretValues)
+  secretValuesRef.current = secretValues
 
-    function resetSecrets() {
-      for (const name of secretNames) {
-        secretActions[name] = 'keep'
-        secretValues[name] = ''
-      }
+  const secretActionOptions = [
+    { value: 'keep', label: t('codexCli.account.keep') },
+    { value: 'replace', label: t('codexCli.account.replace') },
+    { value: 'clear', label: t('codexCli.account.clear') },
+  ]
+
+  const resetSecrets = useCallback(() => {
+    setSecretActions({ access_token: 'keep', refresh_token: 'keep', id_token: 'keep' })
+    setSecretValues({ access_token: '', refresh_token: '', id_token: '' })
+  }, [])
+
+  const applyView = useCallback((next: CodexCLIAccountView) => {
+    setView(next)
+    setEnabled(next.enabled)
+    setConfigTOML(next.config_toml)
+    setWorkspaceID(next.auth.tokens.account_id || '')
+    setErrorKey('')
+    resetSecrets()
+  }, [resetSecrets])
+
+  const load = useCallback(async () => {
+    const current = ++generationRef.current
+    controllerRef.current?.abort()
+    controllerRef.current = null
+    setView(null)
+    setRuntime(null)
+    setEnabled(false)
+    setConfigTOML('')
+    setWorkspaceID('')
+    resetSecrets()
+    setErrorKey('')
+    setLoadFailed(false)
+    setSaving(false)
+    setLoading(false)
+    if (!propsRef.current.active || !eligibleRef.current) return
+    const accountID = propsRef.current.account.id
+    const controller = new AbortController()
+    controllerRef.current = controller
+    setLoading(true)
+    try {
+      const [accountResult, runtimeResult] = await Promise.allSettled([
+        getCodexCLIAccount(accountID, { signal: controller.signal }),
+        getCodexCLIRuntime(),
+      ])
+      if (current !== generationRef.current || !propsRef.current.active || accountID !== propsRef.current.account.id) return
+      setRuntime(runtimeResult.status === 'fulfilled' ? runtimeResult.value : null)
+      if (accountResult.status === 'rejected') throw accountResult.reason
+      applyView(accountResult.value)
+    } catch {
+      if (current === generationRef.current && propsRef.current.active) setLoadFailed(true)
+    } finally {
+      if (current === generationRef.current) setLoading(false)
     }
+  }, [applyView, resetSecrets])
 
-    function applyView(next: CodexCLIAccountView) {
-      view.value = next
-      enabled.value = next.enabled
-      configTOML.value = next.config_toml
-      workspaceID.value = next.auth.tokens.account_id || ''
-      errorKey.value = ''
-      resetSecrets()
+  const prepareSave = useCallback((): PreparedSave | null => {
+    setErrorKey('')
+    const p = propsRef.current
+    const currentView = viewRef.current
+    const currentRuntime = runtimeRef.current
+    if (!eligibleRef.current || !p.active || !currentRuntime?.bridge_enabled || !currentView) return null
+    if (enabledRef.current && !currentView.enabled && !currentRuntime?.execution_available) {
+      setErrorKey('codexCli.account.runtimeUnavailable')
+      throw new Error(tRef.current('codexCli.account.runtimeUnavailable'))
     }
-
-    async function load() {
-      const current = ++generation
-      controller?.abort()
-      controller = null
-      view.value = null
-      runtime.value = null
-      enabled.value = false
-      configTOML.value = ''
-      workspaceID.value = ''
-      resetSecrets()
-      errorKey.value = ''
-      loadFailed.value = false
-      saving.value = false
-      loading.value = false
-      if (!props.active || !eligible.value) return
-      const accountID = props.account.id
-      controller = new AbortController()
-      loading.value = true
-      try {
-        const [accountResult, runtimeResult] = await Promise.allSettled([
-          getCodexCLIAccount(accountID, { signal: controller.signal }),
-          getCodexCLIRuntime(),
-        ])
-        if (current !== generation || !props.active || accountID !== props.account.id) return
-        runtime.value = runtimeResult.status === 'fulfilled' ? runtimeResult.value : null
-        if (accountResult.status === 'rejected') throw accountResult.reason
-        applyView(accountResult.value)
-      } catch {
-        if (current === generation && props.active) loadFailed.value = true
-      } finally {
-        if (current === generation) loading.value = false
-      }
-    }
-
-    function prepareSave(): PreparedSave | null {
-      errorKey.value = ''
-      if (!eligible.value || !props.active || !runtime.value?.bridge_enabled || !view.value) return null
-      if (enabled.value && !view.value.enabled && !runtime.value?.execution_available) {
-        errorKey.value = 'codexCli.account.runtimeUnavailable'
-        throw new Error(t(errorKey.value))
-      }
-      const tokens: NonNullable<NonNullable<CodexCLIAccountPatch['auth']>['tokens']> = {}
-      if (props.account.type === 'oauth' && workspaceID.value !== view.value.auth.tokens.account_id) tokens.account_id = workspaceID.value.trim() || null
-      for (const name of props.account.type === 'oauth' ? secretNames : []) {
-        if (secretActions[name] === 'replace') {
-          if (!secretValues[name].trim()) {
-            errorKey.value = 'codexCli.account.replacementRequired'
-            throw new Error(t(errorKey.value))
-          }
-          tokens[name] = secretValues[name].trim()
-        } else if (secretActions[name] === 'clear') {
-          tokens[name] = null
+    const tokens: NonNullable<NonNullable<CodexCLIAccountPatch['auth']>['tokens']> = {}
+    if (p.account.type === 'oauth' && workspaceRef.current !== currentView.auth.tokens.account_id) tokens.account_id = workspaceRef.current.trim() || null
+    for (const name of p.account.type === 'oauth' ? SECRET_NAMES : []) {
+      if (secretActionsRef.current[name] === 'replace') {
+        if (!secretValuesRef.current[name].trim()) {
+          setErrorKey('codexCli.account.replacementRequired')
+          throw new Error(tRef.current('codexCli.account.replacementRequired'))
         }
-      }
-      if (enabled.value === view.value.enabled && configTOML.value === view.value.config_toml && Object.keys(tokens).length === 0) return null
-      if (!/^[0-9a-f]{64}$/.test(view.value.expected_owner)) {
-        errorKey.value = 'codexCli.account.ownerChanged'
-        throw new Error(t(errorKey.value))
-      }
-      return {
-        accountID: props.account.id,
-        generation,
-        payload: {
-          expected_owner: view.value.expected_owner,
-          ...(enabled.value !== view.value.enabled ? { enabled: enabled.value } : {}),
-          config_toml: configTOML.value,
-          ...(Object.keys(tokens).length ? { auth: { auth_mode: 'chatgpt', tokens } } : {}),
-        },
+        tokens[name] = secretValuesRef.current[name].trim()
+      } else if (secretActionsRef.current[name] === 'clear') {
+        tokens[name] = null
       }
     }
-
-    async function save(prepared: PreparedSave) {
-      if (prepared.generation !== generation || prepared.accountID !== props.account.id || !props.active) {
-        throw new Error(t('codexCli.account.ownerChanged'))
-      }
-      saving.value = true
-      errorKey.value = ''
-      try {
-        const next = await updateCodexCLIAccount(prepared.accountID, prepared.payload)
-        if (prepared.generation === generation && prepared.accountID === props.account.id && props.active) applyView(next)
-        return next
-      } catch {
-        if (prepared.generation === generation && props.active) errorKey.value = 'codexCli.account.saveFailed'
-        throw new Error(t('codexCli.account.saveFailed'))
-      } finally {
-        if (prepared.generation === generation) saving.value = false
-      }
+    if (enabledRef.current === currentView.enabled && configRef.current === currentView.config_toml && Object.keys(tokens).length === 0) return null
+    if (!/^[0-9a-f]{64}$/.test(currentView.expected_owner)) {
+      setErrorKey('codexCli.account.ownerChanged')
+      throw new Error(tRef.current('codexCli.account.ownerChanged'))
     }
+    return {
+      accountID: p.account.id,
+      generation: generationRef.current,
+      payload: {
+        expected_owner: currentView.expected_owner,
+        ...(enabledRef.current !== currentView.enabled ? { enabled: enabledRef.current } : {}),
+        config_toml: configRef.current,
+        ...(Object.keys(tokens).length ? { auth: { auth_mode: 'chatgpt', tokens } } : {}),
+      },
+    }
+  }, [])
 
-    watch(
-      [() => props.active, () => accountOAuthOwnerSnapshot(props.account), () => eligible.value],
-      load,
-      { immediate: true, flush: 'sync' },
-    )
-    onBeforeUnmount(() => {
-      generation += 1
-      controller?.abort()
-      resetSecrets()
-    })
+  const save = useCallback(async (prepared: PreparedSave) => {
+    if (prepared.generation !== generationRef.current || prepared.accountID !== propsRef.current.account.id || !propsRef.current.active) {
+      throw new Error(tRef.current('codexCli.account.ownerChanged'))
+    }
+    setSaving(true)
+    setErrorKey('')
+    try {
+      const next = await updateCodexCLIAccount(prepared.accountID, prepared.payload)
+      if (prepared.generation === generationRef.current && prepared.accountID === propsRef.current.account.id && propsRef.current.active) applyView(next)
+      return next
+    } catch {
+      if (prepared.generation === generationRef.current && propsRef.current.active) setErrorKey('codexCli.account.saveFailed')
+      throw new Error(tRef.current('codexCli.account.saveFailed'))
+    } finally {
+      if (prepared.generation === generationRef.current) setSaving(false)
+    }
+  }, [applyView])
 
+  const ownerSnapshot = accountOAuthOwnerSnapshot(props.account)
+  useEffect(() => {
+    void load()
+  }, [active, ownerSnapshot, eligible, load])
 
-    const $expose = { prepareSave, save, get enabled() { return enabled.value }, get runtime() { return runtime.value } }
-    return { t, load, secretNames, secretValues, secretActions, saving, loading, view, enabled, runtime, loadFailed, configTOML, workspaceID, secretActionOptions, errorKey, eligible, $expose }
-  }, props)
-  const { t, load, secretNames, secretValues, secretActions, saving, loading, view, enabled, runtime, loadFailed, configTOML, workspaceID, secretActionOptions, errorKey, eligible } = $s
-  useImperativeHandle((props as any).ref, () => $s.$expose, [$s.$expose])
+  useEffect(() => () => {
+    generationRef.current += 1
+    controllerRef.current?.abort()
+  }, [])
+
+  useImperativeHandle((props as any).ref, () => ({
+    prepareSave,
+    save,
+    get enabled() { return enabledRef.current },
+    get runtime() { return runtimeRef.current },
+  }), [prepareSave, save])
+
   return (
     <>
-      {eligible.value && props.active && runtime.value?.bridge_enabled ? <section className="space-y-4 border-t border-[var(--surface-edge)] pt-4" data-testid="codex-cli-editor">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <h3 className="input-label mb-0">{t('codexCli.account.title')}</h3>
-                    <p className="input-hint">{t('codexCli.account.taskModeHint')}</p>
-                  </div>
-                  <Toggle disabled={props.disabled || saving.value || loading.value || !view.value || (!enabled.value && !runtime.value?.execution_available)}
-                    aria-label={t('codexCli.account.title')}
-                    data-testid="codex-cli-mode"
-                    modelValue={enabled.value}
-                    onChange={(v: any) => { enabled.value = v }} />
-                </div>
-                {loading.value ? <p className="text-sm surface-muted" role="status">{t('common.loading')}</p> : loadFailed.value ? <div className="space-y-2">
-                    <p className="text-sm text-red-600 dark:text-red-400" role="alert">{t('codexCli.account.loadFailed')}</p>
-                    <button className="btn btn-secondary btn-sm" type="button" disabled={props.disabled} onClick={load}>{t('codexCli.account.retry')}</button>
-                  </div> : view.value ? <Fragment>{!runtime.value?.execution_available ? <p className="text-xs text-amber-700 dark:text-amber-300" role="status">{t('codexCli.account.runtimeUnavailable')}</p> : null}<div>
-                      <label className="input-label" htmlFor={`codex-cli-config-${props.account.id}`}>config.toml</label>
-                      <textarea className="input font-mono text-xs"
-                        id={`codex-cli-config-${props.account.id}`}
-                        disabled={props.disabled || saving.value}
-                        rows={7}
-                        spellCheck="false"
-                        data-testid="codex-cli-config"
-                        value={configTOML.value ?? ''}
-                        onChange={($event: any) => { configTOML.value = $event.target.value }}></textarea>
-                      <p className="input-hint">{t('codexCli.account.configHint')}</p>
-                    </div>{props.account.type === 'oauth' ? <div className="space-y-3">
-                        <h4 className="input-label mb-0">{t('codexCli.account.authTitle')}</h4>
-                        <p className="input-hint">{t('codexCli.account.authHint')}</p>
-                        <div>
-                          <label className="input-label" htmlFor={`codex-cli-account-${props.account.id}`}>{t('codexCli.account.workspace')}</label>
-                          <input className="input"
-                            id={`codex-cli-account-${props.account.id}`}
-                            disabled={props.disabled || saving.value}
-                            type="text"
-                            autoComplete="off"
-                            data-testid="codex-cli-workspace"
-                            value={workspaceID.value ?? ''}
-                            onChange={($event: any) => { workspaceID.value = $event.target.value }} />
-                        </div>
-                        {vFor(secretNames, (secret) => (<div className="space-y-2" key={secret}>
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <label className="input-label mb-0" htmlFor={`codex-cli-${secret}-action-${props.account.id}`}>{secret}</label>
-                              <span className="text-xs surface-muted" data-testid={`codex-cli-${secret}-status`}>
-                                {view.value?.auth_status[`has_${secret}`] ? t('codexCli.account.configured') : t('codexCli.account.notConfigured')}
-                              </span>
-                            </div>
-                            <Select id={`codex-cli-${secret}-action-${props.account.id}`}
-                              options={secretActionOptions.value}
-                              disabled={props.disabled || saving.value}
-                              searchable={false}
-                              aria-label={t('codexCli.account.secretAction', { name: secret })}
-                              data-testid={`codex-cli-${secret}-action`}
-                              value={secretActions[secret]}
-                              onChange={(v) => { secretValues[secret] = ''; if (v === 'keep' || v === 'replace' || v === 'clear') secretActions[secret] = v }} />
-                            {secretActions[secret] === 'replace' ? <input className="input font-mono text-xs"
-                                id={`codex-cli-${secret}-${props.account.id}`}
-                                disabled={props.disabled || saving.value}
-                                aria-label={secret}
-                                type="password"
-                                autoComplete="new-password"
-                                spellCheck="false"
-                                data-1p-ignore
-                                data-lpignore="true"
-                                data-bwignore="true"
-                                data-testid={`codex-cli-${secret}-value`}
-                                value={secretValues[secret] ?? ''}
-                                onChange={($event: any) => { secretValues[secret] = $event.target.value }} /> : null}
-                          </div>))}
-                      </div> : null}<p className="input-hint">{t('codexCli.account.saveHint')}</p>{errorKey.value ? <p className="text-sm text-red-600 dark:text-red-400" role="alert">{t(errorKey.value)}</p> : null}</Fragment> : null}
-              </section> : null}
+      {eligible && active && runtime?.bridge_enabled ? <section className="space-y-4 border-t border-[var(--surface-edge)] pt-4" data-testid="codex-cli-editor">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h3 className="input-label mb-0">{t('codexCli.account.title')}</h3>
+            <p className="input-hint">{t('codexCli.account.taskModeHint')}</p>
+          </div>
+          <Toggle disabled={disabled || saving || loading || !view || (!enabled && !runtime?.execution_available)}
+            aria-label={t('codexCli.account.title')}
+            data-testid="codex-cli-mode"
+            modelValue={enabled}
+            onChange={(v: any) => setEnabled(v)} />
+        </div>
+        {loading ? <p className="text-sm surface-muted" role="status">{t('common.loading')}</p> : loadFailed ? <div className="space-y-2">
+          <p className="text-sm text-red-600 dark:text-red-400" role="alert">{t('codexCli.account.loadFailed')}</p>
+          <button className="btn btn-secondary btn-sm" type="button" disabled={disabled} onClick={load}>{t('codexCli.account.retry')}</button>
+        </div> : view ? <Fragment>{!runtime?.execution_available ? <p className="text-xs text-amber-700 dark:text-amber-300" role="status">{t('codexCli.account.runtimeUnavailable')}</p> : null}<div>
+          <label className="input-label" htmlFor={`codex-cli-config-${props.account.id}`}>config.toml</label>
+          <textarea className="input font-mono text-xs"
+            id={`codex-cli-config-${props.account.id}`}
+            disabled={disabled || saving}
+            rows={7}
+            spellCheck="false"
+            data-testid="codex-cli-config"
+            value={configTOML ?? ''}
+            onChange={($event: any) => setConfigTOML($event.target.value)}></textarea>
+          <p className="input-hint">{t('codexCli.account.configHint')}</p>
+        </div>{props.account.type === 'oauth' ? <div className="space-y-3">
+          <h4 className="input-label mb-0">{t('codexCli.account.authTitle')}</h4>
+          <p className="input-hint">{t('codexCli.account.authHint')}</p>
+          <div>
+            <label className="input-label" htmlFor={`codex-cli-account-${props.account.id}`}>{t('codexCli.account.workspace')}</label>
+            <input className="input"
+              id={`codex-cli-account-${props.account.id}`}
+              disabled={disabled || saving}
+              type="text"
+              autoComplete="off"
+              data-testid="codex-cli-workspace"
+              value={workspaceID ?? ''}
+              onChange={($event: any) => setWorkspaceID($event.target.value)} />
+          </div>
+          {SECRET_NAMES.map((secret) => (<div className="space-y-2" key={secret}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="input-label mb-0" htmlFor={`codex-cli-${secret}-action-${props.account.id}`}>{secret}</label>
+              <span className="text-xs surface-muted" data-testid={`codex-cli-${secret}-status`}>
+                {view?.auth_status[`has_${secret}`] ? t('codexCli.account.configured') : t('codexCli.account.notConfigured')}
+              </span>
+            </div>
+            <Select id={`codex-cli-${secret}-action-${props.account.id}`}
+              options={secretActionOptions}
+              disabled={disabled || saving}
+              searchable={false}
+              aria-label={t('codexCli.account.secretAction', { name: secret })}
+              data-testid={`codex-cli-${secret}-action`}
+              value={secretActions[secret]}
+              onChange={(v) => {
+                setSecretValues(prev => ({ ...prev, [secret]: '' }))
+                if (v === 'keep' || v === 'replace' || v === 'clear') setSecretActions(prev => ({ ...prev, [secret]: v }))
+              }} />
+            {secretActions[secret] === 'replace' ? <input className="input font-mono text-xs"
+              id={`codex-cli-${secret}-${props.account.id}`}
+              disabled={disabled || saving}
+              aria-label={secret}
+              type="password"
+              autoComplete="new-password"
+              spellCheck="false"
+              data-1p-ignore
+              data-lpignore="true"
+              data-bwignore="true"
+              data-testid={`codex-cli-${secret}-value`}
+              value={secretValues[secret] ?? ''}
+              onChange={($event: any) => { const value = $event.target.value; setSecretValues(prev => ({ ...prev, [secret]: value })) }} /> : null}
+          </div>))}
+        </div> : null}<p className="input-hint">{t('codexCli.account.saveHint')}</p>{errorKey ? <p className="text-sm text-red-600 dark:text-red-400" role="alert">{t(errorKey)}</p> : null}</Fragment> : null}
+      </section> : null}
     </>
   )
 }
