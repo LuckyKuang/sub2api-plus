@@ -9,6 +9,9 @@ vi.mock('i18next', () => ({
     resolvedLanguage: 'en', language: 'en', on: vi.fn(), off: vi.fn(),
   },
 }))
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string, params?: unknown) => key + (params ? JSON.stringify(params) : '') }),
+}))
 
 function mountDetails(props: Parameters<typeof CatalogQuoteDetails>[0]) {
   return render(<CatalogQuoteDetails {...props} />)
