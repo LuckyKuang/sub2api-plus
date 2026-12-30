@@ -68,6 +68,42 @@ type GroupBalanceGrant struct {
 	CreatedAt          time.Time
 }
 
+// GroupBalanceAdminBatch 是管理端查看的一笔分组余额批次完整台账记录（含已用完、已过期与分组不可用批次）。
+type GroupBalanceAdminBatch struct {
+	ID                 int64
+	GroupID            int64
+	GroupName          string
+	GroupI18n          domain.GroupI18n
+	Platform           string
+	GroupAvailable     bool
+	GroupBillingType   string // balance 或 subscription
+	SourceRedeemCodeID *int64
+	SourceCode         string
+	Amount             float64
+	Remaining          float64
+	Reserved           float64
+	Available          float64
+	ExpiresAt          *time.Time
+	CreatedAt          time.Time
+}
+
+// GroupBalanceAdminGroupItem 是管理端台账涉及的分组概要，供筛选下拉使用。
+type GroupBalanceAdminGroupItem struct {
+	GroupID          int64
+	GroupName        string
+	GroupI18n        domain.GroupI18n
+	Platform         string
+	GroupAvailable   bool
+	GroupBillingType string
+}
+
+// GroupBalanceAdminLedger 是某用户的分组余额完整台账及涉及分组。
+type GroupBalanceAdminLedger struct {
+	UserID  int64
+	Groups  []GroupBalanceAdminGroupItem
+	Batches []GroupBalanceAdminBatch
+}
+
 // GroupBalanceReserveParams 描述一次上游副作用前的分组资金预留。
 type GroupBalanceReserveParams struct {
 	UserID    int64
@@ -107,6 +143,10 @@ type GroupBalanceRepository interface {
 	ReleaseExpired(ctx context.Context, maxIdle time.Duration) error
 	// ExpiriesByRedeemCodeIDs 返回已核销分组码发放批次的到期时间（永久批次为 nil）。
 	ExpiriesByRedeemCodeIDs(ctx context.Context, codeIDs []int64) (map[int64]*time.Time, error)
+	// AdminLedger 返回指定用户的全部发放批次台账（不按用户端可用口径过滤），供管理端对账。
+	AdminLedger(ctx context.Context, userID int64) ([]GroupBalanceAdminBatch, error)
+	// AvailableTotalsByUserIDs 按用户汇总当前可消费的分组余额，仅统计未过期且处于启用余额计费分组的批次。
+	AvailableTotalsByUserIDs(ctx context.Context, userIDs []int64) (map[int64]float64, error)
 }
 
 // GroupBalanceReservation 是一次在线请求的分组资金预留句柄。

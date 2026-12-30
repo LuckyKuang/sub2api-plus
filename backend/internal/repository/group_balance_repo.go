@@ -136,6 +136,106 @@ func (r *groupBalanceRepository) Available(ctx context.Context, userID, groupID 
 	return availableGroupBalanceTx(ctx, r.client, userID, groupID)
 }
 
+// AdminLedger 查询指定用户的全部分组余额发放批次，保留已用完、已过期及分组不可用的批次供管理端对账。
+func (r *groupBalanceRepository) AdminLedger(ctx context.Context, userID int64) ([]service.GroupBalanceAdminBatch, error) {
+	if r == nil || r.client == nil {
+		return nil, service.ErrGroupBalanceServiceUnavailable
+	}
+	const grpActive = "grp.deleted_at IS NULL AND grp.status = 'active' AND grp.subscription_type <> 'subscription'"
+	rows, err := r.client.QueryContext(ctx, `
+		SELECT g.id, g.group_id, COALESCE(grp.name, ''), grp.i18n,
+		       COALESCE(grp.platform, ''),
+		       CASE WHEN grp.id IS NOT NULL AND `+grpActive+` THEN true ELSE false END,
+		       CASE WHEN grp.subscription_type = 'subscription' THEN 'subscription' ELSE 'balance' END,
+		       g.source_redeem_code_id, COALESCE(g.source_code, ''), g.amount, g.remaining, g.reserved,
+		       CASE WHEN grp.id IS NOT NULL AND `+grpActive+`
+		                  AND (g.expires_at IS NULL OR g.expires_at > clock_timestamp())
+		            THEN GREATEST(g.remaining - g.reserved, 0) ELSE 0 END,
+		       g.expires_at, g.created_at
+		FROM group_balance_grants g
+		LEFT JOIN groups grp ON grp.id = g.group_id
+		WHERE g.user_id = $1
+		ORDER BY g.group_id ASC, g.expires_at ASC NULLS LAST, g.id ASC
+	`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	out := make([]service.GroupBalanceAdminBatch, 0, 8)
+	for rows.Next() {
+		var (
+			item    service.GroupBalanceAdminBatch
+			i18nRaw []byte
+			codeID  sql.NullInt64
+			expires sql.NullTime
+		)
+		if err := rows.Scan(
+			&item.ID, &item.GroupID, &item.GroupName, &i18nRaw,
+			&item.Platform, &item.GroupAvailable, &item.GroupBillingType,
+			&codeID, &item.SourceCode, &item.Amount, &item.Remaining, &item.Reserved,
+			&item.Available, &expires, &item.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		if len(i18nRaw) > 0 {
+			_ = json.Unmarshal(i18nRaw, &item.GroupI18n)
+		}
+		if codeID.Valid {
+			v := codeID.Int64
+			item.SourceRedeemCodeID = &v
+		}
+		if expires.Valid {
+			t := expires.Time.UTC()
+			item.ExpiresAt = &t
+		}
+		item.CreatedAt = item.CreatedAt.UTC()
+		out = append(out, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// AvailableTotalsByUserIDs 按用户汇总当前可消费的分组余额（与用户端 Summaries 口径一致）。
+func (r *groupBalanceRepository) AvailableTotalsByUserIDs(ctx context.Context, userIDs []int64) (map[int64]float64, error) {
+	if r == nil || r.client == nil {
+		return nil, service.ErrGroupBalanceServiceUnavailable
+	}
+	out := make(map[int64]float64, len(userIDs))
+	if len(userIDs) == 0 {
+		return out, nil
+	}
+	rows, err := r.client.QueryContext(ctx, `
+		SELECT g.user_id, COALESCE(SUM(GREATEST(g.remaining - g.reserved, 0)), 0)
+		FROM group_balance_grants g
+		JOIN groups grp ON grp.id = g.group_id
+		WHERE g.user_id = ANY($1)
+		  AND g.remaining > g.reserved
+		  AND (g.expires_at IS NULL OR g.expires_at > clock_timestamp())
+		  AND grp.`+groupBalanceActiveGroupSQL+`
+		GROUP BY g.user_id
+	`, pq.Array(userIDs))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	for rows.Next() {
+		var userID int64
+		var total float64
+		if err := rows.Scan(&userID, &total); err != nil {
+			return nil, err
+		}
+		out[userID] = total
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (r *groupBalanceRepository) Summaries(ctx context.Context, userID int64) ([]service.GroupBalanceSummary, error) {
 	if r == nil || r.client == nil {
 		return nil, service.ErrGroupBalanceServiceUnavailable

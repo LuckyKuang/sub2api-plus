@@ -431,25 +431,37 @@
           </template>
 
           <template #cell-balance="{ value, row }">
-            <div class="flex items-center gap-2">
-              <div class="group relative">
-                <button
-                  class="font-medium text-gray-900 underline decoration-dashed decoration-gray-300 underline-offset-4 transition-colors hover:text-primary-600 dark:text-white dark:decoration-dark-500 dark:hover:text-primary-400 surface-control"
-                  @click="handleBalanceHistory(row)"
-                >
-                  ${{ value.toFixed(2) }}
-                </button>
-                <!-- Instant tooltip -->
-                <div class="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 -translate-x-1/2 whitespace-nowrap px-3 py-2 text-xs opacity-0 shadow-lg transition-opacity duration-75 group-hover:opacity-100 surface-panel">
-                  {{ t('admin.users.balanceHistoryTip') }}
+            <div class="flex flex-col gap-0.5">
+              <div class="flex items-center gap-2">
+                <div class="group relative">
+                  <button
+                    class="font-medium text-gray-900 underline decoration-dashed decoration-gray-300 underline-offset-4 transition-colors hover:text-primary-600 dark:text-white dark:decoration-dark-500 dark:hover:text-primary-400 surface-control"
+                    @click="handleBalanceHistory(row)"
+                  >
+                    ${{ value.toFixed(2) }}
+                  </button>
+                  <!-- Instant tooltip -->
+                  <div class="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 -translate-x-1/2 whitespace-nowrap px-3 py-2 text-xs opacity-0 shadow-lg transition-opacity duration-75 group-hover:opacity-100 surface-panel">
+                    {{ t('admin.users.balanceHistoryTip') }}
+                  </div>
                 </div>
+                <button
+                  @click.stop="handleDeposit(row)"
+                  class="rounded px-2 py-0.5 text-xs font-medium text-emerald-600 transition-colors hover:bg-primary-50/25 dark:text-emerald-400 dark:hover:bg-primary-900/20 surface-control"
+                  :title="t('admin.users.deposit')"
+                >
+                  {{ t('admin.users.deposit') }}
+                </button>
               </div>
               <button
-                @click.stop="handleDeposit(row)"
-                class="rounded px-2 py-0.5 text-xs font-medium text-emerald-600 transition-colors hover:bg-primary-50/25 dark:text-emerald-400 dark:hover:bg-primary-900/20 surface-control"
-                :title="t('admin.users.deposit')"
+                v-if="hasUserGroupBalance(row.id)"
+                type="button"
+                class="self-start rounded px-1 py-0.5 text-[11px] text-primary-600 transition-colors hover:underline dark:text-primary-400 surface-control"
+                data-test="open-group-balances"
+                :title="t('admin.users.groupBalances.cellTip')"
+                @click.stop="handleGroupBalances(row)"
               >
-                {{ t('admin.users.deposit') }}
+                {{ t('admin.users.groupBalances.entry') }}
               </button>
             </div>
           </template>
@@ -738,6 +750,17 @@
                 {{ t('admin.users.balanceHistory') }}
               </button>
 
+              <!-- Group Balances (only when user has available group balance) -->
+              <button
+                v-if="hasUserGroupBalance(user.id)"
+                data-test="menu-group-balances"
+                @click="handleGroupBalances(user); closeActionMenu()"
+                class="flex w-full items-center gap-2 px-4 py-2 text-sm hover:surface-hover surface-control surface-muted"
+              >
+                <Icon name="gift" size="sm" class="text-gray-400" :stroke-width="2" />
+                {{ t('admin.users.groupBalances.menuItem') }}
+              </button>
+
               <div class="my-1 border-t border-[var(--surface-edge)]"></div>
 
               <!-- Delete (not for admin) -->
@@ -783,6 +806,7 @@
     <UserAllowedGroupsModal :show="showAllowedGroupsModal" :user="allowedGroupsUser" @close="closeAllowedGroupsModal" @success="loadUsers" />
     <UserBalanceModal :show="showBalanceModal" :user="balanceUser" :operation="balanceOperation" @close="closeBalanceModal" @success="loadUsers" />
     <UserBalanceHistoryModal :show="showBalanceHistoryModal" :user="balanceHistoryUser" @close="closeBalanceHistoryModal" @deposit="handleDepositFromHistory" @withdraw="handleWithdrawFromHistory" />
+    <UserGroupBalancesModal :show="showGroupBalancesModal" :user="groupBalancesUser" @close="closeGroupBalancesModal" />
     <GroupReplaceModal :show="showGroupReplaceModal" :user="groupReplaceUser" :old-group="groupReplaceOldGroup" :all-groups="allGroups" @close="closeGroupReplaceModal" @success="loadUsers" />
     <UserAttributesConfigModal :show="showAttributesModal" @close="handleAttributesModalClose" />
   </AppLayout>
@@ -826,6 +850,7 @@ import UserApiKeysModal from '@/components/admin/user/UserApiKeysModal.vue'
 import UserAllowedGroupsModal from '@/components/admin/user/UserAllowedGroupsModal.vue'
 import UserBalanceModal from '@/components/admin/user/UserBalanceModal.vue'
 import UserBalanceHistoryModal from '@/components/admin/user/UserBalanceHistoryModal.vue'
+import UserGroupBalancesModal from '@/components/admin/user/UserGroupBalancesModal.vue'
 import GroupReplaceModal from '@/components/admin/user/GroupReplaceModal.vue'
 
 const appStore = useAppStore()
@@ -1399,6 +1424,29 @@ const loadUsersSecondaryData = async (
     )
   }
 
+  // 判断当前页用户是否有可用分组余额（决定余额列下方“分组余额”入口是否展示）
+  tasks.push(
+    (async () => {
+      try {
+        const items = await Promise.resolve().then(() => adminAPI.users.getUserGroupBalancesAvailable(userIds))
+        if (signal?.aborted) return
+        if (typeof expectedSeq === 'number' && expectedSeq !== secondaryDataSeq) return
+        const totals: Record<number, number> = {}
+        for (const id of userIds) totals[id] = 0
+        for (const item of items || []) {
+          totals[item.user_id] = Number(item.available_balance) || 0
+        }
+        groupBalanceAvailableMap.value = { ...groupBalanceAvailableMap.value, ...totals }
+      } catch {
+        if (signal?.aborted) return
+        if (typeof expectedSeq === 'number' && expectedSeq !== secondaryDataSeq) return
+        const cleared: Record<number, number> = {}
+        for (const id of userIds) cleared[id] = 0
+        groupBalanceAvailableMap.value = { ...groupBalanceAvailableMap.value, ...cleared }
+      }
+    })()
+  )
+
   if (tasks.length > 0) {
     await Promise.allSettled(tasks)
   }
@@ -1520,6 +1568,12 @@ const balanceOperation = ref<'add' | 'subtract'>('add')
 // Balance History modal state
 const showBalanceHistoryModal = ref(false)
 const balanceHistoryUser = ref<AdminUser | null>(null)
+
+// Group Balances modal state
+const showGroupBalancesModal = ref(false)
+const groupBalancesUser = ref<AdminUser | null>(null)
+const groupBalanceAvailableMap = ref<Record<number, number>>({})
+const hasUserGroupBalance = (userId: number): boolean => (groupBalanceAvailableMap.value[userId] ?? 0) > 0
 
 // 计算剩余天数
 const getDaysRemaining = (expiresAt: string): number => {
@@ -1826,6 +1880,16 @@ const handleBalanceHistory = (user: AdminUser) => {
 const closeBalanceHistoryModal = () => {
   showBalanceHistoryModal.value = false
   balanceHistoryUser.value = null
+}
+
+const handleGroupBalances = (user: AdminUser) => {
+  groupBalancesUser.value = user
+  showGroupBalancesModal.value = true
+}
+
+const closeGroupBalancesModal = () => {
+  showGroupBalancesModal.value = false
+  groupBalancesUser.value = null
 }
 
 // Handle deposit from balance history modal

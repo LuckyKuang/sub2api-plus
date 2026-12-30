@@ -529,3 +529,18 @@ excluding held, expired and unusable groups. Admin list, detail and CSV export
 keep the group, the balance term and the code status, and show the balance expiry
 separately from the code deadline. Batch updates may still change status, notes
 and the code deadline, but not the group or balance term of an issued code.
+
+Admin User Management provides read-only group-balance ledger endpoints, protected
+by ordinary admin authentication (custom admin keys require `users.balance.read`):
+- `GET /api/v1/admin/users/:id/group-balances` returns all grant batches of the target
+  user (not filtered by the user-facing availability rule; includes used-up, expired,
+  fully reserved, and inactive/subscription/deleted-group batches). It responds with
+  `groups` (involved groups including `platform`) and `batches` (`amount`, `remaining`,
+  `reserved`, `available`, `group_available`, and related metadata). `available` is
+  `max(remaining - reserved, 0)` only for unexpired batches in an active balance-billing
+  group, and `0` otherwise. Missing users return 404. This read is recorded under audit
+  action `admin.users.group_balances.read`.
+- `POST /api/v1/admin/users/group-balances/available` accepts `{ "user_ids": [...] }`
+  (1–500 positive integers) and returns `{ "items": [{ "user_id", "available_balance" }] }`
+  using the same availability rule in one aggregate SQL query, so User Management can
+  decide which rows show the group-balance entry.

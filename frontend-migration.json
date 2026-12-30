@@ -12894,6 +12894,67 @@
       "react": "frontend-react/src/components/admin/account/__tests__/ReAuthAccountModal.providers.spec.tsx",
       "status": "pending",
       "vue": "frontend/src/components/admin/account/__tests__/ReAuthAccountModal.google.spec.ts"
+    },
+    {
+      "vue": "frontend/src/components/admin/user/UserGroupBalancesModal.vue",
+      "react": "frontend-react/src/components/admin/user/UserGroupBalancesModal.tsx",
+      "status": "ported",
+      "ownerTask": "7.12",
+      "evidence": [
+        "frontend-unit-crosswalk.json"
+      ],
+      "notes": [
+        "Reviewed crosswalk and paired tests verified."
+      ],
+      "api": [
+        "frontend/src/api/admin/users.ts"
+      ],
+      "i18n": [
+        "admin.users.groupBalances"
+      ],
+      "routes": [],
+      "storage": [],
+      "tests": [
+        "frontend-react/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.tsx"
+      ]
+    },
+    {
+      "vue": "frontend/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.ts",
+      "react": "frontend-react/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.tsx",
+      "status": "ported",
+      "ownerTask": "7.12",
+      "evidence": [
+        "frontend-unit-crosswalk.json"
+      ],
+      "notes": [
+        "Reviewed crosswalk and paired tests verified."
+      ],
+      "api": [],
+      "i18n": [],
+      "routes": [],
+      "storage": [],
+      "tests": [
+        "frontend-react/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.tsx"
+      ]
+    },
+    {
+      "vue": "frontend/src/views/admin/__tests__/UsersViewGroupBalances.spec.ts",
+      "react": "frontend-react/src/features/admin/__tests__/UsersViewGroupBalances.spec.tsx",
+      "status": "ported",
+      "ownerTask": "7.12",
+      "evidence": [
+        "frontend-unit-crosswalk.json"
+      ],
+      "notes": [
+        "Reviewed crosswalk and paired tests verified."
+      ],
+      "api": [],
+      "i18n": [],
+      "routes": [],
+      "storage": [],
+      "tests": [
+        "frontend-react/src/features/admin/__tests__/UsersViewGroupBalances.spec.tsx"
+      ]
     }
   ],
   "plusBaseline": "d2caff8c284cf18f190ddaae9ebf7383c46583db",

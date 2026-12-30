@@ -1043,6 +1043,8 @@ export default {
     groupBalances: 'Group balances',
     groupBalanceAdded: 'Group balance credited',
     balanceExpiresAt: 'Balance expires at',
+    groupBalanceTotalLabel: 'Balance: ',
+    groupBalanceAmountLabel: 'Amount: ',
     expiresAtLabel: 'Expires: ',
     permanentBalance: 'Never expires',
     historyLoadFailed: 'Failed to load activity. Please try again.',

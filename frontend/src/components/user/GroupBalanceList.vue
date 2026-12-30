@@ -17,7 +17,7 @@
             {{ summary.group_name }}
           </p>
           <p class="shrink-0 text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
-            ${{ formatAmount(summary.available_balance) }}
+            <span class="font-normal surface-muted">{{ t('redeem.groupBalanceTotalLabel') }}</span>${{ formatAmount(summary.available_balance) }}
           </p>
         </div>
         <div class="mt-2 flex flex-wrap gap-1.5">
@@ -27,8 +27,7 @@
             class="group-balance-batch tabular-nums"
             :class="{ 'group-balance-batch--expiring': batch.expires_at }"
           >
-            <span class="group-balance-batch-amount">${{ formatAmount(batch.available_balance) }}</span>
-            <span class="group-balance-batch-sep"> · </span>
+            <span class="group-balance-batch-amount">{{ t('redeem.groupBalanceAmountLabel') }}${{ formatAmount(batch.available_balance) }}</span>
             <span v-if="batch.expires_at" class="group-balance-batch-expiry">
               {{ t('redeem.expiresAtLabel') }}{{ formatDateTime(batch.expires_at) }}
             </span>
@@ -69,11 +68,12 @@ const formatAmount = (value: number) => usdFormatter.format(Number.isFinite(valu
 .group-balance-item { min-width: 0; padding: 12px 14px; }
 .group-balance-batch {
   display: inline-flex;
-  align-items: center;
-  gap: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   border: 1px solid var(--surface-edge);
   border-radius: var(--surface-radius-tag);
-  padding: 3px 8px;
+  padding: 4px 8px;
   font-size: 12px;
   line-height: 1.5;
   color: var(--surface-text);
@@ -83,7 +83,6 @@ const formatAmount = (value: number) => usdFormatter.format(Number.isFinite(valu
   border-color: rgba(217, 119, 6, 0.35);
   background-color: rgba(245, 158, 11, 0.10);
 }
-.group-balance-batch-sep { color: var(--surface-muted); }
 .group-balance-batch-expiry { color: #b45309; font-weight: 500; }
 .group-balance-batch-permanent { color: var(--surface-muted); }
 :global(.dark) .group-balance-batch--expiring {

@@ -21,12 +21,11 @@ export function GroupBalanceList({ balances, compact = false, className }: {
       {balances.map(summary => <article key={summary.group_id} className="group-balance-item surface-subcard" data-testid="group-balance-item">
         <div className="flex items-start justify-between gap-3">
           <p className="min-w-0 truncate text-sm font-medium" title={summary.group_name}>{summary.group_name}</p>
-          <p className="shrink-0 text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">${formatAmount(summary.available_balance)}</p>
+          <p className="shrink-0 text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400"><span className="font-normal surface-muted">{t('redeem.groupBalanceTotalLabel')}</span>${formatAmount(summary.available_balance)}</p>
         </div>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {summary.grants.map((batch, index) => <span key={index} className={`group-balance-batch tabular-nums${batch.expires_at ? ' group-balance-batch--expiring' : ''}`}>
-            <span className="group-balance-batch-amount">${formatAmount(batch.available_balance)}</span>
-            <span className="group-balance-batch-sep"> · </span>
+            <span className="group-balance-batch-amount">{t('redeem.groupBalanceAmountLabel')}${formatAmount(batch.available_balance)}</span>
             {batch.expires_at ? <span className="group-balance-batch-expiry">
               {t('redeem.expiresAtLabel')}{formatDateTime(batch.expires_at)}
             </span> : <span className="group-balance-batch-permanent">

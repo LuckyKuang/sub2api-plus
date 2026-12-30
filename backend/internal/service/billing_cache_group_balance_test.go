@@ -57,6 +57,14 @@ func (s *groupBalanceEligibilityRepoStub) ExpiriesByRedeemCodeIDs(context.Contex
 	return nil, nil
 }
 
+func (s *groupBalanceEligibilityRepoStub) AdminLedger(context.Context, int64) ([]GroupBalanceAdminBatch, error) {
+	return nil, errors.New("unexpected AdminLedger")
+}
+
+func (s *groupBalanceEligibilityRepoStub) AvailableTotalsByUserIDs(context.Context, []int64) (map[int64]float64, error) {
+	return nil, errors.New("unexpected AvailableTotalsByUserIDs")
+}
+
 // 需求：分组余额正数可独立用于该组，符合其他准入条件的请求允许使用该组余额。
 func TestCheckBillingEligibility_AllowsGroupBalanceWithoutGeneralBalance(t *testing.T) {
 	cache := &balanceEligibilityCacheStub{balance: 0}

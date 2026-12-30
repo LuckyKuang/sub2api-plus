@@ -55,6 +55,14 @@ func (s *groupBalanceEligibilityRepoStub) ExpiriesByRedeemCodeIDs(context.Contex
 	return nil, nil
 }
 
+func (s *groupBalanceEligibilityRepoStub) AdminLedger(context.Context, int64) ([]service.GroupBalanceAdminBatch, error) {
+	return nil, errors.New("unexpected AdminLedger")
+}
+
+func (s *groupBalanceEligibilityRepoStub) AvailableTotalsByUserIDs(context.Context, []int64) (map[int64]float64, error) {
+	return nil, errors.New("unexpected AvailableTotalsByUserIDs")
+}
+
 func newGroupBalanceAuthService(t *testing.T, repo service.APIKeyRepository, balanceRepo service.GroupBalanceRepository) *service.APIKeyService {
 	t.Helper()
 	cfg := &config.Config{}

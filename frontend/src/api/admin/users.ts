@@ -431,6 +431,63 @@ export async function resetPlatformQuotaWindow(
   return data
 }
 
+/**
+ * 管理端查看某用户的分组余额批次台账（含已用完、已过期、预留中及分组不可用批次）
+ */
+export interface AdminGroupBalanceBatch {
+  id: number
+  group_id: number
+  group_name: string
+  platform: string
+  group_available: boolean
+  group_billing_type: 'balance' | 'subscription'
+  source_redeem_code_id: number | null
+  source_code: string
+  amount: number
+  remaining: number
+  reserved: number
+  available: number
+  expires_at: string | null
+  created_at: string
+}
+
+export interface AdminGroupBalanceGroupItem {
+  group_id: number
+  group_name: string
+  platform: string
+  group_available: boolean
+  group_billing_type: 'balance' | 'subscription'
+}
+
+export interface AdminUserGroupBalancesResponse {
+  user_id: number
+  groups: AdminGroupBalanceGroupItem[]
+  batches: AdminGroupBalanceBatch[]
+}
+
+export interface AdminGroupBalanceAvailableItem {
+  user_id: number
+  available_balance: number
+}
+
+/** 管理端查询指定用户的分组余额完整批次台账 */
+export async function getUserGroupBalances(id: number): Promise<AdminUserGroupBalancesResponse> {
+  const { data } = await apiClient.get<AdminUserGroupBalancesResponse>(
+    `/admin/users/${id}/group-balances`
+  )
+  return data
+}
+
+/** 批量查询一组用户当前可消费的分组余额汇总，供用户列表判断入口显隐 */
+export async function getUserGroupBalancesAvailable(userIds: number[]): Promise<AdminGroupBalanceAvailableItem[]> {
+  if (userIds.length === 0) return []
+  const { data } = await apiClient.post<{ items: AdminGroupBalanceAvailableItem[] }>(
+    '/admin/users/group-balances/available',
+    { user_ids: userIds }
+  )
+  return data?.items || []
+}
+
 export const usersAPI = {
   list,
   getById,
@@ -446,6 +503,8 @@ export const usersAPI = {
   getUserApiKeys,
   getUserUsageStats,
   getUserBalanceHistory,
+  getUserGroupBalances,
+  getUserGroupBalancesAvailable,
   replaceGroup,
   bindUserAuthIdentity,
   getPlatformQuotas,

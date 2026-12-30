@@ -137914,7 +137914,7 @@
         {
           "caseId": "08f6f0fcb9d4566860cf",
           "file": "frontend-react/src/features/user/__tests__/RedeemPage.coverage.test.tsx",
-          "sha256": "3cf41fb865bc2a632f650f9b0ee8d77c674f1038f2aa7a18a82ce67dd27de46a"
+          "sha256": "49651f361847e644793f246440977cc42b86b2cf2d36461560bfb233346620cf"
         }
       ],
       "scenario": "RedeemPage coverage > renders group balances, grants, contact guidance and every history entry type with pagination",
@@ -137930,7 +137930,7 @@
         {
           "caseId": "fd3687a529f6fe2f2a7a",
           "file": "frontend-react/src/features/user/__tests__/RedeemPage.coverage.test.tsx",
-          "sha256": "3cf41fb865bc2a632f650f9b0ee8d77c674f1038f2aa7a18a82ce67dd27de46a"
+          "sha256": "49651f361847e644793f246440977cc42b86b2cf2d36461560bfb233346620cf"
         }
       ],
       "scenario": "RedeemPage coverage > renders group-balance, subscription and concurrency success details and warns when refresh fails",
@@ -137946,7 +137946,7 @@
         {
           "caseId": "da684bc28ce1e028b888",
           "file": "frontend-react/src/features/user/__tests__/RedeemPage.coverage.test.tsx",
-          "sha256": "3cf41fb865bc2a632f650f9b0ee8d77c674f1038f2aa7a18a82ce67dd27de46a"
+          "sha256": "49651f361847e644793f246440977cc42b86b2cf2d36461560bfb233346620cf"
         }
       ],
       "scenario": "RedeemPage coverage > guards empty submissions, reports server failures and history load failures",
@@ -160843,6 +160843,186 @@
       "evidence": [
         "A previous-route in-flight poll cannot restart its loop after the route has changed.",
         "Route-change regressions now flush TanStack Query notification timers in a separate act after the route commit; all signed-ID, storage, forbidden-call and store-refresh assertions are unchanged."
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "0f6821c178b1faa0d52f",
+        "file": "frontend/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.ts",
+        "sha256": "4cebad4a4e4caa83b8081013b382c3ef51584ae9edcf2467d9cb9199068ab9ea"
+      },
+      "targets": [
+        {
+          "caseId": "6e09ae7f364d8a095e14",
+          "file": "frontend-react/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.tsx",
+          "sha256": "777c77091933190deb7b5e43f62e5851326e485c3755f69757cba6c3316fcf3a"
+        }
+      ],
+      "scenario": "管理端分组余额：UserGroupBalancesModal > loads and renders batch platform, group, source code, amount, available and status columns 的双端行为与状态口径一致",
+      "reviewer": "WorkBuddy semantic review 2026-12-30",
+      "evidence": [
+        "Vue frontend/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.ts 与 React frontend-react/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.tsx 同名场景断言一致，且两端测试执行均通过"
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "62a47e123a41af7698d3",
+        "file": "frontend/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.ts",
+        "sha256": "4cebad4a4e4caa83b8081013b382c3ef51584ae9edcf2467d9cb9199068ab9ea"
+      },
+      "targets": [
+        {
+          "caseId": "e8162fe958b11535d7ea",
+          "file": "frontend-react/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.tsx",
+          "sha256": "777c77091933190deb7b5e43f62e5851326e485c3755f69757cba6c3316fcf3a"
+        }
+      ],
+      "scenario": "管理端分组余额：UserGroupBalancesModal > renders notice icon with label only for unavailable groups 的双端行为与状态口径一致",
+      "reviewer": "WorkBuddy semantic review 2026-12-30",
+      "evidence": [
+        "Vue frontend/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.ts 与 React frontend-react/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.tsx 同名场景断言一致，且两端测试执行均通过"
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "0a9a029ce52cb634bd02",
+        "file": "frontend/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.ts",
+        "sha256": "4cebad4a4e4caa83b8081013b382c3ef51584ae9edcf2467d9cb9199068ab9ea"
+      },
+      "targets": [
+        {
+          "caseId": "1fcdcdfd7bcd9cb5f39b",
+          "file": "frontend-react/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.tsx",
+          "sha256": "777c77091933190deb7b5e43f62e5851326e485c3755f69757cba6c3316fcf3a"
+        }
+      ],
+      "scenario": "管理端分组余额：UserGroupBalancesModal > filters batches by status and group filters 的双端行为与状态口径一致",
+      "reviewer": "WorkBuddy semantic review 2026-12-30",
+      "evidence": [
+        "Vue frontend/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.ts 与 React frontend-react/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.tsx 同名场景断言一致，且两端测试执行均通过"
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "b1d2f804e70c2bc07dfb",
+        "file": "frontend/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.ts",
+        "sha256": "4cebad4a4e4caa83b8081013b382c3ef51584ae9edcf2467d9cb9199068ab9ea"
+      },
+      "targets": [
+        {
+          "caseId": "40d58ae9553a0fc2d324",
+          "file": "frontend-react/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.tsx",
+          "sha256": "777c77091933190deb7b5e43f62e5851326e485c3755f69757cba6c3316fcf3a"
+        }
+      ],
+      "scenario": "管理端分组余额：UserGroupBalancesModal > shows empty state when no batches are returned 的双端行为与状态口径一致",
+      "reviewer": "WorkBuddy semantic review 2026-12-30",
+      "evidence": [
+        "Vue frontend/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.ts 与 React frontend-react/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.tsx 同名场景断言一致，且两端测试执行均通过"
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "ae5aa1629dc2a41fe27c",
+        "file": "frontend/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.ts",
+        "sha256": "4cebad4a4e4caa83b8081013b382c3ef51584ae9edcf2467d9cb9199068ab9ea"
+      },
+      "targets": [
+        {
+          "caseId": "45a9df98a64be018a971",
+          "file": "frontend-react/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.tsx",
+          "sha256": "777c77091933190deb7b5e43f62e5851326e485c3755f69757cba6c3316fcf3a"
+        }
+      ],
+      "scenario": "管理端分组余额：UserGroupBalancesModal > shows load error and recovers after retry 的双端行为与状态口径一致",
+      "reviewer": "WorkBuddy semantic review 2026-12-30",
+      "evidence": [
+        "Vue frontend/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.ts 与 React frontend-react/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.tsx 同名场景断言一致，且两端测试执行均通过"
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "2e59e195e6455dfc26c6",
+        "file": "frontend/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.ts",
+        "sha256": "4cebad4a4e4caa83b8081013b382c3ef51584ae9edcf2467d9cb9199068ab9ea"
+      },
+      "targets": [
+        {
+          "caseId": "91362a2b42bb9bda926a",
+          "file": "frontend-react/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.tsx",
+          "sha256": "777c77091933190deb7b5e43f62e5851326e485c3755f69757cba6c3316fcf3a"
+        }
+      ],
+      "scenario": "管理端分组余额：UserGroupBalancesModal > closes via close button emit 的双端行为与状态口径一致",
+      "reviewer": "WorkBuddy semantic review 2026-12-30",
+      "evidence": [
+        "Vue frontend/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.ts 与 React frontend-react/src/components/admin/user/__tests__/UserGroupBalancesModal.spec.tsx 同名场景断言一致，且两端测试执行均通过"
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "8c7ca68127ea9c01c52d",
+        "file": "frontend/src/views/admin/__tests__/UsersViewGroupBalances.spec.ts",
+        "sha256": "10501f42fc9febab8cc282493261a3fefadb43c86d1e633e3a7a2af85ab80aec"
+      },
+      "targets": [
+        {
+          "caseId": "30a9a02cdaef4a05951c",
+          "file": "frontend-react/src/features/admin/__tests__/UsersViewGroupBalances.spec.tsx",
+          "sha256": "9e81e43732ff9ba2d45b3e09a8124d03765062cdfd82949b419b2180987b9ffa"
+        }
+      ],
+      "scenario": "管理端分组余额：UsersViewGroupBalances > shows balance entry only for users with positive available group balance 的双端行为与状态口径一致",
+      "reviewer": "WorkBuddy semantic review 2026-12-30",
+      "evidence": [
+        "Vue frontend/src/views/admin/__tests__/UsersViewGroupBalances.spec.ts 与 React frontend-react/src/features/admin/__tests__/UsersViewGroupBalances.spec.tsx 同名场景断言一致，且两端测试执行均通过"
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "722416d0de58c70d9bd7",
+        "file": "frontend/src/views/admin/__tests__/UsersViewGroupBalances.spec.ts",
+        "sha256": "10501f42fc9febab8cc282493261a3fefadb43c86d1e633e3a7a2af85ab80aec"
+      },
+      "targets": [
+        {
+          "caseId": "6e9c76427b1eda66ca90",
+          "file": "frontend-react/src/features/admin/__tests__/UsersViewGroupBalances.spec.tsx",
+          "sha256": "9e81e43732ff9ba2d45b3e09a8124d03765062cdfd82949b419b2180987b9ffa"
+        }
+      ],
+      "scenario": "管理端分组余额：UsersViewGroupBalances > opens group balance modal from balance entry and closes it 的双端行为与状态口径一致",
+      "reviewer": "WorkBuddy semantic review 2026-12-30",
+      "evidence": [
+        "Vue frontend/src/views/admin/__tests__/UsersViewGroupBalances.spec.ts 与 React frontend-react/src/features/admin/__tests__/UsersViewGroupBalances.spec.tsx 同名场景断言一致，且两端测试执行均通过"
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "cd9859869b3fd6c10f31",
+        "file": "frontend/src/views/admin/__tests__/UsersViewGroupBalances.spec.ts",
+        "sha256": "10501f42fc9febab8cc282493261a3fefadb43c86d1e633e3a7a2af85ab80aec"
+      },
+      "targets": [
+        {
+          "caseId": "8e96bbedfd2b17c0b65a",
+          "file": "frontend-react/src/features/admin/__tests__/UsersViewGroupBalances.spec.tsx",
+          "sha256": "9e81e43732ff9ba2d45b3e09a8124d03765062cdfd82949b419b2180987b9ffa"
+        }
+      ],
+      "scenario": "管理端分组余额：UsersViewGroupBalances > hides entries when batch availability request fails 的双端行为与状态口径一致",
+      "reviewer": "WorkBuddy semantic review 2026-12-30",
+      "evidence": [
+        "Vue frontend/src/views/admin/__tests__/UsersViewGroupBalances.spec.ts 与 React frontend-react/src/features/admin/__tests__/UsersViewGroupBalances.spec.tsx 同名场景断言一致，且两端测试执行均通过"
       ],
       "status": "approved"
     }
