@@ -1,4 +1,3 @@
-import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cls } from '@/utils/classNames'
 import type { PromptAuditRuntime } from '../types'

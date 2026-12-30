@@ -8,7 +8,7 @@ vi.mock('i18next', () => ({
     resolvedLanguage: 'en', language: 'en', on: vi.fn(), off: vi.fn(),
   },
 }))
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, params?: { filter?: string }) => params?.filter ?? key, i18n: { language: 'en' } }) }))
 
 const defaults = {
   platforms: ['openai', 'anthropic'],

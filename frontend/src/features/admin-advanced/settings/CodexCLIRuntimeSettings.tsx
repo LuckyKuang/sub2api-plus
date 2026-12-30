@@ -99,10 +99,10 @@ export default function CodexCLIRuntimeSettings(props: any) {
     }
   }
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     void refresh()
     return () => { generation.current += 1 }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   return (

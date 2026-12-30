@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cls } from '@/utils/classNames'
 import { createStableObjectKeyResolver } from '@/utils/stableObjectKey'
@@ -35,7 +36,7 @@ export default function OpenCodeGoProtocolRulesEditor(rawProps: Props) {
   const plan = rawProps.plan ?? 'go'
   const emit = (event: string, ...args: any[]) => { const handler = (rawProps as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
   const { t } = useTranslation()
-  const getRowKey = createStableObjectKeyResolver<OpenCodeGoProtocolRule>('opencode-go-protocol-rule')
+  const getRowKey = useMemo(() => createStableObjectKeyResolver<OpenCodeGoProtocolRule>('opencode-go-protocol-rule'), [])
 
   const addRow = () => {
     emit('update:rows', [...rawProps.rows, { pattern: '', protocol: 'chat_completions' }])
