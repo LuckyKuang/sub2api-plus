@@ -13,8 +13,8 @@ vi.mock('@/api/admin', () => ({
   adminAPI: { accounts: { getAvailableModels } },
 }))
 
-vi.mock('@/lib/compatServices', () => ({
-  useClipboard: () => ({ copyToClipboard }),
+vi.mock('@/hooks/useClipboard', () => ({
+  useClipboard: () => ({ copied: false, copyToClipboard }),
 }))
 
 vi.mock('react-i18next', async () => {

@@ -4,7 +4,6 @@
   "components/account/EditAccountModal.tsx",
   "components/account/OAuthAuthorizationFlow.tsx",
   "components/account/ZhipuLinkPanel.tsx",
-  "components/admin/account/AccountTestModal.tsx",
   "components/admin/account/ReAuthAccountModal.tsx",
   "components/admin/monitor/MonitorFormDialog.tsx",
   "components/keys/UseKeyModal.tsx",
@@ -31,6 +30,5 @@
   "lib/useGrokOAuth.ts",
   "lib/useOpenAIOAuth.ts",
   "lib/useZhipuOAuth.ts",
-  "router/index.tsx",
-  "views/admin/ops/components/OpsDashboardHeader.tsx"
+  "router/index.tsx"
 ]
