@@ -28,53 +28,6 @@
   color: var(--surface-muted);
 }
 
-@media (min-width: 1024px) and (max-height: 799px) {
-  .settings-tabs-shell { padding: 4px; }
-}
-
-@media (min-width: 768px) {
-  .settings-tabs {
-    @apply min-w-max;
-  }
-
-  .settings-tab {
-    @apply shrink-0 px-2 text-[13px];
-  }
-
-  .settings-tab-icon {
-    @apply h-6 w-6;
-  }
-}
-
-@media (min-width: 1024px) {
-  .settings-workspace-form {
-    width: 100%;
-    max-width: 1120px;
-    margin-inline: auto;
-  }
-
-  /* One row: tabs share the available width and shrink their labels before
-     the hidden-scrollbar scroller would clip them. */
-  .settings-tabs {
-    width: 100%;
-    min-width: 0;
-    gap: 2px;
-  }
-
-  .settings-tab {
-    flex: 1 1 auto;
-    min-width: 0;
-    padding-inline: 4px;
-    gap: 4px;
-    font-size: 12px;
-  }
-
-  .settings-tab-icon {
-    height: 18px;
-    width: 18px;
-  }
-}
-
 [data-test="settings-body-scroll"] input[type="number"].input { max-width: 180px; }
 [data-test="settings-body-scroll"] input.input:not([type="number"], [type="checkbox"], [type="radio"], [type="file"], [type="color"], .bg-transparent) { max-width: 480px; }
 [data-test="settings-body-scroll"] :is(.select-container, .select-trigger) { max-width: 360px; }
@@ -131,6 +84,54 @@
 
 .settings-tab-label {
   @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap leading-none;
+}
+
+/* Responsive overrides follow the base tab rules so they win at equal specificity. */
+@media (min-width: 1024px) and (max-height: 799px) {
+  .settings-tabs-shell { padding: 4px; }
+}
+
+@media (min-width: 768px) {
+  .settings-tabs {
+    @apply min-w-max;
+  }
+
+  .settings-tab {
+    @apply shrink-0 px-2 text-[13px];
+  }
+
+  .settings-tab-icon {
+    @apply h-6 w-6;
+  }
+}
+
+@media (min-width: 1024px) {
+  .settings-workspace-form {
+    width: 100%;
+    max-width: 1120px;
+    margin-inline: auto;
+  }
+
+  /* One row: tabs share the available width and shrink their labels before
+     the hidden-scrollbar scroller would clip them. */
+  .settings-tabs {
+    width: 100%;
+    min-width: 0;
+    gap: 2px;
+  }
+
+  .settings-tab {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: 4px;
+    gap: 4px;
+    font-size: 12px;
+  }
+
+  .settings-tab-icon {
+    height: 18px;
+    width: 18px;
+  }
 }
 
 /* ============ 系统设置 保存浮标 ============ */
