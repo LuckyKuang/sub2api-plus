@@ -239,7 +239,7 @@ for (const [locale, general] of [['en', 'General'], ['zh', '通用设置']] as c
       await page.setViewportSize({ width, height: 900 })
       const clipped = await page.evaluate(() => {
         const scroller = document.querySelector('.settings-tabs-scroll')!.getBoundingClientRect()
-        return [...document.querySelectorAll<HTMLElement>('.settings-tab')]
+        return Array.from(document.querySelectorAll<HTMLElement>('.settings-tab'))
           .filter(tab => {
             const rect = tab.getBoundingClientRect()
             return rect.left < scroller.left - 0.5 || rect.right > scroller.right + 0.5
