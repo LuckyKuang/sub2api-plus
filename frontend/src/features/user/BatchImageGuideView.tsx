@@ -358,17 +358,22 @@ export default function BatchImageGuideView(rawProps: Props) {
     { value: 'false', label: t('batchImage.filters.notDownloaded') },
   ]
 
-  const geminiApiKeys = apiKeys.filter((key) =>
+  const geminiApiKeysFor = (snapshot: BatchImageGuideState) => snapshot.apiKeys.filter((key) =>
     key.status === 'active' &&
     key.group?.platform === 'gemini' &&
     key.group?.allow_batch_image_generation === true,
   )
-  const selectedApiKey = geminiApiKeys.find((key) => key.id === Number(form.apiKeyId)) || null
-  const filteredApiKeys = (() => {
-    const selectedFilterID = Number(filters.apiKeyId || 0)
-    if (!selectedFilterID) return geminiApiKeys
-    return geminiApiKeys.filter(key => key.id === selectedFilterID)
-  })()
+  const selectedApiKeyFor = (snapshot: BatchImageGuideState) =>
+    geminiApiKeysFor(snapshot).find((key) => key.id === Number(snapshot.form.apiKeyId)) || null
+  const filteredApiKeysFor = (snapshot: BatchImageGuideState) => {
+    const selectedFilterID = Number(snapshot.filters.apiKeyId || 0)
+    const keys = geminiApiKeysFor(snapshot)
+    if (!selectedFilterID) return keys
+    return keys.filter(key => key.id === selectedFilterID)
+  }
+  const geminiApiKeys = geminiApiKeysFor(state)
+  const selectedApiKey = selectedApiKeyFor(state)
+  const filteredApiKeys = filteredApiKeysFor(state)
   const apiKeyFilterOptions: SelectOption[] = [
     { value: '', label: t('batchImage.filters.allApiKeys') },
     ...geminiApiKeys.map(key => ({
@@ -376,7 +381,7 @@ export default function BatchImageGuideView(rawProps: Props) {
       label: key.name || `API Key #${key.id}`,
     })),
   ]
-  const selectedRows = batchJobs.filter(job => selectedJobIds.has(job.id))
+  const selectedRowsFor = (snapshot: BatchImageGuideState) => snapshot.batchJobs.filter(job => snapshot.selectedJobIds.has(job.id))
   const childrenByParentFor = (rows: BatchImageJobRow[]) => {
     const groups = new Map<string, BatchImageJobRow[]>()
     for (const job of rows) {
@@ -390,8 +395,7 @@ export default function BatchImageGuideView(rawProps: Props) {
     }
     return groups
   }
-  const childrenByParent = childrenByParentFor(batchJobs)
-  const visibleBatchJobsFor = (rows: BatchImageJobRow[], expanded = expandedParentIds) => {
+  const visibleBatchJobsFor = (rows: BatchImageJobRow[], expanded: Set<string>) => {
     const childMap = childrenByParentFor(rows)
     const result: BatchImageJobRow[] = []
     for (const job of rows.filter(item => !item.parent_batch_id)) {
@@ -402,8 +406,10 @@ export default function BatchImageGuideView(rawProps: Props) {
     }
     return result
   }
-  const visibleBatchJobs = visibleBatchJobsFor(batchJobs)
+  const selectedRows = selectedRowsFor(state)
+  const visibleBatchJobs = visibleBatchJobsFor(batchJobs, expandedParentIds)
   const selectedDownloadableRows = selectedRows.filter(job => canDownload(job))
+  const selectedDownloadableRowsFor = (snapshot: BatchImageGuideState) => selectedRowsFor(snapshot).filter(job => canDownload(job))
   const allVisibleSelected = visibleBatchJobs.length > 0 && visibleBatchJobs.every(job => selectedJobIds.has(job.id))
   const someVisibleSelected = visibleBatchJobs.some(job => selectedJobIds.has(job.id)) && !allVisibleSelected
   const previewImageUrl = (() => {
@@ -411,27 +417,29 @@ export default function BatchImageGuideView(rawProps: Props) {
     if (!item) return ''
     return itemPreviewUrls[itemPreviewKey(item)] || ''
   })()
-  const recoveredOriginalCustomIds = (() => {
-    const rootBatchId = detailRootBatchId()
+  const recoveredOriginalCustomIdsFor = (snapshot: BatchImageGuideState) => {
+    const rootBatchId = snapshot.currentJob?.parent_batch_id || snapshot.selectedBatchId || snapshot.currentJob?.id || ''
     if (!rootBatchId) return new Set<string>()
     const ids = new Set<string>()
-    for (const item of items) {
-      if (!isChildDetailItem(item) || !isSuccessfulImageItem(item)) continue
+    for (const item of snapshot.items) {
+      if (item.batch_id === rootBatchId || !isSuccessfulImageItem(item)) continue
       const sourceCustomID = retrySourceCustomID(item.custom_id)
       if (sourceCustomID) ids.add(sourceCustomID)
     }
     return ids
-  })()
+  }
+  const recoveredOriginalCustomIds = recoveredOriginalCustomIdsFor(state)
   const currentDisplayJob = currentJob ? displayJob(currentJob) : null
   const endpointBase = (() => {
     if (typeof window !== 'undefined') return window.location.origin.replace(/\/+$/, '')
     return '<你的 Sub2API Plus API 端点>'
   })()
   const selectedModelReferenceLimit = referenceImageLimitForModel(form.model)
-  const estimatedOutputCount = promptRows.reduce((sum, row) => sum + normalizeOutputCount(row.output_count), 0)
-  const parsedItems: BatchImageSubmitItem[] = (() => {
+  const estimatedOutputCountFor = (snapshot: BatchImageGuideState) =>
+    snapshot.promptRows.reduce((sum, row) => sum + normalizeOutputCount(row.output_count), 0)
+  const parsedItemsFor = (snapshot: BatchImageGuideState): BatchImageSubmitItem[] => {
     const used = new Set<string>()
-    return promptRows
+    return snapshot.promptRows
       .map((row, index) => {
         const customID = uniqueCustomID(row.custom_id || `img_${String(index + 1).padStart(3, '0')}`, used, index)
         const item: BatchImageSubmitItem = { custom_id: customID, prompt: row.prompt.trim() }
@@ -445,7 +453,9 @@ export default function BatchImageGuideView(rawProps: Props) {
         return item
       })
       .filter(item => item.prompt)
-  })()
+  }
+  const estimatedOutputCount = estimatedOutputCountFor(state)
+  const parsedItems = parsedItemsFor(state)
   const agentInstruction = (() => {
     const base = endpointBase
     return `---
@@ -629,13 +639,16 @@ API 调用规范：
       try {
         const response = await keysAPI.list(1, 100, { status: 'active', sort_by: 'created_at', sort_order: 'desc' })
         update({ apiKeys: response.items || [] })
-        if (!selectedApiKey && geminiApiKeys.length > 0) {
-          updateForm({ apiKeyId: geminiApiKeys[0].id })
+        const snapshot = stateRef.current
+        const gemini = geminiApiKeysFor(snapshot)
+        const selected = selectedApiKeyFor(snapshot)
+        if (!selected && gemini.length > 0) {
+          updateForm({ apiKeyId: gemini[0].id })
         }
-        if (filters.apiKeyId && !geminiApiKeys.some(key => String(key.id) === filters.apiKeyId)) {
+        if (snapshot.filters.apiKeyId && !gemini.some(key => String(key.id) === snapshot.filters.apiKeyId)) {
           updateFilters({ apiKeyId: '' })
         }
-        if (!selectedApiKey) {
+        if (!selected && gemini.length === 0) {
           update({ availableBatchImageModels: [] })
           updateForm({ model: '' })
         }
@@ -647,7 +660,7 @@ API 调用规范：
     }
 
     async function loadAvailableModels() {
-      const key = selectedApiKey
+      const key = selectedApiKeyFor(stateRef.current)
       const requestID = ++modelRequestSeq.current
       update({ modelLoadError: '' })
       update({ availableBatchImageModels: [] })
@@ -697,17 +710,18 @@ API 调用规范：
     }
 
     function listOptions(): BatchImageJobsListOptions {
+      const current = stateRef.current
       const options: BatchImageJobsListOptions = {
-        limit: pagination.page_size,
-        cursor: String((pagination.page - 1) * pagination.page_size),
+        limit: current.pagination.page_size,
+        cursor: String((current.pagination.page - 1) * current.pagination.page_size),
       }
-      if (filters.taskName.trim()) options.taskName = filters.taskName.trim()
-      if (filters.status) options.status = filters.status
-      if (filters.downloaded) options.downloaded = filters.downloaded
+      if (current.filters.taskName.trim()) options.taskName = current.filters.taskName.trim()
+      if (current.filters.status) options.status = current.filters.status
+      if (current.filters.downloaded) options.downloaded = current.filters.downloaded
       return options
     }
 
-    function toJobRow(job: BatchImageJob, key = selectedApiKey): BatchImageJobRow {
+    function toJobRow(job: BatchImageJob, key = selectedApiKeyFor(stateRef.current)): BatchImageJobRow {
       return {
         id: job.id,
         task_name: job.task_name || defaultTaskName(job.created_at),
@@ -740,7 +754,7 @@ API 调用规范：
 
     function displayJob<T extends Pick<BatchImageJob, 'id' | 'parent_batch_id' | 'status' | 'item_count' | 'success_count' | 'fail_count' | 'estimated_cost' | 'hold_amount' | 'actual_cost'>>(job: T): T {
       if (job.parent_batch_id) return job
-      const children = childrenByParent.get(job.id) || []
+      const children = childrenByParentFor(stateRef.current.batchJobs).get(job.id) || []
       if (!children.length) return job
 
       const childSuccess = children.reduce((sum, child) => sum + child.success_count, 0)
@@ -766,7 +780,7 @@ API 调用规范：
     }
 
     function hasChildJobs(batchId: string) {
-      return (childrenByParent.get(batchId) || []).length > 0
+      return (childrenByParentFor(stateRef.current.batchJobs).get(batchId) || []).length > 0
     }
 
     function toggleChildRows(batchId: string) {
@@ -884,7 +898,7 @@ API 调用规范：
     }
 
     async function loadBatchJobs() {
-      const keys = filteredApiKeys
+      const keys = filteredApiKeysFor(stateRef.current)
       if (!keys.length) {
         update({ batchJobs: [] })
         updatePagination({ has_more: false })
@@ -904,11 +918,11 @@ API 调用规范：
         const rows = applyChildCounts(results
           .flatMap(result => result.rows)
           .sort((a, b) => b.created_at - a.created_at)
-          .slice(0, pagination.page_size))
+          .slice(0, stateRef.current.pagination.page_size))
         update({
           batchJobs: rows,
           pagination: { ...stateRef.current.pagination, has_more: results.some(result => result.hasMore) },
-          selectedJobIds: new Set([...stateRef.current.selectedJobIds].filter(id => visibleBatchJobsFor(rows).some(job => job.id === id))),
+          selectedJobIds: new Set([...stateRef.current.selectedJobIds].filter(id => visibleBatchJobsFor(rows, stateRef.current.expandedParentIds).some(job => job.id === id))),
         })
       } catch (error: any) {
         useAppStore.getState().showError(batchImageErrorMessage(error, batchImageText('loadJobsFailed')))
@@ -919,43 +933,41 @@ API 调用规范：
 
     function upsertJob(job: BatchImageJob) {
       const next = toJobRow(job)
-      const index = batchJobs.findIndex(item => item.id === job.id)
+      const current = stateRef.current
+      const index = current.batchJobs.findIndex(item => item.id === job.id)
       if (index >= 0) {
-        const rows = [...batchJobs]
+        const rows = [...current.batchJobs]
         rows[index] = { ...next, is_child: rows[index].is_child }
         update({ batchJobs: applyChildCounts(rows) })
         return
       }
-      update({ batchJobs: applyChildCounts([next, ...batchJobs].slice(0, pagination.page_size)) })
+      update({ batchJobs: applyChildCounts([next, ...current.batchJobs].slice(0, current.pagination.page_size)) })
     }
 
     function handlePageChange(page: number) {
-      if (page < 1 || page === pagination.page) return
-      updatePagination({ page: page })
-      update({ selectedJobIds: new Set() })
+      if (page < 1 || page === stateRef.current.pagination.page) return
+      update({ pagination: { ...stateRef.current.pagination, page }, selectedJobIds: new Set() })
       void loadBatchJobs()
     }
 
     function handlePageSizeChange(value: string | number | boolean | null) {
       if (value === null || typeof value === 'boolean') return
       const nextSize = Math.min(Math.max(Number(value) || 20, 1), 100)
-      updatePagination({ page_size: nextSize })
-      updatePagination({ page: 1 })
+      update({ pagination: { ...stateRef.current.pagination, page_size: nextSize, page: 1 }, selectedJobIds: new Set() })
       setPersistedPageSize(nextSize)
-      update({ selectedJobIds: new Set() })
       void loadBatchJobs()
     }
 
     function openCreateModal() {
       if (!props.canSubmit || supportMode) return
       update({ showCreateModal: true })
-      if (!apiKeys.length) {
+      if (!stateRef.current.apiKeys.length) {
         void loadApiKeys()
       }
     }
 
     function closeCreateModal() {
-      if (submitting) return
+      if (stateRef.current.submitting) return
       update({ showCreateModal: false })
       resetCreateDraft()
     }
@@ -978,37 +990,40 @@ API 调用规范：
     }
 
     function keyForSelectedBatch(): ApiKey | null {
-      if (selectedBatchApiKeyId) {
-        const key = geminiApiKeys.find(item => item.id === selectedBatchApiKeyId)
+      const snapshot = stateRef.current
+      if (snapshot.selectedBatchApiKeyId) {
+        const key = geminiApiKeysFor(snapshot).find(item => item.id === snapshot.selectedBatchApiKeyId)
         if (key) return key
       }
-      return selectedApiKey
+      return selectedApiKeyFor(snapshot)
     }
 
     function requireApiKey(): ApiKey | null {
-      if (!selectedApiKey) {
+      const key = selectedApiKeyFor(stateRef.current)
+      if (!key) {
         useAppStore.getState().showError(batchImageText('selectApiKey'))
         return null
       }
-      return selectedApiKey
+      return key
     }
 
     function validateForm(): boolean {
+      const snapshot = stateRef.current
       if (!requireApiKey()) return false
-      if (!form.model) {
-        useAppStore.getState().showError(availableBatchImageModels.length === 0 ? batchImageText('noModelsForKey') : batchImageText('selectModel'))
+      if (!snapshot.form.model) {
+        useAppStore.getState().showError(snapshot.availableBatchImageModels.length === 0 ? batchImageText('noModelsForKey') : batchImageText('selectModel'))
         return false
       }
-      if (parsedItems.length === 0) {
+      if (parsedItemsFor(snapshot).length === 0) {
         useAppStore.getState().showError(batchImageText('promptRequired'))
         return false
       }
-      if (estimatedOutputCount > BATCH_IMAGE_MAX_OUTPUTS_PER_JOB) {
+      if (estimatedOutputCountFor(snapshot) > BATCH_IMAGE_MAX_OUTPUTS_PER_JOB) {
         useAppStore.getState().showError(batchImageText('tooManyOutputImages'))
         return false
       }
-      const refLimit = selectedModelReferenceLimit
-      if (promptRows.some(row => row.reference_images.length > refLimit)) {
+      const refLimit = referenceImageLimitForModel(snapshot.form.model)
+      if (snapshot.promptRows.some(row => row.reference_images.length > refLimit)) {
         useAppStore.getState().showError(batchImageText('tooManyReferenceImages'))
         return false
       }
@@ -1016,21 +1031,22 @@ API 调用规范：
     }
 
     async function submitJob() {
-      if (!props.canSubmit || submitting || supportMode) return
-      if (promptDraft.trim()) addPromptRow()
+      if (!props.canSubmit || stateRef.current.submitting || supportMode) return
+      if (stateRef.current.promptDraft.trim()) addPromptRow()
       if (!validateForm()) return
       const key = requireApiKey()
       if (!key) return
+      const snapshot = stateRef.current
         update({ submitting: true })
         try {
           const job = await submitBatchImageJob(
             key.key,
             {
-              model: form.model,
-            task_name: form.taskName.trim() || defaultTaskName(),
+              model: snapshot.form.model,
+            task_name: snapshot.form.taskName.trim() || defaultTaskName(),
             image_size: '1K',
-            response_mime_type: form.responseMimeType,
-            items: parsedItems,
+            response_mime_type: snapshot.form.responseMimeType,
+            items: parsedItemsFor(snapshot),
             },
             `sub2api-ui-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
           )
@@ -1052,12 +1068,13 @@ API 调用规范：
     }
 
     async function refreshSelected() {
-      if (!selectedBatchId) return
+      const batchId = stateRef.current.selectedBatchId
+      if (!batchId) return
       const key = keyForSelectedBatch() || requireApiKey()
       if (!key) return
       update({ refreshing: true })
       try {
-        const job = await getBatchImageJob(key.key, selectedBatchId)
+        const job = await getBatchImageJob(key.key, batchId)
         update({ currentJob: job })
         upsertJob(job)
         if (TERMINAL_STATUSES.has(job.status)) stopPolling()
@@ -1076,16 +1093,16 @@ API 调用规范：
     }
 
     function selectJob(batchId: string) {
-      const row = batchJobs.find(job => job.id === batchId)
-      if (row?.api_key_id && geminiApiKeys.some(key => key.id === row.api_key_id)) {
-        updateForm({ apiKeyId: row.api_key_id })
-        update({ selectedBatchApiKeyId: row.api_key_id })
-      } else {
-        update({ selectedBatchApiKeyId: 0 })
-      }
-      update({ selectedBatchId: batchId })
-      update({ currentJob: null })
-      update({ items: [] })
+      const snapshot = stateRef.current
+      const row = snapshot.batchJobs.find(job => job.id === batchId)
+      const keyId = row?.api_key_id && geminiApiKeysFor(snapshot).some(key => key.id === row.api_key_id) ? row.api_key_id : 0
+      update({
+        form: { ...snapshot.form, apiKeyId: keyId || snapshot.form.apiKeyId },
+        selectedBatchApiKeyId: keyId,
+        selectedBatchId: batchId,
+        currentJob: null,
+        items: [],
+      })
       void refreshSelected()
       void loadItems()
     }
@@ -1093,7 +1110,8 @@ API 调用规范：
     function startPolling() {
       stopPolling()
       pollTimer.current = setInterval(() => {
-        if (!currentJob || TERMINAL_STATUSES.has(currentJob.status)) {
+        const job = stateRef.current.currentJob
+        if (!job || TERMINAL_STATUSES.has(job.status)) {
           stopPolling()
           return
         }
@@ -1122,20 +1140,21 @@ API 调用规范：
     }
 
     function isDownloadingJob(batchId: string) {
-      return downloading && downloadingBatchId === batchId
+      return stateRef.current.downloading && stateRef.current.downloadingBatchId === batchId
     }
 
     function applyJobApiKey(job: BatchImageJobRow | Pick<BatchImageJob, 'id'>) {
-      if ('api_key_id' in job && job.api_key_id && geminiApiKeys.some(key => key.id === job.api_key_id)) {
+      if ('api_key_id' in job && job.api_key_id && geminiApiKeysFor(stateRef.current).some(key => key.id === job.api_key_id)) {
         updateForm({ apiKeyId: job.api_key_id })
       }
     }
 
     function apiKeyForJob(job: BatchImageJobRow | Pick<BatchImageJob, 'id'>): ApiKey | null {
+      const snapshot = stateRef.current
       if ('api_key_id' in job && job.api_key_id) {
-        return geminiApiKeys.find(key => key.id === job.api_key_id) || null
+        return geminiApiKeysFor(snapshot).find(key => key.id === job.api_key_id) || null
       }
-      return selectedApiKey
+      return selectedApiKeyFor(snapshot)
     }
 
     function toggleJobSelection(batchId: string, checked: boolean) {
@@ -1159,13 +1178,14 @@ API 调用规范：
     }
 
     async function cancelSelected() {
-      if (!currentJob || supportMode) return
+      const current = stateRef.current.currentJob
+      if (!current || supportMode) return
       const key = keyForSelectedBatch() || requireApiKey()
       if (!key) return
       if (!window.confirm(batchImageText('cancelConfirm'))) return
       update({ cancelling: true })
       try {
-        const job = await cancelBatchImageJob(key.key, currentJob.id)
+        const job = await cancelBatchImageJob(key.key, current.id)
         update({ currentJob: job })
         upsertJob(job)
         useAppStore.getState().showSuccess(batchImageText('cancelled'))
@@ -1177,17 +1197,19 @@ API 调用规范：
     }
 
     async function downloadSelected() {
-      if (!currentJob) return
-      await downloadJob(currentJob)
+      const job = stateRef.current.currentJob
+      if (!job) return
+      await downloadJob(job)
     }
 
     async function retrySelected() {
-      if (!currentJob) return
-      await retryFailedJob(currentJob)
+      const job = stateRef.current.currentJob
+      if (!job) return
+      await retryFailedJob(job)
     }
 
     async function retryFailedJob(job: BatchImageJobRow | BatchImageJob) {
-      if (!canRetry(job) || retryingBatchId) return
+      if (!canRetry(job) || stateRef.current.retryingBatchId) return
       closeMoreMenu()
       const key = apiKeyForJob(job) || keyForSelectedBatch() || requireApiKey()
       if (!key) return
@@ -1210,7 +1232,7 @@ API 调用规范：
             parent_batch_id: rootBatchIdForRetry(job),
             provider: job.provider,
             image_size: '1K',
-            response_mime_type: form.responseMimeType,
+            response_mime_type: stateRef.current.form.responseMimeType,
             items: failedItems,
           },
           `sub2api-ui-retry-${job.id}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
@@ -1234,8 +1256,9 @@ API 调用规范：
     }
 
     async function ensureItemsForRetry(apiKey: string, batchId: string) {
-      if (selectedBatchId === batchId && items.length > 0) {
-        return items
+      const snapshot = stateRef.current
+      if (snapshot.selectedBatchId === batchId && snapshot.items.length > 0) {
+        return snapshot.items
       }
       const result = await listBatchImageItems(apiKey, batchId)
       return result.data || []
@@ -1251,7 +1274,7 @@ API 调用规范：
     }
 
     async function downloadJob(job: (BatchImageJobRow | Pick<BatchImageJob, 'id'>)) {
-      if (downloading) return
+      if (stateRef.current.downloading) return
       closeMoreMenu()
       applyJobApiKey(job)
       const key = apiKeyForJob(job) || requireApiKey()
@@ -1271,10 +1294,11 @@ API 调用规范：
     }
 
     async function downloadSelectedJobs() {
-      if (bulkDownloading || selectedDownloadableRows.length === 0) return
+      const downloadable = selectedDownloadableRowsFor(stateRef.current)
+      if (stateRef.current.bulkDownloading || downloadable.length === 0) return
       update({ bulkDownloading: true })
       try {
-        for (const row of selectedDownloadableRows) {
+        for (const row of downloadable) {
           const key = apiKeyForJob(row)
           if (!key) continue
           update({ downloading: true })
@@ -1294,7 +1318,7 @@ API 调用规范：
     }
 
     async function deleteJob(job: BatchImageJobRow) {
-      if (!canDeleteRecord(job) || deletingBatchId || supportMode) return
+      if (!canDeleteRecord(job) || stateRef.current.deletingBatchId || supportMode) return
       closeMoreMenu()
       const key = apiKeyForJob(job)
       if (!key) return
@@ -1312,8 +1336,8 @@ API 调用规范：
     }
 
     async function deleteSelectedJobs() {
-      const rows = selectedRows.filter(job => canDeleteRecord(job))
-      if (bulkDeleting || rows.length === 0 || supportMode) return
+      const rows = selectedRowsFor(stateRef.current).filter(job => canDeleteRecord(job))
+      if (stateRef.current.bulkDeleting || rows.length === 0 || supportMode) return
       if (!window.confirm(batchImageText('deleteSelectedConfirm'))) return
       update({ bulkDeleting: true })
       try {
@@ -1359,7 +1383,8 @@ API 调用规范：
     }
 
     function detailRootBatchId() {
-      return currentJob?.parent_batch_id || selectedBatchId || currentJob?.id || ''
+      const snapshot = stateRef.current
+      return snapshot.currentJob?.parent_batch_id || snapshot.selectedBatchId || snapshot.currentJob?.id || ''
     }
 
     function isChildDetailItem(item: Pick<BatchImageDetailItem, 'batch_id'>) {
@@ -1372,12 +1397,13 @@ API 调用规范：
     }
 
     function isRecoveredOriginalFailure(item: BatchImageDetailItem) {
+      const snapshot = stateRef.current
       const rootBatchId = detailRootBatchId()
       return Boolean(
         rootBatchId
         && item.batch_id === rootBatchId
         && item.status === 'failed'
-        && recoveredOriginalCustomIds.has(item.custom_id),
+        && recoveredOriginalCustomIdsFor(snapshot).has(item.custom_id),
       )
     }
 
@@ -1397,7 +1423,8 @@ API 调用规范：
     }
 
     function itemPreviewKey(item: Pick<BatchImageItem, 'batch_id' | 'custom_id'>) {
-      return previewCacheKey(item.batch_id || selectedBatchId || currentJob?.id || '', item.custom_id, 0)
+      const snapshot = stateRef.current
+      return previewCacheKey(item.batch_id || snapshot.selectedBatchId || snapshot.currentJob?.id || '', item.custom_id, 0)
     }
 
     function idbRequest<T>(request: IDBRequest<T>): Promise<T> {
@@ -1449,9 +1476,10 @@ API 调用规范：
       if (!previewableItems.length || !previewCacheSupported()) return
 
       await Promise.all(previewableItems.map(async (item) => {
-        const batchId = item.batch_id || selectedBatchId || currentJob?.id || ''
+        const snapshot = stateRef.current
+        const batchId = item.batch_id || snapshot.selectedBatchId || snapshot.currentJob?.id || ''
         const previewKey = itemPreviewKey(item)
-        if (!batchId || itemPreviewUrls[previewKey] || previewErrorIds.has(previewKey)) return
+        if (!batchId || snapshot.itemPreviewUrls[previewKey] || snapshot.previewErrorIds.has(previewKey)) return
         const cached = await getCachedPreviewBlob(previewCacheKey(batchId, item.custom_id, 0)).catch(() => null)
         if (!cached || stateRef.current.itemPreviewUrls[previewKey]) return
         setItemPreviewUrl(previewKey, URL.createObjectURL(cached))
@@ -1582,7 +1610,8 @@ API 调用规范：
     }
 
     async function loadItems() {
-      const batchId = selectedBatchId || currentJob?.id || ''
+      const snapshot = stateRef.current
+      const batchId = snapshot.selectedBatchId || snapshot.currentJob?.id || ''
       if (!batchId) return
       const key = keyForSelectedBatch() || requireApiKey()
       if (!key) return
@@ -1609,11 +1638,12 @@ API 调用规范：
     }
 
     function detailJobsForBatch(batchId: string): BatchImageJobRow[] {
-      const row = batchJobs.find(job => job.id === batchId)
-      const base = row || (currentJob && currentJob.id === batchId ? toJobRow(currentJob, keyForSelectedBatch() || selectedApiKey) : null)
+      const snapshot = stateRef.current
+      const row = snapshot.batchJobs.find(job => job.id === batchId)
+      const base = row || (snapshot.currentJob && snapshot.currentJob.id === batchId ? toJobRow(snapshot.currentJob, keyForSelectedBatch() || selectedApiKeyFor(snapshot)) : null)
       if (!base) return []
       if (base.parent_batch_id) return [base]
-      return [base, ...(childrenByParent.get(base.id) || [])]
+      return [base, ...(childrenByParentFor(snapshot.batchJobs).get(base.id) || [])]
     }
 
     function detailSourceName(job: Pick<BatchImageJobRow, 'id' | 'task_name' | 'parent_batch_id'>, rootBatchId: string) {
@@ -1623,9 +1653,10 @@ API 调用规范：
     }
 
     async function loadItemPreview(item: BatchImageItem) {
-      const batchId = item.batch_id || selectedBatchId || currentJob?.id || ''
+      const snapshot = stateRef.current
+      const batchId = item.batch_id || snapshot.selectedBatchId || snapshot.currentJob?.id || ''
       const previewKey = itemPreviewKey(item)
-      if (!batchId || !canLoadItemPreview(item) || (itemPreviewUrls[previewKey] && !previewErrorIds.has(previewKey))) return
+      if (!batchId || !canLoadItemPreview(item) || (snapshot.itemPreviewUrls[previewKey] && !snapshot.previewErrorIds.has(previewKey))) return
       const key = keyForSelectedBatch() || requireApiKey()
       if (!key) return
       const cacheKey = previewCacheKey(batchId, item.custom_id, 0)
