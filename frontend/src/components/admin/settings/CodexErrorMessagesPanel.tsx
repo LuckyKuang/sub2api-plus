@@ -21,7 +21,7 @@ export default function CodexErrorMessagesPanel(props: any) {
   const [customEnabled, setCustomEnabled] = useState(false)
   const [baselineCustomEnabled, setBaselineCustomEnabled] = useState(false)
   const [modeTouched, setModeTouched] = useState(false)
-  const [loading, setLoading] = useState(false)
+  const [, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [conflict, setConflict] = useState(false)
   const [errorText, setErrorText] = useState('')
