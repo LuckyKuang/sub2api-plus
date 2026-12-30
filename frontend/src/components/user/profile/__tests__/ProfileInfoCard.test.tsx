@@ -6,25 +6,24 @@ import type { User } from '@/types'
 vi.mock('../ProfileAvatarCard', () => ({ default: () => <div data-testid="avatar-card" /> }))
 vi.mock('../ProfileEditForm', () => ({ default: () => <div data-testid="edit-form" /> }))
 vi.mock('../ProfileIdentityBindingsSection', () => ({ default: () => <div data-testid="bindings-section" /> }))
+const translate = vi.hoisted(() => (key: string, params?: Record<string, string>) => {
+  if (key === 'profile.accountBalance') return 'Account Balance'
+  if (key === 'profile.concurrencyLimit') return 'Concurrency Limit'
+  if (key === 'profile.memberSince') return 'Member Since'
+  if (key === 'profile.administrator') return 'Administrator'
+  if (key === 'profile.user') return 'User'
+  if (key === 'profile.authBindings.providers.email') return 'Email'
+  if (key === 'profile.authBindings.providers.linuxdo') return 'LinuxDo'
+  if (key === 'profile.authBindings.providers.wechat') return 'WeChat'
+  if (key === 'profile.authBindings.providers.oidc') return params?.providerName || 'OIDC'
+  if (key === 'profile.authBindings.source.avatar') return `Avatar synced from ${params?.providerName || 'provider'}`
+  if (key === 'profile.authBindings.source.username') return `Username synced from ${params?.providerName || 'provider'}`
+  return key
+})
 vi.mock('i18next', () => ({
-  default: {
-    t: (key: string, params?: Record<string, string>) => {
-      if (key === 'profile.accountBalance') return 'Account Balance'
-      if (key === 'profile.concurrencyLimit') return 'Concurrency Limit'
-      if (key === 'profile.memberSince') return 'Member Since'
-      if (key === 'profile.administrator') return 'Administrator'
-      if (key === 'profile.user') return 'User'
-      if (key === 'profile.authBindings.providers.email') return 'Email'
-      if (key === 'profile.authBindings.providers.linuxdo') return 'LinuxDo'
-      if (key === 'profile.authBindings.providers.wechat') return 'WeChat'
-      if (key === 'profile.authBindings.providers.oidc') return params?.providerName || 'OIDC'
-      if (key === 'profile.authBindings.source.avatar') return `Avatar synced from ${params?.providerName || 'provider'}`
-      if (key === 'profile.authBindings.source.username') return `Username synced from ${params?.providerName || 'provider'}`
-      return key
-    },
-    resolvedLanguage: 'en', language: 'en', on: vi.fn(), off: vi.fn(),
-  },
+  default: { t: translate, resolvedLanguage: 'en', language: 'en', on: vi.fn(), off: vi.fn() },
 }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: translate }) }))
 
 function createUser(overrides: Partial<User> = {}): User {
   return {

@@ -26,7 +26,9 @@ vi.mock('@/lib/compatRuntime', async importOriginal => {
   }
 })
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }),
+  useTranslation: () => ({
+    t: (key: string, values?: Record<string, unknown>) => values && Object.keys(values).length ? `${key}:${JSON.stringify(values)}` : key,
+  }),
 }))
 
 const click = async (element: Element) => { await act(async () => { fireEvent.click(element) }) }

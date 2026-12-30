@@ -9,15 +9,11 @@ const adminAPI = vi.hoisted(() => ({
 }))
 const notices = vi.hoisted(() => ({ showError: vi.fn(), showSuccess: vi.fn() }))
 vi.mock('@/api/admin', () => ({ adminAPI }))
-vi.mock('@/lib/compatServices', () => ({ useAppStore: () => notices }))
-vi.mock('@/lib/compatRuntime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
-  return {
-    ...actual,
-    useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => params ? `${key}:${JSON.stringify(params)}` : key, te: () => false, locale: { value: 'en' } }),
-  }
+vi.mock('@/stores/app', () => {
+  const state = { showError: notices.showError, showSuccess: notices.showSuccess }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
 })
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, params?: Record<string, unknown>) => params ? `${key}:${JSON.stringify(params)}` : key }) }))
 
 const user = (id: number) => ({ id, email: `user${id}@example.com`, username: `user${id}` })
 const group = (id: number, name: string) => ({ id, name, platform: 'anthropic', subscription_type: 'standard', rate_multiplier: 1 })
