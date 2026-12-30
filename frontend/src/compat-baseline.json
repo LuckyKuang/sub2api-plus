@@ -9,7 +9,6 @@
   "features/admin/ChannelsView.tsx",
   "features/admin/GroupsView.tsx",
   "features/admin/ProxiesPage.tsx",
-  "features/admin/UsersView.tsx",
   "features/user/BatchImageGuideView.tsx",
   "features/user/KeysPage.tsx",
   "hooks/useSwipeSelect.ts",

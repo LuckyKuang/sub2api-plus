@@ -4,15 +4,6 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import UsersView from '../UsersView'
-const setups = vi.hoisted(() => [] as Record<string, any>[])
-vi.mock('@/lib/compatRuntime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
-  return { ...actual, useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
-    const state = actual.useSetup(setup, props)
-    setups.push(state)
-    return state
-  } }
-})
 
 const usersAPI = vi.hoisted(() => ({ list: vi.fn(), toggleStatus: vi.fn(), delete: vi.fn(), getPlatformQuotas: vi.fn() }))
 const groupsAPI = vi.hoisted(() => ({ getAll: vi.fn(), getAllIncludingInactive: vi.fn() }))
@@ -316,15 +307,15 @@ describe('UsersView requirement coverage', () => {
     usersAPI.list.mockResolvedValue({ items: [row], total: 45, page: 1, page_size: 20, pages: 3 })
     render(<UsersView />, { wrapper })
     await screen.findByText('user@example.com')
-    const state = () => setups.filter(candidate => typeof candidate.handlePageSizeChange === 'function').at(-1)!
     const search = screen.getByRole('textbox', { name: 'admin.users.searchUsers' })
     fireEvent.input(search, { target: { value: 'alice' } })
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 250)) })
     expect(usersAPI.list).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(usersAPI.list).toHaveBeenLastCalledWith(1, 20, expect.objectContaining({ search: 'alice' }), expect.anything()), { timeout: 1500 })
-    await act(async () => { state().handlePageChange(99); await Promise.resolve() })
+    fireEvent.click(within(document.querySelector<HTMLElement>('.pagination-pages')!).getByRole('button', { name: 'Go to page 3' }))
     await waitFor(() => expect(usersAPI.list).toHaveBeenLastCalledWith(3, 20, expect.anything(), expect.anything()))
-    await act(async () => { state().handlePageSizeChange(50); await Promise.resolve() })
+    fireEvent.click(screen.getByRole('combobox', { name: 'Rows per page' }))
+    fireEvent.click(await screen.findByRole('option', { name: '50' }))
     await waitFor(() => expect(usersAPI.list).toHaveBeenLastCalledWith(1, 50, expect.anything(), expect.anything()))
   })
 
@@ -344,19 +335,21 @@ describe('UsersView requirement coverage', () => {
     render(<UsersView />, { wrapper })
     await screen.findByText('u1@example.com')
     await waitFor(() => expect(usersAPI.getPlatformQuotas.mock.calls.map(call => call[0])).toEqual([1, 2, 3, 4, 5, 6, 7]), { timeout: 2000 })
-    const state = () => setups.filter(candidate => typeof candidate.handlePageSizeChange === 'function').at(-1)!
-    expect(state().platformQuotaStats.value[1]).toEqual([{ platform: 'openai', daily_limit_usd: 1 }])
-    expect(state().platformQuotaStats.value[2]).toBeUndefined()
+    const rowOf = (email: string) => screen.getByText(email).closest('tr')!
+    await waitFor(() => expect(within(rowOf('u1@example.com')).getByText('0/1')).toBeInTheDocument())
+    expect(rowOf('u2@example.com').textContent).toContain('…')
 
     let resolveOld!: (value: { platform_quotas: unknown[] }) => void
     usersAPI.getPlatformQuotas.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve })).mockResolvedValue({ platform_quotas: [{ platform: 'openai', daily_limit_usd: 99 }] })
     usersAPI.list.mockResolvedValue({ items: [{ ...row, id: 99, email: 'fresh@example.com' }], total: 1, page: 1, page_size: 20, pages: 1 })
-    await act(async () => { await state().loadUsers() })
+    fireEvent.click(screen.getByTitle('common.refresh'))
     await screen.findByText('fresh@example.com')
     await waitFor(() => expect(usersAPI.getPlatformQuotas).toHaveBeenCalledTimes(8), { timeout: 2000 })
-    await act(async () => { await state().loadUsers() })
+    fireEvent.click(screen.getByTitle('common.refresh'))
     await waitFor(() => expect(usersAPI.getPlatformQuotas).toHaveBeenCalledTimes(9), { timeout: 2000 })
+    await waitFor(() => expect(within(rowOf('fresh@example.com')).getByText('0/99')).toBeInTheDocument(), { timeout: 2000 })
     await act(async () => { resolveOld({ platform_quotas: [{ platform: 'openai', daily_limit_usd: 77 }] }); await Promise.resolve() })
-    expect(state().platformQuotaStats.value[99]).toEqual([{ platform: 'openai', daily_limit_usd: 99 }])
+    expect(within(rowOf('fresh@example.com')).getByText('0/99')).toBeInTheDocument()
+    expect(rowOf('fresh@example.com').textContent).not.toContain('0/77')
   })
 })
