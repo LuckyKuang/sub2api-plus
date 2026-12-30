@@ -12,9 +12,9 @@ interface Props {
   window: MonitorWindow
   loading: boolean
   autoRefresh?: {
-    enabled: { value: boolean }
-    intervalSeconds: { value: number }
-    countdown: { value: number }
+    enabled: boolean
+    intervalSeconds: number
+    countdown: number
     intervals: readonly number[]
     setEnabled: (v: boolean) => void
     setInterval: (v: number) => void
@@ -63,9 +63,9 @@ export default function MonitorHero(props: Props) {
           disabled={props.loading}
           title={t('common.refresh')}
           onClick={() => emit('refresh')}><Icon className={cls(props.loading ? 'animate-spin' : '')} name="refresh" size="md" /></button>
-        {props.autoRefresh ? <AutoRefreshButton enabled={props.autoRefresh.enabled.value}
-          intervalSeconds={props.autoRefresh.intervalSeconds.value}
-          countdown={props.autoRefresh.countdown.value}
+        {props.autoRefresh ? <AutoRefreshButton enabled={props.autoRefresh.enabled}
+          intervalSeconds={props.autoRefresh.intervalSeconds}
+          countdown={props.autoRefresh.countdown}
           intervals={props.autoRefresh.intervals}
           onEnabledChange={props.autoRefresh.setEnabled}
           onIntervalChange={props.autoRefresh.setInterval} /> : null}
