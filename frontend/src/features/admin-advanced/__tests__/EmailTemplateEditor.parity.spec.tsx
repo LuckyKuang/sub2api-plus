@@ -31,25 +31,19 @@ vi.mock('@/api', async importOriginal => {
     },
   }
 })
-vi.mock('@/lib/compatServices', () => ({
-  useAppStore: () => ({ showError: api.showError, showSuccess: api.showSuccess }),
-}))
-vi.mock('@/lib/compatRuntime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
-  return {
-    ...actual,
-    useI18n: () => ({
-      t: (key: string) => key,
-      te: () => false,
-      locale: {
-        get value() {
-          return i18n.locale
-        },
-      },
-    }),
-  }
+vi.mock('@/stores/app', () => {
+  const state = { showError: api.showError, showSuccess: api.showSuccess }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
 })
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string) => key,
+    i18n: {
+      get language() { return i18n.locale },
+      get resolvedLanguage() { return i18n.locale },
+    },
+  }),
+}))
 
 const listResponse = () => ({
   events: [

@@ -1,8 +1,9 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-import { useSetup, ref, reactive, watch, onBeforeUnmount, useI18n, cls, vFor } from '@/lib/compatRuntime'
-import { Fragment } from 'react'
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { cls } from '@/utils/classNames'
 import { adminAPI } from '@/api/admin'
-import { useAppStore } from '@/lib/compatServices'
+import { useAppStore } from '@/stores/app'
 import { formatDateTime } from '@/utils/format'
 import type { ScheduledTestPlan, ScheduledTestResult } from '@/types'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
@@ -23,239 +24,238 @@ interface Props {
   [key: `on${string}`]: ((...args: any[]) => void) | undefined
 }
 
+interface PlanForm {
+  model_id: string
+  cron_expression: string
+  max_results: string
+  enabled: boolean
+  auto_recover: boolean
+}
+
+function emptyPlanForm(): PlanForm {
+  return {
+    model_id: '',
+    cron_expression: '',
+    max_results: '100',
+    enabled: true,
+    auto_recover: false,
+  }
+}
+
 export default function ScheduledTestsPanel(props: Props) {
-  const $s = useSetup(function useSetupState(props: Props) {
+  const { t } = useTranslation()
+  const tRef = useRef(t)
+  tRef.current = t
+  const propsRef = useRef(props)
+  propsRef.current = props
+  const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
+  // State
+  const [loading, setLoading] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [loadingResults, setLoadingResults] = useState(false)
+  const [plans, setPlans] = useState<ScheduledTestPlan[]>([])
+  const [results, setResults] = useState<ScheduledTestResult[]>([])
+  const [expandedPlanId, setExpandedPlanId] = useState<number | null>(null)
+  const resultsRequestId = useRef(0)
+  const plansRequestId = useRef(0)
+  useEffect(() => () => { resultsRequestId.current++ }, [])
+  const [expandedResultIds, setExpandedResultIds] = useState<Set<number>>(() => new Set())
+  const [showAddForm, setShowAddForm] = useState(false)
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [deletingPlan, setDeletingPlan] = useState<ScheduledTestPlan | null>(null)
+  const [editingPlanId, setEditingPlanId] = useState<number | null>(null)
+  const [updating, setUpdating] = useState(false)
+  const [editForm, setEditForm] = useState<PlanForm>(emptyPlanForm)
+  const [newPlan, setNewPlan] = useState<PlanForm>(emptyPlanForm)
 
-    const { t } = useI18n()
-    const appStore = useAppStore()
+  const resetNewPlan = () => {
+    setNewPlan(emptyPlanForm())
+  }
 
-    const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
+  const loadPlans = async () => {
+    const accountId = propsRef.current.accountId
+    if (!accountId) return
+    const request = ++plansRequestId.current
+    setLoading(true)
+    try {
+      const result = await adminAPI.scheduledTests.listByAccount(accountId)
+      if (request === plansRequestId.current && propsRef.current.show && propsRef.current.accountId === accountId) setPlans(result)
+    } catch (error: any) {
+      if (request !== plansRequestId.current || !propsRef.current.show || propsRef.current.accountId !== accountId) return
+      useAppStore.getState().showError(error?.message || 'Failed to load plans')
+    } finally {
+      if (request === plansRequestId.current) setLoading(false)
+    }
+  }
 
-    // State
-    const loading = ref(false)
-    const creating = ref(false)
-    const loadingResults = ref(false)
-    const plans = ref<ScheduledTestPlan[]>([])
-    const results = ref<ScheduledTestResult[]>([])
-    const expandedPlanId = ref<number | null>(null)
-    let resultsRequestId = 0
-    let plansRequestId = 0
-    watch(expandedPlanId, () => {
-      results.value = []
-      loadingResults.value = false
-    }, { flush: 'sync' })
-    onBeforeUnmount(() => { resultsRequestId++ })
-    const expandedResultIds = reactive(new Set<number>())
-    const showAddForm = ref(false)
-    const showDeleteConfirm = ref(false)
-    const deletingPlan = ref<ScheduledTestPlan | null>(null)
-    const editingPlanId = ref<number | null>(null)
-    const updating = ref(false)
-    const editForm = reactive({
-      model_id: '' as string,
-      cron_expression: '' as string,
-      max_results: '100' as string,
-      enabled: true,
-      auto_recover: false
+  // Load plans when dialog opens
+  const previousOpen = useRef({ show: props.show, accountId: props.accountId })
+  useEffect(() => {
+    const prev = previousOpen.current
+    const next = { show: props.show, accountId: props.accountId }
+    previousOpen.current = next
+    if (prev.show === next.show && prev.accountId === next.accountId) return
+    plansRequestId.current++
+    if (next.show && next.accountId) {
+      setPlans([])
+      if (!prev.show || prev.accountId !== next.accountId) {
+        resultsRequestId.current++
+        setExpandedPlanId(null)
+        setResults([])
+        setExpandedResultIds(new Set())
+        setShowAddForm(false)
+        setShowDeleteConfirm(false)
+        setLoadingResults(false)
+      }
+      void loadPlans()
+    } else {
+      resultsRequestId.current++
+      setPlans([])
+      setLoading(false)
+      setResults([])
+      setExpandedPlanId(null)
+      setExpandedResultIds(new Set())
+      setShowAddForm(false)
+      setShowDeleteConfirm(false)
+      setLoadingResults(false)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.show, props.accountId])
+
+  const handleCreate = async () => {
+    if (!props.accountId || !newPlan.model_id || !newPlan.cron_expression) return
+    setCreating(true)
+    try {
+      const maxResults = Number(newPlan.max_results) || 100
+      await adminAPI.scheduledTests.create({
+        account_id: props.accountId,
+        model_id: newPlan.model_id,
+        cron_expression: newPlan.cron_expression,
+        enabled: newPlan.enabled,
+        max_results: maxResults,
+        auto_recover: newPlan.auto_recover
+      })
+      useAppStore.getState().showSuccess(tRef.current('admin.scheduledTests.createSuccess'))
+      setShowAddForm(false)
+      resetNewPlan()
+      await loadPlans()
+    } catch (error: any) {
+      useAppStore.getState().showError(error?.message || 'Failed to create plan')
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  const handleToggleEnabled = async (plan: ScheduledTestPlan, enabled: boolean) => {
+    try {
+      const updated = await adminAPI.scheduledTests.update(plan.id, { enabled })
+      setPlans(current => current.map(p => p.id === plan.id ? updated : p))
+      useAppStore.getState().showSuccess(tRef.current('admin.scheduledTests.updateSuccess'))
+    } catch (error: any) {
+      useAppStore.getState().showError(error?.message || 'Failed to update plan')
+    }
+  }
+
+  const startEdit = (plan: ScheduledTestPlan) => {
+    setEditingPlanId(plan.id)
+    setEditForm({
+      model_id: plan.model_id,
+      cron_expression: plan.cron_expression,
+      max_results: String(plan.max_results),
+      enabled: plan.enabled,
+      auto_recover: plan.auto_recover,
     })
+  }
 
-    const newPlan = reactive({
-      model_id: '' as string,
-      cron_expression: '' as string,
-      max_results: '100' as string,
-      enabled: true,
-      auto_recover: false
+  const cancelEdit = () => {
+    setEditingPlanId(null)
+  }
+
+  const handleEdit = async () => {
+    const planId = editingPlanId
+    if (!planId || !editForm.model_id || !editForm.cron_expression) return
+    setUpdating(true)
+    try {
+      const updated = await adminAPI.scheduledTests.update(planId, {
+        model_id: editForm.model_id,
+        cron_expression: editForm.cron_expression,
+        max_results: Number(editForm.max_results) || 100,
+        enabled: editForm.enabled,
+        auto_recover: editForm.auto_recover
+      })
+      setPlans(current => current.map(p => p.id === planId ? updated : p))
+      useAppStore.getState().showSuccess(tRef.current('admin.scheduledTests.updateSuccess'))
+      setEditingPlanId(null)
+    } catch (error: any) {
+      useAppStore.getState().showError(error?.message || 'Failed to update plan')
+    } finally {
+      setUpdating(false)
+    }
+  }
+
+  const confirmDeletePlan = (plan: ScheduledTestPlan) => {
+    setDeletingPlan(plan)
+    setShowDeleteConfirm(true)
+  }
+
+  const handleDelete = async () => {
+    const plan = deletingPlan
+    if (!plan) return
+    try {
+      await adminAPI.scheduledTests.delete(plan.id)
+      useAppStore.getState().showSuccess(tRef.current('admin.scheduledTests.deleteSuccess'))
+      setPlans(current => current.filter(p => p.id !== plan.id))
+      if (expandedPlanId === plan.id) {
+        resultsRequestId.current++
+        setExpandedPlanId(null)
+        setResults([])
+      }
+    } catch (error: any) {
+      useAppStore.getState().showError(error?.message || 'Failed to delete plan')
+    } finally {
+      setShowDeleteConfirm(false)
+      setDeletingPlan(null)
+    }
+  }
+
+  const toggleExpand = async (planId: number) => {
+    resultsRequestId.current++
+    if (expandedPlanId === planId) {
+      setExpandedPlanId(null)
+      setResults([])
+      setExpandedResultIds(new Set())
+      setLoadingResults(false)
+      return
+    }
+
+    setExpandedPlanId(planId)
+    setExpandedResultIds(new Set())
+    setResults([])
+    setLoadingResults(true)
+    const requestId = resultsRequestId.current
+    try {
+      const data = await adminAPI.scheduledTests.listResults(planId, 20)
+      if (requestId !== resultsRequestId.current) return
+      setResults(data)
+    } catch (error: any) {
+      if (requestId !== resultsRequestId.current) return
+      useAppStore.getState().showError(error?.message || 'Failed to load results')
+      setResults([])
+    } finally {
+      if (requestId === resultsRequestId.current) setLoadingResults(false)
+    }
+  }
+
+  const toggleResultDetail = (resultId: number) => {
+    setExpandedResultIds(prev => {
+      const next = new Set(prev)
+      if (next.has(resultId)) next.delete(resultId)
+      else next.add(resultId)
+      return next
     })
+  }
 
-    const resetNewPlan = () => {
-      newPlan.model_id = ''
-      newPlan.cron_expression = ''
-      newPlan.max_results = '100'
-      newPlan.enabled = true
-      newPlan.auto_recover = false
-    }
-
-    // Load plans when dialog opens
-    watch(
-      [() => props.show, () => props.accountId],
-      async ([visible, accountId], [wasVisible, previousAccountId]) => {
-        plansRequestId++
-        if (visible && accountId) {
-          plans.value = []
-          if (!wasVisible || previousAccountId !== accountId) {
-            resultsRequestId++
-            expandedPlanId.value = null
-            results.value = []
-            expandedResultIds.clear()
-            showAddForm.value = false
-            showDeleteConfirm.value = false
-          }
-          await loadPlans()
-        } else {
-          resultsRequestId++
-          plans.value = []
-          loading.value = false
-          results.value = []
-          expandedPlanId.value = null
-          expandedResultIds.clear()
-          showAddForm.value = false
-          showDeleteConfirm.value = false
-        }
-      }
-    )
-
-    const loadPlans = async () => {
-      const accountId = props.accountId
-      if (!accountId) return
-      const request = ++plansRequestId
-      loading.value = true
-      try {
-        const result = await adminAPI.scheduledTests.listByAccount(accountId)
-        if (request === plansRequestId && props.show && props.accountId === accountId) plans.value = result
-      } catch (error: any) {
-        if (request !== plansRequestId || !props.show || props.accountId !== accountId) return
-        appStore.showError(error?.message || 'Failed to load plans')
-      } finally {
-        if (request === plansRequestId) loading.value = false
-      }
-    }
-
-    const handleCreate = async () => {
-      if (!props.accountId || !newPlan.model_id || !newPlan.cron_expression) return
-      creating.value = true
-      try {
-        const maxResults = Number(newPlan.max_results) || 100
-        await adminAPI.scheduledTests.create({
-          account_id: props.accountId,
-          model_id: newPlan.model_id,
-          cron_expression: newPlan.cron_expression,
-          enabled: newPlan.enabled,
-          max_results: maxResults,
-          auto_recover: newPlan.auto_recover
-        })
-        appStore.showSuccess(t('admin.scheduledTests.createSuccess'))
-        showAddForm.value = false
-        resetNewPlan()
-        await loadPlans()
-      } catch (error: any) {
-        appStore.showError(error?.message || 'Failed to create plan')
-      } finally {
-        creating.value = false
-      }
-    }
-
-    const handleToggleEnabled = async (plan: ScheduledTestPlan, enabled: boolean) => {
-      try {
-        const updated = await adminAPI.scheduledTests.update(plan.id, { enabled })
-        const index = plans.value.findIndex((p) => p.id === plan.id)
-        if (index !== -1) {
-          plans.value[index] = updated
-        }
-        appStore.showSuccess(t('admin.scheduledTests.updateSuccess'))
-      } catch (error: any) {
-        appStore.showError(error?.message || 'Failed to update plan')
-      }
-    }
-
-    const startEdit = (plan: ScheduledTestPlan) => {
-      editingPlanId.value = plan.id
-      editForm.model_id = plan.model_id
-      editForm.cron_expression = plan.cron_expression
-      editForm.max_results = String(plan.max_results)
-      editForm.enabled = plan.enabled
-      editForm.auto_recover = plan.auto_recover
-    }
-
-    const cancelEdit = () => {
-      editingPlanId.value = null
-    }
-
-    const handleEdit = async () => {
-      if (!editingPlanId.value || !editForm.model_id || !editForm.cron_expression) return
-      updating.value = true
-      try {
-        const updated = await adminAPI.scheduledTests.update(editingPlanId.value, {
-          model_id: editForm.model_id,
-          cron_expression: editForm.cron_expression,
-          max_results: Number(editForm.max_results) || 100,
-          enabled: editForm.enabled,
-          auto_recover: editForm.auto_recover
-        })
-        const index = plans.value.findIndex((p) => p.id === editingPlanId.value)
-        if (index !== -1) {
-          plans.value[index] = updated
-        }
-        appStore.showSuccess(t('admin.scheduledTests.updateSuccess'))
-        editingPlanId.value = null
-      } catch (error: any) {
-        appStore.showError(error?.message || 'Failed to update plan')
-      } finally {
-        updating.value = false
-      }
-    }
-
-    const confirmDeletePlan = (plan: ScheduledTestPlan) => {
-      deletingPlan.value = plan
-      showDeleteConfirm.value = true
-    }
-
-    const handleDelete = async () => {
-      if (!deletingPlan.value) return
-      try {
-        await adminAPI.scheduledTests.delete(deletingPlan.value.id)
-        appStore.showSuccess(t('admin.scheduledTests.deleteSuccess'))
-        plans.value = plans.value.filter((p) => p.id !== deletingPlan.value!.id)
-        if (expandedPlanId.value === deletingPlan.value.id) {
-          resultsRequestId++
-          expandedPlanId.value = null
-          results.value = []
-        }
-      } catch (error: any) {
-        appStore.showError(error?.message || 'Failed to delete plan')
-      } finally {
-        showDeleteConfirm.value = false
-        deletingPlan.value = null
-      }
-    }
-
-    const toggleExpand = async (planId: number) => {
-      resultsRequestId++
-      if (expandedPlanId.value === planId) {
-        expandedPlanId.value = null
-        results.value = []
-        expandedResultIds.clear()
-        return
-      }
-
-      expandedPlanId.value = planId
-      expandedResultIds.clear()
-      loadingResults.value = true
-      const requestId = resultsRequestId
-      try {
-        const data = await adminAPI.scheduledTests.listResults(planId, 20)
-        if (requestId !== resultsRequestId) return
-        results.value = data
-      } catch (error: any) {
-        if (requestId !== resultsRequestId) return
-        appStore.showError(error?.message || 'Failed to load results')
-        results.value = []
-      } finally {
-        if (requestId === resultsRequestId) loadingResults.value = false
-      }
-    }
-
-    const toggleResultDetail = (resultId: number) => {
-      if (expandedResultIds.has(resultId)) {
-        expandedResultIds.delete(resultId)
-      } else {
-        expandedResultIds.add(resultId)
-      }
-    }
-
-    return { t, emit, newPlan, resetNewPlan, handleCreate, toggleExpand, handleToggleEnabled, startEdit, confirmDeletePlan, editForm, cancelEdit, handleEdit, toggleResultDetail, expandedResultIds, handleDelete, showAddForm, creating, loading, plans, expandedPlanId, updating, editingPlanId, loadingResults, results, showDeleteConfirm }
-  }, props)
-  const { t, emit, newPlan, resetNewPlan, handleCreate, toggleExpand, handleToggleEnabled, startEdit, confirmDeletePlan, editForm, cancelEdit, handleEdit, toggleResultDetail, expandedResultIds, handleDelete, showAddForm, creating, loading, plans, expandedPlanId, updating, editingPlanId, loadingResults, results, showDeleteConfirm } = $s
   return (
     <>
       <BaseDialog open={props.show} title={t('admin.scheduledTests.title')} width="wide" onClose={() => emit('close')}>
@@ -263,9 +263,9 @@ export default function ScheduledTestsPanel(props: Props) {
                 <div className="flex items-center justify-between">
                   <p className="text-sm surface-muted">{t('admin.scheduledTests.title')}</p>
                   <button className="btn btn-primary flex items-center gap-1.5 text-sm"
-                    onClick={() => showAddForm.value = !showAddForm.value}><Icon name="plus" size="sm" strokeWidth={2} />{" "}{t('admin.scheduledTests.addPlan')}</button>
+                    onClick={() => setShowAddForm(v => !v)}><Icon name="plus" size="sm" strokeWidth={2} />{" "}{t('admin.scheduledTests.addPlan')}</button>
                 </div>
-                {showAddForm.value ? <div className="rounded-lg border border-primary-200 bg-primary-50/50 p-4 dark:border-primary-800 dark:bg-primary-900/20">
+                {showAddForm ? <div className="rounded-lg border border-primary-200 bg-primary-50/50 p-4 dark:border-primary-800 dark:bg-primary-900/20">
                     <div className="mb-3 text-sm font-medium surface-muted">{t('admin.scheduledTests.addPlan')}</div>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
@@ -274,7 +274,7 @@ export default function ScheduledTestsPanel(props: Props) {
                           placeholder={t('admin.scheduledTests.model')}
                           searchable={props.modelOptions.length > 5}
                           value={newPlan.model_id}
-                          onChange={(v: any) => { newPlan.model_id = v }} />
+                          onChange={(v: any) => { setNewPlan(current => ({ ...current, model_id: v })) }} />
                       </div>
                       <div>
                         <label className="mb-1 flex items-center gap-1 text-xs font-medium surface-muted">
@@ -295,7 +295,7 @@ export default function ScheduledTestsPanel(props: Props) {
                         <Input placeholder={'*/30 * * * *'}
                           hint={t('admin.scheduledTests.cronHelp')}
                           value={newPlan.cron_expression}
-                          onChange={(v: any) => { newPlan.cron_expression = v }} />
+                          onChange={(v: any) => { setNewPlan(current => ({ ...current, cron_expression: v })) }} />
                       </div>
                       <div>
                         <label className="mb-1 flex items-center gap-1 text-xs font-medium surface-muted">
@@ -311,11 +311,11 @@ export default function ScheduledTestsPanel(props: Props) {
                             </div>
                           </HelpTooltip>
                         </label>
-                        <Input type="number" placeholder="100" value={newPlan.max_results} onChange={(v: any) => { newPlan.max_results = v }} />
+                        <Input type="number" placeholder="100" value={newPlan.max_results} onChange={(v: any) => { setNewPlan(current => ({ ...current, max_results: v })) }} />
                       </div>
                       <div className="flex items-end">
                         <label className="flex items-center gap-2 text-sm surface-muted">
-                          <Toggle modelValue={newPlan.enabled} onChange={(v: any) => { newPlan.enabled = v }} />
+                          <Toggle modelValue={newPlan.enabled} onChange={(v: any) => { setNewPlan(current => ({ ...current, enabled: v })) }} />
                           {" "}
                           {t('admin.scheduledTests.enabled')}
                         </label>
@@ -323,7 +323,7 @@ export default function ScheduledTestsPanel(props: Props) {
                       <div className="flex items-end">
                         <div>
                           <label className="flex items-center gap-2 text-sm surface-muted">
-                            <Toggle modelValue={newPlan.auto_recover} onChange={(v: any) => { newPlan.auto_recover = v }} />
+                            <Toggle modelValue={newPlan.auto_recover} onChange={(v: any) => { setNewPlan(current => ({ ...current, auto_recover: v })) }} />
                             {" "}
                             {t('admin.scheduledTests.autoRecover')}
                           </label>
@@ -333,23 +333,23 @@ export default function ScheduledTestsPanel(props: Props) {
                     </div>
                     <div className="mt-3 flex justify-end gap-2">
                       <button className="rounded-lg px-3 py-1.5 text-sm font-medium transition-colors hover:surface-hover dark:hover:bg-dark-500 surface-control surface-muted"
-                        onClick={() => { showAddForm.value = false; resetNewPlan() }}>{t('common.cancel')}</button>
+                        onClick={() => { setShowAddForm(false); resetNewPlan() }}>{t('common.cancel')}</button>
                       <button className="flex items-center gap-1.5 rounded-lg bg-primary-500 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
                         onClick={handleCreate}
-                        disabled={!newPlan.model_id || !newPlan.cron_expression || creating.value}>
-                        {creating.value ? <Icon className="animate-spin" name="refresh" size="sm" strokeWidth={2} /> : null}
+                        disabled={!newPlan.model_id || !newPlan.cron_expression || creating}>
+                        {creating ? <Icon className="animate-spin" name="refresh" size="sm" strokeWidth={2} /> : null}
                         {t('common.save')}
                       </button>
                     </div>
                   </div> : null}
-                {loading.value ? <div className="flex items-center justify-center py-8">
+                {loading ? <div className="flex items-center justify-center py-8">
                     <Icon className="animate-spin text-gray-400" name="refresh" size="md" strokeWidth={2} />
                     <span className="ml-2 text-sm surface-muted">{t('common.loading')}...</span>
-                  </div> : plans.value.length === 0 ? <div className="rounded-lg border border-dashed border-[var(--surface-edge)] py-10 text-center">
+                  </div> : plans.length === 0 ? <div className="rounded-lg border border-dashed border-[var(--surface-edge)] py-10 text-center">
                     <Icon className="mx-auto mb-2 text-gray-400" name="calendar" size="lg" strokeWidth={1.5} />
                     <p className="text-sm surface-muted">{t('admin.scheduledTests.noPlans')}</p>
                   </div> : <div className="space-y-3">
-                    {vFor(plans.value, (plan) => (<div className="rounded-lg border border-[var(--surface-edge)] surface-inset transition-all" key={plan.id}>
+                    {plans.map((plan) => (<div className="rounded-lg border border-[var(--surface-edge)] surface-inset transition-all" key={plan.id}>
                         <div className="flex cursor-pointer items-center justify-between px-4 py-3" onClick={() => toggleExpand(plan.id)}>
                           <div className="flex flex-1 items-center gap-4">
                             <div className="min-w-0">
@@ -381,13 +381,13 @@ export default function ScheduledTestsPanel(props: Props) {
                             </div>
                             <Icon className={cls([
                         'text-gray-400 transition-transform duration-200',
-                        expandedPlanId.value === plan.id ? 'rotate-180' : ''
+                        expandedPlanId === plan.id ? 'rotate-180' : ''
                       ])}
                               name="chevronDown"
                               size="sm" />
                           </div>
                         </div>
-                        {editingPlanId.value === plan.id ? <div className="border-t border-blue-100 bg-blue-50/50 px-4 py-3 dark:border-blue-900 dark:bg-blue-900/10"
+                        {editingPlanId === plan.id ? <div className="border-t border-blue-100 bg-blue-50/50 px-4 py-3 dark:border-blue-900 dark:bg-blue-900/10"
                             onClick={($event: any) => { $event.stopPropagation() }}>
                             <div className="mb-2 text-xs font-medium surface-muted">{t('admin.scheduledTests.editPlan')}</div>
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -397,7 +397,7 @@ export default function ScheduledTestsPanel(props: Props) {
                                   placeholder={t('admin.scheduledTests.model')}
                                   searchable={props.modelOptions.length > 5}
                                   value={editForm.model_id}
-                                  onChange={(v: any) => { editForm.model_id = v }} />
+                                  onChange={(v: any) => { setEditForm(current => ({ ...current, model_id: v })) }} />
                               </div>
                               <div>
                                 <label className="mb-1 flex items-center gap-1 text-xs font-medium surface-muted">
@@ -418,7 +418,7 @@ export default function ScheduledTestsPanel(props: Props) {
                                 <Input placeholder={'*/30 * * * *'}
                                   hint={t('admin.scheduledTests.cronHelp')}
                                   value={editForm.cron_expression}
-                                  onChange={(v: any) => { editForm.cron_expression = v }} />
+                                  onChange={(v: any) => { setEditForm(current => ({ ...current, cron_expression: v })) }} />
                               </div>
                               <div>
                                 <label className="mb-1 flex items-center gap-1 text-xs font-medium surface-muted">
@@ -434,11 +434,11 @@ export default function ScheduledTestsPanel(props: Props) {
                                     </div>
                                   </HelpTooltip>
                                 </label>
-                                <Input type="number" placeholder="100" value={editForm.max_results} onChange={(v: any) => { editForm.max_results = v }} />
+                                <Input type="number" placeholder="100" value={editForm.max_results} onChange={(v: any) => { setEditForm(current => ({ ...current, max_results: v })) }} />
                               </div>
                               <div className="flex items-end">
                                 <label className="flex items-center gap-2 text-sm surface-muted">
-                                  <Toggle modelValue={editForm.enabled} onChange={(v: any) => { editForm.enabled = v }} />
+                                  <Toggle modelValue={editForm.enabled} onChange={(v: any) => { setEditForm(current => ({ ...current, enabled: v })) }} />
                                   {" "}
                                   {t('admin.scheduledTests.enabled')}
                                 </label>
@@ -446,7 +446,7 @@ export default function ScheduledTestsPanel(props: Props) {
                               <div className="flex items-end">
                                 <div>
                                   <label className="flex items-center gap-2 text-sm surface-muted">
-                                    <Toggle modelValue={editForm.auto_recover} onChange={(v: any) => { editForm.auto_recover = v }} />
+                                    <Toggle modelValue={editForm.auto_recover} onChange={(v: any) => { setEditForm(current => ({ ...current, auto_recover: v })) }} />
                                     {" "}
                                     {t('admin.scheduledTests.autoRecover')}
                                   </label>
@@ -459,19 +459,19 @@ export default function ScheduledTestsPanel(props: Props) {
                                 onClick={cancelEdit}>{t('common.cancel')}</button>
                               <button className="flex items-center gap-1.5 rounded-lg bg-primary-500 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
                                 onClick={handleEdit}
-                                disabled={!editForm.model_id || !editForm.cron_expression || updating.value}>
-                                {updating.value ? <Icon className="animate-spin" name="refresh" size="sm" strokeWidth={2} /> : null}
+                                disabled={!editForm.model_id || !editForm.cron_expression || updating}>
+                                {updating ? <Icon className="animate-spin" name="refresh" size="sm" strokeWidth={2} /> : null}
                                 {t('common.save')}
                               </button>
                             </div>
                           </div> : null}
-                        {expandedPlanId.value === plan.id ? <div className="border-t border-[var(--surface-edge)] px-4 py-3">
+                        {expandedPlanId === plan.id ? <div className="border-t border-[var(--surface-edge)] px-4 py-3">
                             <div className="mb-2 text-xs font-medium surface-muted">{t('admin.scheduledTests.results')}</div>
-                            {loadingResults.value ? <div className="flex items-center justify-center py-4">
+                            {loadingResults ? <div className="flex items-center justify-center py-4">
                                 <Icon className="animate-spin text-gray-400" name="refresh" size="sm" strokeWidth={2} />
                                 <span className="ml-2 text-xs surface-muted">{t('common.loading')}...</span>
-                              </div> : results.value.length === 0 ? <div className="py-4 text-center text-xs surface-muted">{t('admin.scheduledTests.noResults')}</div> : <div className="max-h-64 space-y-2 overflow-y-auto">
-                                {vFor(results.value, (result) => (<div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-3" key={result.id}>
+                              </div> : results.length === 0 ? <div className="py-4 text-center text-xs surface-muted">{t('admin.scheduledTests.noResults')}</div> : <div className="max-h-64 space-y-2 overflow-y-auto">
+                                {results.map((result) => (<div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-3" key={result.id}>
                                     <div className="flex items-center justify-between">
                                       <div className="flex items-center gap-2">
                                         <span className={cls([
@@ -524,14 +524,14 @@ export default function ScheduledTestsPanel(props: Props) {
                       </div>))}
                   </div>}
               </div>
-              <ConfirmDialog open={showDeleteConfirm.value}
+              <ConfirmDialog open={showDeleteConfirm}
                 title={t('admin.scheduledTests.deletePlan')}
                 message={t('admin.scheduledTests.confirmDelete')}
                 confirmText={t('common.delete')}
                 cancelText={t('common.cancel')}
                 danger={true}
                 onConfirm={handleDelete}
-                onClose={() => showDeleteConfirm.value = false} />
+                onClose={() => setShowDeleteConfirm(false)} />
             </BaseDialog>
     </>
   )

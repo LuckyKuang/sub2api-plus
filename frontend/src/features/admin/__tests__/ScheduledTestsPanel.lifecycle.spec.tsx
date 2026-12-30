@@ -6,7 +6,10 @@ import ScheduledTestsPanel from '../ScheduledTestsPanel'
 const api = vi.hoisted(() => ({ listByAccount: vi.fn(), listResults: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() }))
 const notices = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn() }))
 vi.mock('@/api/admin', () => ({ adminAPI: { scheduledTests: api } }))
-vi.mock('@/lib/compatServices', () => ({ useAppStore: () => notices }))
+vi.mock('@/stores/app', () => {
+  const state = { showError: notices.showError, showSuccess: notices.showSuccess }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
+})
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
 const plan = (id: number, extra: Record<string, unknown> = {}) => ({

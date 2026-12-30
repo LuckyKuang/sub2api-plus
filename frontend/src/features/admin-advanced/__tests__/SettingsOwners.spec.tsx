@@ -19,7 +19,10 @@ vi.mock('@/api', async importOriginal => {
     updateEmailTemplate: api.updateTemplate, restoreOfficialEmailTemplate: api.restore,
   } } }
 })
-vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showSuccess: api.success, showError: api.error }) }))
+vi.mock('@/stores/app', () => {
+  const state = { showSuccess: api.success, showError: api.error }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
+})
 vi.mock('@/lib/stepUp', () => ({ useStepUp: () => ({ run: (fn: () => unknown) => fn(), dialog: null }), isStepUpBlocked: () => false, isStepUpCancelled: () => false, stepUpBlockReason: () => '' }))
 vi.mock('@/components/auth/TotpStepUpDialog', () => ({ default: () => null }))
 vi.mock('@/lib/compatRuntime', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/compatRuntime')>()), useI18n: () => ({ t: (key: string, params?: { version?: string }) => params?.version ? `${key} ${params.version}` : key, locale: { value: 'en' }, te: () => false }) }))
