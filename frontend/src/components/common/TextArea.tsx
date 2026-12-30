@@ -1,6 +1,5 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-import { useSetup, ref, computed, cls, withDefaults } from '@/lib/compatRuntime'
-import { useImperativeHandle, type FormEvent } from 'react'
+import { useImperativeHandle, useRef, type FormEvent } from 'react'
+import { cls } from '@/utils/classNames'
 
 interface Props {
   modelValue: string | null | undefined
@@ -19,70 +18,47 @@ interface Props {
   [key: `on${string}`]: ((...args: any[]) => void) | undefined
 }
 
-const __refCache = new WeakMap<object, (el: any) => void>()
-function __refSetter(refObj: any) {
-  let fn = __refCache.get(refObj)
-  if (!fn) {
-    fn = (el: any) => { refObj.value = el }
-    __refCache.set(refObj, fn)
-  }
-  return fn
-}
-
 export default function TextArea(rawProps: Props) {
-  const props = withDefaults(rawProps, {
-  disabled: false,
-  required: false,
-  readonly: false,
-  rows: 3
-})
-  const $s = useSetup(function useSetupState(props: Props) {
+  const disabled = rawProps.disabled ?? false
+  const required = rawProps.required ?? false
+  const readonly = rawProps.readonly ?? false
+  const rows = rawProps.rows ?? 3
+  const emit = (event: string, ...args: any[]) => { const handler = (rawProps as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
+  const textAreaRef = useRef<HTMLTextAreaElement | null>(null)
 
+  const onInput = (event: FormEvent<HTMLTextAreaElement>) => {
+    const value = (event.target as HTMLTextAreaElement).value
+    emit('update:modelValue', value)
+  }
 
-    const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
+  useImperativeHandle((rawProps as any).ref, () => ({
+    focus: () => textAreaRef.current?.focus(),
+    select: () => textAreaRef.current?.select(),
+  }), [])
 
-    const textAreaRef = ref<HTMLTextAreaElement | null>(null)
-    const placeholderText = computed(() => props.placeholder || '')
-
-    const onInput = (event: FormEvent<HTMLTextAreaElement>) => {
-      const value = (event.target as HTMLTextAreaElement).value
-      emit('update:modelValue', value)
-    }
-
-    // Expose focus method
-
-
-    const $expose = { focus: () => textAreaRef.value?.focus(), select: () => textAreaRef.value?.select() }
-    return { onInput, textAreaRef, placeholderText, $expose }
-  }, props)
-  const { onInput, textAreaRef, placeholderText } = $s
-  useImperativeHandle((props as any).ref, () => $s.$expose, [$s.$expose])
-  const $emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
   return (
-    <>
-      <div className={cls("w-full", props.className)}>
-              {props.label ? <label className="input-label mb-1.5 block" htmlFor={props.id}>{props.label}{" "}{props.required ? <span className="text-red-500">*</span> : null}</label> : null}
-              <div className="relative">
-                <textarea className={cls([
-                'input w-full min-h-[80px] transition-all duration-200 resize-y',
-                props.error ? 'input-error ring-2 ring-red-500/20' : '',
-                props.disabled ? 'cursor-not-allowed surface-inset opacity-60' : ''
-              ])}
-                  id={props.id}
-                  value={props.modelValue ?? ''}
-                  disabled={props.disabled}
-                  required={props.required}
-                  placeholder={placeholderText.value}
-                  readOnly={props.readonly}
-                  rows={Number(props.rows)}
-                  onInput={onInput}
-                  onChange={($event: any) => $emit('change', ($event.target as HTMLTextAreaElement).value)}
-                  onBlur={($event: any) => $emit('blur', $event)}
-                  onFocus={($event: any) => $emit('focus', $event)}
-                  ref={__refSetter(textAreaRef)}></textarea>
-              </div>
-              {props.error ? <p className="input-error-text mt-1.5">{props.error}</p> : props.hint ? <p className="input-hint mt-1.5">{props.hint}</p> : null}
-            </div>
-    </>
+    <div className={cls("w-full", rawProps.className)}>
+      {rawProps.label ? <label className="input-label mb-1.5 block" htmlFor={rawProps.id}>{rawProps.label}{" "}{required ? <span className="text-red-500">*</span> : null}</label> : null}
+      <div className="relative">
+        <textarea className={cls([
+          'input w-full min-h-[80px] transition-all duration-200 resize-y',
+          rawProps.error ? 'input-error ring-2 ring-red-500/20' : '',
+          disabled ? 'cursor-not-allowed surface-inset opacity-60' : ''
+        ])}
+          id={rawProps.id}
+          value={rawProps.modelValue ?? ''}
+          disabled={disabled}
+          required={required}
+          placeholder={rawProps.placeholder || ''}
+          readOnly={readonly}
+          rows={Number(rows)}
+          onInput={onInput}
+          onChange={($event: any) => emit('change', ($event.target as HTMLTextAreaElement).value)}
+          onBlur={($event: any) => emit('blur', $event)}
+          onFocus={($event: any) => emit('focus', $event)}
+          ref={textAreaRef}></textarea>
+      </div>
+      {rawProps.error ? <p className="input-error-text mt-1.5">{rawProps.error}</p> : rawProps.hint ? <p className="input-hint mt-1.5">{rawProps.hint}</p> : null}
+    </div>
   )
 }

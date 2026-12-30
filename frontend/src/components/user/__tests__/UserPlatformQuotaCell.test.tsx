@@ -3,9 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import UserPlatformQuotaCell from '../UserPlatformQuotaCell'
 import type { PlatformQuotaItem } from '@/api/admin/users'
 
-vi.mock('i18next', () => ({
-  default: { t: (key: string) => key, resolvedLanguage: 'en', language: 'en', on: vi.fn(), off: vi.fn() },
-}))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
 function item(over: Partial<PlatformQuotaItem> & { platform: PlatformQuotaItem['platform'] }): PlatformQuotaItem {
   return {
