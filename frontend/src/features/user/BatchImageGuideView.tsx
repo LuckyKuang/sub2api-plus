@@ -1436,7 +1436,7 @@ API 调用规范：
 
     function openPreviewCacheDB(): Promise<IDBDatabase | null> {
       if (!previewCacheSupported()) return Promise.resolve(null)
-      if (previewCacheDBPromise.current) return previewCacheDBPromise.current.current
+      if (previewCacheDBPromise.current) return previewCacheDBPromise.current
 
       previewCacheDBPromise.current = new Promise((resolve) => {
         const request = window.indexedDB.open(PREVIEW_CACHE_DB_NAME, 1)
