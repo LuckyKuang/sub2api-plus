@@ -11,7 +11,7 @@ import type {
   Provider,
 } from '@/api/admin/channelMonitor'
 import type { ChannelMonitorTemplate } from '@/api/admin/channelMonitorTemplate'
-import { useChannelMonitorFormat } from '@/hooks/useChannelMonitorFormat'
+import { providerPickerClass } from '@/hooks/useChannelMonitorFormat'
 import {
   PROVIDER_ANTHROPIC,
   PROVIDER_OPENAI,
@@ -61,7 +61,6 @@ export default function MonitorTemplateManagerDialog(props: Props) {
 
     const { t } = useI18n()
     const appStore = useAppStore()
-    const { providerPickerClass } = useChannelMonitorFormat()
 
     const providerTabs = computed<{ value: Provider; label: string }[]>(() => [
       { value: PROVIDER_ANTHROPIC, label: t('monitorCommon.providers.anthropic') },

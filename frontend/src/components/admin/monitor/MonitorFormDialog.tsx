@@ -19,7 +19,7 @@ import type {
 import type { ChannelMonitorTemplate } from '@/api/admin/channelMonitorTemplate'
 import type { ApiKey } from '@/types'
 import { getPlatformTextClass } from '@/components/admin/channel/types'
-import { useChannelMonitorFormat } from '@/hooks/useChannelMonitorFormat'
+import { providerPickerClass } from '@/hooks/useChannelMonitorFormat'
 import {
   PROVIDER_OPENAI,
   PROVIDER_ANTHROPIC,
@@ -114,7 +114,6 @@ export default function MonitorFormDialog(props: Props) {
 
     const { t } = useI18n()
     const appStore = useAppStore()
-    const { providerPickerClass } = useChannelMonitorFormat()
 
     // System-configured default interval for new monitors. Falls back to the static
     // constant when public settings haven't loaded yet or store the legacy 0 value.

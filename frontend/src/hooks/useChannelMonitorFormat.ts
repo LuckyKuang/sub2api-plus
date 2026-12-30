@@ -10,7 +10,7 @@
  * same translation source.
  */
 
-import { useI18n } from '@/lib/compatRuntime'
+import { useTranslation } from 'react-i18next'
 import type { CheckMode, MonitorStatus, Provider } from '@/api/admin/channelMonitor'
 import {
   PROVIDER_OPENAI,
@@ -46,8 +46,66 @@ export interface AvailabilityRow {
   availability_7d: number | null | undefined
 }
 
+/**
+ * Tailwind class for a provider radio-button-style picker (active/inactive state).
+ * Reuses the same emerald/orange/sky palette as providerBadgeClass to keep
+ * visual semantics consistent across badges and pickers.
+ */
+export function providerPickerClass(p: Provider | string, active: boolean): string {
+  switch (p) {
+    case PROVIDER_OPENAI:
+      return active
+        ? 'border-emerald-500 bg-emerald-50/[0.15] text-emerald-700 dark:bg-emerald-500/[0.15] dark:text-emerald-300 dark:border-emerald-400'
+        : 'border-gray-200 surface-inset text-gray-600 hover:border-emerald-300 hover:text-emerald-700 dark:border-dark-700 dark:surface-inset dark:text-gray-400 dark:hover:border-emerald-500/50'
+    case PROVIDER_ANTHROPIC:
+      return active
+        ? 'border-orange-500 bg-orange-50/[0.15] text-orange-700 dark:bg-orange-500/[0.15] dark:text-orange-300 dark:border-orange-400'
+        : 'border-gray-200 surface-inset text-gray-600 hover:border-orange-300 hover:text-orange-700 dark:border-dark-700 dark:surface-inset dark:text-gray-400 dark:hover:border-orange-500/50'
+    case PROVIDER_GEMINI:
+      return active
+        ? 'border-sky-500 bg-sky-50/[0.15] text-sky-700 dark:bg-sky-500/[0.15] dark:text-sky-300 dark:border-sky-400'
+        : 'border-gray-200 surface-inset text-gray-600 hover:border-sky-300 hover:text-sky-700 dark:border-dark-700 dark:surface-inset dark:text-gray-400 dark:hover:border-sky-500/50'
+    case PROVIDER_GROK:
+      return active
+        ? 'border-zinc-500 bg-zinc-50/[0.15] text-zinc-800 dark:bg-zinc-500/[0.15] dark:text-zinc-200 dark:border-zinc-400'
+        : 'border-gray-200 surface-inset text-gray-600 hover:border-zinc-400 hover:text-zinc-800 dark:border-dark-700 dark:surface-inset dark:text-gray-400 dark:hover:border-zinc-500/50'
+    case PROVIDER_ANTIGRAVITY:
+      return active
+        ? 'border-purple-500 bg-purple-50/[0.15] text-purple-700 dark:bg-purple-500/[0.15] dark:text-purple-300 dark:border-purple-400'
+        : 'border-gray-200 surface-inset text-gray-600 hover:border-purple-300 hover:text-purple-700 dark:border-dark-700 dark:surface-inset dark:text-gray-400 dark:hover:border-purple-500/50'
+    case PROVIDER_KIMI:
+      return active
+        ? 'border-pink-500 bg-pink-50/[0.15] text-pink-700 dark:bg-pink-500/[0.15] dark:text-pink-300 dark:border-pink-400'
+        : 'border-gray-200 surface-inset text-gray-600 hover:border-pink-300 hover:text-pink-700 dark:border-dark-700 dark:surface-inset dark:text-gray-400 dark:hover:border-pink-500/50'
+    case PROVIDER_ZHIPU:
+      return active
+        ? 'border-indigo-500 bg-indigo-50/[0.15] text-indigo-700 dark:bg-indigo-500/[0.15] dark:text-indigo-300 dark:border-indigo-400'
+        : 'border-gray-200 surface-inset text-gray-600 hover:border-indigo-300 hover:text-indigo-700 dark:border-dark-700 dark:surface-inset dark:text-gray-400 dark:hover:border-indigo-500/50'
+    case PROVIDER_DEEPSEEK:
+      return active
+        ? 'border-teal-500 bg-teal-50/[0.15] text-teal-700 dark:bg-teal-500/[0.15] dark:text-teal-300 dark:border-teal-400'
+        : 'border-gray-200 surface-inset text-gray-600 hover:border-teal-300 hover:text-teal-700 dark:border-dark-700 dark:surface-inset dark:text-gray-400 dark:hover:border-teal-500/50'
+    case PROVIDER_MINIMAX:
+      return active
+        ? 'border-rose-500 bg-rose-50/[0.15] text-rose-700 dark:bg-rose-500/[0.15] dark:text-rose-300 dark:border-rose-400'
+        : 'border-gray-200 surface-inset text-gray-600 hover:border-rose-300 hover:text-rose-700 dark:border-dark-700 dark:surface-inset dark:text-gray-400 dark:hover:border-rose-500/50'
+    case PROVIDER_OPENCODE_GO:
+      return active
+        ? 'border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400'
+        : 'border-gray-200 bg-white text-gray-600 hover:border-amber-300 hover:text-amber-700 dark:border-dark-700 dark:bg-dark-800 dark:text-gray-400 dark:hover:border-amber-500/50'
+    case PROVIDER_OLLAMA_CLOUD:
+      return active
+        ? 'border-stone-500 bg-stone-50 text-stone-700 dark:bg-stone-500/15 dark:text-stone-300 dark:border-stone-400'
+        : 'border-gray-200 bg-white text-gray-600 hover:border-stone-300 hover:text-stone-700 dark:border-dark-700 dark:bg-dark-800 dark:text-gray-400 dark:hover:border-stone-500/50'
+    default:
+      return active
+        ? 'border-gray-400 surface-inset text-gray-700 dark:border-dark-500 dark:surface-inset dark:text-gray-200'
+        : 'border-gray-200 surface-inset text-gray-600 hover:border-gray-300 dark:border-dark-700 dark:surface-inset dark:text-gray-400'
+  }
+}
+
 export function useChannelMonitorFormat() {
-  const { t } = useI18n()
+  const { t } = useTranslation()
 
   function statusLabel(s: MonitorStatus | ''): string {
     if (!s) return t('monitorCommon.status.unknown')
@@ -141,64 +199,6 @@ export function useChannelMonitorFormat() {
       case CHECK_MODE_PROBE:
       default:
         return NEUTRAL_BADGE
-    }
-  }
-
-  /**
-   * Tailwind class for a provider radio-button-style picker (active/inactive state).
-   * Reuses the same emerald/orange/sky palette as providerBadgeClass to keep
-   * visual semantics consistent across badges and pickers.
-   */
-  function providerPickerClass(p: Provider | string, active: boolean): string {
-    switch (p) {
-      case PROVIDER_OPENAI:
-        return active
-          ? 'border-emerald-500 bg-emerald-50/[0.15] text-emerald-700 dark:bg-emerald-500/[0.15] dark:text-emerald-300 dark:border-emerald-400'
-          : 'border-gray-200 surface-inset text-gray-600 hover:border-emerald-300 hover:text-emerald-700 dark:border-dark-700 dark:surface-inset dark:text-gray-400 dark:hover:border-emerald-500/50'
-      case PROVIDER_ANTHROPIC:
-        return active
-          ? 'border-orange-500 bg-orange-50/[0.15] text-orange-700 dark:bg-orange-500/[0.15] dark:text-orange-300 dark:border-orange-400'
-          : 'border-gray-200 surface-inset text-gray-600 hover:border-orange-300 hover:text-orange-700 dark:border-dark-700 dark:surface-inset dark:text-gray-400 dark:hover:border-orange-500/50'
-      case PROVIDER_GEMINI:
-        return active
-          ? 'border-sky-500 bg-sky-50/[0.15] text-sky-700 dark:bg-sky-500/[0.15] dark:text-sky-300 dark:border-sky-400'
-          : 'border-gray-200 surface-inset text-gray-600 hover:border-sky-300 hover:text-sky-700 dark:border-dark-700 dark:surface-inset dark:text-gray-400 dark:hover:border-sky-500/50'
-      case PROVIDER_GROK:
-        return active
-          ? 'border-zinc-500 bg-zinc-50/[0.15] text-zinc-800 dark:bg-zinc-500/[0.15] dark:text-zinc-200 dark:border-zinc-400'
-          : 'border-gray-200 surface-inset text-gray-600 hover:border-zinc-400 hover:text-zinc-800 dark:border-dark-700 dark:surface-inset dark:text-gray-400 dark:hover:border-zinc-500/50'
-      case PROVIDER_ANTIGRAVITY:
-        return active
-          ? 'border-purple-500 bg-purple-50/[0.15] text-purple-700 dark:bg-purple-500/[0.15] dark:text-purple-300 dark:border-purple-400'
-          : 'border-gray-200 surface-inset text-gray-600 hover:border-purple-300 hover:text-purple-700 dark:border-dark-700 dark:surface-inset dark:text-gray-400 dark:hover:border-purple-500/50'
-      case PROVIDER_KIMI:
-        return active
-          ? 'border-pink-500 bg-pink-50/[0.15] text-pink-700 dark:bg-pink-500/[0.15] dark:text-pink-300 dark:border-pink-400'
-          : 'border-gray-200 surface-inset text-gray-600 hover:border-pink-300 hover:text-pink-700 dark:border-dark-700 dark:surface-inset dark:text-gray-400 dark:hover:border-pink-500/50'
-      case PROVIDER_ZHIPU:
-        return active
-          ? 'border-indigo-500 bg-indigo-50/[0.15] text-indigo-700 dark:bg-indigo-500/[0.15] dark:text-indigo-300 dark:border-indigo-400'
-          : 'border-gray-200 surface-inset text-gray-600 hover:border-indigo-300 hover:text-indigo-700 dark:border-dark-700 dark:surface-inset dark:text-gray-400 dark:hover:border-indigo-500/50'
-      case PROVIDER_DEEPSEEK:
-        return active
-          ? 'border-teal-500 bg-teal-50/[0.15] text-teal-700 dark:bg-teal-500/[0.15] dark:text-teal-300 dark:border-teal-400'
-          : 'border-gray-200 surface-inset text-gray-600 hover:border-teal-300 hover:text-teal-700 dark:border-dark-700 dark:surface-inset dark:text-gray-400 dark:hover:border-teal-500/50'
-      case PROVIDER_MINIMAX:
-        return active
-          ? 'border-rose-500 bg-rose-50/[0.15] text-rose-700 dark:bg-rose-500/[0.15] dark:text-rose-300 dark:border-rose-400'
-          : 'border-gray-200 surface-inset text-gray-600 hover:border-rose-300 hover:text-rose-700 dark:border-dark-700 dark:surface-inset dark:text-gray-400 dark:hover:border-rose-500/50'
-      case PROVIDER_OPENCODE_GO:
-        return active
-          ? 'border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400'
-          : 'border-gray-200 bg-white text-gray-600 hover:border-amber-300 hover:text-amber-700 dark:border-dark-700 dark:bg-dark-800 dark:text-gray-400 dark:hover:border-amber-500/50'
-      case PROVIDER_OLLAMA_CLOUD:
-        return active
-          ? 'border-stone-500 bg-stone-50 text-stone-700 dark:bg-stone-500/15 dark:text-stone-300 dark:border-stone-400'
-          : 'border-gray-200 bg-white text-gray-600 hover:border-stone-300 hover:text-stone-700 dark:border-dark-700 dark:bg-dark-800 dark:text-gray-400 dark:hover:border-stone-500/50'
-      default:
-        return active
-          ? 'border-gray-400 surface-inset text-gray-700 dark:border-dark-500 dark:surface-inset dark:text-gray-200'
-          : 'border-gray-200 surface-inset text-gray-600 hover:border-gray-300 dark:border-dark-700 dark:surface-inset dark:text-gray-400'
     }
   }
 
