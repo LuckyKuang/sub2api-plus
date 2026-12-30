@@ -1,4 +1,4 @@
-import { reactive, ref } from '@/lib/compatRuntime'
+import { useRef, useState } from 'react'
 import { adminAPI } from '@/api/admin'
 import { QUOTA_THRESHOLD_TYPE_FIXED, type QuotaThresholdType } from '@/constants/account'
 
@@ -11,36 +11,56 @@ interface DimState {
   thresholdType: QuotaThresholdType | null
 }
 
-export function useQuotaNotifyState() {
-  const globalEnabled = ref(false)
-  const state = reactive<Record<QuotaNotifyDim, DimState>>({
+type QuotaNotifyStateMap = Record<QuotaNotifyDim, DimState>
+
+function createEmptyState(): QuotaNotifyStateMap {
+  return {
     daily: { enabled: null, threshold: null, thresholdType: null },
     weekly: { enabled: null, threshold: null, thresholdType: null },
     total: { enabled: null, threshold: null, thresholdType: null },
-  })
+  }
+}
+
+export function useQuotaNotifyState() {
+  const [globalEnabled, setGlobalEnabled] = useState(false)
+  const [state, setState] = useState<QuotaNotifyStateMap>(createEmptyState)
+  const stateRef = useRef(state)
+  stateRef.current = state
+
+  const update = (next: QuotaNotifyStateMap) => {
+    stateRef.current = next
+    setState(next)
+  }
+
+  const setDim = (dim: QuotaNotifyDim, patch: Partial<DimState>) => {
+    const current = stateRef.current
+    update({ ...current, [dim]: { ...current[dim], ...patch } })
+  }
 
   function loadGlobalState() {
     adminAPI.settings
       .getSettings()
       .then((settings) => {
-        globalEnabled.value = settings.account_quota_notify_enabled === true
+        setGlobalEnabled(settings.account_quota_notify_enabled === true)
       })
       .catch(() => {
-        globalEnabled.value = false
+        setGlobalEnabled(false)
       })
   }
 
   function loadFromExtra(extra: Record<string, unknown> | null | undefined) {
+    const next = createEmptyState()
     for (const d of QUOTA_NOTIFY_DIMS) {
-      state[d].enabled = (extra?.[`quota_notify_${d}_enabled`] as boolean) ?? null
-      state[d].threshold = (extra?.[`quota_notify_${d}_threshold`] as number) ?? null
-      state[d].thresholdType = (extra?.[`quota_notify_${d}_threshold_type`] as QuotaThresholdType) ?? null
+      next[d].enabled = (extra?.[`quota_notify_${d}_enabled`] as boolean) ?? null
+      next[d].threshold = (extra?.[`quota_notify_${d}_threshold`] as number) ?? null
+      next[d].thresholdType = (extra?.[`quota_notify_${d}_threshold_type`] as QuotaThresholdType) ?? null
     }
+    update(next)
   }
 
   function writeToExtra(extra: Record<string, unknown>, mode: 'create' | 'update') {
     for (const d of QUOTA_NOTIFY_DIMS) {
-      const s = state[d]
+      const s = stateRef.current[d]
       if (s.enabled) {
         extra[`quota_notify_${d}_enabled`] = true
         if (s.threshold != null) {
@@ -58,12 +78,8 @@ export function useQuotaNotifyState() {
   }
 
   function reset() {
-    for (const d of QUOTA_NOTIFY_DIMS) {
-      state[d].enabled = null
-      state[d].threshold = null
-      state[d].thresholdType = null
-    }
+    update(createEmptyState())
   }
 
-  return { globalEnabled, state, loadGlobalState, loadFromExtra, writeToExtra, reset }
+  return { globalEnabled, state, setDim, loadGlobalState, loadFromExtra, writeToExtra, reset }
 }

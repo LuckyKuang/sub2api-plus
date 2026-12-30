@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-import { useSetup, ref, reactive, computed, watch, onBeforeUnmount, onScopeDispose, nextTick, useI18n, cls, sty, vFor, toNumber, chkChecked, chkNext } from '@/lib/compatRuntime'
-import { Fragment } from 'react'
-const __refCache = new WeakMap<object, (el: any) => void>()
-function __refSetter(refObj: any) { let fn = __refCache.get(refObj); if (!fn) { fn = (el: any) => { refObj.value = el }; __refCache.set(refObj, fn) } return fn }
+import { cls, sty } from '@/utils/classNames'
+import { useTranslation } from 'react-i18next'
+import { useAppStore } from '@/stores/app'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { SCHEDULING_THRESHOLD_PLATFORMS } from '@/api/admin/settings'
 import CNOAuthPanel from './CNOAuthPanel'
 import { isCNOAuthPlatform } from '@/api/admin/cnOAuth'
@@ -13,7 +13,6 @@ import type { IdentitySelection } from '@/api/admin/outboundIdentity'
 import { accountOAuthOwnerSnapshot } from '@/utils/accountOAuthOwnerSnapshot'
 import { assertCredentialOwner, credentialOwner } from '@/features/admin/safety'
 import StepFunUsageSettings from './StepFunUsageSettings'
-import { useAppStore } from '@/lib/compatServices'
 import { adminAPI } from '@/api/admin'
 import { useQuotaNotifyState } from '@/lib/quotaNotifyState'
 import type {
@@ -189,280 +188,399 @@ interface Props {
   [key: `on${string}`]: ((...args: any[]) => void) | undefined
 }
 
+const DEFAULT_POOL_MODE_RETRY_COUNT = 3
+const MAX_POOL_MODE_RETRY_COUNT = 10
+const DEFAULT_POOL_MODE_RETRY_STATUS_CODES = [401, 403, 429]
+
+function createInitialState() {
+  return {
+    cnOAuthGeneration: 0,
+    submitting: false,
+    submitBusy: false,
+    editBaseUrl: 'https://api.anthropic.com',
+    stepFunUsageQuery: ('') as unknown as ReturnType<typeof stepFunUsageQueryMode>,
+    editApiKey: '',
+    editOllamaMonthlyCreditUsd: '60',
+    editApiProtocol: ('adaptive') as unknown as CnApiProtocol,
+    editOpenCodeGoProtocolRules: (cloneOpenCodeGoProtocolRules()) as unknown as OpenCodeGoProtocolRule[],
+    editAccountMode: ('payg') as unknown as string,
+    editOpenCodeAccountMode: ('go') as unknown as OpenCodeAccountMode,
+    editZhipuOrganization: '',
+    editZhipuProject: '',
+    editAdaptiveBaseUrls: ({
+      chat_completions: '',
+      anthropic: '',
+      responses: ''
+    }) as unknown as Record<CnNativeApiProtocol, string>,
+    syncingForm: false,
+    editBedrockAccessKeyId: '',
+    editBedrockSecretAccessKey: '',
+    editBedrockSessionToken: '',
+    editBedrockRegion: '',
+    editBedrockForceGlobal: false,
+    editBedrockApiKeyValue: '',
+    editVertexProjectId: '',
+    editVertexClientEmail: '',
+    editVertexLocation: 'us-central1',
+    editVertexApiKey: '',
+    modelMappings: ([]) as unknown as ModelMapping[],
+    openAICompactModelMappings: ([]) as unknown as ModelMapping[],
+    modelRestrictionMode: ('whitelist') as unknown as 'whitelist' | 'mapping',
+    allowedModels: ([]) as unknown as string[],
+    poolModeEnabled: false,
+    explicitCacheUpstreamEnabled: false,
+    explicitCacheUpstreamMaxTTL: ('') as unknown as string | number,
+    poolModeRetryCount: DEFAULT_POOL_MODE_RETRY_COUNT,
+    poolModeRetryStatusCodesInput: '',
+    customErrorCodesEnabled: false,
+    selectedErrorCodes: ([]) as unknown as number[],
+    customErrorCodeInput: (null) as unknown as number | null,
+    headerOverrideEnabled: false,
+    headerOverrideRows: ([]) as unknown as HeaderOverrideRow[],
+    grokOAuthCustomBaseUrlEnabled: false,
+    grokOAuthBaseUrl: '',
+    grokDiagnostics: (null) as unknown as GrokModelDiagnostics | null,
+    diagnosticsLoading: false,
+    diagnosticsRefreshFailed: false,
+    grokDiagnosticsSyncing: false,
+    grokMediaEligibilityMode: ('auto') as unknown as GrokMediaEligibilityMode,
+    grokMediaEligibilityInitialMode: ('auto') as unknown as GrokMediaEligibilityMode,
+    grokMediaEligibilityState: (null) as unknown as GrokMediaEligibilityState | null,
+    grokMediaEligibilityLoading: false,
+    grokMediaEligibilityError: '',
+    interceptWarmupRequests: false,
+    autoPauseOnExpired: false,
+    autoPause5hThreshold: (null) as unknown as number | null,
+    autoPause7dThreshold: (null) as unknown as number | null,
+    autoPause5hDisabled: false,
+    autoPause7dDisabled: false,
+    autoResetCreditEnabled: false,
+    autoResetCredit5hSelected: true,
+    autoResetCredit7dSelected: true,
+    autoResetCredit5hThreshold: 100,
+    autoResetCredit7dThreshold: 100,
+    mixedScheduling: false,
+    allowOverages: false,
+    antigravityProjectId: '',
+    antigravityModelRestrictionMode: ('whitelist') as unknown as 'whitelist' | 'mapping',
+    antigravityWhitelistModels: ([]) as unknown as string[],
+    antigravityModelMappings: ([]) as unknown as ModelMapping[],
+    isSyncingAntigravityUpstream: false,
+    tempUnschedEnabled: false,
+    accountSchedulingThresholdOverrideEnabled: false,
+    accountSchedulingThresholdOverrideValue: 100,
+    tempUnschedRules: ([]) as unknown as TempUnschedRuleForm[],
+    showMixedChannelWarning: false,
+    mixedChannelWarningDetails: (null) as unknown as { groupName: string; currentPlatform: string; otherPlatform: string } | null,
+    mixedChannelWarningRawMessage: '',
+    mixedChannelWarningAction: (null) as unknown as (() => Promise<void>) | null,
+    antigravityMixedChannelConfirmed: false,
+    windowCostEnabled: false,
+    windowCostLimit: (null) as unknown as number | null,
+    windowCostStickyReserve: (null) as unknown as number | null,
+    sessionLimitEnabled: false,
+    maxSessions: (null) as unknown as number | null,
+    sessionIdleTimeout: (null) as unknown as number | null,
+    rpmLimitEnabled: false,
+    baseRpm: (null) as unknown as number | null,
+    rpmStrategy: ('tiered') as unknown as 'tiered' | 'sticky_exempt',
+    rpmStickyBuffer: (null) as unknown as number | null,
+    userMsgQueueMode: '',
+    tlsFingerprintEnabled: false,
+    tlsFingerprintProfileId: (null) as unknown as number | null,
+    tlsFingerprintProfiles: ([]) as unknown as { id: number; name: string }[],
+    sessionIdMaskingEnabled: false,
+    cacheTTLOverrideEnabled: false,
+    cacheTTLOverrideTarget: ('5m') as unknown as string,
+    customBaseUrlEnabled: false,
+    customBaseUrl: '',
+    openaiPassthroughEnabled: false,
+    openaiAccountUserAgent: '',
+    outboundIdentitySelection: (null) as unknown as IdentitySelection | null,
+    openaiOAuthSessionSharingEnabled: false,
+    openaiPassthroughModelFilterEnabled: false,
+    openaiFlattenNamespacesEnabled: false,
+    openAILongContextBillingEnabled: false,
+    openAIIgnoreDefaultServiceTierDowngradeEnabled: false,
+    editPlanType: ('') as unknown as string,
+    openAICompactMode: ('auto') as unknown as OpenAICompactMode,
+    openAIResponsesMode: ('auto') as unknown as OpenAIResponsesMode,
+    upstreamRequestIdHeader: '',
+    openAIImagesUrlToB64JsonEnabled: false,
+    openAIImageGenerationEnabled: true,
+    openAIImageSizeTiers: ([...OPENAI_IMAGE_SIZE_TIERS]) as unknown as OpenAIImageSizeTier[],
+    openAIEndpointCapabilities: (['chat_completions', 'embeddings']) as unknown as OpenAIEndpointCapability[],
+    openaiOAuthResponsesWebSocketV2Mode: (OPENAI_WS_MODE_OFF) as unknown as OpenAIWSMode,
+    openaiAPIKeyResponsesWebSocketV2Mode: (OPENAI_WS_MODE_OFF) as unknown as OpenAIWSMode,
+    codexCLIOnlyEnabled: false,
+    codexCLITaskOnlyEnabled: false,
+    codexFingerprintMode: ('device') as unknown as CodexFingerprintMode,
+    codexEnvironmentTimezone: '',
+    codexEgressCountry: '',
+    codexImageToolMode: ('inherit') as unknown as CodexImageToolMode,
+    anthropicPassthroughEnabled: false,
+    anthropicAPIKeyAuthScheme: ('x_api_key') as unknown as AnthropicAPIKeyAuthScheme,
+    webSearchEmulationMode: 'default',
+    webSearchGlobalEnabled: false,
+    editQuotaLimit: (null) as unknown as number | null,
+    editQuotaDailyLimit: (null) as unknown as number | null,
+    editQuotaWeeklyLimit: (null) as unknown as number | null,
+    editDailyResetMode: (null) as unknown as 'rolling' | 'fixed' | null,
+    editDailyResetHour: (null) as unknown as number | null,
+    editWeeklyResetMode: (null) as unknown as 'rolling' | 'fixed' | null,
+    editWeeklyResetDay: (null) as unknown as number | null,
+    editWeeklyResetHour: (null) as unknown as number | null,
+    editResetTimezone: (null) as unknown as string | null,
+    form: {
+      name: '',
+      notes: '',
+      proxy_id: null as number | null,
+      concurrency: 1 as NumericInputValue,
+      load_factor: null as NumericInputValue,
+      priority: 1 as NumericInputValue,
+      rate_multiplier: 1 as NumericInputValue,
+      status: 'active' as 'active' | 'inactive' | 'error',
+      group_ids: [] as number[],
+      expires_at: null as number | null
+    },
+  }
+}
+
+type EditAccountModalState = ReturnType<typeof createInitialState>
+
 export default function EditAccountModal(rawProps: Props) {
-  const $s = useSetup(function useSetupState(props: Props) {
+  if (!rawProps.account) return null
+  return <EditAccountModalContent rawProps={rawProps} />
+}
+
+export function useEditAccountModalController(props: Props & { account: Account }) {
+  const propsRef = useRef(props)
+  propsRef.current = props
+  const { t, i18n } = useTranslation()
+  const locale = i18n?.resolvedLanguage || i18n?.language || 'en'
+  const [state, setState] = useState(createInitialState)
+  const stateRef = useRef(state)
+  stateRef.current = state
+  const update = (patch: Partial<EditAccountModalState>) => {
+    const next = { ...stateRef.current, ...patch }
+    stateRef.current = next
+    setState(next)
+  }
+  const updateForm = (patch: any) => update({ form: { ...stateRef.current.form, ...patch } })
+  const { cnOAuthGeneration, submitting, editBaseUrl, stepFunUsageQuery, editApiKey, editOllamaMonthlyCreditUsd, editApiProtocol, editOpenCodeGoProtocolRules, editAccountMode, editOpenCodeAccountMode, editZhipuOrganization, editZhipuProject, editAdaptiveBaseUrls, editBedrockAccessKeyId, editBedrockSecretAccessKey, editBedrockSessionToken, editBedrockRegion, editBedrockForceGlobal, editBedrockApiKeyValue, editVertexProjectId, editVertexLocation, editVertexApiKey, modelMappings, openAICompactModelMappings, modelRestrictionMode, allowedModels, poolModeEnabled, explicitCacheUpstreamEnabled, explicitCacheUpstreamMaxTTL, poolModeRetryCount, poolModeRetryStatusCodesInput, customErrorCodesEnabled, selectedErrorCodes, customErrorCodeInput, headerOverrideEnabled, headerOverrideRows, grokOAuthCustomBaseUrlEnabled, grokOAuthBaseUrl, grokDiagnostics, diagnosticsLoading, diagnosticsRefreshFailed, grokDiagnosticsSyncing, grokMediaEligibilityMode, grokMediaEligibilityState, grokMediaEligibilityLoading, grokMediaEligibilityError, interceptWarmupRequests, autoPauseOnExpired, autoPause5hThreshold, autoPause7dThreshold, autoPause5hDisabled, autoPause7dDisabled, autoResetCreditEnabled, autoResetCredit5hSelected, autoResetCredit7dSelected, autoResetCredit5hThreshold, autoResetCredit7dThreshold, mixedScheduling, allowOverages, antigravityProjectId, antigravityModelMappings, isSyncingAntigravityUpstream, tempUnschedEnabled, accountSchedulingThresholdOverrideEnabled, accountSchedulingThresholdOverrideValue, tempUnschedRules, showMixedChannelWarning, mixedChannelWarningDetails, mixedChannelWarningRawMessage, windowCostEnabled, windowCostLimit, windowCostStickyReserve, sessionLimitEnabled, maxSessions, sessionIdleTimeout, rpmLimitEnabled, baseRpm, rpmStrategy, rpmStickyBuffer, userMsgQueueMode, tlsFingerprintEnabled, tlsFingerprintProfileId, tlsFingerprintProfiles, sessionIdMaskingEnabled, cacheTTLOverrideEnabled, cacheTTLOverrideTarget, customBaseUrlEnabled, customBaseUrl, openaiPassthroughEnabled, openaiAccountUserAgent, outboundIdentitySelection, openaiOAuthSessionSharingEnabled, openaiPassthroughModelFilterEnabled, openaiFlattenNamespacesEnabled, openAILongContextBillingEnabled, openAIIgnoreDefaultServiceTierDowngradeEnabled, editPlanType, openAICompactMode, openAIResponsesMode, upstreamRequestIdHeader, openAIImagesUrlToB64JsonEnabled, openAIImageGenerationEnabled, openAIImageSizeTiers, openAIEndpointCapabilities, openaiOAuthResponsesWebSocketV2Mode, openaiAPIKeyResponsesWebSocketV2Mode, codexCLIOnlyEnabled, codexCLITaskOnlyEnabled, codexFingerprintMode, codexEnvironmentTimezone, codexEgressCountry, codexImageToolMode, anthropicPassthroughEnabled, anthropicAPIKeyAuthScheme, webSearchEmulationMode, webSearchGlobalEnabled, editQuotaLimit, editQuotaDailyLimit, editQuotaWeeklyLimit, editDailyResetMode, editDailyResetHour, editWeeklyResetMode, editWeeklyResetDay, editWeeklyResetHour, editResetTimezone, form } = state
+  const codexCLIEditor = useRef<CodexCLIEditorHandle | null>(null)
+  const grokApiKeyWhitelistRef = useRef<ModelWhitelistSelectorHandle | null>(null)
+  const grokOAuthWhitelistRef = useRef<ModelWhitelistSelectorHandle | null>(null)
+  const accountSaveSequenceRef = useRef(0)
+  const diagnosticsGenerationRef = useRef(0)
+  const grokDiagnosticsSyncVersionRef = useRef(0)
+  const grokMediaEligibilityRequestVersionRef = useRef(0)
+    const {
+      globalEnabled: quotaNotifyGlobalEnabled,
+      state: quotaNotifyState,
+      loadGlobalState: loadQuotaNotifyGlobal,
+      loadFromExtra: loadQuotaNotifyFromExtra,
+      writeToExtra: writeQuotaNotifyToExtra,
+      reset: resetQuotaNotify,
+      setDim: setQuotaNotifyDim,
+    } = useQuotaNotifyState()
+
+  const setOpenaiResponsesWebSocketV2Mode = (mode: OpenAIWSMode) => {
+        if (propsRef.current.account?.type === 'apikey') {
+          update({ openaiAPIKeyResponsesWebSocketV2Mode: mode })
+          return
+        }
+        update({ openaiOAuthResponsesWebSocketV2Mode: mode })
+      }
+  const setExpiresAtInput = (value: string) => { updateForm({ expires_at: parseDateTimeLocal(value) }) }
 
 
     // 身份上报变量仅 api_key 账号可用：OAuth 订阅上游不能收到网关用户身份
-    const headerOverrideAllowVariables = computed(() => props.account?.type === 'apikey')
-    const codexCLIEditor = ref<CodexCLIEditorHandle | null>(null)
-    const cnOAuthGeneration = ref(0)
-    watch(
-      [() => props.show, () => accountOAuthOwnerSnapshot(props.account)],
-      () => { cnOAuthGeneration.value += 1 },
-      { flush: 'sync' },
-    )
-    onScopeDispose(() => { cnOAuthGeneration.value += 1 })
-    const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
+    const watchStarted1 = useRef(false)
+    useEffect(() => {
+      if (!watchStarted1.current) {
+        watchStarted1.current = true
+        return
+      }
+ update({ cnOAuthGeneration: stateRef.current.cnOAuthGeneration + (1) })
+    }, [propsRef.current.show, accountOAuthOwnerSnapshot(propsRef.current.account)])
+    useEffect(() => () => { stateRef.current.cnOAuthGeneration += 1 }, [])
+    const emit = (event: string, ...args: any[]) => { const handler = (propsRef.current as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
-    const { t, locale } = useI18n()
-    const appStore = useAppStore()
     const browserTimeZone = getBrowserTimeZone()
 
-    const selectableGroups = computed(() => {
-      const groups = new Map<number, Group>(props.groups.map(group => [group.id, group]))
-      const assignedIds = new Set(props.account?.group_ids ?? [])
-      for (const group of props.account?.groups ?? []) {
-        if (assignedIds.has(group.id) && !groups.has(group.id)) {
-          groups.set(group.id, group)
-        }
-      }
-      return Array.from(groups.values())
-    })
 
     // Spark 影子账号(parent_account_id 非空):代理恒继承母账号,不可独立编辑(外审 B/P1),
     // 故隐藏代理选择器。
-    const isSparkShadow = computed(() => props.account?.parent_account_id != null)
 
-    const hideAccountLongContextBilling = computed(() => {
-      return allSelectedGroupsEnableLongContextPricing(form.group_ids, props.groups)
-    })
 
     const handleOllamaCloudUsageUpdated = (state: OllamaCloudUsageState) => {
-      if (props.account) emit('updated', { ...props.account, ollama_cloud_usage: state })
+      if (propsRef.current.account) emit('updated', { ...propsRef.current.account, ollama_cloud_usage: state })
     }
 
     // Platform-specific hint for Base URL
-    const baseUrlHint = computed(() => {
-      if (!props.account) return t('admin.accounts.baseUrlHint')
-      if (props.account.platform === 'openai') return t('admin.accounts.openai.baseUrlHint')
-      if (props.account.platform === 'gemini') return t('admin.accounts.gemini.baseUrlHint')
-      if (props.account.platform === 'grok') return ''
-      return t('admin.accounts.baseUrlHint')
-    })
 
-    const antigravityPresetMappings = computed(() => getPresetMappingsByPlatform('antigravity'))
-    const bedrockPresets = computed(() => getPresetMappingsByPlatform('bedrock'))
 
     // Model mapping type
 
     // State
-    const submitting = ref(false)
-    const submitBusy = ref(false)
-    let accountSaveSequence = 0
-    watch([() => props.show, () => props.account?.id], () => {
-      accountSaveSequence += 1
-      submitting.value = false
-    })
-    const editBaseUrl = ref('https://api.anthropic.com')
-    const stepFunUsageQuery = ref<ReturnType<typeof stepFunUsageQueryMode>>('')
-    const editApiKey = ref('')
+    const watchStarted2 = useRef(false)
+    useEffect(() => {
+      if (!watchStarted2.current) {
+        watchStarted2.current = true
+        return
+      }
+
+      accountSaveSequenceRef.current += 1
+      update({ submitting: false })
+    
+    }, [propsRef.current.show, propsRef.current.account?.id])
 
     // ── 国产供应商（Kimi / Zhipu / DeepSeek）account_mode / api_protocol 编辑 ──
     // account_mode 决定额度/余额监控路径，api_protocol 决定转发端点与格式；
     // 二者均可修正（早期创建的账号可能存错默认值），切换时重置 base_url 预置。
     // 覆盖全部多协议 API Key 供应商（国产厂商、OpenCode 与走通用表单的供应商）。
-    const isCNApiKeyAccount = computed(
-      () => props.account?.type === 'apikey' && isMultiProtocolApiKeyPlatform(props.account.platform)
-    )
     // 前端没有专属界面、走通用表单的多协议供应商：模式 / 协议 / 默认端点来自 profile。
-    const isGenericMultiProtocolAccount = computed(
-      () =>
-        isCNApiKeyAccount.value &&
-        !isCNProviderPlatform(props.account?.platform ?? '') &&
-        props.account?.platform !== 'opencode_go'
-    )
-    const genericAccountModes = computed(() => providerAccountModes(props.account?.platform ?? ''))
     // Ollama Cloud credits 模式的月度信用额度（USD）输入；仅 credits 模式写入凭据。
-    const editOllamaMonthlyCreditUsd = ref('60')
-    const isOllamaCreditsAccount = computed(
-      () => isGenericMultiProtocolAccount.value && props.account?.platform === 'ollama_cloud' && editAccountMode.value === 'ollama_credits'
-    )
     // CnBaseUrlPresets 的 platform prop 是平台字面量联合类型，模板里不能写
     // `as` 断言（其中的 `|` 会被 eslint 误判为 legacy filter 语法），经此 computed 传递。
-    const cnPresetPlatform = computed<CnProviderPlatform>(() => {
-      const platform = props.account?.platform
-      if (isCNProviderPlatform(platform ?? '')) {
-        return platform as CnProviderPlatform
-      }
-      return 'kimi'
-    })
-    const adaptivePresetPlatform = computed<string>(() => {
-      if (isCNApiKeyAccount.value) return props.account!.platform
-      return cnPresetPlatform.value
-    })
-    const editApiProtocol = ref<CnApiProtocol>('adaptive')
-    const editOpenCodeGoProtocolRules = ref<OpenCodeGoProtocolRule[]>(cloneOpenCodeGoProtocolRules())
     // 多协议供应商（国产厂商与走通用表单的供应商）的接入模式；OpenCode 用 editOpenCodeAccountMode。
-    const editAccountMode = ref<string>('payg')
-    const editOpenCodeAccountMode = ref<OpenCodeAccountMode>('go')
     // 国产厂商的接入模式只有 payg / coding。
-    const cnPresetMode = computed<CnAccountMode>(() => (editAccountMode.value === 'coding' ? 'coding' : 'payg'))
     function currentOpenCodeOrCNMode(): string {
-      return props.account?.platform === 'opencode_go' ? editOpenCodeAccountMode.value : editAccountMode.value
+      return propsRef.current.account?.platform === 'opencode_go' ? stateRef.current.editOpenCodeAccountMode : stateRef.current.editAccountMode
     }
     // 智谱团队版 Coding Plan：组织/项目 ID，写入 credentials 供额度探测切换团队端点
-    const editZhipuOrganization = ref('')
-    const editZhipuProject = ref('')
-    const editAdaptiveBaseUrls = ref<Record<CnNativeApiProtocol, string>>({
-      chat_completions: '',
-      anthropic: '',
-      responses: ''
-    })
     // 回填窗口标志：syncFormFromAccount 会同步改写 editAccountMode / editApiProtocol，
     // 而 watcher（pre-flush）在同步代码执行完之后才触发——若不抑制，会把刚恢复的
     // 存储版 base_url（可能是用户自定义/中转地址）覆盖为官方预设并在下次保存时持久化。
     // nextTick 后解除，此后用户主动切换模式/协议仍正常联动重置。
-    const syncingForm = ref(false)
-    const cnAccountModeOptions = computed<Array<{ value: CnAccountMode; labelKey: 'payg' | 'coding' }>>(
-      () => {
-        // DeepSeek 无 coding 套餐（与创建弹窗一致），仅保留按量付费。
-        if (props.account?.platform === 'deepseek') {
-          return [{ value: 'payg', labelKey: 'payg' }]
-        }
-        return [
-          { value: 'payg', labelKey: 'payg' },
-          { value: 'coding', labelKey: 'coding' }
-        ]
-      }
-    )
     const NATIVE_PROTOCOL_LABEL_KEYS: Record<CnNativeApiProtocol, string> = {
       chat_completions: 'chatCompletions',
       anthropic: 'anthropic',
       responses: 'responses'
     }
     // 当前供应商与接入模式提供原生端点的协议（profile 中有默认基址的协议）。
-    const editAdaptiveProtocolOptions = computed<Array<{ value: CnNativeApiProtocol; labelKey: string }>>(() =>
-      providerNativeProtocols(props.account?.platform ?? '', currentOpenCodeOrCNMode()).map(value => ({
-        value,
-        labelKey: NATIVE_PROTOCOL_LABEL_KEYS[value]
-      }))
-    )
-    const cnProtocolOptions = computed<Array<{ value: CnApiProtocol; labelKey: string }>>(() => props.account?.platform === 'stepfun' ? editAdaptiveProtocolOptions.value : [
-      { value: 'adaptive', labelKey: 'adaptive' },
-      ...editAdaptiveProtocolOptions.value
-    ])
-    watch(editApiProtocol, (protocol: CnApiProtocol, previousProtocol: CnApiProtocol) => {
-      if (!isCNApiKeyAccount.value || syncingForm.value) return
+    const watchPrev3 = useRef<any>(undefined)
+    const watchStarted3 = useRef(false)
+    useEffect(() => {
+      const watchCurrent = stateRef.current.editApiProtocol
+      if (!watchStarted3.current) {
+        watchStarted3.current = true
+        watchPrev3.current = watchCurrent
+        return
+      }
+      const watchPrevious = watchPrev3.current
+      watchPrev3.current = watchCurrent
+      const protocol: CnApiProtocol = watchCurrent
+      const previousProtocol: CnApiProtocol = watchPrevious
+
+      if (!isCNApiKeyAccount || stateRef.current.syncingForm) return
       if (protocol === 'adaptive') {
-        const defaults = defaultCNAdaptiveBaseUrls(adaptivePresetPlatform.value, currentOpenCodeOrCNMode())
-        for (const item of editAdaptiveProtocolOptions.value) {
-          if (!editAdaptiveBaseUrls.value[item.value]) editAdaptiveBaseUrls.value[item.value] = defaults[item.value]
+        const defaults = defaultCNAdaptiveBaseUrls(adaptivePresetPlatform, currentOpenCodeOrCNMode())
+        for (const item of editAdaptiveProtocolOptions) {
+          if (!stateRef.current.editAdaptiveBaseUrls[item.value]) update({ editAdaptiveBaseUrls: { ...stateRef.current.editAdaptiveBaseUrls, [item.value]: defaults[item.value] } })
         }
-        if (previousProtocol !== 'adaptive' && editBaseUrl.value.trim()) {
-          editAdaptiveBaseUrls.value[previousProtocol] = editBaseUrl.value.trim()
+        if (previousProtocol !== 'adaptive' && stateRef.current.editBaseUrl.trim()) {
+          update({ editAdaptiveBaseUrls: { ...stateRef.current.editAdaptiveBaseUrls, [previousProtocol]: stateRef.current.editBaseUrl.trim() } })
         }
-        editBaseUrl.value = editAdaptiveBaseUrls.value.chat_completions
+        update({ editBaseUrl: stateRef.current.editAdaptiveBaseUrls.chat_completions })
         return
       }
       if (previousProtocol === 'adaptive') {
-        editBaseUrl.value = editAdaptiveBaseUrls.value[protocol] ||
-          defaultCNBaseUrl(props.account!.platform, currentOpenCodeOrCNMode(), protocol)
+        update({ editBaseUrl: stateRef.current.editAdaptiveBaseUrls[protocol] ||
+          defaultCNBaseUrl(propsRef.current.account!.platform, currentOpenCodeOrCNMode(), protocol) })
         return
       }
-      const previousDefault = defaultCNBaseUrl(props.account!.platform, currentOpenCodeOrCNMode(), previousProtocol)
-      const nextDefault = defaultCNBaseUrl(props.account!.platform, currentOpenCodeOrCNMode(), protocol)
-      if (!editBaseUrl.value.trim() || editBaseUrl.value.trim() === previousDefault) {
-        editBaseUrl.value = nextDefault
+      const previousDefault = defaultCNBaseUrl(propsRef.current.account!.platform, currentOpenCodeOrCNMode(), previousProtocol)
+      const nextDefault = defaultCNBaseUrl(propsRef.current.account!.platform, currentOpenCodeOrCNMode(), protocol)
+      if (!stateRef.current.editBaseUrl.trim() || stateRef.current.editBaseUrl.trim() === previousDefault) { update({ editBaseUrl: nextDefault }) }
+    
+    }, [stateRef.current.editApiProtocol])
+    const watchPrev4 = useRef<any>(undefined)
+    const watchStarted4 = useRef(false)
+    useEffect(() => {
+      const watchCurrent = stateRef.current.editAccountMode
+      if (!watchStarted4.current) {
+        watchStarted4.current = true
+        watchPrev4.current = watchCurrent
+        return
       }
-    })
-    watch(editAccountMode, (mode, previousMode) => {
-      if (!isCNApiKeyAccount.value || syncingForm.value) return
-      if (props.account?.platform === 'opencode_go') return
+      const watchPrevious = watchPrev4.current
+      watchPrev4.current = watchCurrent
+      const mode = watchCurrent
+      const previousMode = watchPrevious
+
+      if (!isCNApiKeyAccount || stateRef.current.syncingForm) return
+      if (propsRef.current.account?.platform === 'opencode_go') return
       // 供应商没有的接入模式（如 deepseek 无 coding 套餐）防御性回退默认模式（UI 已隐藏该选项）。
-      const effectiveMode = resolveProviderAccountMode(props.account!.platform, mode)
+      const effectiveMode = resolveProviderAccountMode(propsRef.current.account!.platform, mode)
       if (effectiveMode !== mode) {
-        editAccountMode.value = effectiveMode
+        update({ editAccountMode: effectiveMode })
         return
       }
-      if (providerRoutesByModel(props.account!.platform)) {
-        const previousRules = JSON.stringify(defaultProviderProtocolRules(props.account!.platform, previousMode))
-        if (JSON.stringify(editOpenCodeGoProtocolRules.value) === previousRules) {
-          editOpenCodeGoProtocolRules.value = cloneOpenCodeGoProtocolRules(
-            defaultProviderProtocolRules(props.account!.platform, mode)
-          )
+      if (providerRoutesByModel(propsRef.current.account!.platform)) {
+        const previousRules = JSON.stringify(defaultProviderProtocolRules(propsRef.current.account!.platform, previousMode))
+        if (JSON.stringify(stateRef.current.editOpenCodeGoProtocolRules) === previousRules) {
+          update({ editOpenCodeGoProtocolRules: cloneOpenCodeGoProtocolRules(
+            defaultProviderProtocolRules(propsRef.current.account!.platform, mode)
+          ) })
         }
       }
-      if (editApiProtocol.value === 'adaptive') {
-        const previousDefaults = defaultCNAdaptiveBaseUrls(adaptivePresetPlatform.value, previousMode)
-        const nextDefaults = defaultCNAdaptiveBaseUrls(adaptivePresetPlatform.value, mode)
-        for (const item of editAdaptiveProtocolOptions.value) {
-          if (!editAdaptiveBaseUrls.value[item.value] || editAdaptiveBaseUrls.value[item.value] === previousDefaults[item.value]) {
-            editAdaptiveBaseUrls.value[item.value] = nextDefaults[item.value]
+      if (stateRef.current.editApiProtocol === 'adaptive') {
+        const previousDefaults = defaultCNAdaptiveBaseUrls(adaptivePresetPlatform, previousMode)
+        const nextDefaults = defaultCNAdaptiveBaseUrls(adaptivePresetPlatform, mode)
+        for (const item of editAdaptiveProtocolOptions) {
+          if (!stateRef.current.editAdaptiveBaseUrls[item.value] || stateRef.current.editAdaptiveBaseUrls[item.value] === previousDefaults[item.value]) {
+            update({ editAdaptiveBaseUrls: { ...stateRef.current.editAdaptiveBaseUrls, [item.value]: nextDefaults[item.value] } })
           }
         }
-        editBaseUrl.value = editAdaptiveBaseUrls.value.chat_completions
+        update({ editBaseUrl: stateRef.current.editAdaptiveBaseUrls.chat_completions })
         return
       }
-      const stepGlobal = props.account!.platform === 'stepfun' && editBaseUrl.value.startsWith('https://api.stepfun.ai/')
+      const stepGlobal = propsRef.current.account!.platform === 'stepfun' && stateRef.current.editBaseUrl.startsWith('https://api.stepfun.ai/')
       const modeDefault = (value: typeof mode) => {
-        const url = defaultCNBaseUrl(props.account!.platform, value, editApiProtocol.value)
+        const url = defaultCNBaseUrl(propsRef.current.account!.platform, value, stateRef.current.editApiProtocol)
         return stepGlobal ? url.replace('api.stepfun.com', 'api.stepfun.ai') : url
       }
-      if (!editBaseUrl.value.trim() || editBaseUrl.value.trim() === modeDefault(previousMode)) {
-        editBaseUrl.value = modeDefault(mode)
+      if (!stateRef.current.editBaseUrl.trim() || stateRef.current.editBaseUrl.trim() === modeDefault(previousMode)) { update({ editBaseUrl: modeDefault(mode) }) }
+    
+    }, [stateRef.current.editAccountMode])
+    const watchPrev5 = useRef<any>(undefined)
+    const watchStarted5 = useRef(false)
+    useEffect(() => {
+      const watchCurrent = stateRef.current.editOpenCodeAccountMode
+      if (!watchStarted5.current) {
+        watchStarted5.current = true
+        watchPrev5.current = watchCurrent
+        return
       }
-    })
-    watch(editOpenCodeAccountMode, (mode, previousMode) => {
-      if (!isCNApiKeyAccount.value || props.account?.platform !== 'opencode_go' || syncingForm.value) return
-      if (editApiProtocol.value === 'adaptive') {
+      const watchPrevious = watchPrev5.current
+      watchPrev5.current = watchCurrent
+      const mode = watchCurrent
+      const previousMode = watchPrevious
+
+      if (!isCNApiKeyAccount || propsRef.current.account?.platform !== 'opencode_go' || stateRef.current.syncingForm) return
+      if (stateRef.current.editApiProtocol === 'adaptive') {
         const previousDefaults = defaultCNAdaptiveBaseUrls('opencode_go', previousMode)
         const nextDefaults = defaultCNAdaptiveBaseUrls('opencode_go', mode)
-        for (const item of editAdaptiveProtocolOptions.value) {
-          if (!editAdaptiveBaseUrls.value[item.value] || editAdaptiveBaseUrls.value[item.value] === previousDefaults[item.value]) {
-            editAdaptiveBaseUrls.value[item.value] = nextDefaults[item.value]
+        for (const item of editAdaptiveProtocolOptions) {
+          if (!stateRef.current.editAdaptiveBaseUrls[item.value] || stateRef.current.editAdaptiveBaseUrls[item.value] === previousDefaults[item.value]) {
+            update({ editAdaptiveBaseUrls: { ...stateRef.current.editAdaptiveBaseUrls, [item.value]: nextDefaults[item.value] } })
           }
         }
-        editBaseUrl.value = editAdaptiveBaseUrls.value.chat_completions
-      } else {
-        editBaseUrl.value = defaultCNBaseUrl('opencode_go', mode, editApiProtocol.value)
-      }
+        update({ editBaseUrl: stateRef.current.editAdaptiveBaseUrls.chat_completions })
+      } else { update({ editBaseUrl: defaultCNBaseUrl('opencode_go', mode, stateRef.current.editApiProtocol) }) }
       const previousRules = JSON.stringify(defaultOpenCodeProtocolRules(previousMode))
-      if (JSON.stringify(editOpenCodeGoProtocolRules.value) === previousRules) {
-        editOpenCodeGoProtocolRules.value = cloneOpenCodeGoProtocolRules(defaultOpenCodeProtocolRules(mode))
-      }
-    })
-    const cnProtocolDescKey = computed(
-      () => cnProtocolOptions.value.find(o => o.value === editApiProtocol.value)?.labelKey ?? 'chatCompletions'
-    )
+      if (JSON.stringify(stateRef.current.editOpenCodeGoProtocolRules) === previousRules) { update({ editOpenCodeGoProtocolRules: cloneOpenCodeGoProtocolRules(defaultOpenCodeProtocolRules(mode)) }) }
+    
+    }, [stateRef.current.editOpenCodeAccountMode])
     // 点击预设端点：回填 base url 与对应模式/协议。
     function onCnPresetSelect(preset: { mode: CnAccountMode; protocol: CnApiProtocol; url: string }) {
-      editAccountMode.value = preset.mode
-      editApiProtocol.value = preset.protocol
-      editBaseUrl.value = preset.url
+      update({ editAccountMode: preset.mode })
+      update({ editApiProtocol: preset.protocol })
+      update({ editBaseUrl: preset.url })
     }
     // Bedrock credentials
-    const editBedrockAccessKeyId = ref('')
-    const editBedrockSecretAccessKey = ref('')
-    const editBedrockSessionToken = ref('')
-    const editBedrockRegion = ref('')
-    const editBedrockForceGlobal = ref(false)
-    const editBedrockApiKeyValue = ref('')
-    const editVertexProjectId = ref('')
-    const editVertexClientEmail = ref('')
-    const editVertexLocation = ref('us-central1')
-    const editVertexApiKey = ref('')
-    const isVertexAPIKeyMode = computed(() =>
-      props.account?.platform === 'gemini' &&
-      props.account?.type === 'service_account' &&
-      (props.account?.credentials as Record<string, unknown>)?.auth_mode === 'apikey'
-    )
-    const isBedrockAPIKeyMode = computed(() =>
-      props.account?.type === 'bedrock' &&
-      (props.account?.credentials as Record<string, unknown>)?.auth_mode === 'apikey'
-    )
-    const modelMappings = ref<ModelMapping[]>([])
-    const openAICompactModelMappings = ref<ModelMapping[]>([])
-    const modelRestrictionMode = ref<'whitelist' | 'mapping'>('whitelist')
-    const allowedModels = ref<string[]>([])
-    const DEFAULT_POOL_MODE_RETRY_COUNT = 3
-    const MAX_POOL_MODE_RETRY_COUNT = 10
-    const DEFAULT_POOL_MODE_RETRY_STATUS_CODES = [401, 403, 429]
-    const poolModeEnabled = ref(false)
-    const explicitCacheUpstreamEnabled = ref(false)
-    const explicitCacheUpstreamMaxTTL = ref<string | number>('')
-    const poolModeRetryCount = ref(DEFAULT_POOL_MODE_RETRY_COUNT)
-    const poolModeRetryStatusCodesInput = ref('')
 
     function parsePoolModeRetryStatusCodes(input: string): number[] {
       if (!input || !input.trim()) return []
@@ -495,28 +613,11 @@ export default function EditAccountModal(rawProps: Props) {
       }
       return out.sort((a, b) => a - b).join(', ')
     }
-    const customErrorCodesEnabled = ref(false)
-    const selectedErrorCodes = ref<number[]>([])
-    const customErrorCodeInput = ref<number | null>(null)
-    const headerOverrideEnabled = ref(false)
-    const headerOverrideRows = ref<HeaderOverrideRow[]>([])
 
-    const headerOverrideCapable = computed(
-      () => !!props.account && isHeaderOverrideCapable(props.account.platform, props.account.type)
-    )
 
     // Grok OAuth 自定义上游地址（仅转发端点；OAuth 授权/令牌刷新不受影响）
-    const grokOAuthCustomBaseUrlEnabled = ref(false)
-    const grokOAuthBaseUrl = ref('')
-    const grokDiagnostics = ref<GrokModelDiagnostics | null>(null)
     // The saved upstream catalogue lists what the account can actually serve today,
     // including models newer than the bundled per-platform preset list.
-    const grokUpstreamModels = computed(() => (props.account?.platform === 'grok' ? grokDiagnostics.value?.models ?? [] : []))
-    const diagnosticsLoading = ref(false)
-    const diagnosticsRefreshFailed = ref(false)
-    const grokDiagnosticsSyncing = ref(false)
-    let diagnosticsGeneration = 0
-    let grokDiagnosticsSyncVersion = 0
     const GROK_API_KEY_DEFAULT_BASE_URL = 'https://api.x.ai/v1'
 
     function normalizedGrokMapping(value: unknown): Record<string, string> {
@@ -539,95 +640,69 @@ export default function EditAccountModal(rawProps: Props) {
         && leftKeys.every((key, index) => key === rightKeys[index] && left[key] === right[key])
     }
 
-    const grokDiagnosticsDirty = computed(() => {
-      if (props.account?.platform !== 'grok') return false
-      const credentials = (props.account.credentials as Record<string, unknown> | undefined) || {}
-      if (!sameGrokMapping(normalizedGrokMapping(credentials.model_mapping), normalizedGrokMapping(buildModelRestrictionMapping()))) {
-        return true
-      }
-
-      const savedBase = typeof credentials.base_url === 'string' ? credentials.base_url.trim() : ''
-      if (props.account.type === 'oauth') {
-        const savedCustom = isCustomGrokBaseUrl(savedBase)
-        if (grokOAuthCustomBaseUrlEnabled.value !== savedCustom) return true
-        return grokOAuthCustomBaseUrlEnabled.value && grokOAuthBaseUrl.value.trim() !== savedBase
-      }
-      if (props.account.type === 'apikey') {
-        const savedEffective = savedBase || GROK_API_KEY_DEFAULT_BASE_URL
-        const current = editBaseUrl.value.trim() || GROK_API_KEY_DEFAULT_BASE_URL
-        return current !== savedEffective
-      }
-      return false
-    })
 
     const resetGrokDiagnostics = () => {
-      diagnosticsGeneration += 1
-      grokDiagnosticsSyncVersion += 1
-      grokDiagnostics.value = null
-      diagnosticsLoading.value = false
-      diagnosticsRefreshFailed.value = false
-      grokDiagnosticsSyncing.value = false
+      diagnosticsGenerationRef.current += 1
+      grokDiagnosticsSyncVersionRef.current += 1
+      update({ grokDiagnostics: null })
+      update({ diagnosticsLoading: false })
+      update({ diagnosticsRefreshFailed: false })
+      update({ grokDiagnosticsSyncing: false })
     }
 
     const refreshGrokDiagnostics = async () => {
-      const id = props.account?.id
-      if (!props.show || props.account?.platform !== 'grok' || !id) return
-      const generation = ++diagnosticsGeneration
-      diagnosticsLoading.value = true
-      diagnosticsRefreshFailed.value = false
+      const id = propsRef.current.account?.id
+      if (!propsRef.current.show || propsRef.current.account?.platform !== 'grok' || !id) return
+      const generation = ++diagnosticsGenerationRef.current
+      update({ diagnosticsLoading: true })
+      update({ diagnosticsRefreshFailed: false })
       try {
         const fresh = await adminAPI.accounts.getById(id)
-        if (generation !== diagnosticsGeneration || !props.show || props.account?.id !== id) return
-        grokDiagnostics.value = fresh.grok_model_diagnostics ?? null
+        if (generation !== diagnosticsGenerationRef.current || !propsRef.current.show || propsRef.current.account?.id !== id) return
+        update({ grokDiagnostics: fresh.grok_model_diagnostics ?? null })
       } catch {
-        if (generation === diagnosticsGeneration) diagnosticsRefreshFailed.value = true
+        if (generation === diagnosticsGenerationRef.current) update({ diagnosticsRefreshFailed: true })
       } finally {
-        if (generation === diagnosticsGeneration) diagnosticsLoading.value = false
+        if (generation === diagnosticsGenerationRef.current) update({ diagnosticsLoading: false })
       }
     }
 
     const syncGrokDiagnostics = async () => {
-      const id = props.account?.id
-      if (!props.show || props.account?.platform !== 'grok' || !id || grokDiagnosticsSyncing.value) return
-      const syncVersion = grokDiagnosticsSyncVersion
-      grokDiagnosticsSyncing.value = true
+      const id = propsRef.current.account?.id
+      if (!propsRef.current.show || propsRef.current.account?.platform !== 'grok' || !id || stateRef.current.grokDiagnosticsSyncing) return
+      const syncVersion = grokDiagnosticsSyncVersionRef.current
+      update({ grokDiagnosticsSyncing: true })
       try {
         const result = await adminAPI.accounts.syncUpstreamModels(id)
-        if (syncVersion !== grokDiagnosticsSyncVersion || !props.show || props.account?.id !== id) return
+        if (syncVersion !== grokDiagnosticsSyncVersionRef.current || !propsRef.current.show || propsRef.current.account?.id !== id) return
         const warnings = result.warnings ?? []
         if (result.discovery_source === 'configured_fallback') {
-          appStore.showWarning(t('admin.accounts.grokModelDiagnostics.configuredFallback'))
+          useAppStore.getState().showWarning(t('admin.accounts.grokModelDiagnostics.configuredFallback'))
         }
         const hasIncompleteMetadata = warnings.some((warning) => warning.code === 'upstream_model_metadata_incomplete')
         const hasPartialMetadata = warnings.some((warning) => warning.code === 'upstream_model_metadata_partial')
         if (hasIncompleteMetadata) {
-          appStore.showWarning(t('admin.accounts.syncUpstreamModelsMetadataIncomplete'))
+          useAppStore.getState().showWarning(t('admin.accounts.syncUpstreamModelsMetadataIncomplete'))
         } else if (hasPartialMetadata) {
-          appStore.showWarning(t('admin.accounts.syncUpstreamModelsMetadataPartial'))
+          useAppStore.getState().showWarning(t('admin.accounts.syncUpstreamModelsMetadataPartial'))
         }
       } catch (error) {
-        if (syncVersion !== grokDiagnosticsSyncVersion || !props.show || props.account?.id !== id) return
+        if (syncVersion !== grokDiagnosticsSyncVersionRef.current || !propsRef.current.show || propsRef.current.account?.id !== id) return
         const message = extractApiErrorMessage(error, t('admin.accounts.syncUpstreamModelsFailed'))
-        appStore.showError(t('admin.accounts.syncUpstreamModelsError', { message }))
+        useAppStore.getState().showError(t('admin.accounts.syncUpstreamModelsError', { message }))
       } finally {
-        if (syncVersion === grokDiagnosticsSyncVersion && props.show && props.account?.id === id) {
-          grokDiagnosticsSyncing.value = false
+        if (syncVersion === grokDiagnosticsSyncVersionRef.current && propsRef.current.show && propsRef.current.account?.id === id) {
+          update({ grokDiagnosticsSyncing: false })
           await refreshGrokDiagnostics()
         }
       }
     }
 
-    const grokApiKeyWhitelistRef = ref<ModelWhitelistSelectorHandle | null>(null)
-    const grokOAuthWhitelistRef = ref<ModelWhitelistSelectorHandle | null>(null)
-    const activeGrokWhitelist = computed(() => props.account?.type === 'oauth'
-      ? grokOAuthWhitelistRef.value : grokApiKeyWhitelistRef.value)
-    const isGrokCatalogSyncing = computed(() => grokDiagnosticsSyncing.value
-      || Boolean(activeGrokWhitelist.value?.isSyncingUpstream))
     const requestGrokCatalogSync = async () => {
-      if (!props.show || props.account?.platform !== 'grok' || !props.account.id
-          || diagnosticsLoading.value || isGrokCatalogSyncing.value) return
-      const mode = modelRestrictionMode.value
-      const selector = activeGrokWhitelist.value
+      if (!propsRef.current.show || propsRef.current.account?.platform !== 'grok' || !propsRef.current.account.id
+          || stateRef.current.diagnosticsLoading || isGrokCatalogSyncing) return
+      const mode = stateRef.current.modelRestrictionMode
+      const selector = activeGrokWhitelist
       if (mode === 'whitelist') {
         if (!selector) return
         await selector.syncUpstreamModels()
@@ -636,9 +711,19 @@ export default function EditAccountModal(rawProps: Props) {
       await syncGrokDiagnostics()
     }
 
-    watch(
-      [() => props.show, () => props.account?.id, () => props.account?.platform],
-      ([show, id, platform], previous) => {
+    const watchPrev6 = useRef<any>(undefined)
+    const watchStarted6 = useRef(false)
+    useEffect(() => {
+      const watchCurrent = [propsRef.current.show, propsRef.current.account?.id, propsRef.current.account?.platform] as const
+      if (!watchStarted6.current) {
+        watchStarted6.current = true
+        watchPrev6.current = []
+      }
+      const watchPrevious = watchPrev6.current
+      watchPrev6.current = watchCurrent
+      const [show, id, platform] = watchCurrent
+      const previous = watchPrevious
+
         const wasShow = previous?.[0]
         const previousId = previous?.[1]
         if (!show || platform !== 'grok' || !id) {
@@ -649,23 +734,13 @@ export default function EditAccountModal(rawProps: Props) {
           resetGrokDiagnostics()
           void refreshGrokDiagnostics()
         }
-      },
-      { immediate: true }
-    )
+      
+    }, [propsRef.current.show, propsRef.current.account?.id, propsRef.current.account?.platform])
 
-    onBeforeUnmount(() => {
+    useEffect(() => () => {
       resetGrokDiagnostics()
-    })
+    }, [])
 
-    const isGrokOAuthAccount = computed(
-      () => props.account?.platform === 'grok' && props.account?.type === 'oauth'
-    )
-    const grokMediaEligibilityMode = ref<GrokMediaEligibilityMode>('auto')
-    const grokMediaEligibilityInitialMode = ref<GrokMediaEligibilityMode>('auto')
-    const grokMediaEligibilityState = ref<GrokMediaEligibilityState | null>(null)
-    const grokMediaEligibilityLoading = ref(false)
-    const grokMediaEligibilityError = ref('')
-    let grokMediaEligibilityRequestVersion = 0
 
     const modeFromGrokMediaExtra = (extra: Record<string, unknown> | undefined): GrokMediaEligibilityMode => {
       if (extra?.grok_media_eligible === true) return 'enabled'
@@ -674,89 +749,44 @@ export default function EditAccountModal(rawProps: Props) {
     }
 
     const loadGrokMediaEligibility = async (accountID: number): Promise<GrokMediaEligibilityState | null> => {
-      if (!isGrokOAuthAccount.value || typeof adminAPI.accounts.getGrokMediaEligibility !== 'function') {
+      if (!isGrokOAuthAccount || typeof adminAPI.accounts.getGrokMediaEligibility !== 'function') {
         return null
       }
-      const requestVersion = ++grokMediaEligibilityRequestVersion
-      grokMediaEligibilityLoading.value = true
-      grokMediaEligibilityError.value = ''
+      const requestVersion = ++grokMediaEligibilityRequestVersionRef.current
+      update({ grokMediaEligibilityLoading: true })
+      update({ grokMediaEligibilityError: '' })
       try {
         const state = await adminAPI.accounts.getGrokMediaEligibility(accountID)
-        if (requestVersion !== grokMediaEligibilityRequestVersion) return null
-        grokMediaEligibilityState.value = state
-        grokMediaEligibilityMode.value = state.mode
-        grokMediaEligibilityInitialMode.value = state.mode
+        if (requestVersion !== grokMediaEligibilityRequestVersionRef.current) return null
+        update({ grokMediaEligibilityState: state })
+        update({ grokMediaEligibilityMode: state.mode })
+        update({ grokMediaEligibilityInitialMode: state.mode })
         return state
       } catch (error: any) {
-        if (requestVersion !== grokMediaEligibilityRequestVersion) return null
-        grokMediaEligibilityError.value = error?.message || t('admin.accounts.grokMediaEligibility.loadFailed')
+        if (requestVersion !== grokMediaEligibilityRequestVersionRef.current) return null
+        update({ grokMediaEligibilityError: error?.message || t('admin.accounts.grokMediaEligibility.loadFailed') })
         return null
       } finally {
-        if (requestVersion === grokMediaEligibilityRequestVersion) {
-          grokMediaEligibilityLoading.value = false
-        }
+        if (requestVersion === grokMediaEligibilityRequestVersionRef.current) { update({ grokMediaEligibilityLoading: false }) }
       }
     }
 
-    const interceptWarmupRequests = ref(false)
-    const autoPauseOnExpired = ref(false)
-    const autoPause5hThreshold = ref<number | null>(null)
-    const autoPause7dThreshold = ref<number | null>(null)
-    const autoPause5hDisabled = ref(false)
-    const autoPause7dDisabled = ref(false)
-    const autoResetCreditEnabled = ref(false)
-    const autoResetCredit5hSelected = ref(true)
-    const autoResetCredit7dSelected = ref(true)
-    const autoResetCredit5hThreshold = ref(100)
-    const autoResetCredit7dThreshold = ref(100)
-    const mixedScheduling = ref(false) // For antigravity accounts: enable mixed scheduling
-    const allowOverages = ref(false) // For antigravity accounts: enable AI Credits overages
-    const antigravityProjectId = ref('')
-    const antigravityModelRestrictionMode = ref<'whitelist' | 'mapping'>('whitelist')
-    const antigravityWhitelistModels = ref<string[]>([])
-    const antigravityModelMappings = ref<ModelMapping[]>([])
-    const isSyncingAntigravityUpstream = ref(false)
-    const tempUnschedEnabled = ref(false)
-    const accountSchedulingThresholdOverrideEnabled = ref(false)
-    const accountSchedulingThresholdOverrideValue = ref(100)
     const ACCOUNT_SCHEDULING_THRESHOLD_CREDENTIAL_KEY = 'account_scheduling_threshold'
-    const supportsAccountSchedulingThresholdOverride = computed(
-      () => supportsAccountSchedulingThresholdOverridePlatform(props.account?.platform) && !isOllamaCreditsAccount.value
-    )
-    const tempUnschedRules = ref<TempUnschedRuleForm[]>([])
-    const getModelMappingKey = createStableObjectKeyResolver<ModelMapping>('edit-model-mapping')
-    const getOpenAICompactModelMappingKey = createStableObjectKeyResolver<ModelMapping>('edit-openai-compact-model-mapping')
-    const getAntigravityModelMappingKey = createStableObjectKeyResolver<ModelMapping>('edit-antigravity-model-mapping')
-    const getTempUnschedRuleKey = createStableObjectKeyResolver<TempUnschedRuleForm>('edit-temp-unsched-rule')
+    const getModelMappingKeyRef = useRef<((item: ModelMapping) => string) | null>(null)
+    if (!getModelMappingKeyRef.current) getModelMappingKeyRef.current = createStableObjectKeyResolver<ModelMapping>('edit-model-mapping')
+    const getModelMappingKey = getModelMappingKeyRef.current!
+    const getOpenAICompactModelMappingKeyRef = useRef<((item: ModelMapping) => string) | null>(null)
+    if (!getOpenAICompactModelMappingKeyRef.current) getOpenAICompactModelMappingKeyRef.current = createStableObjectKeyResolver<ModelMapping>('edit-openai-compact-model-mapping')
+    const getOpenAICompactModelMappingKey = getOpenAICompactModelMappingKeyRef.current!
+    const getAntigravityModelMappingKeyRef = useRef<((item: ModelMapping) => string) | null>(null)
+    if (!getAntigravityModelMappingKeyRef.current) getAntigravityModelMappingKeyRef.current = createStableObjectKeyResolver<ModelMapping>('edit-antigravity-model-mapping')
+    const getAntigravityModelMappingKey = getAntigravityModelMappingKeyRef.current!
+    const getTempUnschedRuleKeyRef = useRef<((item: TempUnschedRuleForm) => string) | null>(null)
+    if (!getTempUnschedRuleKeyRef.current) getTempUnschedRuleKeyRef.current = createStableObjectKeyResolver<TempUnschedRuleForm>('edit-temp-unsched-rule')
+    const getTempUnschedRuleKey = getTempUnschedRuleKeyRef.current!
 
-    const showMixedChannelWarning = ref(false)
-    const mixedChannelWarningDetails = ref<{ groupName: string; currentPlatform: string; otherPlatform: string } | null>(
-      null
-    )
-    const mixedChannelWarningRawMessage = ref('')
-    const mixedChannelWarningAction = ref<(() => Promise<void>) | null>(null)
-    const antigravityMixedChannelConfirmed = ref(false)
 
     // Quota control state (Anthropic OAuth/SetupToken only)
-    const windowCostEnabled = ref(false)
-    const windowCostLimit = ref<number | null>(null)
-    const windowCostStickyReserve = ref<number | null>(null)
-    const sessionLimitEnabled = ref(false)
-    const maxSessions = ref<number | null>(null)
-    const sessionIdleTimeout = ref<number | null>(null)
-    const rpmLimitEnabled = ref(false)
-    const baseRpm = ref<number | null>(null)
-    const rpmStrategy = ref<'tiered' | 'sticky_exempt'>('tiered')
-    const rpmStickyBuffer = ref<number | null>(null)
-    const userMsgQueueMode = ref('')
-    const umqModeOptions = computed(() => [
-      { value: '', label: t('admin.accounts.quotaControl.rpmLimit.umqModeOff') },
-      { value: 'throttle', label: t('admin.accounts.quotaControl.rpmLimit.umqModeThrottle') },
-      { value: 'serialize', label: t('admin.accounts.quotaControl.rpmLimit.umqModeSerialize') },
-    ])
-    const tlsFingerprintEnabled = ref(false)
-    const tlsFingerprintProfileId = ref<number | null>(null)
-    const tlsFingerprintProfiles = ref<{ id: number; name: string }[]>([])
 
     // 与后端 Account.IsTLSFingerprintEnabled 的平台默认保持一致。
     const isCodexTLSPlatform = (platform: string | undefined, type: string | undefined) =>
@@ -764,243 +794,27 @@ export default function EditAccountModal(rawProps: Props) {
 
     // 指纹控件只对能发送专属 ClientHello 的账号出现；范围与后端
     // Account.IsTLSFingerprintEligible 一致。
-    const tlsFingerprintEligible = computed(() => {
-      const platform = props.account?.platform
-      const type = props.account?.type
-      if (platform === 'anthropic') return type === 'oauth' || type === 'setup-token'
-      return isCodexTLSPlatform(platform, type)
-    })
 
-    const tlsFingerprintProfileOptions = computed(() => {
-      const codex = isCodexTLSPlatform(props.account?.platform, props.account?.type)
-      const options: { value: number | null; label: string }[] = [
-        {
-          value: null,
-          label: t(
-            codex
-              ? 'admin.accounts.quotaControl.tlsFingerprint.codexProfile'
-              : 'admin.accounts.quotaControl.tlsFingerprint.defaultProfile'
-          ),
-        },
-      ]
-      // 随机模板只对 Anthropic 生效，Codex 账号不提供该选项。
-      if (!codex && tlsFingerprintProfiles.value.length > 0) {
-        options.push({ value: -1, label: t('admin.accounts.quotaControl.tlsFingerprint.randomProfile') })
-      }
-      for (const profile of tlsFingerprintProfiles.value) {
-        options.push({ value: profile.id, label: profile.name })
-      }
-      return options
-    })
-    const sessionIdMaskingEnabled = ref(false)
-    const cacheTTLOverrideEnabled = ref(false)
-    const cacheTTLOverrideTarget = ref<string>('5m')
-    const customBaseUrlEnabled = ref(false)
-    const customBaseUrl = ref('')
 
     // OpenAI 自动透传开关（OAuth/API Key）
-    const openaiPassthroughEnabled = ref(false)
-    const openaiAccountUserAgent = ref('')
-    const outboundIdentitySelection = ref<IdentitySelection | null>(null)
-    const openaiOAuthSessionSharingEnabled = ref(false)
-    const openaiPassthroughModelFilterEnabled = ref(false)
     // OpenAI Codex namespace 工具摊平兼容开关（仅 OAuth），缺省关闭即原样保留
-    const openaiFlattenNamespacesEnabled = ref(false)
-    const openAILongContextBillingEnabled = ref(false)
     const isValidAutoResetThreshold = (value: number) => Number.isFinite(value) && value >= 0.1 && value <= 100
-    const openAIIgnoreDefaultServiceTierDowngradeEnabled = ref(false)
-    const ignoreDefaultTierDowngrade = computed<boolean>(() =>
-      isCustomOpenAIBaseUrl(editBaseUrl.value) && openAIIgnoreDefaultServiceTierDowngradeEnabled.value
-    )
     // OpenAI 订阅档位（Plus / Pro 20x / Pro 5x / Business Standard / Business Premium / Free）手动覆盖值,
     // 存于 credentials.plan_type;'' 表示清空/自动识别
-    const editPlanType = ref<string>('')
-    const openAICompactMode = ref<OpenAICompactMode>('auto')
-    const openAIResponsesMode = ref<OpenAIResponsesMode>('auto')
-    const upstreamRequestIdHeader = ref('')
-    const openAIImagesUrlToB64JsonEnabled = ref(false)
-    const openAIImageGenerationEnabled = ref(true)
-    const openAIImageSizeTiers = ref<OpenAIImageSizeTier[]>([...OPENAI_IMAGE_SIZE_TIERS])
-    const openAIEndpointCapabilities = ref<OpenAIEndpointCapability[]>(['chat_completions', 'embeddings'])
-    const openaiOAuthResponsesWebSocketV2Mode = ref<OpenAIWSMode>(OPENAI_WS_MODE_OFF)
-    const openaiAPIKeyResponsesWebSocketV2Mode = ref<OpenAIWSMode>(OPENAI_WS_MODE_OFF)
-    const codexCLIOnlyEnabled = ref(false)
-    const codexCLITaskOnlyEnabled = ref(false)
     // 桥接开关由 CodexCLIEditor 自己维护；任务专用账号必须同时打开它，否则既被普通
     // 流量跳过又无法执行 task，所以这里读它的实时值来门控 task-only 开关。
-    const codexCLIBridgeEnabled = computed(() => codexCLIEditor.value?.enabled === true)
 
-    const codexFingerprintMode = ref<CodexFingerprintMode>('device')
-    const codexEnvironmentTimezone = ref('')
-    const codexEgressCountry = ref('')
-    const codexTimezoneOptions = computed(() => [
-      { label: t('admin.accounts.openai.codexEnvironmentTimezoneNone'), value: '' },
-      ...getTimezoneOptions(),
-    ])
-    const codexEgressCountryOptions = computed(() => [
-      { label: t('admin.accounts.openai.codexEgressCountryNone'), value: '' },
-      ...getCountryOptions(locale?.value || 'en'),
-    ])
 
-    const codexImageToolMode = ref<CodexImageToolMode>('inherit')
 
-    const anthropicPassthroughEnabled = ref(false)
-    const anthropicAPIKeyAuthScheme = ref<AnthropicAPIKeyAuthScheme>('x_api_key')
-    const webSearchEmulationMode = ref('default')
-    const webSearchGlobalEnabled = ref(false)
-    const {
-      globalEnabled: quotaNotifyGlobalEnabled,
-      state: quotaNotifyState,
-      loadGlobalState: loadQuotaNotifyGlobal,
-      loadFromExtra: loadQuotaNotifyFromExtra,
-      writeToExtra: writeQuotaNotifyToExtra,
-      reset: resetQuotaNotify,
-    } = useQuotaNotifyState()
 
     // Load global feature states once
-    adminAPI.settings.getWebSearchEmulationConfig().then(cfg => {
-      webSearchGlobalEnabled.value = cfg?.enabled === true && (cfg?.providers?.length ?? 0) > 0
-    }).catch(() => { webSearchGlobalEnabled.value = false })
+    useEffect(() => {
+      adminAPI.settings.getWebSearchEmulationConfig().then(cfg => { update({ webSearchGlobalEnabled: cfg?.enabled === true && (cfg?.providers?.length ?? 0) > 0 }) }).catch(() => { update({ webSearchGlobalEnabled: false }) })
+    }, [])
 
-    loadQuotaNotifyGlobal()
-    const editQuotaLimit = ref<number | null>(null)
-    const editQuotaDailyLimit = ref<number | null>(null)
-    const editQuotaWeeklyLimit = ref<number | null>(null)
-    const editDailyResetMode = ref<'rolling' | 'fixed' | null>(null)
-    const editDailyResetHour = ref<number | null>(null)
-    const editWeeklyResetMode = ref<'rolling' | 'fixed' | null>(null)
-    const editWeeklyResetDay = ref<number | null>(null)
-    const editWeeklyResetHour = ref<number | null>(null)
-    const editResetTimezone = ref<string | null>(null)
-    const codexFingerprintModeOptions = computed(() => [
-      { value: 'off' as CodexFingerprintMode, label: t('admin.accounts.openai.codexFingerprintOff') },
-      { value: 'device' as CodexFingerprintMode, label: t('admin.accounts.openai.codexFingerprintDevice') },
-      { value: 'session' as CodexFingerprintMode, label: t('admin.accounts.openai.codexFingerprintSession') },
-      { value: 'full' as CodexFingerprintMode, label: t('admin.accounts.openai.codexFingerprintFull') },
-    ])
+    useEffect(() => { loadQuotaNotifyGlobal() }, [])
 
-    const openAIWSModeOptions = computed(() => [
-      { value: OPENAI_WS_MODE_OFF, label: t('admin.accounts.openai.wsModeOff') },
-      { value: OPENAI_WS_MODE_CTX_POOL, label: t('admin.accounts.openai.wsModeCtxPool') },
-      { value: OPENAI_WS_MODE_PASSTHROUGH, label: t('admin.accounts.openai.wsModePassthrough') },
-      { value: OPENAI_WS_MODE_HTTP_BRIDGE, label: t('admin.accounts.openai.wsModeHttpBridge') }
-    ])
-    const openaiResponsesWebSocketV2Mode = computed({
-      get: () => {
-        if (props.account?.type === 'apikey') {
-          return openaiAPIKeyResponsesWebSocketV2Mode.value
-        }
-        return openaiOAuthResponsesWebSocketV2Mode.value
-      },
-      set: (mode: OpenAIWSMode) => {
-        if (props.account?.type === 'apikey') {
-          openaiAPIKeyResponsesWebSocketV2Mode.value = mode
-          return
-        }
-        openaiOAuthResponsesWebSocketV2Mode.value = mode
-      }
-    })
-    const openAIWSModeHintKey = computed(() =>
-      resolveOpenAIWSModeHintKey(openaiResponsesWebSocketV2Mode.value)
-    )
-    const codexImageToolOptions = computed<Array<{
-      value: CodexImageToolMode
-      label: string
-      description: string
-      selectedCardClass: string
-      selectedDotClass: string
-    }>>(() => [
-      {
-        value: 'inherit',
-        label: t('admin.accounts.openai.codexImageToolInherit'),
-        description: t('admin.accounts.openai.codexImageToolInheritDesc'),
-        selectedCardClass: 'border-sky-300 bg-sky-50/[0.15] text-sky-900 shadow-sm ring-1 ring-sky-200 dark:border-sky-700 dark:bg-sky-900/25 dark:text-sky-100 dark:ring-sky-800',
-        selectedDotClass: 'border-sky-500 bg-sky-500 text-white'
-      },
-      {
-        value: 'enabled',
-        label: t('admin.accounts.openai.codexImageToolEnabled'),
-        description: t('admin.accounts.openai.codexImageToolEnabledDesc'),
-        selectedCardClass: 'border-emerald-300 bg-emerald-50/[0.15] text-emerald-900 shadow-sm ring-1 ring-emerald-200 dark:border-emerald-700 dark:bg-emerald-900/25 dark:text-emerald-100 dark:ring-emerald-800',
-        selectedDotClass: 'border-emerald-500 bg-emerald-500 text-white'
-      },
-      {
-        value: 'disabled',
-        label: t('admin.accounts.openai.codexImageToolDisabled'),
-        description: t('admin.accounts.openai.codexImageToolDisabledDesc'),
-        selectedCardClass: 'border-amber-300 bg-amber-50/[0.15] text-amber-900 shadow-sm ring-1 ring-amber-200 dark:border-amber-700 dark:bg-amber-900/25 dark:text-amber-100 dark:ring-amber-800',
-        selectedDotClass: 'border-amber-500 bg-amber-500 text-white'
-      },
-      {
-        value: 'block',
-        label: t('admin.accounts.openai.codexImageToolBlock'),
-        description: t('admin.accounts.openai.codexImageToolBlockDesc'),
-        selectedCardClass: 'border-rose-300 bg-rose-50/[0.15] text-rose-900 shadow-sm ring-1 ring-rose-200 dark:border-rose-700 dark:bg-rose-900/25 dark:text-rose-100 dark:ring-rose-800',
-        selectedDotClass: 'border-rose-500 bg-rose-500 text-white'
-      }
-    ])
-    const codexImageToolBadgeLabel = computed(() => {
-      switch (codexImageToolMode.value) {
-        case 'enabled':
-          return t('admin.accounts.openai.codexImageToolBadgeEnabled')
-        case 'disabled':
-          return t('admin.accounts.openai.codexImageToolBadgeDisabled')
-        case 'block':
-          return t('admin.accounts.openai.codexImageToolBadgeBlock')
-        default:
-          return t('admin.accounts.openai.codexImageToolBadgeInherit')
-      }
-    })
-    const codexImageToolBadgeClass = computed(() => {
-      switch (codexImageToolMode.value) {
-        case 'enabled':
-          return 'bg-emerald-100/[0.15] text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-        case 'disabled':
-          return 'bg-amber-100/[0.15] text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
-        case 'block':
-          return 'bg-rose-100/[0.15] text-rose-700 dark:bg-rose-900/40 dark:text-rose-300'
-        default:
-          return 'surface-inset text-slate-600 dark:text-slate-300'
-      }
-    })
-    const openAICompactModeOptions = computed(() => [
-      { value: 'auto', label: t('admin.accounts.openai.compactModeAuto') },
-      { value: 'force_on', label: t('admin.accounts.openai.compactModeForceOn') },
-      { value: 'force_off', label: t('admin.accounts.openai.compactModeForceOff') }
-    ])
     // OpenAI 订阅档位手动覆盖选项(清空 + Plus/Pro/Free;别名/自定义值友好显示且保留 canonical)
-    const planTypeOptions = computed(() =>
-      buildPlanTypeOptions(editPlanType.value, t('admin.accounts.openai.planTypeClear'))
-    )
-    const openAIResponsesModeOptions = computed(() => [
-      { value: 'auto', label: t('admin.accounts.openai.responsesModeAuto') },
-      { value: 'force_responses', label: t('admin.accounts.openai.responsesModeForceResponses') },
-      { value: 'force_chat_completions', label: t('admin.accounts.openai.responsesModeForceChatCompletions') }
-    ])
-    const openAITextEndpointCapabilityLabel = computed(() => {
-      if (openAIResponsesMode.value === 'force_responses') {
-        return t('admin.accounts.openai.capabilityResponses')
-      }
-      if (openAIResponsesMode.value === 'force_chat_completions') {
-        return t('admin.accounts.openai.capabilityChatCompletions')
-      }
-      const extra = props.account?.extra as Record<string, unknown> | undefined
-      if (extra?.openai_responses_supported === true) {
-        return t('admin.accounts.openai.capabilityResponsesAuto')
-      }
-      if (extra?.openai_responses_supported === false) {
-        return t('admin.accounts.openai.capabilityChatCompletionsAuto')
-      }
-      return t('admin.accounts.openai.capabilityTextAuto')
-    })
-    const openAIEndpointCapabilityOptions = computed<{ value: OpenAIEndpointCapability; label: string }[]>(() => [
-      { value: 'chat_completions', label: openAITextEndpointCapabilityLabel.value },
-      { value: 'embeddings', label: t('admin.accounts.openai.capabilityEmbeddings') },
-      { value: 'seedance', label: 'Seedance (Ark)' }
-    ])
-    const openAITextGenerationCapabilityEnabled = computed(() =>
-      openAIEndpointCapabilities.value.includes('chat_completions')
-    )
 
     const normalizeOpenAIEndpointCapabilities = (values: OpenAIEndpointCapability[]) => {
       const allowed: OpenAIEndpointCapability[] = ['chat_completions', 'embeddings', 'seedance']
@@ -1020,7 +834,7 @@ export default function EditAccountModal(rawProps: Props) {
       if (raw !== null && typeof raw === 'object') {
         const capabilityMap = raw as Record<string, unknown>
         return normalizeOpenAIEndpointCapabilities(
-          openAIEndpointCapabilityOptions.value
+          openAIEndpointCapabilityOptions
             .map((option) => option.value)
             .filter((value) => capabilityMap[value] === true)
         )
@@ -1029,28 +843,27 @@ export default function EditAccountModal(rawProps: Props) {
     }
 
     const toggleOpenAIEndpointCapability = (capability: OpenAIEndpointCapability, event?: Event) => {
-      if (openAIEndpointCapabilities.value.includes(capability)) {
-        if (openAIEndpointCapabilities.value.length <= 1) {
+      if (stateRef.current.openAIEndpointCapabilities.includes(capability)) {
+        if (stateRef.current.openAIEndpointCapabilities.length <= 1) {
           const input = event?.target as HTMLInputElement | null
           if (input) input.checked = true
           return
         }
-        openAIEndpointCapabilities.value = openAIEndpointCapabilities.value.filter(
+        const nextCapabilities = stateRef.current.openAIEndpointCapabilities.filter(
           (value) => value !== capability
         )
-        if (!openAITextGenerationCapabilityEnabled.value) {
-          openAIResponsesMode.value = 'auto'
-        }
+        update({ openAIEndpointCapabilities: nextCapabilities })
+        if (!nextCapabilities.includes('chat_completions')) { update({ openAIResponsesMode: 'auto' }) }
         return
       }
-      openAIEndpointCapabilities.value = normalizeOpenAIEndpointCapabilities([
-        ...openAIEndpointCapabilities.value,
+      update({ openAIEndpointCapabilities: normalizeOpenAIEndpointCapabilities([
+        ...stateRef.current.openAIEndpointCapabilities,
         capability
-      ])
+      ]) })
     }
 
     const applyOpenAIEndpointCapabilities = (credentials: Record<string, unknown>) => {
-      const capabilities = normalizeOpenAIEndpointCapabilities(openAIEndpointCapabilities.value)
+      const capabilities = normalizeOpenAIEndpointCapabilities(stateRef.current.openAIEndpointCapabilities)
       if (capabilities.length === 2 && !capabilities.includes('seedance')) {
         delete credentials.openai_capabilities
         return
@@ -1063,138 +876,15 @@ export default function EditAccountModal(rawProps: Props) {
       }
       return 'auto'
     }
-    const isOpenAIModelRestrictionDisabled = computed(() =>
-      props.account?.platform === 'openai' && openaiPassthroughEnabled.value && !openaiPassthroughModelFilterEnabled.value
-    )
-    const openAIResponsesStatusKey = computed(() => {
-      if (openAIResponsesMode.value === 'force_responses') {
-        return 'admin.accounts.openai.responsesStatusForcedResponses'
-      }
-      if (openAIResponsesMode.value === 'force_chat_completions') {
-        return 'admin.accounts.openai.responsesStatusForcedChatCompletions'
-      }
-      const extra = props.account?.extra as Record<string, unknown> | undefined
-      if (extra?.openai_responses_supported === true) {
-        return 'admin.accounts.openai.responsesStatusAutoSupported'
-      }
-      if (extra?.openai_responses_supported === false) {
-        return 'admin.accounts.openai.responsesStatusAutoUnsupported'
-      }
-      return 'admin.accounts.openai.responsesStatusAutoUnknown'
-    })
-    const openAICompactStatusKey = computed(() => {
-      const extra = props.account?.extra as Record<string, unknown> | undefined
-      if (!props.account || props.account.platform !== 'openai') return ''
-      const mode = typeof extra?.openai_compact_mode === 'string' ? extra.openai_compact_mode : 'auto'
-      if (mode === 'force_on') return 'admin.accounts.openai.compactSupported'
-      if (mode === 'force_off') return 'admin.accounts.openai.compactUnsupported'
-      if (typeof extra?.openai_compact_supported === 'boolean') {
-        return extra.openai_compact_supported
-          ? 'admin.accounts.openai.compactSupported'
-          : 'admin.accounts.openai.compactUnsupported'
-      }
-      return 'admin.accounts.openai.compactAuto'
-    })
 
     // Computed: current preset mappings based on platform
-    const presetMappings = computed(() => getPresetMappingsByPlatform(props.account?.platform || 'anthropic'))
-    const tempUnschedScopeOptions = computed<Array<{ value: TempUnschedulableScope; label: string; description: string }>>(() => [
-      {
-        value: 'model',
-        label: t('admin.accounts.tempUnschedulable.scopeModel'),
-        description: t('admin.accounts.tempUnschedulable.scopeModelDesc')
-      },
-      {
-        value: 'account',
-        label: t('admin.accounts.tempUnschedulable.scopeAccount'),
-        description: t('admin.accounts.tempUnschedulable.scopeAccountDesc')
-      }
-    ])
 
-    const tempUnschedPresets = computed(() => [
-      {
-        label: t('admin.accounts.tempUnschedulable.presets.overloadLabel'),
-        rule: {
-          error_code: 529,
-          keywords: 'overloaded, too many',
-          duration_minutes: 60,
-          description: t('admin.accounts.tempUnschedulable.presets.overloadDesc'),
-          scope: 'model' as const
-        }
-      },
-      {
-        label: t('admin.accounts.tempUnschedulable.presets.rateLimitLabel'),
-        rule: {
-          error_code: 429,
-          keywords: 'rate limit, too many requests',
-          duration_minutes: 10,
-          description: t('admin.accounts.tempUnschedulable.presets.rateLimitDesc'),
-          scope: 'model' as const
-        }
-      },
-      {
-        label: t('admin.accounts.tempUnschedulable.presets.unavailableLabel'),
-        rule: {
-          error_code: 503,
-          keywords: 'unavailable, maintenance',
-          duration_minutes: 30,
-          description: t('admin.accounts.tempUnschedulable.presets.unavailableDesc'),
-          scope: 'model' as const
-        }
-      }
-    ])
 
     // Computed: default base URL based on platform
-    const defaultBaseUrl = computed(() => {
-      if (props.account?.platform === 'openai') return 'https://api.openai.com'
-      if (props.account?.platform === 'gemini') return 'https://generativelanguage.googleapis.com'
-      if (props.account?.platform === 'grok') return 'https://api.x.ai/v1'
-      if (props.account?.platform === 'typesafe') return 'https://api.typesafe.ai'
-      // CN 供应商：按当前模式/协议回落到官方预设（清空输入框提交时使用），
-      // 不能落到 anthropic 默认值（会被当 CC base 拼出错误端点）。
-      if (props.account && isMultiProtocolApiKeyPlatform(props.account.platform)) {
-        return defaultCNBaseUrl(props.account.platform, currentOpenCodeOrCNMode(), editApiProtocol.value)
-      }
-      return 'https://api.anthropic.com'
-    })
 
-    const mixedChannelWarningMessageText = computed(() => {
-      if (mixedChannelWarningDetails.value) {
-        return t('admin.accounts.mixedChannelWarning', mixedChannelWarningDetails.value)
-      }
-      return mixedChannelWarningRawMessage.value
-    })
 
-    const form = reactive({
-      name: '',
-      notes: '',
-      proxy_id: null as number | null,
-      concurrency: 1 as NumericInputValue,
-      load_factor: null as NumericInputValue,
-      priority: 1 as NumericInputValue,
-      rate_multiplier: 1 as NumericInputValue,
-      status: 'active' as 'active' | 'inactive' | 'error',
-      group_ids: [] as number[],
-      expires_at: null as number | null
-    })
 
-    const statusOptions = computed(() => {
-      const options = [
-        { value: 'active', label: t('common.active') },
-        { value: 'inactive', label: t('common.inactive') }
-      ]
-      if (form.status === 'error') {
-        options.push({ value: 'error', label: t('admin.accounts.status.error') })
-      }
-      return options
-    })
 
-    const expiresAtInput = computed({
-      get: () => formatDateTimeLocal(form.expires_at),
-      set: (value: string) => {
-        form.expires_at = parseDateTimeLocal(value)
-      }
-    })
 
     // Watchers
     const normalizePoolModeRetryCount = (value: number) => {
@@ -1213,19 +903,18 @@ export default function EditAccountModal(rawProps: Props) {
 
     const loadModelRestrictionFromMapping = (rawMapping?: Record<string, unknown>) => {
       const parsed = splitModelMappingObject(rawMapping)
-      allowedModels.value = parsed.allowedModels
-      modelMappings.value = parsed.modelMappings
-      modelRestrictionMode.value =
-        parsed.modelMappings.length > 0 && parsed.allowedModels.length === 0
+      update({ allowedModels: parsed.allowedModels })
+      update({ modelMappings: parsed.modelMappings })
+      update({ modelRestrictionMode: parsed.modelMappings.length > 0 && parsed.allowedModels.length === 0
           ? 'mapping'
-          : 'whitelist'
+          : 'whitelist' })
     }
 
     const buildModelRestrictionMapping = () =>
-      buildModelMappingObject('combined', allowedModels.value, modelMappings.value)
+      buildModelMappingObject('combined', stateRef.current.allowedModels, stateRef.current.modelMappings)
 
     const applyOpenAIModelMappingCredentials = (credentials: Record<string, unknown>) => {
-      const shouldApplyModelMapping = !isOpenAIModelRestrictionDisabled.value
+      const shouldApplyModelMapping = !isOpenAIModelRestrictionDisabled
 
       if (shouldApplyModelMapping) {
         const modelMapping = buildModelRestrictionMapping()
@@ -1238,7 +927,7 @@ export default function EditAccountModal(rawProps: Props) {
         delete credentials.model_mapping
       }
 
-      const compactModelMapping = buildModelMappingObject('mapping', [], openAICompactModelMappings.value)
+      const compactModelMapping = buildModelMappingObject('mapping', [], stateRef.current.openAICompactModelMappings)
       if (compactModelMapping) {
         credentials.compact_model_mapping = compactModelMapping
       } else {
@@ -1247,7 +936,7 @@ export default function EditAccountModal(rawProps: Props) {
     }
 
     const applyOpenAIAccountUserAgent = (credentials: Record<string, unknown>) => {
-      const userAgent = openaiAccountUserAgent.value.trim()
+      const userAgent = stateRef.current.openaiAccountUserAgent.trim()
       if (userAgent) {
         credentials.user_agent = userAgent
       } else {
@@ -1260,204 +949,181 @@ export default function EditAccountModal(rawProps: Props) {
         return
       }
       // 进入回填窗口：抑制 CN 模式/协议 watcher 联动重置 base_url（见 syncingForm 注释）。
-      syncingForm.value = true
-      void nextTick(() => {
-        syncingForm.value = false
-      })
-      antigravityMixedChannelConfirmed.value = false
-      showMixedChannelWarning.value = false
-      mixedChannelWarningDetails.value = null
-      mixedChannelWarningRawMessage.value = ''
-      mixedChannelWarningAction.value = null
-      form.name = newAccount.name
-      outboundIdentitySelection.value = (newAccount.credentials?.outbound_identity as IdentitySelection | undefined) || null
-      form.notes = newAccount.notes || ''
-      form.proxy_id = newAccount.proxy_id
-      form.concurrency = newAccount.concurrency
-      form.load_factor = newAccount.load_factor ?? null
-      form.priority = newAccount.priority
-      form.rate_multiplier = newAccount.rate_multiplier ?? 1
-      form.status = (newAccount.status === 'active' || newAccount.status === 'inactive' || newAccount.status === 'error')
+      update({ syncingForm: true })
+      void Promise.resolve().then(() => { update({ syncingForm: false }) })
+      update({ antigravityMixedChannelConfirmed: false })
+      update({ showMixedChannelWarning: false })
+      update({ mixedChannelWarningDetails: null })
+      update({ mixedChannelWarningRawMessage: '' })
+      update({ mixedChannelWarningAction: null })
+      updateForm({ name: newAccount.name })
+      update({ outboundIdentitySelection: (newAccount.credentials?.outbound_identity as IdentitySelection | undefined) || null })
+      updateForm({ notes: newAccount.notes || '' })
+      updateForm({ proxy_id: newAccount.proxy_id })
+      updateForm({ concurrency: newAccount.concurrency })
+      updateForm({ load_factor: newAccount.load_factor ?? null })
+      updateForm({ priority: newAccount.priority })
+      updateForm({ rate_multiplier: newAccount.rate_multiplier ?? 1 })
+      updateForm({ status: (newAccount.status === 'active' || newAccount.status === 'inactive' || newAccount.status === 'error')
         ? newAccount.status
-        : 'active'
-      form.group_ids = newAccount.group_ids || []
-      form.expires_at = newAccount.expires_at ?? null
+        : 'active' })
+      updateForm({ group_ids: newAccount.group_ids || [] })
+      updateForm({ expires_at: newAccount.expires_at ?? null })
 
       // Load intercept warmup requests setting (applies to all account types)
       const credentials = newAccount.credentials as Record<string, unknown> | undefined
-      interceptWarmupRequests.value = credentials?.intercept_warmup_requests === true
-      autoPauseOnExpired.value = newAccount.auto_pause_on_expired === true
-      editVertexProjectId.value = ''
-      editVertexClientEmail.value = ''
-      editVertexLocation.value = 'us-central1'
-      editVertexApiKey.value = ''
-      antigravityProjectId.value =
-        newAccount.platform === 'antigravity' &&
+      update({ interceptWarmupRequests: credentials?.intercept_warmup_requests === true })
+      update({ autoPauseOnExpired: newAccount.auto_pause_on_expired === true })
+      update({ editVertexProjectId: '' })
+      update({ editVertexClientEmail: '' })
+      update({ editVertexLocation: 'us-central1' })
+      update({ editVertexApiKey: '' })
+      update({ antigravityProjectId: newAccount.platform === 'antigravity' &&
         newAccount.type === 'oauth' &&
         typeof credentials?.antigravity_project_id === 'string'
           ? credentials.antigravity_project_id.trim()
-          : ''
+          : '' })
 
       // Load mixed scheduling setting (only for antigravity accounts)
-      mixedScheduling.value = false
-      allowOverages.value = false
+      update({ mixedScheduling: false })
+      update({ allowOverages: false })
         const extra = newAccount.extra as Record<string, unknown> | undefined
-        mixedScheduling.value = extra?.mixed_scheduling === true
-        allowOverages.value = extra?.allow_overages === true
-      upstreamRequestIdHeader.value =
-        typeof extra?.upstream_request_id_header === 'string' ? extra.upstream_request_id_header : ''
-        openAIImagesUrlToB64JsonEnabled.value = extra?.images_url_to_b64_json === true
-        openAIImageGenerationEnabled.value = extra?.openai_image_generation_enabled !== false
-        openAIImageSizeTiers.value = readOpenAIImageSizeTiers(extra)
-        autoPause5hThreshold.value = typeof extra?.auto_pause_5h_threshold === 'number' ? extra.auto_pause_5h_threshold * 100 : null
-        autoPause7dThreshold.value = typeof extra?.auto_pause_7d_threshold === 'number' ? extra.auto_pause_7d_threshold * 100 : null
-        autoPause5hDisabled.value = extra?.auto_pause_5h_disabled === true
-        autoPause7dDisabled.value = extra?.auto_pause_7d_disabled === true
-        autoResetCreditEnabled.value = extra?.auto_reset_credit_enabled === true
-        autoResetCredit5hSelected.value = extra?.auto_reset_credit_5h_disabled !== true
-        autoResetCredit7dSelected.value = extra?.auto_reset_credit_7d_disabled !== true
-        autoResetCredit5hThreshold.value =
-            typeof extra?.auto_reset_credit_5h_threshold === 'number' ? extra.auto_reset_credit_5h_threshold * 100 : 100
-        autoResetCredit7dThreshold.value =
-            typeof extra?.auto_reset_credit_7d_threshold === 'number' ? extra.auto_reset_credit_7d_threshold * 100 : 100
+        update({ mixedScheduling: extra?.mixed_scheduling === true })
+        update({ allowOverages: extra?.allow_overages === true })
+      update({ upstreamRequestIdHeader: typeof extra?.upstream_request_id_header === 'string' ? extra.upstream_request_id_header : '' })
+        update({ openAIImagesUrlToB64JsonEnabled: extra?.images_url_to_b64_json === true })
+        update({ openAIImageGenerationEnabled: extra?.openai_image_generation_enabled !== false })
+        update({ openAIImageSizeTiers: readOpenAIImageSizeTiers(extra) })
+        update({ autoPause5hThreshold: typeof extra?.auto_pause_5h_threshold === 'number' ? extra.auto_pause_5h_threshold * 100 : null })
+        update({ autoPause7dThreshold: typeof extra?.auto_pause_7d_threshold === 'number' ? extra.auto_pause_7d_threshold * 100 : null })
+        update({ autoPause5hDisabled: extra?.auto_pause_5h_disabled === true })
+        update({ autoPause7dDisabled: extra?.auto_pause_7d_disabled === true })
+        update({ autoResetCreditEnabled: extra?.auto_reset_credit_enabled === true })
+        update({ autoResetCredit5hSelected: extra?.auto_reset_credit_5h_disabled !== true })
+        update({ autoResetCredit7dSelected: extra?.auto_reset_credit_7d_disabled !== true })
+        update({ autoResetCredit5hThreshold: typeof extra?.auto_reset_credit_5h_threshold === 'number' ? extra.auto_reset_credit_5h_threshold * 100 : 100 })
+        update({ autoResetCredit7dThreshold: typeof extra?.auto_reset_credit_7d_threshold === 'number' ? extra.auto_reset_credit_7d_threshold * 100 : 100 })
 
       // Load OpenAI passthrough toggle (OpenAI OAuth/SetupToken/API Key)
-      openaiPassthroughEnabled.value = false
-      openaiAccountUserAgent.value = ''
-      openaiOAuthSessionSharingEnabled.value = false
-      openaiPassthroughModelFilterEnabled.value = false
-      openaiFlattenNamespacesEnabled.value = false
-      openAILongContextBillingEnabled.value = false
-      openAIIgnoreDefaultServiceTierDowngradeEnabled.value = false
-      editPlanType.value = ''
-      openAICompactMode.value = 'auto'
-      openAIResponsesMode.value = 'auto'
-      openAIEndpointCapabilities.value = ['chat_completions', 'embeddings']
-      openAICompactModelMappings.value = []
-      openaiOAuthResponsesWebSocketV2Mode.value = OPENAI_WS_MODE_OFF
-      openaiAPIKeyResponsesWebSocketV2Mode.value = OPENAI_WS_MODE_OFF
-      codexCLIOnlyEnabled.value = false
-      codexFingerprintMode.value = 'device'
-      codexImageToolMode.value = 'inherit'
-      anthropicPassthroughEnabled.value = false
-      anthropicAPIKeyAuthScheme.value = 'x_api_key'
-      webSearchEmulationMode.value = 'default'
+      update({ openaiPassthroughEnabled: false })
+      update({ openaiAccountUserAgent: '' })
+      update({ openaiOAuthSessionSharingEnabled: false })
+      update({ openaiPassthroughModelFilterEnabled: false })
+      update({ openaiFlattenNamespacesEnabled: false })
+      update({ openAILongContextBillingEnabled: false })
+      update({ openAIIgnoreDefaultServiceTierDowngradeEnabled: false })
+      update({ editPlanType: '' })
+      update({ openAICompactMode: 'auto' })
+      update({ openAIResponsesMode: 'auto' })
+      update({ openAIEndpointCapabilities: ['chat_completions', 'embeddings'] })
+      update({ openAICompactModelMappings: [] })
+      update({ openaiOAuthResponsesWebSocketV2Mode: OPENAI_WS_MODE_OFF })
+      update({ openaiAPIKeyResponsesWebSocketV2Mode: OPENAI_WS_MODE_OFF })
+      update({ codexCLIOnlyEnabled: false })
+      update({ codexFingerprintMode: 'device' })
+      update({ codexImageToolMode: 'inherit' })
+      update({ anthropicPassthroughEnabled: false })
+      update({ anthropicAPIKeyAuthScheme: 'x_api_key' })
+      update({ webSearchEmulationMode: 'default' })
       if (newAccount.platform === 'openai' && (newAccount.type === 'oauth' || newAccount.type === 'setup-token' || newAccount.type === 'apikey')) {
-        openaiPassthroughEnabled.value = typeof extra?.openai_passthrough === 'boolean'
+        update({ openaiPassthroughEnabled: typeof extra?.openai_passthrough === 'boolean'
           ? extra.openai_passthrough
-          : extra?.openai_oauth_passthrough === true
+          : extra?.openai_oauth_passthrough === true })
         const sessionPolicy = extra?.openai_oauth_session_policy as Record<string, unknown> | undefined
-        openaiOAuthSessionSharingEnabled.value = newAccount.type === 'oauth' && !isSparkShadow.value && sessionPolicy?.enabled === true
-        openaiPassthroughModelFilterEnabled.value = extra?.openai_passthrough_model_filter === true
-        openaiFlattenNamespacesEnabled.value =
-          newAccount.type === 'oauth' && extra?.openai_responses_flatten_namespaces === true
+        update({ openaiOAuthSessionSharingEnabled: newAccount.type === 'oauth' && !isSparkShadow && sessionPolicy?.enabled === true })
+        update({ openaiPassthroughModelFilterEnabled: extra?.openai_passthrough_model_filter === true })
+        update({ openaiFlattenNamespacesEnabled: newAccount.type === 'oauth' && extra?.openai_responses_flatten_namespaces === true })
         const longContextBillingValue = extra?.openai_long_context_billing_enabled
-        openAILongContextBillingEnabled.value = longContextBillingValue === true
-        // plan_type 手动覆盖仅 OAuth 有实际调度语义(IsOpenAIChatGPTSubscription 要求 oauth),故只对 oauth 回填
-        editPlanType.value = newAccount.type === 'oauth'
+        update({ openAILongContextBillingEnabled: longContextBillingValue === true })
+        update({ editPlanType: newAccount.type === 'oauth'
           ? readPlanType(newAccount.credentials as Record<string, unknown> | undefined)
-          : ''
-        openAICompactMode.value = (extra?.openai_compact_mode as OpenAICompactMode) || 'auto'
+          : '' })
+        update({ openAICompactMode: (extra?.openai_compact_mode as OpenAICompactMode) || 'auto' })
         if (newAccount.type === 'apikey') {
-          openAIResponsesMode.value = normalizeOpenAIResponsesMode(extra?.openai_responses_mode)
-          openAIEndpointCapabilities.value = readOpenAIEndpointCapabilities(
+          update({ openAIResponsesMode: normalizeOpenAIResponsesMode(extra?.openai_responses_mode) })
+          const syncedCapabilities = readOpenAIEndpointCapabilities(
             newAccount.credentials as Record<string, unknown> | undefined
           )
-          if (!openAITextGenerationCapabilityEnabled.value) {
-            openAIResponsesMode.value = 'auto'
-          }
+          update({ openAIEndpointCapabilities: syncedCapabilities })
+          if (!syncedCapabilities.includes('chat_completions')) { update({ openAIResponsesMode: 'auto' }) }
         }
         const codexImageGenerationBridgeValue = typeof extra?.codex_image_generation_bridge === 'boolean'
           ? extra.codex_image_generation_bridge
           : extra?.codex_image_generation_bridge_enabled
-        if (extra?.codex_image_generation_explicit_tool_policy === 'strip') {
-          codexImageToolMode.value = 'block'
-        } else if (codexImageGenerationBridgeValue === true) {
-          codexImageToolMode.value = 'enabled'
-        } else if (codexImageGenerationBridgeValue === false) {
-          codexImageToolMode.value = 'disabled'
-        }
-        openaiOAuthResponsesWebSocketV2Mode.value = resolveOpenAIWSModeFromExtra(extra, {
+        if (extra?.codex_image_generation_explicit_tool_policy === 'strip') { update({ codexImageToolMode: 'block' }) } else if (codexImageGenerationBridgeValue === true) { update({ codexImageToolMode: 'enabled' }) } else if (codexImageGenerationBridgeValue === false) { update({ codexImageToolMode: 'disabled' }) }
+        update({ openaiOAuthResponsesWebSocketV2Mode: resolveOpenAIWSModeFromExtra(extra, {
           modeKey: 'openai_oauth_responses_websockets_v2_mode',
           enabledKey: 'openai_oauth_responses_websockets_v2_enabled',
           fallbackEnabledKeys: ['responses_websockets_v2_enabled', 'openai_ws_enabled'],
           defaultMode: OPENAI_WS_MODE_OFF
-        })
-        openaiAPIKeyResponsesWebSocketV2Mode.value = resolveOpenAIWSModeFromExtra(extra, {
+        }) })
+        update({ openaiAPIKeyResponsesWebSocketV2Mode: resolveOpenAIWSModeFromExtra(extra, {
           modeKey: 'openai_apikey_responses_websockets_v2_mode',
           enabledKey: 'openai_apikey_responses_websockets_v2_enabled',
           fallbackEnabledKeys: ['responses_websockets_v2_enabled', 'openai_ws_enabled'],
           defaultMode: OPENAI_WS_MODE_OFF
-        })
+        }) })
         if (newAccount.type === 'oauth' || newAccount.type === 'setup-token') {
-          codexCLIOnlyEnabled.value = extra?.codex_cli_only === true
-          codexCLITaskOnlyEnabled.value = extra?.codex_cli_task_only === true
+          update({ codexCLIOnlyEnabled: extra?.codex_cli_only === true })
+          update({ codexCLITaskOnlyEnabled: extra?.codex_cli_task_only === true })
         }
         if (newAccount.type === 'oauth') {
           const fpMode = extra?.codex_fingerprint_mode as string | undefined
           // Missing or invalid legacy values use the device-only default.
-          codexFingerprintMode.value = (['off', 'device', 'session', 'full'].includes(fpMode || '')
+          update({ codexFingerprintMode: (['off', 'device', 'session', 'full'].includes(fpMode || '')
             ? fpMode as CodexFingerprintMode
-            : 'device')
+            : 'device') })
           const envTz = extra?.codex_environment_timezone as string | undefined
-          codexEnvironmentTimezone.value = typeof envTz === 'string' ? envTz.trim() : ''
+          update({ codexEnvironmentTimezone: typeof envTz === 'string' ? envTz.trim() : '' })
           const egressCountry = extra?.egress_country as string | undefined
-          codexEgressCountry.value = typeof egressCountry === 'string' ? egressCountry.trim() : ''
+          update({ codexEgressCountry: typeof egressCountry === 'string' ? egressCountry.trim() : '' })
         }
         const credentials = newAccount.credentials as Record<string, unknown> | undefined
-            openaiAccountUserAgent.value = !isSparkShadow.value && typeof credentials?.user_agent === 'string'
+            update({ openaiAccountUserAgent: !isSparkShadow && typeof credentials?.user_agent === 'string'
                 ? credentials.user_agent.trim()
-                : ''
+                : '' })
         const compactMappings = credentials?.compact_model_mapping as Record<string, string> | undefined
         if (compactMappings && typeof compactMappings === 'object') {
-          openAICompactModelMappings.value = Object.entries(compactMappings).map(([from, to]) => ({ from, to }))
+          update({ openAICompactModelMappings: Object.entries(compactMappings).map(([from, to]) => ({ from, to })) })
         }
       }
       if (newAccount.platform === 'anthropic' && newAccount.type === 'apikey') {
-        anthropicPassthroughEnabled.value = extra?.anthropic_passthrough === true
-        anthropicAPIKeyAuthScheme.value = extra?.anthropic_apikey_auth_scheme === 'authorization_bearer'
+        update({ anthropicPassthroughEnabled: extra?.anthropic_passthrough === true })
+        update({ anthropicAPIKeyAuthScheme: extra?.anthropic_apikey_auth_scheme === 'authorization_bearer'
           ? 'authorization_bearer'
-          : 'x_api_key'
+          : 'x_api_key' })
       }
       if ((newAccount.platform === 'anthropic' || newAccount.platform === 'openai') && newAccount.type === 'apikey') {
         // 三态：string "default"/"enabled"/"disabled"，向后兼容旧 bool
         const wsVal = extra?.web_search_emulation
-        if (wsVal === 'enabled' || wsVal === 'disabled') {
-          webSearchEmulationMode.value = wsVal
-        } else if (wsVal === true) {
-          webSearchEmulationMode.value = 'enabled'
-        } else {
-          webSearchEmulationMode.value = 'default'
-        }
+        if (wsVal === 'enabled' || wsVal === 'disabled') { update({ webSearchEmulationMode: wsVal }) } else if (wsVal === true) { update({ webSearchEmulationMode: 'enabled' }) } else { update({ webSearchEmulationMode: 'default' }) }
       }
 
       // Load quota limit for apikey/bedrock/service_account accounts (bedrock quota is also loaded in its own branch above)
       if (supportsAccountQuota(newAccount.type)) {
         const quotaVal = extra?.quota_limit as number | undefined
-        editQuotaLimit.value = (quotaVal && quotaVal > 0) ? quotaVal : null
+        update({ editQuotaLimit: (quotaVal && quotaVal > 0) ? quotaVal : null })
         const dailyVal = extra?.quota_daily_limit as number | undefined
-        editQuotaDailyLimit.value = (dailyVal && dailyVal > 0) ? dailyVal : null
+        update({ editQuotaDailyLimit: (dailyVal && dailyVal > 0) ? dailyVal : null })
         const weeklyVal = extra?.quota_weekly_limit as number | undefined
-        editQuotaWeeklyLimit.value = (weeklyVal && weeklyVal > 0) ? weeklyVal : null
-        // Load quota reset mode config
-        editDailyResetMode.value = (extra?.quota_daily_reset_mode as 'rolling' | 'fixed') || null
-        editDailyResetHour.value = (extra?.quota_daily_reset_hour as number) ?? null
-        editWeeklyResetMode.value = (extra?.quota_weekly_reset_mode as 'rolling' | 'fixed') || null
-        editWeeklyResetDay.value = (extra?.quota_weekly_reset_day as number) ?? null
-        editWeeklyResetHour.value = (extra?.quota_weekly_reset_hour as number) ?? null
-        editResetTimezone.value = (extra?.quota_reset_timezone as string) || null
-        // Load quota notify config
+        update({ editQuotaWeeklyLimit: (weeklyVal && weeklyVal > 0) ? weeklyVal : null })
+        update({ editDailyResetMode: (extra?.quota_daily_reset_mode as 'rolling' | 'fixed') || null })
+        update({ editDailyResetHour: (extra?.quota_daily_reset_hour as number) ?? null })
+        update({ editWeeklyResetMode: (extra?.quota_weekly_reset_mode as 'rolling' | 'fixed') || null })
+        update({ editWeeklyResetDay: (extra?.quota_weekly_reset_day as number) ?? null })
+        update({ editWeeklyResetHour: (extra?.quota_weekly_reset_hour as number) ?? null })
+        update({ editResetTimezone: (extra?.quota_reset_timezone as string) || null })
         loadQuotaNotifyFromExtra(extra)
       } else {
-        editQuotaLimit.value = null
-        editQuotaDailyLimit.value = null
-        editQuotaWeeklyLimit.value = null
-        editDailyResetMode.value = null
-        editDailyResetHour.value = null
-        editWeeklyResetMode.value = null
-        editWeeklyResetDay.value = null
-        editWeeklyResetHour.value = null
-        editResetTimezone.value = null
+        update({ editQuotaLimit: null })
+        update({ editQuotaDailyLimit: null })
+        update({ editQuotaWeeklyLimit: null })
+        update({ editDailyResetMode: null })
+        update({ editDailyResetHour: null })
+        update({ editWeeklyResetMode: null })
+        update({ editWeeklyResetDay: null })
+        update({ editWeeklyResetHour: null })
+        update({ editResetTimezone: null })
         resetQuotaNotify()
       }
 
@@ -1466,31 +1132,29 @@ export default function EditAccountModal(rawProps: Props) {
         const credentials = newAccount.credentials as Record<string, unknown> | undefined
 
         // Antigravity 始终使用映射模式
-        antigravityModelRestrictionMode.value = 'mapping'
-        antigravityWhitelistModels.value = []
+        update({ antigravityModelRestrictionMode: 'mapping' })
+        update({ antigravityWhitelistModels: [] })
 
         // 从 model_mapping 读取映射配置
         const rawAgMapping = credentials?.model_mapping as Record<string, string> | undefined
         if (rawAgMapping && typeof rawAgMapping === 'object') {
           const entries = Object.entries(rawAgMapping)
           // 无论是白名单样式(key===value)还是真正的映射，都统一转换为映射列表
-          antigravityModelMappings.value = entries.map(([from, to]) => ({ from, to }))
+          update({ antigravityModelMappings: entries.map(([from, to]) => ({ from, to })) })
         } else {
           // 兼容旧数据：从 model_whitelist 读取，转换为映射格式
           const rawWhitelist = credentials?.model_whitelist
           if (Array.isArray(rawWhitelist) && rawWhitelist.length > 0) {
-            antigravityModelMappings.value = rawWhitelist
+            update({ antigravityModelMappings: rawWhitelist
               .map((v) => String(v).trim())
               .filter((v) => v.length > 0)
-              .map((m) => ({ from: m, to: m }))
-          } else {
-            antigravityModelMappings.value = []
-          }
+              .map((m) => ({ from: m, to: m })) })
+          } else { update({ antigravityModelMappings: [] }) }
         }
       } else {
-        antigravityModelRestrictionMode.value = 'mapping'
-        antigravityWhitelistModels.value = []
-        antigravityModelMappings.value = []
+        update({ antigravityModelRestrictionMode: 'mapping' })
+        update({ antigravityWhitelistModels: [] })
+        update({ antigravityModelMappings: [] })
       }
 
       // Load quota control settings (Anthropic OAuth/SetupToken only)
@@ -1500,65 +1164,54 @@ export default function EditAccountModal(rawProps: Props) {
       loadAccountSchedulingThresholdOverride(newAccount.platform, credentials)
 
       // Load header override state for eligible account platforms/types
-      headerOverrideEnabled.value = false
-      headerOverrideRows.value = []
+      update({ headerOverrideEnabled: false })
+      update({ headerOverrideRows: [] })
       if (newAccount.credentials && isHeaderOverrideCapable(newAccount.platform, newAccount.type)) {
         const overrideCreds = newAccount.credentials as Record<string, unknown>
-        headerOverrideEnabled.value = overrideCreds[HEADER_OVERRIDE_ENABLED_CREDENTIAL_KEY] === true
-        headerOverrideRows.value = splitHeaderOverridesObject(
+        update({ headerOverrideEnabled: overrideCreds[HEADER_OVERRIDE_ENABLED_CREDENTIAL_KEY] === true })
+        update({ headerOverrideRows: splitHeaderOverridesObject(
           overrideCreds[HEADER_OVERRIDES_CREDENTIAL_KEY]
-        )
+        ) })
       }
 
       // Load Grok OAuth custom upstream URL state（存储的官方地址视同未定制）
-      grokOAuthCustomBaseUrlEnabled.value = false
-      grokOAuthBaseUrl.value = ''
-      grokMediaEligibilityMode.value = modeFromGrokMediaExtra(extra)
-      grokMediaEligibilityInitialMode.value = grokMediaEligibilityMode.value
-      grokMediaEligibilityState.value = null
-      grokMediaEligibilityError.value = ''
+      update({ grokOAuthCustomBaseUrlEnabled: false })
+      update({ grokOAuthBaseUrl: '' })
+      update({ grokMediaEligibilityMode: modeFromGrokMediaExtra(extra) })
+      update({ grokMediaEligibilityInitialMode: stateRef.current.grokMediaEligibilityMode })
+      update({ grokMediaEligibilityState: null })
+      update({ grokMediaEligibilityError: '' })
       if (newAccount.platform === 'grok' && newAccount.type === 'oauth') {
         void loadGrokMediaEligibility(newAccount.id)
       } else {
-        grokMediaEligibilityRequestVersion++
+        grokMediaEligibilityRequestVersionRef.current++
       }
       if (newAccount.platform === 'grok' && newAccount.type === 'oauth' && newAccount.credentials) {
         const grokCreds = newAccount.credentials as Record<string, unknown>
         if (isCustomGrokBaseUrl(grokCreds.base_url)) {
-          grokOAuthCustomBaseUrlEnabled.value = true
-          grokOAuthBaseUrl.value = (grokCreds.base_url as string).trim()
+          update({ grokOAuthCustomBaseUrlEnabled: true })
+          update({ grokOAuthBaseUrl: (grokCreds.base_url as string).trim() })
         }
       }
 
       // Initialize API Key fields for apikey type
       if (newAccount.type === 'apikey' && newAccount.credentials) {
         const credentials = newAccount.credentials as Record<string, unknown>
-        stepFunUsageQuery.value = stepFunUsageQueryMode(credentials.stepfun_usage_query)
-        // 国产供应商：读取 account_mode 与 api_protocol 作为可编辑初始值
-        // （编辑弹窗允许修正两者，用于修复早期存错默认值的账号）。
+        update({ stepFunUsageQuery: stepFunUsageQueryMode(credentials.stepfun_usage_query) })
         if (isMultiProtocolApiKeyPlatform(newAccount.platform)) {
-          if (newAccount.platform === 'opencode_go') {
-            editOpenCodeAccountMode.value = resolveOpenCodeAccountMode(credentials.account_mode)
-          } else if (isCNProviderPlatform(newAccount.platform)) {
-            editAccountMode.value = credentials.account_mode === 'coding' ? 'coding' : 'payg'
-          } else {
-            editAccountMode.value = resolveProviderAccountMode(newAccount.platform, credentials.account_mode)
-          }
+          if (newAccount.platform === 'opencode_go') { update({ editOpenCodeAccountMode: resolveOpenCodeAccountMode(credentials.account_mode) }) } else if (isCNProviderPlatform(newAccount.platform)) { update({ editAccountMode: credentials.account_mode === 'coding' ? 'coding' : 'payg' }) } else { update({ editAccountMode: resolveProviderAccountMode(newAccount.platform, credentials.account_mode) }) }
           if (newAccount.platform === 'ollama_cloud') {
             const storedCredit = Number(credentials.monthly_credit_usd)
-            editOllamaMonthlyCreditUsd.value = Number.isFinite(storedCredit) && storedCredit > 0 ? String(storedCredit) : '60'
+            update({ editOllamaMonthlyCreditUsd: Number.isFinite(storedCredit) && storedCredit > 0 ? String(storedCredit) : '60' })
           }
           const storedProtocol = credentials.api_protocol
-          editApiProtocol.value =
-            storedProtocol === 'adaptive' ||
+          update({ editApiProtocol: storedProtocol === 'adaptive' ||
             storedProtocol === 'chat_completions' ||
             storedProtocol === 'anthropic' ||
             storedProtocol === 'responses'
               ? storedProtocol
-              : defaultProviderApiProtocol(newAccount.platform)
-          if (!cnSupportsNativeResponses(newAccount.platform, currentOpenCodeOrCNMode()) && editApiProtocol.value === 'responses') {
-            editApiProtocol.value = 'chat_completions'
-          }
+              : defaultProviderApiProtocol(newAccount.platform) })
+          if (!cnSupportsNativeResponses(newAccount.platform, currentOpenCodeOrCNMode()) && stateRef.current.editApiProtocol === 'responses') { update({ editApiProtocol: 'chat_completions' }) }
           const adaptiveDefaults = defaultCNAdaptiveBaseUrls(newAccount.platform, currentOpenCodeOrCNMode())
           const storedBaseUrls = (credentials.api_base_urls as Record<string, unknown> | undefined) || {}
           const legacyBaseUrl = typeof credentials.base_url === 'string' ? credentials.base_url.trim() : ''
@@ -1576,9 +1229,9 @@ export default function EditAccountModal(rawProps: Props) {
             anthropic: storedAnthropicBaseUrl || adaptiveDefaults.anthropic,
             responses: storedResponsesBaseUrl || adaptiveDefaults.responses
           }
-          const legacyProtocol: CnNativeApiProtocol = editApiProtocol.value === 'anthropic'
+          const legacyProtocol: CnNativeApiProtocol = stateRef.current.editApiProtocol === 'anthropic'
             ? 'anthropic'
-            : editApiProtocol.value === 'responses'
+            : stateRef.current.editApiProtocol === 'responses'
               ? 'responses'
               : 'chat_completions'
           const storedLegacyBaseUrl = legacyProtocol === 'anthropic'
@@ -1589,16 +1242,14 @@ export default function EditAccountModal(rawProps: Props) {
           if (legacyBaseUrl && !storedLegacyBaseUrl) {
             nextAdaptiveBaseUrls[legacyProtocol] = legacyBaseUrl
           }
-          editAdaptiveBaseUrls.value = nextAdaptiveBaseUrls
-          // 智谱团队版 Coding Plan：回填组织/项目 ID
+          update({ editAdaptiveBaseUrls: nextAdaptiveBaseUrls })
           if (newAccount.platform === 'zhipu') {
-            editZhipuOrganization.value = typeof credentials.zhipu_organization === 'string' ? credentials.zhipu_organization : ''
-            editZhipuProject.value = typeof credentials.zhipu_project === 'string' ? credentials.zhipu_project : ''
+            update({ editZhipuOrganization: typeof credentials.zhipu_organization === 'string' ? credentials.zhipu_organization : '' })
+            update({ editZhipuProject: typeof credentials.zhipu_project === 'string' ? credentials.zhipu_project : '' })
           }
           if (providerRoutesByModel(newAccount.platform)) {
-            editOpenCodeGoProtocolRules.value =
-              parseOpenCodeGoProtocolRules(credentials.protocol_rules) ??
-              cloneOpenCodeGoProtocolRules(defaultProviderProtocolRules(newAccount.platform, currentOpenCodeOrCNMode()))
+            update({ editOpenCodeGoProtocolRules: parseOpenCodeGoProtocolRules(credentials.protocol_rules) ??
+              cloneOpenCodeGoProtocolRules(defaultProviderProtocolRules(newAccount.platform, currentOpenCodeOrCNMode())) })
           }
         }
         const platformDefaultUrl =
@@ -1611,88 +1262,80 @@ export default function EditAccountModal(rawProps: Props) {
                 : newAccount.platform === 'typesafe'
                   ? 'https://api.typesafe.ai'
                 : isMultiProtocolApiKeyPlatform(newAccount.platform)
-                  ? defaultCNBaseUrl(newAccount.platform, currentOpenCodeOrCNMode(), editApiProtocol.value)
+                  ? defaultCNBaseUrl(newAccount.platform, currentOpenCodeOrCNMode(), stateRef.current.editApiProtocol)
                   : 'https://api.anthropic.com'
-        editBaseUrl.value = isCNApiKeyAccount.value && editApiProtocol.value === 'adaptive'
-          ? editAdaptiveBaseUrls.value.chat_completions
-          : (credentials.base_url as string) || platformDefaultUrl
+        update({ editBaseUrl: isCNApiKeyAccount && stateRef.current.editApiProtocol === 'adaptive'
+          ? stateRef.current.editAdaptiveBaseUrls.chat_completions
+          : (credentials.base_url as string) || platformDefaultUrl })
 
         // Load model mappings and detect mode
         loadModelRestrictionFromMapping(credentials.model_mapping as Record<string, unknown> | undefined)
         if (
           (newAccount.platform === 'ollama_cloud' || newAccount.platform === 'typesafe') &&
-          allowedModels.value.length === 0 &&
-          modelMappings.value.length === 0 &&
+          stateRef.current.allowedModels.length === 0 &&
+          stateRef.current.modelMappings.length === 0 &&
           Array.isArray((newAccount.extra as Record<string, unknown> | undefined)?.allowed_models)
         ) {
           const extraAllowed = ((newAccount.extra as Record<string, unknown>).allowed_models as unknown[])
             .filter((item): item is string => typeof item === 'string' && item.trim() !== '')
             .map((item) => item.trim())
           if (extraAllowed.length > 0) {
-            allowedModels.value = Array.from(new Set(extraAllowed))
-            modelRestrictionMode.value = 'whitelist'
+            update({ allowedModels: Array.from(new Set(extraAllowed)) })
+            update({ modelRestrictionMode: 'whitelist' })
           }
         }
 
         // Load pool mode
-        poolModeEnabled.value = credentials.pool_mode === true
-        poolModeRetryCount.value = normalizePoolModeRetryCount(
+        update({ poolModeEnabled: credentials.pool_mode === true })
+        update({ poolModeRetryCount: normalizePoolModeRetryCount(
           Number(credentials.pool_mode_retry_count ?? DEFAULT_POOL_MODE_RETRY_COUNT)
-        )
-        poolModeRetryStatusCodesInput.value = formatPoolModeRetryStatusCodes(credentials.pool_mode_retry_status_codes)
+        ) })
+        update({ poolModeRetryStatusCodesInput: formatPoolModeRetryStatusCodes(credentials.pool_mode_retry_status_codes) })
 
-        explicitCacheUpstreamEnabled.value = credentials.explicit_cache_upstream === true
-        explicitCacheUpstreamMaxTTL.value =
-          normalizeExplicitCacheUpstreamMaxTTL(credentials.explicit_cache_upstream_max_ttl_seconds) ?? ''
+        update({ explicitCacheUpstreamEnabled: credentials.explicit_cache_upstream === true })
+        update({ explicitCacheUpstreamMaxTTL: normalizeExplicitCacheUpstreamMaxTTL(credentials.explicit_cache_upstream_max_ttl_seconds) ?? '' })
 
         // Load custom error codes
-        customErrorCodesEnabled.value = credentials.custom_error_codes_enabled === true
+        update({ customErrorCodesEnabled: credentials.custom_error_codes_enabled === true })
         const existingErrorCodes = credentials.custom_error_codes as number[] | undefined
-        if (existingErrorCodes && Array.isArray(existingErrorCodes)) {
-          selectedErrorCodes.value = [...existingErrorCodes]
-        } else {
-          selectedErrorCodes.value = []
-        }
+        if (existingErrorCodes && Array.isArray(existingErrorCodes)) { update({ selectedErrorCodes: [...existingErrorCodes] }) } else { update({ selectedErrorCodes: [] }) }
 
       } else if (newAccount.type === 'bedrock' && newAccount.credentials) {
         const bedrockCreds = newAccount.credentials as Record<string, unknown>
         const authMode = (bedrockCreds.auth_mode as string) || 'sigv4'
-        editBedrockRegion.value = (bedrockCreds.aws_region as string) || ''
-        editBedrockForceGlobal.value = (bedrockCreds.aws_force_global as string) === 'true'
+        update({ editBedrockRegion: (bedrockCreds.aws_region as string) || '' })
+        update({ editBedrockForceGlobal: (bedrockCreds.aws_force_global as string) === 'true' })
 
-        if (authMode === 'apikey') {
-          editBedrockApiKeyValue.value = ''
-        } else {
-          editBedrockAccessKeyId.value = (bedrockCreds.aws_access_key_id as string) || ''
-          editBedrockSecretAccessKey.value = ''
-          editBedrockSessionToken.value = ''
+        if (authMode === 'apikey') { update({ editBedrockApiKeyValue: '' }) } else {
+          update({ editBedrockAccessKeyId: (bedrockCreds.aws_access_key_id as string) || '' })
+          update({ editBedrockSecretAccessKey: '' })
+          update({ editBedrockSessionToken: '' })
         }
 
         // Load pool mode for bedrock
-        poolModeEnabled.value = bedrockCreds.pool_mode === true
+        update({ poolModeEnabled: bedrockCreds.pool_mode === true })
         const retryCount = bedrockCreds.pool_mode_retry_count
-        poolModeRetryCount.value = (typeof retryCount === 'number' && retryCount >= 0) ? retryCount : DEFAULT_POOL_MODE_RETRY_COUNT
-        poolModeRetryStatusCodesInput.value = formatPoolModeRetryStatusCodes(bedrockCreds.pool_mode_retry_status_codes)
+        update({ poolModeRetryCount: (typeof retryCount === 'number' && retryCount >= 0) ? retryCount : DEFAULT_POOL_MODE_RETRY_COUNT })
+        update({ poolModeRetryStatusCodesInput: formatPoolModeRetryStatusCodes(bedrockCreds.pool_mode_retry_status_codes) })
 
         // Load quota limits for bedrock
         const bedrockExtra = (newAccount.extra as Record<string, unknown>) || {}
-        editQuotaLimit.value = typeof bedrockExtra.quota_limit === 'number' ? bedrockExtra.quota_limit : null
-        editQuotaDailyLimit.value = typeof bedrockExtra.quota_daily_limit === 'number' ? bedrockExtra.quota_daily_limit : null
-        editQuotaWeeklyLimit.value = typeof bedrockExtra.quota_weekly_limit === 'number' ? bedrockExtra.quota_weekly_limit : null
-        // Load quota notify for bedrock
+        update({ editQuotaLimit: typeof bedrockExtra.quota_limit === 'number' ? bedrockExtra.quota_limit : null })
+        update({ editQuotaDailyLimit: typeof bedrockExtra.quota_daily_limit === 'number' ? bedrockExtra.quota_daily_limit : null })
+        update({ editQuotaWeeklyLimit: typeof bedrockExtra.quota_weekly_limit === 'number' ? bedrockExtra.quota_weekly_limit : null })
         loadQuotaNotifyFromExtra(bedrockExtra)
 
         // Load model mappings for bedrock
         loadModelRestrictionFromMapping(bedrockCreds.model_mapping as Record<string, unknown> | undefined)
       } else if (newAccount.type === 'upstream' && newAccount.credentials) {
         const credentials = newAccount.credentials as Record<string, unknown>
-        editBaseUrl.value = (credentials.base_url as string) || ''
+        update({ editBaseUrl: (credentials.base_url as string) || '' })
       } else if ((newAccount.platform === 'gemini' || newAccount.platform === 'anthropic') && newAccount.type === 'service_account' && newAccount.credentials) {
         const credentials = newAccount.credentials as Record<string, unknown>
-        editVertexProjectId.value = (credentials.project_id as string) || ''
-        editVertexClientEmail.value = (credentials.client_email as string) || ''
-        editVertexLocation.value = (credentials.location as string) || (credentials.vertex_location as string) || 'us-central1'
-        editVertexApiKey.value = ''
+        update({ editVertexProjectId: (credentials.project_id as string) || '' })
+        update({ editVertexClientEmail: (credentials.client_email as string) || '' })
+        update({ editVertexLocation: (credentials.location as string) || (credentials.vertex_location as string) || 'us-central1' })
+        update({ editVertexApiKey: '' })
 
         // Load model mappings for service_account
         loadModelRestrictionFromMapping(credentials.model_mapping as Record<string, unknown> | undefined)
@@ -1705,43 +1348,50 @@ export default function EditAccountModal(rawProps: Props) {
               : newAccount.platform === 'grok'
                 ? 'https://api.x.ai/v1'
                 : 'https://api.anthropic.com'
-        editBaseUrl.value = platformDefaultUrl
+        update({ editBaseUrl: platformDefaultUrl })
 
         // Load model mappings for OAuth accounts with a restriction editor.
         if ((newAccount.platform === 'openai' || newAccount.platform === 'grok' || newAccount.platform === 'stepfun') && newAccount.credentials) {
           const oauthCredentials = newAccount.credentials as Record<string, unknown>
           loadModelRestrictionFromMapping(oauthCredentials.model_mapping as Record<string, unknown> | undefined)
         } else {
-          modelRestrictionMode.value = 'whitelist'
-          modelMappings.value = []
-          allowedModels.value = []
+          update({ modelRestrictionMode: 'whitelist' })
+          update({ modelMappings: [] })
+          update({ allowedModels: [] })
         }
-        poolModeEnabled.value = false
-        poolModeRetryCount.value = DEFAULT_POOL_MODE_RETRY_COUNT
-        poolModeRetryStatusCodesInput.value = ''
-        explicitCacheUpstreamEnabled.value = false
-        explicitCacheUpstreamMaxTTL.value = ''
-        customErrorCodesEnabled.value = false
-        selectedErrorCodes.value = []
+        update({ poolModeEnabled: false })
+        update({ poolModeRetryCount: DEFAULT_POOL_MODE_RETRY_COUNT })
+        update({ poolModeRetryStatusCodesInput: '' })
+        update({ explicitCacheUpstreamEnabled: false })
+        update({ explicitCacheUpstreamMaxTTL: '' })
+        update({ customErrorCodesEnabled: false })
+        update({ selectedErrorCodes: [] })
       }
-      editApiKey.value = ''
-      openAIIgnoreDefaultServiceTierDowngradeEnabled.value =
-        newAccount.platform === 'openai' && newAccount.type === 'apikey' &&
-        isCustomOpenAIBaseUrl(editBaseUrl.value) && extra?.[OPENAI_IGNORE_DEFAULT_SERVICE_TIER_DOWNGRADE_EXTRA_KEY] === true
+      update({ editApiKey: '' })
+      update({ openAIIgnoreDefaultServiceTierDowngradeEnabled: newAccount.platform === 'openai' && newAccount.type === 'apikey' &&
+        isCustomOpenAIBaseUrl(stateRef.current.editBaseUrl) && extra?.[OPENAI_IGNORE_DEFAULT_SERVICE_TIER_DOWNGRADE_EXTRA_KEY] === true })
     }
 
     async function loadTLSProfiles() {
       try {
         const profiles = await adminAPI.tlsFingerprintProfiles.list()
-        tlsFingerprintProfiles.value = profiles.map(p => ({ id: p.id, name: p.name }))
-      } catch {
-        tlsFingerprintProfiles.value = []
-      }
+        update({ tlsFingerprintProfiles: profiles.map(p => ({ id: p.id, name: p.name })) })
+      } catch { update({ tlsFingerprintProfiles: [] }) }
     }
 
-    watch(
-      [() => props.show, () => props.account],
-      ([show, newAccount], [wasShow, previousAccount]) => {
+    const watchPrev7 = useRef<any>(undefined)
+    const watchStarted7 = useRef(false)
+    useEffect(() => {
+      const watchCurrent = [propsRef.current.show, propsRef.current.account] as const
+      if (!watchStarted7.current) {
+        watchStarted7.current = true
+        watchPrev7.current = []
+      }
+      const watchPrevious = watchPrev7.current
+      watchPrev7.current = watchCurrent
+      const [show, newAccount] = watchCurrent
+      const [wasShow, previousAccount] = watchPrevious
+
         if (!show || !newAccount) {
           return
         }
@@ -1749,94 +1399,91 @@ export default function EditAccountModal(rawProps: Props) {
           syncFormFromAccount(newAccount)
           loadTLSProfiles()
         }
-      },
-      { immediate: true }
-    )
+      
+    }, [propsRef.current.show, propsRef.current.account])
 
     // Model mapping helpers
     const addModelMapping = () => {
-      modelMappings.value.push({ from: '', to: '' })
+      update({ modelMappings: [...stateRef.current.modelMappings, { from: '', to: '' }] })
     }
 
     const removeModelMapping = (index: number) => {
-      modelMappings.value.splice(index, 1)
+      update({ modelMappings: stateRef.current.modelMappings.filter((_, i) => i !== (index)) })
     }
 
     const addPresetMapping = (from: string, to: string) => {
-      const exists = modelMappings.value.some((m) => m.from === from)
+      const exists = stateRef.current.modelMappings.some((m) => m.from === from)
       if (exists) {
-        appStore.showInfo(t('admin.accounts.mappingExists', { model: from }))
+        useAppStore.getState().showInfo(t('admin.accounts.mappingExists', { model: from }))
         return
       }
-      modelMappings.value.push({ from, to })
+      update({ modelMappings: [...stateRef.current.modelMappings, { from, to }] })
     }
 
     const addAntigravityModelMapping = () => {
-      antigravityModelMappings.value.push({ from: '', to: '' })
+      update({ antigravityModelMappings: [...stateRef.current.antigravityModelMappings, { from: '', to: '' }] })
     }
 
     const addOpenAICompactModelMapping = () => {
-      openAICompactModelMappings.value.push({ from: '', to: '' })
+      update({ openAICompactModelMappings: [...stateRef.current.openAICompactModelMappings, { from: '', to: '' }] })
     }
 
     const removeOpenAICompactModelMapping = (index: number) => {
-      openAICompactModelMappings.value.splice(index, 1)
+      update({ openAICompactModelMappings: stateRef.current.openAICompactModelMappings.filter((_, i) => i !== (index)) })
     }
 
     const removeAntigravityModelMapping = (index: number) => {
-      antigravityModelMappings.value.splice(index, 1)
+      update({ antigravityModelMappings: stateRef.current.antigravityModelMappings.filter((_, i) => i !== (index)) })
     }
 
     const addAntigravityPresetMapping = (from: string, to: string) => {
-      const exists = antigravityModelMappings.value.some((m) => m.from === from)
+      const exists = stateRef.current.antigravityModelMappings.some((m) => m.from === from)
       if (exists) {
-        appStore.showInfo(t('admin.accounts.mappingExists', { model: from }))
+        useAppStore.getState().showInfo(t('admin.accounts.mappingExists', { model: from }))
         return
       }
-      antigravityModelMappings.value.push({ from, to })
+      update({ antigravityModelMappings: [...stateRef.current.antigravityModelMappings, { from, to }] })
     }
 
     const syncAntigravityUpstreamModels = async () => {
-      if (!props.account?.id || isSyncingAntigravityUpstream.value) return
+      if (!propsRef.current.account?.id || stateRef.current.isSyncingAntigravityUpstream) return
 
-      isSyncingAntigravityUpstream.value = true
+      update({ isSyncingAntigravityUpstream: true })
       try {
-        const result = await adminAPI.accounts.syncUpstreamModels(props.account.id)
+        const result = await adminAPI.accounts.syncUpstreamModels(propsRef.current.account.id)
         const upstreamModels = result.models.map((model) => model.trim()).filter(Boolean)
         if (upstreamModels.length === 0) {
-          appStore.showInfo(t('admin.accounts.syncUpstreamModelsEmpty'))
+          useAppStore.getState().showInfo(t('admin.accounts.syncUpstreamModelsEmpty'))
           return
         }
 
         let addedCount = 0
         for (const model of upstreamModels) {
-          const exists = antigravityModelMappings.value.some((mapping) => mapping.from === model)
+          const exists = stateRef.current.antigravityModelMappings.some((mapping) => mapping.from === model)
           if (!exists) {
-            antigravityModelMappings.value.push({ from: model, to: model })
+            update({ antigravityModelMappings: [...stateRef.current.antigravityModelMappings, { from: model, to: model }] })
             addedCount += 1
           }
         }
 
         if (result.warnings?.some((warning) => warning.code === 'upstream_model_metadata_incomplete')) {
-          appStore.showWarning(t('admin.accounts.syncUpstreamModelsMetadataIncomplete'))
+          useAppStore.getState().showWarning(t('admin.accounts.syncUpstreamModelsMetadataIncomplete'))
           return
         }
         if (addedCount > 0) {
-          appStore.showSuccess(t('admin.accounts.syncUpstreamModelsSuccess', { count: addedCount, total: upstreamModels.length }))
+          useAppStore.getState().showSuccess(t('admin.accounts.syncUpstreamModelsSuccess', { count: addedCount, total: upstreamModels.length }))
         } else {
-          appStore.showInfo(t('admin.accounts.syncUpstreamModelsNoChanges', { count: upstreamModels.length }))
+          useAppStore.getState().showInfo(t('admin.accounts.syncUpstreamModelsNoChanges', { count: upstreamModels.length }))
         }
       } catch (error) {
         const message = extractApiErrorMessage(error, t('admin.accounts.syncUpstreamModelsFailed'))
-        appStore.showError(t('admin.accounts.syncUpstreamModelsError', { message }))
-      } finally {
-        isSyncingAntigravityUpstream.value = false
-      }
+        useAppStore.getState().showError(t('admin.accounts.syncUpstreamModelsError', { message }))
+      } finally { update({ isSyncingAntigravityUpstream: false }) }
     }
 
     // Error code toggle helper
     const toggleErrorCode = (code: number) => {
-      const index = selectedErrorCodes.value.indexOf(code)
+      const index = stateRef.current.selectedErrorCodes.indexOf(code)
       if (index === -1) {
         // Adding code - check for 429/529 warning
         if (code === 429) {
@@ -1848,21 +1495,21 @@ export default function EditAccountModal(rawProps: Props) {
             return
           }
         }
-        selectedErrorCodes.value.push(code)
+        update({ selectedErrorCodes: [...stateRef.current.selectedErrorCodes, code] })
       } else {
-        selectedErrorCodes.value.splice(index, 1)
+        update({ selectedErrorCodes: stateRef.current.selectedErrorCodes.filter((_, i) => i !== (index)) })
       }
     }
 
     // Add custom error code from input
     const addCustomErrorCode = () => {
-      const code = customErrorCodeInput.value
+      const code = stateRef.current.customErrorCodeInput
       if (code === null || code < 100 || code > 599) {
-        appStore.showError(t('admin.accounts.invalidErrorCode'))
+        useAppStore.getState().showError(t('admin.accounts.invalidErrorCode'))
         return
       }
-      if (selectedErrorCodes.value.includes(code)) {
-        appStore.showInfo(t('admin.accounts.errorCodeExists'))
+      if (stateRef.current.selectedErrorCodes.includes(code)) {
+        useAppStore.getState().showInfo(t('admin.accounts.errorCodeExists'))
         return
       }
       // Check for 429/529 warning
@@ -1875,43 +1522,44 @@ export default function EditAccountModal(rawProps: Props) {
           return
         }
       }
-      selectedErrorCodes.value.push(code)
-      customErrorCodeInput.value = null
+      update({ selectedErrorCodes: [...stateRef.current.selectedErrorCodes, code] })
+      update({ customErrorCodeInput: null })
     }
 
     // Remove error code
     const removeErrorCode = (code: number) => {
-      const index = selectedErrorCodes.value.indexOf(code)
+      const index = stateRef.current.selectedErrorCodes.indexOf(code)
       if (index !== -1) {
-        selectedErrorCodes.value.splice(index, 1)
+        update({ selectedErrorCodes: stateRef.current.selectedErrorCodes.filter((_, i) => i !== (index)) })
       }
     }
 
     const addTempUnschedRule = (preset?: TempUnschedRuleForm) => {
       if (preset) {
-        tempUnschedRules.value.push({ ...preset })
+        update({ tempUnschedRules: [...stateRef.current.tempUnschedRules, { ...preset }] })
         return
       }
-      tempUnschedRules.value.push({
+      update({ tempUnschedRules: [...stateRef.current.tempUnschedRules, {
         error_code: null,
         keywords: '',
         duration_minutes: 30,
         description: '',
         scope: 'model'
-      })
+      }] })
     }
 
     const removeTempUnschedRule = (index: number) => {
-      tempUnschedRules.value.splice(index, 1)
+      update({ tempUnschedRules: stateRef.current.tempUnschedRules.filter((_, i) => i !== (index)) })
     }
 
     const moveTempUnschedRule = (index: number, direction: number) => {
       const target = index + direction
-      if (target < 0 || target >= tempUnschedRules.value.length) return
-      const rules = tempUnschedRules.value
+      if (target < 0 || target >= stateRef.current.tempUnschedRules.length) return
+      const rules = [...stateRef.current.tempUnschedRules]
       const current = rules[index]
       rules[index] = rules[target]
       rules[target] = current
+      update({ tempUnschedRules: rules })
     }
 
     const buildTempUnschedRules = (rules: TempUnschedRuleForm[]) => {
@@ -1949,15 +1597,15 @@ export default function EditAccountModal(rawProps: Props) {
     }
 
     const applyTempUnschedConfig = (credentials: Record<string, unknown>) => {
-      if (!tempUnschedEnabled.value) {
+      if (!stateRef.current.tempUnschedEnabled) {
         delete credentials.temp_unschedulable_enabled
         delete credentials.temp_unschedulable_rules
         return true
       }
 
-      const rules = buildTempUnschedRules(tempUnschedRules.value)
+      const rules = buildTempUnschedRules(stateRef.current.tempUnschedRules)
       if (rules.length === 0) {
-        appStore.showError(t('admin.accounts.tempUnschedulable.rulesInvalid'))
+        useAppStore.getState().showError(t('admin.accounts.tempUnschedulable.rulesInvalid'))
         return false
       }
 
@@ -1994,21 +1642,21 @@ export default function EditAccountModal(rawProps: Props) {
       credentials: Record<string, unknown> | undefined
     ) {
       if (!supportsAccountSchedulingThresholdOverridePlatform(platform)) {
-        accountSchedulingThresholdOverrideEnabled.value = false
-        accountSchedulingThresholdOverrideValue.value = 100
+        update({ accountSchedulingThresholdOverrideEnabled: false })
+        update({ accountSchedulingThresholdOverrideValue: 100 })
         return
       }
       const value = normalizeAccountSchedulingThresholdOverride(
         credentials?.[ACCOUNT_SCHEDULING_THRESHOLD_CREDENTIAL_KEY]
       )
-      accountSchedulingThresholdOverrideEnabled.value = value !== null
-      accountSchedulingThresholdOverrideValue.value = value ?? 100
+      update({ accountSchedulingThresholdOverrideEnabled: value !== null })
+      update({ accountSchedulingThresholdOverrideValue: value ?? 100 })
     }
 
     const applyAccountSchedulingThresholdOverridePatch = (
       credentials: Record<string, unknown>,
       currentCredentials: Record<string, unknown>,
-      platform: Account['platform'] | undefined = props.account?.platform
+      platform: Account['platform'] | undefined = propsRef.current.account?.platform
     ) => {
       if (!supportsAccountSchedulingThresholdOverridePlatform(platform)) {
         return
@@ -2016,7 +1664,7 @@ export default function EditAccountModal(rawProps: Props) {
       const current = normalizeAccountSchedulingThresholdOverride(
         currentCredentials[ACCOUNT_SCHEDULING_THRESHOLD_CREDENTIAL_KEY]
       )
-      if (isOllamaCreditsAccount.value) {
+      if (isOllamaCreditsAccount) {
         if (current !== null) {
           credentials[ACCOUNT_SCHEDULING_THRESHOLD_CREDENTIAL_KEY] = null
         } else {
@@ -2024,27 +1672,27 @@ export default function EditAccountModal(rawProps: Props) {
         }
         return
       }
-      if (!accountSchedulingThresholdOverrideEnabled.value) {
+      if (!stateRef.current.accountSchedulingThresholdOverrideEnabled) {
         if (current !== null) {
           credentials[ACCOUNT_SCHEDULING_THRESHOLD_CREDENTIAL_KEY] = null
         }
         return
       }
-      const next = clampAccountSchedulingThresholdOverride(accountSchedulingThresholdOverrideValue.value)
+      const next = clampAccountSchedulingThresholdOverride(stateRef.current.accountSchedulingThresholdOverrideValue)
       if (current !== next) {
         credentials[ACCOUNT_SCHEDULING_THRESHOLD_CREDENTIAL_KEY] = next
       }
     }
 
     function loadTempUnschedRules(credentials?: Record<string, unknown>) {
-      tempUnschedEnabled.value = credentials?.temp_unschedulable_enabled === true
+      update({ tempUnschedEnabled: credentials?.temp_unschedulable_enabled === true })
       const rawRules = credentials?.temp_unschedulable_rules
       if (!Array.isArray(rawRules)) {
-        tempUnschedRules.value = []
+        update({ tempUnschedRules: [] })
         return
       }
 
-      tempUnschedRules.value = rawRules.map((rule) => {
+      update({ tempUnschedRules: rawRules.map((rule) => {
         const entry = rule as Record<string, unknown>
         const errorCode = toPositiveNumber(entry.error_code)
         return {
@@ -2054,30 +1702,30 @@ export default function EditAccountModal(rawProps: Props) {
           description: typeof entry.description === 'string' ? entry.description : '',
           scope: resolveTempUnschedScope(entry.scope, errorCode)
         }
-      })
+      }) })
     }
 
     // Load quota control settings from account (Anthropic OAuth/SetupToken only)
     function loadQuotaControlSettings(account: Account) {
       // Reset all quota control state first
-      windowCostEnabled.value = false
-      windowCostLimit.value = null
-      windowCostStickyReserve.value = null
-      sessionLimitEnabled.value = false
-      maxSessions.value = null
-      sessionIdleTimeout.value = null
-      rpmLimitEnabled.value = false
-      baseRpm.value = null
-      rpmStrategy.value = 'tiered'
-      rpmStickyBuffer.value = null
-      userMsgQueueMode.value = ''
-      tlsFingerprintEnabled.value = false
-      tlsFingerprintProfileId.value = null
-      sessionIdMaskingEnabled.value = false
-      cacheTTLOverrideEnabled.value = false
-      cacheTTLOverrideTarget.value = '5m'
-      customBaseUrlEnabled.value = false
-      customBaseUrl.value = ''
+      update({ windowCostEnabled: false })
+      update({ windowCostLimit: null })
+      update({ windowCostStickyReserve: null })
+      update({ sessionLimitEnabled: false })
+      update({ maxSessions: null })
+      update({ sessionIdleTimeout: null })
+      update({ rpmLimitEnabled: false })
+      update({ baseRpm: null })
+      update({ rpmStrategy: 'tiered' })
+      update({ rpmStickyBuffer: null })
+      update({ userMsgQueueMode: '' })
+      update({ tlsFingerprintEnabled: false })
+      update({ tlsFingerprintProfileId: null })
+      update({ sessionIdMaskingEnabled: false })
+      update({ cacheTTLOverrideEnabled: false })
+      update({ cacheTTLOverrideTarget: '5m' })
+      update({ customBaseUrlEnabled: false })
+      update({ customBaseUrl: '' })
 
       // Remaining quota control settings only apply to Anthropic accounts
       if (account.platform !== 'anthropic') {
@@ -2091,48 +1739,46 @@ export default function EditAccountModal(rawProps: Props) {
 
       // Load from extra field (via backend DTO fields)
       if (account.window_cost_limit != null && account.window_cost_limit > 0) {
-        windowCostEnabled.value = true
-        windowCostLimit.value = account.window_cost_limit
-        windowCostStickyReserve.value = account.window_cost_sticky_reserve ?? 10
+        update({ windowCostEnabled: true })
+        update({ windowCostLimit: account.window_cost_limit })
+        update({ windowCostStickyReserve: account.window_cost_sticky_reserve ?? 10 })
       }
 
       if (account.max_sessions != null && account.max_sessions > 0) {
-        sessionLimitEnabled.value = true
-        maxSessions.value = account.max_sessions
-        sessionIdleTimeout.value = account.session_idle_timeout_minutes ?? 5
+        update({ sessionLimitEnabled: true })
+        update({ maxSessions: account.max_sessions })
+        update({ sessionIdleTimeout: account.session_idle_timeout_minutes ?? 5 })
       }
 
       // RPM limit
       if (account.base_rpm != null && account.base_rpm > 0) {
-        rpmLimitEnabled.value = true
-        baseRpm.value = account.base_rpm
-        rpmStrategy.value = (account.rpm_strategy as 'tiered' | 'sticky_exempt') || 'tiered'
-        rpmStickyBuffer.value = account.rpm_sticky_buffer ?? null
+        update({ rpmLimitEnabled: true })
+        update({ baseRpm: account.base_rpm })
+        update({ rpmStrategy: (account.rpm_strategy as 'tiered' | 'sticky_exempt') || 'tiered' })
+        update({ rpmStickyBuffer: account.rpm_sticky_buffer ?? null })
       }
 
       // UMQ mode（独立于 RPM 加载，防止编辑无 RPM 账号时丢失已有配置）
-      userMsgQueueMode.value = account.user_msg_queue_mode ?? ''
+      update({ userMsgQueueMode: account.user_msg_queue_mode ?? '' })
 
       // Load TLS fingerprint setting
       // 适用账号的 DTO 始终输出解析结果（平台默认或显式值），直接用它渲染开关。
-      tlsFingerprintEnabled.value = account.enable_tls_fingerprint === true
-      tlsFingerprintProfileId.value = account.tls_fingerprint_profile_id ?? null
+      update({ tlsFingerprintEnabled: account.enable_tls_fingerprint === true })
+      update({ tlsFingerprintProfileId: account.tls_fingerprint_profile_id ?? null })
 
       // Load session ID masking setting
-      if (account.session_id_masking_enabled === true) {
-        sessionIdMaskingEnabled.value = true
-      }
+      if (account.session_id_masking_enabled === true) { update({ sessionIdMaskingEnabled: true }) }
 
       // Load cache TTL override setting
       if (account.cache_ttl_override_enabled === true) {
-        cacheTTLOverrideEnabled.value = true
-        cacheTTLOverrideTarget.value = account.cache_ttl_override_target || '5m'
+        update({ cacheTTLOverrideEnabled: true })
+        update({ cacheTTLOverrideTarget: account.cache_ttl_override_target || '5m' })
       }
 
       // Load custom base URL setting
       if (account.custom_base_url_enabled === true) {
-        customBaseUrlEnabled.value = true
-        customBaseUrl.value = account.custom_base_url || ''
+        update({ customBaseUrlEnabled: true })
+        update({ customBaseUrl: account.custom_base_url || '' })
       }
     }
 
@@ -2175,7 +1821,7 @@ export default function EditAccountModal(rawProps: Props) {
       return Math.trunc(num)
     }
 
-    const needsMixedChannelCheck = () => props.account?.platform === 'antigravity' || props.account?.platform === 'anthropic'
+    const needsMixedChannelCheck = () => propsRef.current.account?.platform === 'antigravity' || propsRef.current.account?.platform === 'anthropic'
 
     const buildMixedChannelDetails = (resp?: CheckMixedChannelResponse) => {
       const details = resp?.details
@@ -2190,10 +1836,10 @@ export default function EditAccountModal(rawProps: Props) {
     }
 
     const clearMixedChannelDialog = () => {
-      showMixedChannelWarning.value = false
-      mixedChannelWarningDetails.value = null
-      mixedChannelWarningRawMessage.value = ''
-      mixedChannelWarningAction.value = null
+      update({ showMixedChannelWarning: false })
+      update({ mixedChannelWarningDetails: null })
+      update({ mixedChannelWarningRawMessage: '' })
+      update({ mixedChannelWarningAction: null })
     }
 
     const openMixedChannelDialog = (opts: {
@@ -2201,15 +1847,14 @@ export default function EditAccountModal(rawProps: Props) {
       message?: string
       onConfirm: () => Promise<void>
     }) => {
-      mixedChannelWarningDetails.value = buildMixedChannelDetails(opts.response)
-      mixedChannelWarningRawMessage.value =
-        opts.message || opts.response?.message || t('admin.accounts.failedToUpdate')
-      mixedChannelWarningAction.value = opts.onConfirm
-      showMixedChannelWarning.value = true
+      update({ mixedChannelWarningDetails: buildMixedChannelDetails(opts.response) })
+      update({ mixedChannelWarningRawMessage: opts.message || opts.response?.message || t('admin.accounts.failedToUpdate') })
+      update({ mixedChannelWarningAction: opts.onConfirm })
+      update({ showMixedChannelWarning: true })
     }
 
     const withAntigravityConfirmFlag = (payload: Record<string, unknown>) => {
-      if (needsMixedChannelCheck() && antigravityMixedChannelConfirmed.value) {
+      if (needsMixedChannelCheck() && stateRef.current.antigravityMixedChannelConfirmed) {
         return {
           ...payload,
           confirm_mixed_channel_risk: true
@@ -2224,18 +1869,18 @@ export default function EditAccountModal(rawProps: Props) {
       if (!needsMixedChannelCheck()) {
         return true
       }
-      if (antigravityMixedChannelConfirmed.value) {
+      if (stateRef.current.antigravityMixedChannelConfirmed) {
         return true
       }
-      if (!props.account) {
+      if (!propsRef.current.account) {
         return false
       }
 
       try {
         const result = await adminAPI.accounts.checkMixedChannelRisk({
-          platform: props.account.platform,
-          group_ids: form.group_ids,
-          account_id: props.account.id
+          platform: propsRef.current.account.platform,
+          group_ids: stateRef.current.form.group_ids,
+          account_id: propsRef.current.account.id
         })
         if (!result.has_risk) {
           return true
@@ -2243,13 +1888,13 @@ export default function EditAccountModal(rawProps: Props) {
         openMixedChannelDialog({
           response: result,
           onConfirm: async () => {
-            antigravityMixedChannelConfirmed.value = true
+            update({ antigravityMixedChannelConfirmed: true })
             await onConfirm()
           }
         })
         return false
       } catch (error: any) {
-        appStore.showError(error.message || t('admin.accounts.failedToUpdate'))
+        useAppStore.getState().showError(error.message || t('admin.accounts.failedToUpdate'))
         return false
       }
     }
@@ -2259,25 +1904,25 @@ export default function EditAccountModal(rawProps: Props) {
 
     // Methods
     const handleClose = () => {
-      cnOAuthGeneration.value += 1
-      antigravityMixedChannelConfirmed.value = false
+      update({ cnOAuthGeneration: stateRef.current.cnOAuthGeneration + (1) })
+      update({ antigravityMixedChannelConfirmed: false })
       clearMixedChannelDialog()
       emit('close')
     }
 
     const persistGrokMediaEligibility = async (accountID: number, updatedAccount: Account): Promise<Account | null> => {
       if (
-        !isGrokOAuthAccount.value ||
-        grokMediaEligibilityMode.value === grokMediaEligibilityInitialMode.value ||
+        !isGrokOAuthAccount ||
+        stateRef.current.grokMediaEligibilityMode === stateRef.current.grokMediaEligibilityInitialMode ||
         typeof adminAPI.accounts.updateGrokMediaEligibility !== 'function'
       ) {
         return updatedAccount
       }
 
       try {
-        const state = await adminAPI.accounts.updateGrokMediaEligibility(accountID, grokMediaEligibilityMode.value)
-        grokMediaEligibilityState.value = state
-        grokMediaEligibilityInitialMode.value = state.mode
+        const state = await adminAPI.accounts.updateGrokMediaEligibility(accountID, stateRef.current.grokMediaEligibilityMode)
+        update({ grokMediaEligibilityState: state })
+        update({ grokMediaEligibilityInitialMode: state.mode })
         const nextExtra = { ...((updatedAccount.extra as Record<string, unknown> | undefined) || {}) }
         if (state.mode === 'auto') {
           delete nextExtra.grok_media_eligible
@@ -2286,7 +1931,7 @@ export default function EditAccountModal(rawProps: Props) {
         }
         updatedAccount.extra = nextExtra
       } catch (error: any) {
-        appStore.showError(t('admin.accounts.grokMediaEligibility.partialSave'))
+        useAppStore.getState().showError(t('admin.accounts.grokMediaEligibility.partialSave'))
         try {
           const state = await loadGrokMediaEligibility(accountID)
           if (state) {
@@ -2304,44 +1949,44 @@ export default function EditAccountModal(rawProps: Props) {
     }
 
     const handleCNOAuthCompleted = async (id: number) => {
-      const generation = cnOAuthGeneration.value
-      const isCurrent = () => props.show && props.account?.id === id && generation === cnOAuthGeneration.value
+      const generation = stateRef.current.cnOAuthGeneration
+      const isCurrent = () => propsRef.current.show && propsRef.current.account?.id === id && generation === stateRef.current.cnOAuthGeneration
       if (!isCurrent()) return
       try {
         const updated = await adminAPI.accounts.getById(id)
         if (!isCurrent()) return
         emit('updated', updated)
-        appStore.showSuccess(t('admin.accounts.accountUpdated'))
+        useAppStore.getState().showSuccess(t('admin.accounts.accountUpdated'))
         handleClose()
       } catch {
         if (!isCurrent()) return
-        appStore.showError(t('admin.accounts.oauth.domestic.reload'))
+        useAppStore.getState().showError(t('admin.accounts.oauth.domestic.reload'))
         handleClose()
       }
     }
 
     const submitUpdateAccount = async (accountID: number, updatePayload: Record<string, unknown>) => {
-      if (props.account && (outboundIdentitySelection.value || props.account.credentials?.outbound_identity)) {
-        const credentials = (updatePayload.credentials || { ...props.account.credentials }) as Record<string, unknown>
-        credentials.outbound_identity = outboundIdentitySelection.value || null
+      if (propsRef.current.account && (stateRef.current.outboundIdentitySelection || propsRef.current.account.credentials?.outbound_identity)) {
+        const credentials = (updatePayload.credentials || { ...propsRef.current.account.credentials }) as Record<string, unknown>
+        credentials.outbound_identity = stateRef.current.outboundIdentitySelection || null
         updatePayload.credentials = credentials
       }
-      const editor = codexCLIEditor.value
-      const saveSequence = ++accountSaveSequence
-      const currentGeneration = cnOAuthGeneration.value
-      const isCurrent = () => props.show && props.account?.id === accountID && currentGeneration === cnOAuthGeneration.value
+      const editor = codexCLIEditor.current
+      const saveSequence = ++accountSaveSequenceRef.current
+      const currentGeneration = stateRef.current.cnOAuthGeneration
+      const isCurrent = () => propsRef.current.show && propsRef.current.account?.id === accountID && currentGeneration === stateRef.current.cnOAuthGeneration
       let accountSaved = false
-      submitting.value = true
+      update({ submitting: true })
       try {
         // Capture the original owner and all edits before saving either resource.
         const cliUpdate = editor?.prepareSave()
-        if (cliUpdate && (updatePayload.proxy_id ?? 0) !== (props.account?.proxy_id ?? 0)) {
+        if (cliUpdate && (updatePayload.proxy_id ?? 0) !== (propsRef.current.account?.proxy_id ?? 0)) {
           // The CLI form is bound to the saved route. Changing that route first
           // would inevitably reject the second write with an obsolete owner.
           throw new Error(t('codexCli.account.saveProxyFirst'))
         }
-        if (cliUpdate && props.account?.platform === 'openai' && props.account.type === 'apikey') {
-          const currentCredentials = props.account.credentials || {}
+        if (cliUpdate && propsRef.current.account?.platform === 'openai' && propsRef.current.account.type === 'apikey') {
+          const currentCredentials = propsRef.current.account.credentials || {}
           const nextCredentials = updatePayload.credentials as Record<string, unknown> | undefined
           // CLI CAS owns the saved credential and destination. Reject a combined
           // owner change before either write instead of creating partial success.
@@ -2366,99 +2011,99 @@ export default function EditAccountModal(rawProps: Props) {
         if (!isCurrent()) return
         updatedAccount = await persistGrokMediaEligibility(accountID, updatedAccount)
         if (!updatedAccount || !isCurrent()) return
-        appStore.showSuccess(t('admin.accounts.accountUpdated'))
+        useAppStore.getState().showSuccess(t('admin.accounts.accountUpdated'))
         emit('updated', updatedAccount)
         handleClose()
       } catch (error: any) {
         if (!isCurrent()) return
         if (accountSaved) {
-          appStore.showError(t('codexCli.account.partialSave'))
+          useAppStore.getState().showError(t('codexCli.account.partialSave'))
           return
         }
         if (error.status === 409 && error.error === 'mixed_channel_warning' && needsMixedChannelCheck()) {
           openMixedChannelDialog({
             message: error.message,
             onConfirm: async () => {
-              antigravityMixedChannelConfirmed.value = true
+              update({ antigravityMixedChannelConfirmed: true })
               await submitUpdateAccount(accountID, updatePayload)
             }
           })
           return
         }
-        appStore.showError(error.message || t('admin.accounts.failedToUpdate'))
+        useAppStore.getState().showError(error.message || t('admin.accounts.failedToUpdate'))
       } finally {
-        if (saveSequence === accountSaveSequence) submitting.value = false
+        if (saveSequence === accountSaveSequenceRef.current) update({ submitting: false })
       }
     }
 
     const handleSubmit = async () => {
-      if (submitBusy.value || !props.account) return
-      submitBusy.value = true
+      if (stateRef.current.submitBusy || !propsRef.current.account) return
+      update({ submitBusy: true })
       try {
-      const accountID = props.account.id
+      const accountID = propsRef.current.account.id
 
-      if (form.status !== 'active' && form.status !== 'inactive' && form.status !== 'error') {
-        appStore.showError(t('admin.accounts.pleaseSelectStatus'))
+      if (stateRef.current.form.status !== 'active' && stateRef.current.form.status !== 'inactive' && stateRef.current.form.status !== 'error') {
+        useAppStore.getState().showError(t('admin.accounts.pleaseSelectStatus'))
         return
       }
       if (
-        props.account.platform === 'openai' &&
-        props.account.type === 'oauth' &&
-        !isSparkShadow.value &&
-        autoResetCreditEnabled.value
+        propsRef.current.account.platform === 'openai' &&
+        propsRef.current.account.type === 'oauth' &&
+        !isSparkShadow &&
+        stateRef.current.autoResetCreditEnabled
       ) {
-        if (!autoResetCredit5hSelected.value && !autoResetCredit7dSelected.value) {
-          appStore.showError(t('admin.accounts.autoResetCredit.conditionRequired'))
+        if (!stateRef.current.autoResetCredit5hSelected && !stateRef.current.autoResetCredit7dSelected) {
+          useAppStore.getState().showError(t('admin.accounts.autoResetCredit.conditionRequired'))
           return
         }
         if (
-          (autoResetCredit5hSelected.value && !isValidAutoResetThreshold(autoResetCredit5hThreshold.value)) ||
-          (autoResetCredit7dSelected.value && !isValidAutoResetThreshold(autoResetCredit7dThreshold.value))
+          (stateRef.current.autoResetCredit5hSelected && !isValidAutoResetThreshold(stateRef.current.autoResetCredit5hThreshold)) ||
+          (stateRef.current.autoResetCredit7dSelected && !isValidAutoResetThreshold(stateRef.current.autoResetCredit7dThreshold))
         ) {
-          appStore.showError(t('admin.accounts.autoResetCredit.thresholdInvalid'))
+          useAppStore.getState().showError(t('admin.accounts.autoResetCredit.thresholdInvalid'))
           return
         }
       }
 
-      const ollamaMonthlyCreditUsd = isOllamaCreditsAccount.value
-        ? parseOllamaMonthlyCreditUsd(editOllamaMonthlyCreditUsd.value)
+      const ollamaMonthlyCreditUsd = isOllamaCreditsAccount
+        ? parseOllamaMonthlyCreditUsd(stateRef.current.editOllamaMonthlyCreditUsd)
         : null
-      if (isOllamaCreditsAccount.value && ollamaMonthlyCreditUsd === null) {
-        appStore.showError(t('admin.accounts.ollamaCloud.accountMode.monthlyCreditUsdInvalid'))
+      if (isOllamaCreditsAccount && ollamaMonthlyCreditUsd === null) {
+        useAppStore.getState().showError(t('admin.accounts.ollamaCloud.accountMode.monthlyCreditUsdInvalid'))
         return
       }
 
-      const updatePayload: Record<string, unknown> = { ...form }
+      const updatePayload: Record<string, unknown> = { ...stateRef.current.form }
       try {
         const currentAccount = await adminAPI.accounts.getById(accountID)
-        assertCredentialOwner(credentialOwner(props.account), currentAccount, props.account.type)
+        assertCredentialOwner(credentialOwner(propsRef.current.account), currentAccount, propsRef.current.account.type)
         // 后端期望 proxy_id: 0 表示清除代理，而不是 null
         if (updatePayload.proxy_id === null) {
           updatePayload.proxy_id = 0
         }
-        if (form.expires_at === null) {
+        if (stateRef.current.form.expires_at === null) {
           updatePayload.expires_at = 0
         }
         // 数值字段允许清空编辑（清空后展示淡色默认占位 1），提交时统一归一化
-        updatePayload.concurrency = resolvePositiveIntInput(form.concurrency, 1)
-        updatePayload.priority = resolvePositiveIntInput(form.priority, 1)
-        updatePayload.rate_multiplier = resolveNonNegativeNumberInput(form.rate_multiplier, 1)
+        updatePayload.concurrency = resolvePositiveIntInput(stateRef.current.form.concurrency, 1)
+        updatePayload.priority = resolvePositiveIntInput(stateRef.current.form.priority, 1)
+        updatePayload.rate_multiplier = resolveNonNegativeNumberInput(stateRef.current.form.rate_multiplier, 1)
         // load_factor: 空值/NaN/0/负数 时发送 0（后端约定 <= 0 = 清除）
-        updatePayload.load_factor = resolveOptionalPositiveIntInput(form.load_factor) ?? 0
-        updatePayload.auto_pause_on_expired = autoPauseOnExpired.value
+        updatePayload.load_factor = resolveOptionalPositiveIntInput(stateRef.current.form.load_factor) ?? 0
+        updatePayload.auto_pause_on_expired = stateRef.current.autoPauseOnExpired
         // For apikey type, handle credentials update
-        if (props.account.type === 'apikey') {
-          const currentCredentials = (props.account.credentials as Record<string, unknown>) || {}
-          const newBaseUrl = editBaseUrl.value.trim() || defaultBaseUrl.value
-          const shouldApplyModelMapping = !isOpenAIModelRestrictionDisabled.value
+        if (propsRef.current.account.type === 'apikey') {
+          const currentCredentials = (propsRef.current.account.credentials as Record<string, unknown>) || {}
+          const newBaseUrl = stateRef.current.editBaseUrl.trim() || defaultBaseUrl
+          const shouldApplyModelMapping = !isOpenAIModelRestrictionDisabled
 
           // Always update credentials for apikey type to handle model mapping changes
           const newCredentials: Record<string, unknown> = {
             ...currentCredentials,
             base_url: newBaseUrl
           }
-          if (props.account.platform === 'openai'
-            && newBaseUrl === (String(currentCredentials.base_url || '').trim() || defaultBaseUrl.value)) {
+          if (propsRef.current.account.platform === 'openai'
+            && newBaseUrl === (String(currentCredentials.base_url || '').trim() || defaultBaseUrl)) {
             // An unchanged effective default must not mutate the saved owner by
             // converting an absent/empty destination into an explicit URL.
             if (Object.prototype.hasOwnProperty.call(currentCredentials, 'base_url')) {
@@ -2469,39 +2114,39 @@ export default function EditAccountModal(rawProps: Props) {
           }
 
           // 国产供应商：模式与协议写入凭据（决定额度/余额探测与转发端点/格式）。
-          if (isCNApiKeyAccount.value) {
+          if (isCNApiKeyAccount) {
             newCredentials.account_mode = currentOpenCodeOrCNMode()
-            if (props.account.platform === 'ollama_cloud') {
+            if (propsRef.current.account.platform === 'ollama_cloud') {
               if (ollamaMonthlyCreditUsd !== null) newCredentials.monthly_credit_usd = ollamaMonthlyCreditUsd
               else delete newCredentials.monthly_credit_usd
             }
-            newCredentials.api_protocol = editApiProtocol.value
-            if (props.account.platform === 'stepfun') {
-              newCredentials.region = editBaseUrl.value.startsWith('https://api.stepfun.ai/') ? 'global' : 'cn'
-              if (isStepFunPlanCNBase(editBaseUrl.value) && stepFunUsageQuery.value) {
-                newCredentials.stepfun_usage_query = stepFunUsageQuery.value
+            newCredentials.api_protocol = stateRef.current.editApiProtocol
+            if (propsRef.current.account.platform === 'stepfun') {
+              newCredentials.region = stateRef.current.editBaseUrl.startsWith('https://api.stepfun.ai/') ? 'global' : 'cn'
+              if (isStepFunPlanCNBase(stateRef.current.editBaseUrl) && stateRef.current.stepFunUsageQuery) {
+                newCredentials.stepfun_usage_query = stateRef.current.stepFunUsageQuery
               } else {
                 delete newCredentials.stepfun_usage_query
               }
             }
-            if (editApiProtocol.value === 'adaptive') {
-              const defaults = defaultCNAdaptiveBaseUrls(adaptivePresetPlatform.value, currentOpenCodeOrCNMode())
+            if (stateRef.current.editApiProtocol === 'adaptive') {
+              const defaults = defaultCNAdaptiveBaseUrls(adaptivePresetPlatform, currentOpenCodeOrCNMode())
               const protocolBaseUrls: Record<string, string> = {}
-              for (const item of editAdaptiveProtocolOptions.value) {
-                protocolBaseUrls[item.value] = (editAdaptiveBaseUrls.value[item.value] || defaults[item.value]).trim()
+              for (const item of editAdaptiveProtocolOptions) {
+                protocolBaseUrls[item.value] = (stateRef.current.editAdaptiveBaseUrls[item.value] || defaults[item.value]).trim()
               }
               newCredentials.api_base_urls = protocolBaseUrls
               newCredentials.base_url = protocolBaseUrls.chat_completions
             } else {
               delete newCredentials.api_base_urls
             }
-            if (providerRoutesByModel(props.account.platform)) {
-              applyOpenCodeGoProtocolRules(newCredentials, editOpenCodeGoProtocolRules.value, 'edit')
+            if (providerRoutesByModel(propsRef.current.account.platform)) {
+              applyOpenCodeGoProtocolRules(newCredentials, stateRef.current.editOpenCodeGoProtocolRules, 'edit')
             }
             // 智谱团队版 Coding Plan：组织/项目 ID 写入凭据（非空才写，清空即移除回落个人版路径）
-            if (props.account.platform === 'zhipu') {
-              const org = editZhipuOrganization.value.trim()
-              const project = editZhipuProject.value.trim()
+            if (propsRef.current.account.platform === 'zhipu') {
+              const org = stateRef.current.editZhipuOrganization.trim()
+              const project = stateRef.current.editZhipuProject.trim()
               if (org) {
                 newCredentials.zhipu_organization = org
                 if (project) newCredentials.zhipu_project = project
@@ -2519,11 +2164,11 @@ export default function EditAccountModal(rawProps: Props) {
           // 若后端尚未升级（无 credentials_status），回退读旧结构 currentCredentials.api_key。
           // 两者都无才报错。
           const hasExistingApiKey =
-            props.account.credentials_status?.has_api_key ?? Boolean(currentCredentials.api_key)
-          if (editApiKey.value.trim()) {
-            newCredentials.api_key = editApiKey.value.trim()
+            propsRef.current.account.credentials_status?.has_api_key ?? Boolean(currentCredentials.api_key)
+          if (stateRef.current.editApiKey.trim()) {
+            newCredentials.api_key = stateRef.current.editApiKey.trim()
           } else if (!hasExistingApiKey) {
-            appStore.showError(t('admin.accounts.apiKeyIsRequired'))
+            useAppStore.getState().showError(t('admin.accounts.apiKeyIsRequired'))
             return
           }
 
@@ -2538,9 +2183,9 @@ export default function EditAccountModal(rawProps: Props) {
           } else if (currentCredentials.model_mapping) {
             newCredentials.model_mapping = currentCredentials.model_mapping
           }
-          if (props.account.platform === 'openai') {
+          if (propsRef.current.account.platform === 'openai') {
             applyOpenAIEndpointCapabilities(newCredentials)
-            const compactModelMapping = buildModelMappingObject('mapping', [], openAICompactModelMappings.value)
+            const compactModelMapping = buildModelMappingObject('mapping', [], stateRef.current.openAICompactModelMappings)
             if (compactModelMapping) {
               newCredentials.compact_model_mapping = compactModelMapping
             } else {
@@ -2549,10 +2194,10 @@ export default function EditAccountModal(rawProps: Props) {
           }
 
           // Add pool mode if enabled
-          if (poolModeEnabled.value) {
+          if (stateRef.current.poolModeEnabled) {
             newCredentials.pool_mode = true
-            newCredentials.pool_mode_retry_count = normalizePoolModeRetryCount(poolModeRetryCount.value)
-            const parsedRetryStatusCodes = parsePoolModeRetryStatusCodes(poolModeRetryStatusCodesInput.value)
+            newCredentials.pool_mode_retry_count = normalizePoolModeRetryCount(stateRef.current.poolModeRetryCount)
+            const parsedRetryStatusCodes = parsePoolModeRetryStatusCodes(stateRef.current.poolModeRetryStatusCodesInput)
             if (parsedRetryStatusCodes.length > 0) {
               newCredentials.pool_mode_retry_status_codes = parsedRetryStatusCodes
             } else {
@@ -2566,53 +2211,53 @@ export default function EditAccountModal(rawProps: Props) {
 
           applyExplicitCacheUpstreamCredentials(
             newCredentials,
-            props.account.platform === 'gemini' && !isOfficialGeminiBaseUrl(editBaseUrl.value) && explicitCacheUpstreamEnabled.value,
-            explicitCacheUpstreamMaxTTL.value
+            propsRef.current.account.platform === 'gemini' && !isOfficialGeminiBaseUrl(stateRef.current.editBaseUrl) && stateRef.current.explicitCacheUpstreamEnabled,
+            stateRef.current.explicitCacheUpstreamMaxTTL
           )
 
           // Add custom error codes if enabled
-          if (customErrorCodesEnabled.value) {
+          if (stateRef.current.customErrorCodesEnabled) {
             newCredentials.custom_error_codes_enabled = true
-            newCredentials.custom_error_codes = [...selectedErrorCodes.value]
+            newCredentials.custom_error_codes = [...stateRef.current.selectedErrorCodes]
           } else {
             delete newCredentials.custom_error_codes_enabled
             delete newCredentials.custom_error_codes
           }
 
           // Add header override if enabled for this API-key platform
-          if (isHeaderOverrideCapable(props.account.platform, 'apikey')) {
-            if (headerOverrideEnabled.value) {
-              const headerError = validateHeaderOverrideRows(headerOverrideRows.value, {
-              allowVariables: headerOverrideAllowVariables.value
+          if (isHeaderOverrideCapable(propsRef.current.account.platform, 'apikey')) {
+            if (stateRef.current.headerOverrideEnabled) {
+              const headerError = validateHeaderOverrideRows(stateRef.current.headerOverrideRows, {
+              allowVariables: headerOverrideAllowVariables
             })
               if (headerError) {
-                appStore.showError(t(`admin.accounts.headerOverride.${headerError}`))
+                useAppStore.getState().showError(t(`admin.accounts.headerOverride.${headerError}`))
                 return
               }
             }
-            applyHeaderOverride(newCredentials, headerOverrideEnabled.value, headerOverrideRows.value, 'edit')
+            applyHeaderOverride(newCredentials, stateRef.current.headerOverrideEnabled, stateRef.current.headerOverrideRows, 'edit')
           }
 
           // Add intercept warmup requests setting
-          applyInterceptWarmup(newCredentials, interceptWarmupRequests.value, 'edit')
+          applyInterceptWarmup(newCredentials, stateRef.current.interceptWarmupRequests, 'edit')
           applyAccountSchedulingThresholdOverridePatch(newCredentials, currentCredentials)
           if (!applyTempUnschedConfig(newCredentials)) {
             return
           }
 
           updatePayload.credentials = newCredentials
-        } else if (props.account.type === 'upstream') {
-          const currentCredentials = (props.account.credentials as Record<string, unknown>) || {}
+        } else if (propsRef.current.account.type === 'upstream') {
+          const currentCredentials = (propsRef.current.account.credentials as Record<string, unknown>) || {}
           const newCredentials: Record<string, unknown> = { ...currentCredentials }
 
-          newCredentials.base_url = editBaseUrl.value.trim()
+          newCredentials.base_url = stateRef.current.editBaseUrl.trim()
 
-          if (editApiKey.value.trim()) {
-            newCredentials.api_key = editApiKey.value.trim()
+          if (stateRef.current.editApiKey.trim()) {
+            newCredentials.api_key = stateRef.current.editApiKey.trim()
           }
 
           // Add intercept warmup requests setting
-          applyInterceptWarmup(newCredentials, interceptWarmupRequests.value, 'edit')
+          applyInterceptWarmup(newCredentials, stateRef.current.interceptWarmupRequests, 'edit')
 
           applyAccountSchedulingThresholdOverridePatch(newCredentials, currentCredentials)
           if (!applyTempUnschedConfig(newCredentials)) {
@@ -2620,24 +2265,24 @@ export default function EditAccountModal(rawProps: Props) {
           }
 
           updatePayload.credentials = newCredentials
-        } else if ((props.account.platform === 'gemini' || props.account.platform === 'anthropic') && props.account.type === 'service_account') {
-          const currentCredentials = (props.account.credentials as Record<string, unknown>) || {}
+        } else if ((propsRef.current.account.platform === 'gemini' || propsRef.current.account.platform === 'anthropic') && propsRef.current.account.type === 'service_account') {
+          const currentCredentials = (propsRef.current.account.credentials as Record<string, unknown>) || {}
           const newCredentials: Record<string, unknown> = { ...currentCredentials }
-          const credentialsStatus = props.account.credentials_status
+          const credentialsStatus = propsRef.current.account.credentials_status
 
-          if (isVertexAPIKeyMode.value) {
+          if (isVertexAPIKeyMode) {
             // API Key 已脱敏不再随 credentials 返回，存在性读 credentials_status；留空表示保留原 Key。
-            const newApiKey = editVertexApiKey.value.trim()
+            const newApiKey = stateRef.current.editVertexApiKey.trim()
             const hasExistingApiKey = credentialsStatus
               ? Boolean(credentialsStatus.has_api_key)
               : Boolean(currentCredentials.api_key)
             if (!newApiKey && !hasExistingApiKey) {
-              appStore.showError(t('admin.accounts.vertexApiKeyRequired'))
+              useAppStore.getState().showError(t('admin.accounts.vertexApiKeyRequired'))
               return
             }
-            const projectId = editVertexProjectId.value.trim()
-            if (projectId && !editVertexLocation.value.trim()) {
-              appStore.showError(t('admin.accounts.vertexLocationRequired'))
+            const projectId = stateRef.current.editVertexProjectId.trim()
+            if (projectId && !stateRef.current.editVertexLocation.trim()) {
+              useAppStore.getState().showError(t('admin.accounts.vertexLocationRequired'))
               return
             }
             if (newApiKey) {
@@ -2648,18 +2293,18 @@ export default function EditAccountModal(rawProps: Props) {
             } else {
               delete newCredentials.project_id
             }
-            newCredentials.location = editVertexLocation.value.trim() || 'global'
+            newCredentials.location = stateRef.current.editVertexLocation.trim() || 'global'
           } else {
-            if (!editVertexProjectId.value.trim()) {
-              appStore.showError(t('admin.accounts.vertexSaJsonMissingProjectId'))
+            if (!stateRef.current.editVertexProjectId.trim()) {
+              useAppStore.getState().showError(t('admin.accounts.vertexSaJsonMissingProjectId'))
               return
             }
-            if (!editVertexClientEmail.value.trim()) {
-              appStore.showError(t('admin.accounts.vertexSaJsonMissingClientEmail'))
+            if (!stateRef.current.editVertexClientEmail.trim()) {
+              useAppStore.getState().showError(t('admin.accounts.vertexSaJsonMissingClientEmail'))
               return
             }
-            if (!editVertexLocation.value.trim()) {
-              appStore.showError(t('admin.accounts.vertexLocationRequired'))
+            if (!stateRef.current.editVertexLocation.trim()) {
+              useAppStore.getState().showError(t('admin.accounts.vertexLocationRequired'))
               return
             }
 
@@ -2671,12 +2316,12 @@ export default function EditAccountModal(rawProps: Props) {
                 )
               : Boolean(currentCredentials.service_account_json || currentCredentials.service_account)
             if (!hasExistingServiceAccountJson) {
-              appStore.showError(t('admin.accounts.vertexSaJsonRequired'))
+              useAppStore.getState().showError(t('admin.accounts.vertexSaJsonRequired'))
               return
             }
-            newCredentials.project_id = editVertexProjectId.value.trim()
-            newCredentials.client_email = editVertexClientEmail.value.trim()
-            newCredentials.location = editVertexLocation.value.trim()
+            newCredentials.project_id = stateRef.current.editVertexProjectId.trim()
+            newCredentials.client_email = stateRef.current.editVertexClientEmail.trim()
+            newCredentials.location = stateRef.current.editVertexLocation.trim()
           }
           newCredentials.tier_id = 'vertex'
 
@@ -2688,45 +2333,45 @@ export default function EditAccountModal(rawProps: Props) {
             delete newCredentials.model_mapping
           }
 
-          applyInterceptWarmup(newCredentials, interceptWarmupRequests.value, 'edit')
+          applyInterceptWarmup(newCredentials, stateRef.current.interceptWarmupRequests, 'edit')
           applyAccountSchedulingThresholdOverridePatch(newCredentials, currentCredentials)
           if (!applyTempUnschedConfig(newCredentials)) {
             return
           }
 
           updatePayload.credentials = newCredentials
-        } else if (props.account.type === 'bedrock') {
-          const currentCredentials = (props.account.credentials as Record<string, unknown>) || {}
+        } else if (propsRef.current.account.type === 'bedrock') {
+          const currentCredentials = (propsRef.current.account.credentials as Record<string, unknown>) || {}
           const newCredentials: Record<string, unknown> = { ...currentCredentials }
 
-          newCredentials.aws_region = editBedrockRegion.value.trim()
-          if (editBedrockForceGlobal.value) {
+          newCredentials.aws_region = stateRef.current.editBedrockRegion.trim()
+          if (stateRef.current.editBedrockForceGlobal) {
             newCredentials.aws_force_global = 'true'
           } else {
             delete newCredentials.aws_force_global
           }
 
-          if (isBedrockAPIKeyMode.value) {
+          if (isBedrockAPIKeyMode) {
             // API Key mode: only update api_key if user provided new value
-            if (editBedrockApiKeyValue.value.trim()) {
-              newCredentials.api_key = editBedrockApiKeyValue.value.trim()
+            if (stateRef.current.editBedrockApiKeyValue.trim()) {
+              newCredentials.api_key = stateRef.current.editBedrockApiKeyValue.trim()
             }
           } else {
             // SigV4 mode
-            newCredentials.aws_access_key_id = editBedrockAccessKeyId.value.trim()
-            if (editBedrockSecretAccessKey.value.trim()) {
-              newCredentials.aws_secret_access_key = editBedrockSecretAccessKey.value.trim()
+            newCredentials.aws_access_key_id = stateRef.current.editBedrockAccessKeyId.trim()
+            if (stateRef.current.editBedrockSecretAccessKey.trim()) {
+              newCredentials.aws_secret_access_key = stateRef.current.editBedrockSecretAccessKey.trim()
             }
-            if (editBedrockSessionToken.value.trim()) {
-              newCredentials.aws_session_token = editBedrockSessionToken.value.trim()
+            if (stateRef.current.editBedrockSessionToken.trim()) {
+              newCredentials.aws_session_token = stateRef.current.editBedrockSessionToken.trim()
             }
           }
 
           // Pool mode
-          if (poolModeEnabled.value) {
+          if (stateRef.current.poolModeEnabled) {
             newCredentials.pool_mode = true
-            newCredentials.pool_mode_retry_count = normalizePoolModeRetryCount(poolModeRetryCount.value)
-            const parsedRetryStatusCodes = parsePoolModeRetryStatusCodes(poolModeRetryStatusCodesInput.value)
+            newCredentials.pool_mode_retry_count = normalizePoolModeRetryCount(stateRef.current.poolModeRetryCount)
+            const parsedRetryStatusCodes = parsePoolModeRetryStatusCodes(stateRef.current.poolModeRetryStatusCodesInput)
             if (parsedRetryStatusCodes.length > 0) {
               newCredentials.pool_mode_retry_status_codes = parsedRetryStatusCodes
             } else {
@@ -2746,7 +2391,7 @@ export default function EditAccountModal(rawProps: Props) {
             delete newCredentials.model_mapping
           }
 
-          applyInterceptWarmup(newCredentials, interceptWarmupRequests.value, 'edit')
+          applyInterceptWarmup(newCredentials, stateRef.current.interceptWarmupRequests, 'edit')
           applyAccountSchedulingThresholdOverridePatch(newCredentials, currentCredentials)
           if (!applyTempUnschedConfig(newCredentials)) {
             return
@@ -2755,10 +2400,10 @@ export default function EditAccountModal(rawProps: Props) {
           updatePayload.credentials = newCredentials
         } else {
           // For oauth/setup-token types, only update intercept_warmup_requests if changed
-          const currentCredentials = (props.account.credentials as Record<string, unknown>) || {}
+          const currentCredentials = (propsRef.current.account.credentials as Record<string, unknown>) || {}
           const newCredentials: Record<string, unknown> = { ...currentCredentials }
 
-          applyInterceptWarmup(newCredentials, interceptWarmupRequests.value, 'edit')
+          applyInterceptWarmup(newCredentials, stateRef.current.interceptWarmupRequests, 'edit')
           applyAccountSchedulingThresholdOverridePatch(newCredentials, currentCredentials)
           if (!applyTempUnschedConfig(newCredentials)) {
             return
@@ -2768,13 +2413,13 @@ export default function EditAccountModal(rawProps: Props) {
         }
 
         // OAuth model restrictions use the same credential mapping as API keys.
-        if ((props.account.platform === 'openai' || props.account.platform === 'grok' || props.account.platform === 'stepfun') && props.account.type === 'oauth') {
-          const currentCredentials = isSparkShadow.value
+        if ((propsRef.current.account.platform === 'openai' || propsRef.current.account.platform === 'grok' || propsRef.current.account.platform === 'stepfun') && propsRef.current.account.type === 'oauth') {
+          const currentCredentials = isSparkShadow
             ? {}
             : (updatePayload.credentials as Record<string, unknown>) ||
-              ((props.account.credentials as Record<string, unknown>) || {})
+              ((propsRef.current.account.credentials as Record<string, unknown>) || {})
           const newCredentials: Record<string, unknown> = { ...currentCredentials }
-          if (props.account.platform === 'openai') {
+          if (propsRef.current.account.platform === 'openai') {
             applyOpenAIModelMappingCredentials(newCredentials)
           } else {
             const modelMapping = buildModelRestrictionMapping()
@@ -2790,20 +2435,20 @@ export default function EditAccountModal(rawProps: Props) {
 
         // Grok OAuth: 自定义上游地址 + 请求头覆写。base_url 仅改写转发端点，
         // OAuth 授权与令牌刷新链路不读取该值；关闭开关即恢复默认官方网关。
-        if (props.account.platform === 'grok' && props.account.type === 'oauth') {
+        if (propsRef.current.account.platform === 'grok' && propsRef.current.account.type === 'oauth') {
           const currentCredentials =
             (updatePayload.credentials as Record<string, unknown>) ||
-            ((props.account.credentials as Record<string, unknown>) || {})
+            ((propsRef.current.account.credentials as Record<string, unknown>) || {})
           const newCredentials: Record<string, unknown> = { ...currentCredentials }
 
-          if (grokOAuthCustomBaseUrlEnabled.value) {
-            const trimmedBaseUrl = grokOAuthBaseUrl.value.trim()
+          if (stateRef.current.grokOAuthCustomBaseUrlEnabled) {
+            const trimmedBaseUrl = stateRef.current.grokOAuthBaseUrl.trim()
             if (!trimmedBaseUrl) {
-              appStore.showError(t('admin.accounts.grokCustomBaseUrl.required'))
+              useAppStore.getState().showError(t('admin.accounts.grokCustomBaseUrl.required'))
               return
             }
             if (!/^https?:\/\//i.test(trimmedBaseUrl)) {
-              appStore.showError(t('admin.accounts.grokCustomBaseUrl.invalid'))
+              useAppStore.getState().showError(t('admin.accounts.grokCustomBaseUrl.invalid'))
               return
             }
             newCredentials.base_url = trimmedBaseUrl
@@ -2811,16 +2456,16 @@ export default function EditAccountModal(rawProps: Props) {
             delete newCredentials.base_url
           }
 
-          if (headerOverrideEnabled.value) {
-            const headerError = validateHeaderOverrideRows(headerOverrideRows.value, {
-              allowVariables: headerOverrideAllowVariables.value
+          if (stateRef.current.headerOverrideEnabled) {
+            const headerError = validateHeaderOverrideRows(stateRef.current.headerOverrideRows, {
+              allowVariables: headerOverrideAllowVariables
             })
             if (headerError) {
-              appStore.showError(t(`admin.accounts.headerOverride.${headerError}`))
+              useAppStore.getState().showError(t(`admin.accounts.headerOverride.${headerError}`))
               return
             }
           }
-          applyHeaderOverride(newCredentials, headerOverrideEnabled.value, headerOverrideRows.value, 'edit')
+          applyHeaderOverride(newCredentials, stateRef.current.headerOverrideEnabled, stateRef.current.headerOverrideRows, 'edit')
 
           updatePayload.credentials = newCredentials
         }
@@ -2828,20 +2473,20 @@ export default function EditAccountModal(rawProps: Props) {
         // OpenAI: 手动覆盖订阅档位 plan_type（Plus / Pro 20x / Pro 5x / Business Standard / Business Premium / Free）。
         // 仅 OAuth 非影子账号：
         // 影子账号凭据由母账号管理(且后端会 sanitize),setup-token 无订阅调度语义。
-        if (props.account.platform === 'openai' && props.account.type === 'oauth' && !isSparkShadow.value) {
+        if (propsRef.current.account.platform === 'openai' && propsRef.current.account.type === 'oauth' && !isSparkShadow) {
           const currentCredentials = (updatePayload.credentials as Record<string, unknown>) ||
-            ((props.account.credentials as Record<string, unknown>) || {})
-          updatePayload.credentials = applyPlanType({ ...currentCredentials }, editPlanType.value)
+            ((propsRef.current.account.credentials as Record<string, unknown>) || {})
+          updatePayload.credentials = applyPlanType({ ...currentCredentials }, stateRef.current.editPlanType)
         }
 
         // Antigravity: persist model mapping to credentials (applies to all antigravity types)
         // Antigravity 只支持映射模式
-        if (props.account.platform === 'antigravity') {
+        if (propsRef.current.account.platform === 'antigravity') {
           const currentCredentials = (updatePayload.credentials as Record<string, unknown>) ||
-            ((props.account.credentials as Record<string, unknown>) || {})
+            ((propsRef.current.account.credentials as Record<string, unknown>) || {})
           const newCredentials: Record<string, unknown> = { ...currentCredentials }
-          if (props.account.type === 'oauth') {
-            applyAntigravityProjectID(newCredentials, antigravityProjectId.value, 'edit')
+          if (propsRef.current.account.type === 'oauth') {
+            applyAntigravityProjectID(newCredentials, stateRef.current.antigravityProjectId, 'edit')
           }
 
           // 移除旧字段
@@ -2852,7 +2497,7 @@ export default function EditAccountModal(rawProps: Props) {
           const antigravityModelMapping = buildModelMappingObject(
             'mapping',
             [],
-            antigravityModelMappings.value
+            stateRef.current.antigravityModelMappings
           )
           if (antigravityModelMapping) {
             newCredentials.model_mapping = antigravityModelMapping
@@ -2862,15 +2507,15 @@ export default function EditAccountModal(rawProps: Props) {
         }
 
         // For antigravity accounts, handle mixed_scheduling and allow_overages in extra
-        if (props.account.platform === 'antigravity') {
-          const currentExtra = (props.account.extra as Record<string, unknown>) || {}
+        if (propsRef.current.account.platform === 'antigravity') {
+          const currentExtra = (propsRef.current.account.extra as Record<string, unknown>) || {}
           const newExtra: Record<string, unknown> = { ...currentExtra }
-          if (mixedScheduling.value) {
+          if (stateRef.current.mixedScheduling) {
             newExtra.mixed_scheduling = true
           } else {
             delete newExtra.mixed_scheduling
           }
-          if (allowOverages.value) {
+          if (stateRef.current.allowOverages) {
             newExtra.allow_overages = true
           } else {
             delete newExtra.allow_overages
@@ -2879,37 +2524,37 @@ export default function EditAccountModal(rawProps: Props) {
         }
 
         // For Anthropic OAuth/SetupToken accounts, handle quota control settings in extra
-        if (props.account.platform === 'anthropic' && (props.account.type === 'oauth' || props.account.type === 'setup-token')) {
-          const currentExtra = (updatePayload.extra as Record<string, unknown>) || (props.account.extra as Record<string, unknown>) || {}
+        if (propsRef.current.account.platform === 'anthropic' && (propsRef.current.account.type === 'oauth' || propsRef.current.account.type === 'setup-token')) {
+          const currentExtra = (updatePayload.extra as Record<string, unknown>) || (propsRef.current.account.extra as Record<string, unknown>) || {}
           const newExtra: Record<string, unknown> = { ...currentExtra }
 
           // Window cost limit settings
-          if (windowCostEnabled.value && windowCostLimit.value != null && windowCostLimit.value > 0) {
-            newExtra.window_cost_limit = windowCostLimit.value
-            newExtra.window_cost_sticky_reserve = windowCostStickyReserve.value ?? 10
+          if (stateRef.current.windowCostEnabled && stateRef.current.windowCostLimit != null && stateRef.current.windowCostLimit > 0) {
+            newExtra.window_cost_limit = stateRef.current.windowCostLimit
+            newExtra.window_cost_sticky_reserve = stateRef.current.windowCostStickyReserve ?? 10
           } else {
             delete newExtra.window_cost_limit
             delete newExtra.window_cost_sticky_reserve
           }
 
           // Session limit settings
-          if (sessionLimitEnabled.value && maxSessions.value != null && maxSessions.value > 0) {
-            newExtra.max_sessions = maxSessions.value
-            newExtra.session_idle_timeout_minutes = sessionIdleTimeout.value ?? 5
+          if (stateRef.current.sessionLimitEnabled && stateRef.current.maxSessions != null && stateRef.current.maxSessions > 0) {
+            newExtra.max_sessions = stateRef.current.maxSessions
+            newExtra.session_idle_timeout_minutes = stateRef.current.sessionIdleTimeout ?? 5
           } else {
             delete newExtra.max_sessions
             delete newExtra.session_idle_timeout_minutes
           }
 
           // RPM limit settings
-          if (rpmLimitEnabled.value) {
+          if (stateRef.current.rpmLimitEnabled) {
             const DEFAULT_BASE_RPM = 15
-            newExtra.base_rpm = (baseRpm.value != null && baseRpm.value > 0)
-              ? baseRpm.value
+            newExtra.base_rpm = (stateRef.current.baseRpm != null && stateRef.current.baseRpm > 0)
+              ? stateRef.current.baseRpm
               : DEFAULT_BASE_RPM
-            newExtra.rpm_strategy = rpmStrategy.value
-            if (rpmStickyBuffer.value != null && rpmStickyBuffer.value > 0) {
-              newExtra.rpm_sticky_buffer = rpmStickyBuffer.value
+            newExtra.rpm_strategy = stateRef.current.rpmStrategy
+            if (stateRef.current.rpmStickyBuffer != null && stateRef.current.rpmStickyBuffer > 0) {
+              newExtra.rpm_sticky_buffer = stateRef.current.rpmStickyBuffer
             } else {
               delete newExtra.rpm_sticky_buffer
             }
@@ -2920,22 +2565,22 @@ export default function EditAccountModal(rawProps: Props) {
           }
 
           // UMQ mode（独立于 RPM 保存）
-          if (userMsgQueueMode.value) {
-            newExtra.user_msg_queue_mode = userMsgQueueMode.value
+          if (stateRef.current.userMsgQueueMode) {
+            newExtra.user_msg_queue_mode = stateRef.current.userMsgQueueMode
           } else {
             delete newExtra.user_msg_queue_mode
           }
           delete newExtra.user_msg_queue_enabled  // 清理旧字段
 
           // TLS fingerprint setting
-          if (tlsFingerprintEnabled.value) {
+          if (stateRef.current.tlsFingerprintEnabled) {
             newExtra.enable_tls_fingerprint = true
-            if (tlsFingerprintProfileId.value) {
-              newExtra.tls_fingerprint_profile_id = tlsFingerprintProfileId.value
+            if (stateRef.current.tlsFingerprintProfileId) {
+              newExtra.tls_fingerprint_profile_id = stateRef.current.tlsFingerprintProfileId
             } else {
               delete newExtra.tls_fingerprint_profile_id
             }
-          } else if (isCodexTLSPlatform(props.account?.platform, props.account?.type)) {
+          } else if (isCodexTLSPlatform(propsRef.current.account?.platform, propsRef.current.account?.type)) {
             // OpenAI 账号默认开启官方 Codex CLI 兼容握手，关闭时必须显式写入 false。
             newExtra.enable_tls_fingerprint = false
             delete newExtra.tls_fingerprint_profile_id
@@ -2945,25 +2590,25 @@ export default function EditAccountModal(rawProps: Props) {
           }
 
           // Session ID masking setting
-          if (sessionIdMaskingEnabled.value) {
+          if (stateRef.current.sessionIdMaskingEnabled) {
             newExtra.session_id_masking_enabled = true
           } else {
             delete newExtra.session_id_masking_enabled
           }
 
           // Cache TTL override setting
-          if (cacheTTLOverrideEnabled.value) {
+          if (stateRef.current.cacheTTLOverrideEnabled) {
             newExtra.cache_ttl_override_enabled = true
-            newExtra.cache_ttl_override_target = cacheTTLOverrideTarget.value
+            newExtra.cache_ttl_override_target = stateRef.current.cacheTTLOverrideTarget
           } else {
             delete newExtra.cache_ttl_override_enabled
             delete newExtra.cache_ttl_override_target
           }
 
           // Custom base URL relay setting
-          if (customBaseUrlEnabled.value && customBaseUrl.value.trim()) {
+          if (stateRef.current.customBaseUrlEnabled && stateRef.current.customBaseUrl.trim()) {
             newExtra.custom_base_url_enabled = true
-            newExtra.custom_base_url = customBaseUrl.value.trim()
+            newExtra.custom_base_url = stateRef.current.customBaseUrl.trim()
           } else {
             delete newExtra.custom_base_url_enabled
             delete newExtra.custom_base_url
@@ -2973,140 +2618,140 @@ export default function EditAccountModal(rawProps: Props) {
         }
 
         // For Anthropic API Key accounts, handle passthrough mode + web search emulation in extra
-        if (props.account.platform === 'anthropic' && props.account.type === 'apikey') {
-          const currentExtra = (updatePayload.extra as Record<string, unknown>) || (props.account.extra as Record<string, unknown>) || {}
+        if (propsRef.current.account.platform === 'anthropic' && propsRef.current.account.type === 'apikey') {
+          const currentExtra = (updatePayload.extra as Record<string, unknown>) || (propsRef.current.account.extra as Record<string, unknown>) || {}
           const newExtra: Record<string, unknown> = { ...currentExtra }
-          if (anthropicPassthroughEnabled.value) {
+          if (stateRef.current.anthropicPassthroughEnabled) {
             newExtra.anthropic_passthrough = true
           } else {
             delete newExtra.anthropic_passthrough
           }
-          if (anthropicAPIKeyAuthScheme.value === 'authorization_bearer') {
+          if (stateRef.current.anthropicAPIKeyAuthScheme === 'authorization_bearer') {
             newExtra.anthropic_apikey_auth_scheme = 'authorization_bearer'
           } else {
             delete newExtra.anthropic_apikey_auth_scheme
           }
-          if (webSearchEmulationMode.value === 'default') {
+          if (stateRef.current.webSearchEmulationMode === 'default') {
             delete newExtra.web_search_emulation
           } else {
-            newExtra.web_search_emulation = webSearchEmulationMode.value
+            newExtra.web_search_emulation = stateRef.current.webSearchEmulationMode
           }
           updatePayload.extra = newExtra
         }
 
         // For OpenAI OAuth/SetupToken/API Key accounts, handle passthrough mode in extra
-        if (props.account.platform === 'openai' && (props.account.type === 'oauth' || props.account.type === 'setup-token' || props.account.type === 'apikey')) {
-          const currentExtra = (props.account.extra as Record<string, unknown>) || {}
+        if (propsRef.current.account.platform === 'openai' && (propsRef.current.account.type === 'oauth' || propsRef.current.account.type === 'setup-token' || propsRef.current.account.type === 'apikey')) {
+          const currentExtra = (propsRef.current.account.extra as Record<string, unknown>) || {}
           const newExtra: Record<string, unknown> = { ...currentExtra }
           const hadCodexCLIOnlyEnabled = currentExtra.codex_cli_only === true
-          if (props.account.type === 'oauth' || props.account.type === 'setup-token') {
-            newExtra.openai_oauth_responses_websockets_v2_mode = openaiOAuthResponsesWebSocketV2Mode.value
-            newExtra.openai_oauth_responses_websockets_v2_enabled = isOpenAIWSModeEnabled(openaiOAuthResponsesWebSocketV2Mode.value)
-          } else if (props.account.type === 'apikey') {
-            newExtra.openai_apikey_responses_websockets_v2_mode = openaiAPIKeyResponsesWebSocketV2Mode.value
-            newExtra.openai_apikey_responses_websockets_v2_enabled = isOpenAIWSModeEnabled(openaiAPIKeyResponsesWebSocketV2Mode.value)
+          if (propsRef.current.account.type === 'oauth' || propsRef.current.account.type === 'setup-token') {
+            newExtra.openai_oauth_responses_websockets_v2_mode = stateRef.current.openaiOAuthResponsesWebSocketV2Mode
+            newExtra.openai_oauth_responses_websockets_v2_enabled = isOpenAIWSModeEnabled(stateRef.current.openaiOAuthResponsesWebSocketV2Mode)
+          } else if (propsRef.current.account.type === 'apikey') {
+            newExtra.openai_apikey_responses_websockets_v2_mode = stateRef.current.openaiAPIKeyResponsesWebSocketV2Mode
+            newExtra.openai_apikey_responses_websockets_v2_enabled = isOpenAIWSModeEnabled(stateRef.current.openaiAPIKeyResponsesWebSocketV2Mode)
           }
           delete newExtra.responses_websockets_v2_enabled
           delete newExtra.openai_ws_enabled
           delete newExtra.openai_oauth_passthrough
-          if (openaiPassthroughEnabled.value) {
+          if (stateRef.current.openaiPassthroughEnabled) {
             newExtra.openai_passthrough = true
           } else {
             delete newExtra.openai_passthrough
           }
-          if (!isSparkShadow.value && props.account.type === 'oauth' && openaiOAuthSessionSharingEnabled.value) {
+          if (!isSparkShadow && propsRef.current.account.type === 'oauth' && stateRef.current.openaiOAuthSessionSharingEnabled) {
             newExtra.openai_oauth_session_policy = {
               enabled: true,
-              allowed_group_ids: [...form.group_ids]
+              allowed_group_ids: [...stateRef.current.form.group_ids]
             }
           } else {
             delete newExtra.openai_oauth_session_policy
           }
-          if (openaiPassthroughEnabled.value && openaiPassthroughModelFilterEnabled.value) {
+          if (stateRef.current.openaiPassthroughEnabled && stateRef.current.openaiPassthroughModelFilterEnabled) {
             newExtra.openai_passthrough_model_filter = true
           } else {
             delete newExtra.openai_passthrough_model_filter
           }
           // 缺省即保留 namespace，不写空值，避免 extra 里堆积默认项
-          if (props.account.type === 'oauth' && openaiFlattenNamespacesEnabled.value) {
+          if (propsRef.current.account.type === 'oauth' && stateRef.current.openaiFlattenNamespacesEnabled) {
             newExtra.openai_responses_flatten_namespaces = true
           } else {
             delete newExtra.openai_responses_flatten_namespaces
           }
-          if (isSparkShadow.value) {
+          if (isSparkShadow) {
             delete newExtra.openai_long_context_billing_enabled
           } else {
-            newExtra.openai_long_context_billing_enabled = openAILongContextBillingEnabled.value
+            newExtra.openai_long_context_billing_enabled = stateRef.current.openAILongContextBillingEnabled
           }
-            if (!isSparkShadow.value) {
+            if (!isSparkShadow) {
                 const currentCredentials = (updatePayload.credentials as Record<string, unknown>) ||
-                    ((props.account.credentials as Record<string, unknown>) || {})
+                    ((propsRef.current.account.credentials as Record<string, unknown>) || {})
                 const newCredentials: Record<string, unknown> = { ...currentCredentials }
                 applyOpenAIAccountUserAgent(newCredentials)
                 updatePayload.credentials = newCredentials
             }
-          if (props.account.type === 'apikey' && ignoreDefaultTierDowngrade.value) {
+          if (propsRef.current.account.type === 'apikey' && ignoreDefaultTierDowngrade) {
             newExtra[OPENAI_IGNORE_DEFAULT_SERVICE_TIER_DOWNGRADE_EXTRA_KEY] = true
           } else {
             delete newExtra[OPENAI_IGNORE_DEFAULT_SERVICE_TIER_DOWNGRADE_EXTRA_KEY]
           }
-          if (openAICompactMode.value === 'auto') {
+          if (stateRef.current.openAICompactMode === 'auto') {
             delete newExtra.openai_compact_mode
           } else {
-            newExtra.openai_compact_mode = openAICompactMode.value
+            newExtra.openai_compact_mode = stateRef.current.openAICompactMode
           }
-            if (props.account.type === 'apikey') {
-            if (!openAITextGenerationCapabilityEnabled.value || openAIResponsesMode.value === 'auto') {
+            if (propsRef.current.account.type === 'apikey') {
+            if (!openAITextGenerationCapabilityEnabled || stateRef.current.openAIResponsesMode === 'auto') {
               delete newExtra.openai_responses_mode
             } else {
-              newExtra.openai_responses_mode = openAIResponsesMode.value
+              newExtra.openai_responses_mode = stateRef.current.openAIResponsesMode
             }
-                if (openAIImagesUrlToB64JsonEnabled.value) {
+                if (stateRef.current.openAIImagesUrlToB64JsonEnabled) {
                     newExtra.images_url_to_b64_json = true
                 } else {
                     delete newExtra.images_url_to_b64_json
                 }
-                if (webSearchEmulationMode.value === 'default') {
+                if (stateRef.current.webSearchEmulationMode === 'default') {
                     delete newExtra.web_search_emulation
                 } else {
-                    newExtra.web_search_emulation = webSearchEmulationMode.value
+                    newExtra.web_search_emulation = stateRef.current.webSearchEmulationMode
                 }
             }
-            applyOpenAIImageSizeTiersToExtra(newExtra, openAIImageSizeTiers.value)
-            if (openAIImageGenerationEnabled.value) {
+            applyOpenAIImageSizeTiersToExtra(newExtra, stateRef.current.openAIImageSizeTiers)
+            if (stateRef.current.openAIImageGenerationEnabled) {
                 delete newExtra.openai_image_generation_enabled
             } else {
                 newExtra.openai_image_generation_enabled = false
             }
-            if (autoPause5hThreshold.value != null && autoPause5hThreshold.value > 0) {
-                newExtra.auto_pause_5h_threshold = autoPause5hThreshold.value / 100
+            if (stateRef.current.autoPause5hThreshold != null && stateRef.current.autoPause5hThreshold > 0) {
+                newExtra.auto_pause_5h_threshold = stateRef.current.autoPause5hThreshold / 100
             } else {
                 delete newExtra.auto_pause_5h_threshold
             }
-            if (autoPause7dThreshold.value != null && autoPause7dThreshold.value > 0) {
-                newExtra.auto_pause_7d_threshold = autoPause7dThreshold.value / 100
+            if (stateRef.current.autoPause7dThreshold != null && stateRef.current.autoPause7dThreshold > 0) {
+                newExtra.auto_pause_7d_threshold = stateRef.current.autoPause7dThreshold / 100
             } else {
                 delete newExtra.auto_pause_7d_threshold
             }
-            if (autoPause5hDisabled.value) {
+            if (stateRef.current.autoPause5hDisabled) {
                 newExtra.auto_pause_5h_disabled = true
             } else {
                 delete newExtra.auto_pause_5h_disabled
             }
-            if (autoPause7dDisabled.value) {
+            if (stateRef.current.autoPause7dDisabled) {
                 newExtra.auto_pause_7d_disabled = true
             } else {
                 delete newExtra.auto_pause_7d_disabled
             }
-            if (props.account.type === 'oauth' && !isSparkShadow.value) {
-                newExtra.auto_reset_credit_enabled = autoResetCreditEnabled.value
-                newExtra.auto_reset_credit_5h_disabled = !autoResetCredit5hSelected.value
-                newExtra.auto_reset_credit_7d_disabled = !autoResetCredit7dSelected.value
+            if (propsRef.current.account.type === 'oauth' && !isSparkShadow) {
+                newExtra.auto_reset_credit_enabled = stateRef.current.autoResetCreditEnabled
+                newExtra.auto_reset_credit_5h_disabled = !stateRef.current.autoResetCredit5hSelected
+                newExtra.auto_reset_credit_7d_disabled = !stateRef.current.autoResetCredit7dSelected
                 const assignAutoResetThreshold = (
                     key: 'auto_reset_credit_5h_threshold' | 'auto_reset_credit_7d_threshold',
                     draft: number
                 ) => {
-                    const saved = props.account?.extra?.[key]
+                    const saved = propsRef.current.account?.extra?.[key]
                     if (isValidAutoResetThreshold(draft)) {
                         newExtra[key] = draft / 100
                     } else if (typeof saved === 'number' && isValidAutoResetThreshold(saved * 100)) {
@@ -3115,17 +2760,17 @@ export default function EditAccountModal(rawProps: Props) {
                         delete newExtra[key]
                     }
                 }
-                assignAutoResetThreshold('auto_reset_credit_5h_threshold', autoResetCredit5hThreshold.value)
-                assignAutoResetThreshold('auto_reset_credit_7d_threshold', autoResetCredit7dThreshold.value)
+                assignAutoResetThreshold('auto_reset_credit_5h_threshold', stateRef.current.autoResetCredit5hThreshold)
+                assignAutoResetThreshold('auto_reset_credit_7d_threshold', stateRef.current.autoResetCredit7dThreshold)
             }
             // 运行态只允许后端服务更新，账号编辑不得回写旧状态。
             delete newExtra.codex_auto_reset_credit_state
 
             delete newExtra.codex_image_generation_bridge_enabled
-          switch (codexImageToolMode.value) {
+          switch (stateRef.current.codexImageToolMode) {
             case 'enabled':
             case 'disabled':
-              newExtra.codex_image_generation_bridge = codexImageToolMode.value === 'enabled'
+              newExtra.codex_image_generation_bridge = stateRef.current.codexImageToolMode === 'enabled'
               delete newExtra.codex_image_generation_explicit_tool_policy
               break
             case 'block':
@@ -3137,8 +2782,8 @@ export default function EditAccountModal(rawProps: Props) {
               delete newExtra.codex_image_generation_explicit_tool_policy
           }
 
-          if (props.account.type === 'oauth' || props.account.type === 'setup-token') {
-            if (codexCLIOnlyEnabled.value) {
+          if (propsRef.current.account.type === 'oauth' || propsRef.current.account.type === 'setup-token') {
+            if (stateRef.current.codexCLIOnlyEnabled) {
               newExtra.codex_cli_only = true
             } else if (hadCodexCLIOnlyEnabled) {
               // 关闭时显式写 false，避免 extra 为空被后端忽略导致旧值无法清除
@@ -3153,23 +2798,23 @@ export default function EditAccountModal(rawProps: Props) {
           }
 
           // task 专用账号不参与普通 Responses/WS 调度。
-          if (codexCLITaskOnlyEnabled.value) {
+          if (stateRef.current.codexCLITaskOnlyEnabled) {
             newExtra.codex_cli_task_only = true
           } else {
             delete newExtra.codex_cli_task_only
           }
 
           // Every mode is persisted explicitly so account behavior is version-independent.
-          if (props.account.type === 'oauth' && !isSparkShadow.value) {
-            newExtra.codex_fingerprint_mode = codexFingerprintMode.value
-            const envTz = codexEnvironmentTimezone.value.trim()
+          if (propsRef.current.account.type === 'oauth' && !isSparkShadow) {
+            newExtra.codex_fingerprint_mode = stateRef.current.codexFingerprintMode
+            const envTz = stateRef.current.codexEnvironmentTimezone.trim()
             if (envTz) {
               newExtra.codex_environment_timezone = envTz
             } else {
               // Empty means "follow the global default"; drop the stale key.
               delete newExtra.codex_environment_timezone
             }
-            const egressCountry = codexEgressCountry.value.trim().toUpperCase()
+            const egressCountry = stateRef.current.codexEgressCountry.trim().toUpperCase()
             if (egressCountry) {
               newExtra.egress_country = egressCountry
             } else {
@@ -3186,54 +2831,54 @@ export default function EditAccountModal(rawProps: Props) {
         }
 
         // For apikey/bedrock/service_account accounts, handle quota_limit in extra
-        if (supportsAccountQuota(props.account.type)) {
+        if (supportsAccountQuota(propsRef.current.account.type)) {
           const currentExtra = (updatePayload.extra as Record<string, unknown>) ||
-            (props.account.extra as Record<string, unknown>) || {}
+            (propsRef.current.account.extra as Record<string, unknown>) || {}
           const newExtra: Record<string, unknown> = { ...currentExtra }
-          if ((props.account.platform === 'ollama_cloud' || props.account.platform === 'typesafe') && !isOpenAIModelRestrictionDisabled.value) {
+          if ((propsRef.current.account.platform === 'ollama_cloud' || propsRef.current.account.platform === 'typesafe') && !isOpenAIModelRestrictionDisabled) {
             delete newExtra.allowed_models
           }
           // Total quota
-          if (editQuotaLimit.value != null && editQuotaLimit.value > 0) {
-            newExtra.quota_limit = editQuotaLimit.value
+          if (stateRef.current.editQuotaLimit != null && stateRef.current.editQuotaLimit > 0) {
+            newExtra.quota_limit = stateRef.current.editQuotaLimit
           } else {
             delete newExtra.quota_limit
           }
           // Daily quota
-          if (editQuotaDailyLimit.value != null && editQuotaDailyLimit.value > 0) {
-            newExtra.quota_daily_limit = editQuotaDailyLimit.value
+          if (stateRef.current.editQuotaDailyLimit != null && stateRef.current.editQuotaDailyLimit > 0) {
+            newExtra.quota_daily_limit = stateRef.current.editQuotaDailyLimit
           } else {
             delete newExtra.quota_daily_limit
             delete newExtra.quota_daily_used
             delete newExtra.quota_daily_start
           }
           // Weekly quota
-          if (editQuotaWeeklyLimit.value != null && editQuotaWeeklyLimit.value > 0) {
-            newExtra.quota_weekly_limit = editQuotaWeeklyLimit.value
+          if (stateRef.current.editQuotaWeeklyLimit != null && stateRef.current.editQuotaWeeklyLimit > 0) {
+            newExtra.quota_weekly_limit = stateRef.current.editQuotaWeeklyLimit
           } else {
             delete newExtra.quota_weekly_limit
             delete newExtra.quota_weekly_used
             delete newExtra.quota_weekly_start
           }
           // Quota reset mode config
-          if (editDailyResetMode.value === 'fixed') {
+          if (stateRef.current.editDailyResetMode === 'fixed') {
             newExtra.quota_daily_reset_mode = 'fixed'
-            newExtra.quota_daily_reset_hour = editDailyResetHour.value ?? 0
+            newExtra.quota_daily_reset_hour = stateRef.current.editDailyResetHour ?? 0
           } else {
             delete newExtra.quota_daily_reset_mode
             delete newExtra.quota_daily_reset_hour
           }
-          if (editWeeklyResetMode.value === 'fixed') {
+          if (stateRef.current.editWeeklyResetMode === 'fixed') {
             newExtra.quota_weekly_reset_mode = 'fixed'
-            newExtra.quota_weekly_reset_day = editWeeklyResetDay.value ?? 1
-            newExtra.quota_weekly_reset_hour = editWeeklyResetHour.value ?? 0
+            newExtra.quota_weekly_reset_day = stateRef.current.editWeeklyResetDay ?? 1
+            newExtra.quota_weekly_reset_hour = stateRef.current.editWeeklyResetHour ?? 0
           } else {
             delete newExtra.quota_weekly_reset_mode
             delete newExtra.quota_weekly_reset_day
             delete newExtra.quota_weekly_reset_hour
           }
-          if (editDailyResetMode.value === 'fixed' || editWeeklyResetMode.value === 'fixed') {
-            newExtra.quota_reset_timezone = editResetTimezone.value || 'UTC'
+          if (stateRef.current.editDailyResetMode === 'fixed' || stateRef.current.editWeeklyResetMode === 'fixed') {
+            newExtra.quota_reset_timezone = stateRef.current.editResetTimezone || 'UTC'
           } else {
             delete newExtra.quota_reset_timezone
           }
@@ -3243,9 +2888,9 @@ export default function EditAccountModal(rawProps: Props) {
         }
 
         const currentExtra = (updatePayload.extra as Record<string, unknown>) ||
-          (props.account.extra as Record<string, unknown>) || {}
+          (propsRef.current.account.extra as Record<string, unknown>) || {}
         const normalizedExtra: Record<string, unknown> = { ...currentExtra }
-        const upstreamHeader = upstreamRequestIdHeader.value.trim()
+        const upstreamHeader = stateRef.current.upstreamRequestIdHeader.trim()
         if (upstreamHeader) {
           normalizedExtra.upstream_request_id_header = upstreamHeader
         } else {
@@ -3256,7 +2901,7 @@ export default function EditAccountModal(rawProps: Props) {
         if (
           updatePayload.extra &&
           typeof updatePayload.extra === 'object' &&
-          !(props.account.platform === 'openai' && props.account.type === 'oauth' && !isSparkShadow.value)
+          !(propsRef.current.account.platform === 'openai' && propsRef.current.account.type === 'oauth' && !isSparkShadow)
         ) {
           const sanitizedExtra = updatePayload.extra as Record<string, unknown>
           delete sanitizedExtra.auto_reset_credit_enabled
@@ -3276,40 +2921,407 @@ export default function EditAccountModal(rawProps: Props) {
 
         await submitUpdateAccount(accountID, updatePayload)
       } catch (error: any) {
-        appStore.showError(error.message || t('admin.accounts.failedToUpdate'))
+        useAppStore.getState().showError(error.message || t('admin.accounts.failedToUpdate'))
       }
-      } finally {
-        submitBusy.value = false
-      }
+      } finally { update({ submitBusy: false }) }
     }
 
     // Handle mixed channel warning confirmation
     const handleMixedChannelConfirm = async () => {
-      const action = mixedChannelWarningAction.value
+      const action = stateRef.current.mixedChannelWarningAction
       if (!action) {
         clearMixedChannelDialog()
         return
       }
       clearMixedChannelDialog()
-      submitting.value = true
+      update({ submitting: true })
       try {
         await action()
-      } finally {
-        submitting.value = false
-      }
+      } finally { update({ submitting: false }) }
     }
 
     const handleMixedChannelCancel = () => {
       clearMixedChannelDialog()
     }
 
-    return { t, handleClose, handleSubmit, syncGrokDiagnostics, parsePoolModeRetryStatusCodes, formatPoolModeRetryStatusCodes, normalizedGrokMapping, sameGrokMapping, handleCNOAuthCompleted, form, onCnPresetSelect, currentOpenCodeOrCNMode, requestGrokCatalogSync, refreshGrokDiagnostics, getModelMappingKey, removeModelMapping, addModelMapping, addPresetMapping, MAX_POOL_MODE_RETRY_COUNT, DEFAULT_POOL_MODE_RETRY_COUNT, DEFAULT_POOL_MODE_RETRY_STATUS_CODES, toggleErrorCode, addCustomErrorCode, removeErrorCode, buildTempUnschedRules, syncAntigravityUpstreamModels, getAntigravityModelMappingKey, removeAntigravityModelMapping, addAntigravityModelMapping, addAntigravityPresetMapping, addTempUnschedRule, getTempUnschedRuleKey, moveTempUnschedRule, removeTempUnschedRule, browserTimeZone, toggleOpenAIEndpointCapability, handleOllamaCloudUsageUpdated, quotaNotifyGlobalEnabled, quotaNotifyState, getOpenAICompactModelMappingKey, removeOpenAICompactModelMapping, addOpenAICompactModelMapping, handleMixedChannelConfirm, handleMixedChannelCancel, submitting, cnOAuthGeneration, openaiAccountUserAgent, outboundIdentitySelection, editBaseUrl, baseUrlHint, cnPresetPlatform, cnPresetMode, editApiProtocol, isCNApiKeyAccount, editAdaptiveProtocolOptions, editAdaptiveBaseUrls, stepFunUsageQuery, editOpenCodeAccountMode, genericAccountModes, editAccountMode, isGenericMultiProtocolAccount, editOllamaMonthlyCreditUsd, isOllamaCreditsAccount, cnAccountModeOptions, cnProtocolOptions, cnProtocolDescKey, editOpenCodeGoProtocolRules, editZhipuOrganization, editZhipuProject, editApiKey, isOpenAIModelRestrictionDisabled, modelRestrictionMode, grokDiagnostics, diagnosticsLoading, grokDiagnosticsDirty, diagnosticsRefreshFailed, isGrokCatalogSyncing, grokApiKeyWhitelistRef, modelMappings, grokUpstreamModels, allowedModels, presetMappings, poolModeEnabled, poolModeRetryCount, poolModeRetryStatusCodesInput, explicitCacheUpstreamEnabled, explicitCacheUpstreamMaxTTL, customErrorCodesEnabled, selectedErrorCodes, customErrorCodeInput, grokMediaEligibilityLoading, grokMediaEligibilityMode, grokMediaEligibilityError, grokMediaEligibilityState, isGrokOAuthAccount, grokOAuthCustomBaseUrlEnabled, grokOAuthBaseUrl, headerOverrideEnabled, headerOverrideRows, headerOverrideAllowVariables, headerOverrideCapable, grokOAuthWhitelistRef, editVertexApiKey, isVertexAPIKeyMode, editVertexProjectId, editVertexClientEmail, editVertexLocation, editBedrockAccessKeyId, editBedrockSecretAccessKey, editBedrockSessionToken, isBedrockAPIKeyMode, editBedrockApiKeyValue, editBedrockRegion, editBedrockForceGlobal, bedrockPresets, antigravityProjectId, isSyncingAntigravityUpstream, antigravityModelMappings, antigravityPresetMappings, tempUnschedEnabled, tempUnschedPresets, tempUnschedRules, tempUnschedScopeOptions, accountSchedulingThresholdOverrideEnabled, accountSchedulingThresholdOverrideValue, supportsAccountSchedulingThresholdOverride, interceptWarmupRequests, isSparkShadow, upstreamRequestIdHeader, expiresAtInput, openaiPassthroughEnabled, openaiPassthroughModelFilterEnabled, codexCLIEditor, openaiOAuthSessionSharingEnabled, openaiFlattenNamespacesEnabled, codexCLIBridgeEnabled, codexCLITaskOnlyEnabled, codexImageToolBadgeClass, codexImageToolBadgeLabel, codexImageToolOptions, codexImageToolMode, openAIWSModeHintKey, openAIWSModeOptions, openaiResponsesWebSocketV2Mode, openAIResponsesModeOptions, openAITextGenerationCapabilityEnabled, openAIResponsesMode, openAIResponsesStatusKey, openAIImagesUrlToB64JsonEnabled, openAIEndpointCapabilityOptions, openAIEndpointCapabilities, openAIImageGenerationEnabled, openAIImageSizeTiers, anthropicPassthroughEnabled, anthropicAPIKeyAuthScheme, webSearchEmulationMode, webSearchGlobalEnabled, editQuotaLimit, editQuotaDailyLimit, editQuotaWeeklyLimit, editDailyResetMode, editDailyResetHour, editWeeklyResetMode, editWeeklyResetDay, editWeeklyResetHour, editResetTimezone, openAILongContextBillingEnabled, hideAccountLongContextBilling, ignoreDefaultTierDowngrade, openAIIgnoreDefaultServiceTierDowngradeEnabled, codexCLIOnlyEnabled, codexFingerprintModeOptions, codexFingerprintMode, codexTimezoneOptions, codexEnvironmentTimezone, codexEgressCountryOptions, codexEgressCountry, planTypeOptions, editPlanType, openAICompactModeOptions, openAICompactMode, openAICompactStatusKey, openAICompactModelMappings, autoPauseOnExpired, autoPause5hDisabled, autoPause5hThreshold, autoPause7dDisabled, autoPause7dThreshold, autoResetCreditEnabled, autoResetCredit5hSelected, autoResetCredit5hThreshold, autoResetCredit7dSelected, autoResetCredit7dThreshold, windowCostEnabled, windowCostLimit, windowCostStickyReserve, sessionLimitEnabled, maxSessions, sessionIdleTimeout, rpmLimitEnabled, baseRpm, rpmStrategy, rpmStickyBuffer, umqModeOptions, userMsgQueueMode, sessionIdMaskingEnabled, cacheTTLOverrideEnabled, cacheTTLOverrideTarget, customBaseUrlEnabled, customBaseUrl, tlsFingerprintEnabled, tlsFingerprintProfileOptions, tlsFingerprintProfileId, tlsFingerprintEligible, statusOptions, mixedScheduling, allowOverages, selectableGroups, showMixedChannelWarning, mixedChannelWarningMessageText }
-  }, rawProps)
-  const { t, handleClose, handleSubmit, handleCNOAuthCompleted, form, onCnPresetSelect, currentOpenCodeOrCNMode, requestGrokCatalogSync, refreshGrokDiagnostics, getModelMappingKey, removeModelMapping, addModelMapping, addPresetMapping, MAX_POOL_MODE_RETRY_COUNT, DEFAULT_POOL_MODE_RETRY_COUNT, DEFAULT_POOL_MODE_RETRY_STATUS_CODES, toggleErrorCode, addCustomErrorCode, removeErrorCode, syncAntigravityUpstreamModels, getAntigravityModelMappingKey, removeAntigravityModelMapping, addAntigravityModelMapping, addAntigravityPresetMapping, addTempUnschedRule, getTempUnschedRuleKey, moveTempUnschedRule, removeTempUnschedRule, browserTimeZone, toggleOpenAIEndpointCapability, handleOllamaCloudUsageUpdated, quotaNotifyGlobalEnabled, quotaNotifyState, getOpenAICompactModelMappingKey, removeOpenAICompactModelMapping, addOpenAICompactModelMapping, handleMixedChannelConfirm, handleMixedChannelCancel, submitting, cnOAuthGeneration, openaiAccountUserAgent, outboundIdentitySelection, editBaseUrl, baseUrlHint, cnPresetPlatform, cnPresetMode, editApiProtocol, isCNApiKeyAccount, editAdaptiveProtocolOptions, editAdaptiveBaseUrls, stepFunUsageQuery, editOpenCodeAccountMode, genericAccountModes, editAccountMode, isGenericMultiProtocolAccount, editOllamaMonthlyCreditUsd, isOllamaCreditsAccount, cnAccountModeOptions, cnProtocolOptions, cnProtocolDescKey, editOpenCodeGoProtocolRules, editZhipuOrganization, editZhipuProject, editApiKey, isOpenAIModelRestrictionDisabled, modelRestrictionMode, grokDiagnostics, diagnosticsLoading, grokDiagnosticsDirty, diagnosticsRefreshFailed, isGrokCatalogSyncing, grokApiKeyWhitelistRef, modelMappings, grokUpstreamModels, allowedModels, presetMappings, poolModeEnabled, poolModeRetryCount, poolModeRetryStatusCodesInput, explicitCacheUpstreamEnabled, explicitCacheUpstreamMaxTTL, customErrorCodesEnabled, selectedErrorCodes, customErrorCodeInput, grokMediaEligibilityLoading, grokMediaEligibilityMode, grokMediaEligibilityError, grokMediaEligibilityState, isGrokOAuthAccount, grokOAuthCustomBaseUrlEnabled, grokOAuthBaseUrl, headerOverrideEnabled, headerOverrideRows, headerOverrideAllowVariables, headerOverrideCapable, grokOAuthWhitelistRef, editVertexApiKey, isVertexAPIKeyMode, editVertexProjectId, editVertexLocation, editBedrockAccessKeyId, editBedrockSecretAccessKey, editBedrockSessionToken, isBedrockAPIKeyMode, editBedrockApiKeyValue, editBedrockRegion, editBedrockForceGlobal, bedrockPresets, antigravityProjectId, isSyncingAntigravityUpstream, antigravityModelMappings, antigravityPresetMappings, tempUnschedEnabled, tempUnschedPresets, tempUnschedRules, tempUnschedScopeOptions, accountSchedulingThresholdOverrideEnabled, accountSchedulingThresholdOverrideValue, supportsAccountSchedulingThresholdOverride, interceptWarmupRequests, isSparkShadow, upstreamRequestIdHeader, expiresAtInput, openaiPassthroughEnabled, openaiPassthroughModelFilterEnabled, codexCLIEditor, openaiOAuthSessionSharingEnabled, openaiFlattenNamespacesEnabled, codexCLIBridgeEnabled, codexCLITaskOnlyEnabled, codexImageToolBadgeClass, codexImageToolBadgeLabel, codexImageToolOptions, codexImageToolMode, openAIWSModeHintKey, openAIWSModeOptions, openaiResponsesWebSocketV2Mode, openAIResponsesModeOptions, openAITextGenerationCapabilityEnabled, openAIResponsesMode, openAIResponsesStatusKey, openAIImagesUrlToB64JsonEnabled, openAIEndpointCapabilityOptions, openAIEndpointCapabilities, openAIImageGenerationEnabled, openAIImageSizeTiers, anthropicPassthroughEnabled, anthropicAPIKeyAuthScheme, webSearchEmulationMode, webSearchGlobalEnabled, editQuotaLimit, editQuotaDailyLimit, editQuotaWeeklyLimit, editDailyResetMode, editDailyResetHour, editWeeklyResetMode, editWeeklyResetDay, editWeeklyResetHour, editResetTimezone, openAILongContextBillingEnabled, hideAccountLongContextBilling, ignoreDefaultTierDowngrade, openAIIgnoreDefaultServiceTierDowngradeEnabled, codexCLIOnlyEnabled, codexFingerprintModeOptions, codexFingerprintMode, codexTimezoneOptions, codexEnvironmentTimezone, codexEgressCountryOptions, codexEgressCountry, planTypeOptions, editPlanType, openAICompactModeOptions, openAICompactMode, openAICompactStatusKey, openAICompactModelMappings, autoPauseOnExpired, autoPause5hDisabled, autoPause5hThreshold, autoPause7dDisabled, autoPause7dThreshold, autoResetCreditEnabled, autoResetCredit5hSelected, autoResetCredit5hThreshold, autoResetCredit7dSelected, autoResetCredit7dThreshold, windowCostEnabled, windowCostLimit, windowCostStickyReserve, sessionLimitEnabled, maxSessions, sessionIdleTimeout, rpmLimitEnabled, baseRpm, rpmStrategy, rpmStickyBuffer, umqModeOptions, userMsgQueueMode, sessionIdMaskingEnabled, cacheTTLOverrideEnabled, cacheTTLOverrideTarget, customBaseUrlEnabled, customBaseUrl, tlsFingerprintEnabled, tlsFingerprintProfileOptions, tlsFingerprintProfileId, tlsFingerprintEligible, statusOptions, mixedScheduling, allowOverages, selectableGroups, showMixedChannelWarning, mixedChannelWarningMessageText } = $s
-  return (() => {
-    if (!rawProps.account) return null
-    const props = rawProps as Props & { account: Account }
-    return (
+
+  const openaiResponsesWebSocketV2Mode = (() => {
+        if (propsRef.current.account?.type === 'apikey') {
+          return openaiAPIKeyResponsesWebSocketV2Mode
+        }
+        return openaiOAuthResponsesWebSocketV2Mode
+      })()
+  const expiresAtInput = (() => formatDateTimeLocal(form.expires_at))()
+  const headerOverrideAllowVariables = (() => propsRef.current.account?.type === 'apikey')()
+  const selectableGroups = (() => {
+      const groups = new Map<number, Group>(propsRef.current.groups.map(group => [group.id, group]))
+      const assignedIds = new Set(propsRef.current.account?.group_ids ?? [])
+      for (const group of propsRef.current.account?.groups ?? []) {
+        if (assignedIds.has(group.id) && !groups.has(group.id)) {
+          groups.set(group.id, group)
+        }
+      }
+      return Array.from(groups.values())
+    })()
+  const isSparkShadow = (() => propsRef.current.account?.parent_account_id != null)()
+  const hideAccountLongContextBilling = (() => {
+      return allSelectedGroupsEnableLongContextPricing(form.group_ids, propsRef.current.groups)
+    })()
+  const baseUrlHint = (() => {
+      if (!propsRef.current.account) return t('admin.accounts.baseUrlHint')
+      if (propsRef.current.account.platform === 'openai') return t('admin.accounts.openai.baseUrlHint')
+      if (propsRef.current.account.platform === 'gemini') return t('admin.accounts.gemini.baseUrlHint')
+      if (propsRef.current.account.platform === 'grok') return ''
+      return t('admin.accounts.baseUrlHint')
+    })()
+  const antigravityPresetMappings = (() => getPresetMappingsByPlatform('antigravity'))()
+  const bedrockPresets = (() => getPresetMappingsByPlatform('bedrock'))()
+  const isCNApiKeyAccount = (() => propsRef.current.account?.type === 'apikey' && isMultiProtocolApiKeyPlatform(propsRef.current.account.platform))()
+  const isGenericMultiProtocolAccount = (() =>
+        isCNApiKeyAccount &&
+        !isCNProviderPlatform(propsRef.current.account?.platform ?? '') &&
+        propsRef.current.account?.platform !== 'opencode_go')()
+  const genericAccountModes = (() => providerAccountModes(propsRef.current.account?.platform ?? ''))()
+  const isOllamaCreditsAccount = (() => isGenericMultiProtocolAccount && propsRef.current.account?.platform === 'ollama_cloud' && editAccountMode === 'ollama_credits')()
+  const cnPresetPlatform: CnProviderPlatform = (() => {
+      const platform = propsRef.current.account?.platform
+      if (isCNProviderPlatform(platform ?? '')) {
+        return platform as CnProviderPlatform
+      }
+      return 'kimi'
+    })()
+  const adaptivePresetPlatform: string = (() => {
+      if (isCNApiKeyAccount) return propsRef.current.account!.platform
+      return cnPresetPlatform
+    })()
+  const cnPresetMode: CnAccountMode = (() => (editAccountMode === 'coding' ? 'coding' : 'payg'))()
+  const cnAccountModeOptions: Array<{ value: CnAccountMode; labelKey: 'payg' | 'coding' }> = (() => {
+        // DeepSeek 无 coding 套餐（与创建弹窗一致），仅保留按量付费。
+        if (propsRef.current.account?.platform === 'deepseek') {
+          return [{ value: 'payg', labelKey: 'payg' }]
+        }
+        return [
+          { value: 'payg', labelKey: 'payg' },
+          { value: 'coding', labelKey: 'coding' }
+        ]
+      })()
+  const editAdaptiveProtocolOptions: Array<{ value: CnNativeApiProtocol; labelKey: string }> = (() =>
+      providerNativeProtocols(propsRef.current.account?.platform ?? '', currentOpenCodeOrCNMode()).map(value => ({
+        value,
+        labelKey: NATIVE_PROTOCOL_LABEL_KEYS[value]
+      })))()
+  const cnProtocolOptions: Array<{ value: CnApiProtocol; labelKey: string }> = (() => propsRef.current.account?.platform === 'stepfun' ? editAdaptiveProtocolOptions : [
+      { value: 'adaptive', labelKey: 'adaptive' },
+      ...editAdaptiveProtocolOptions
+    ])()
+  const cnProtocolDescKey = (() => cnProtocolOptions.find(o => o.value === editApiProtocol)?.labelKey ?? 'chatCompletions')()
+  const isVertexAPIKeyMode = (() =>
+      propsRef.current.account?.platform === 'gemini' &&
+      propsRef.current.account?.type === 'service_account' &&
+      (propsRef.current.account?.credentials as Record<string, unknown>)?.auth_mode === 'apikey')()
+  const isBedrockAPIKeyMode = (() =>
+      propsRef.current.account?.type === 'bedrock' &&
+      (propsRef.current.account?.credentials as Record<string, unknown>)?.auth_mode === 'apikey')()
+  const headerOverrideCapable = (() => !!propsRef.current.account && isHeaderOverrideCapable(propsRef.current.account.platform, propsRef.current.account.type))()
+  const grokUpstreamModels = (() => (propsRef.current.account?.platform === 'grok' ? grokDiagnostics?.models ?? [] : []))()
+  const grokDiagnosticsDirty = (() => {
+      if (propsRef.current.account?.platform !== 'grok') return false
+      const credentials = (propsRef.current.account.credentials as Record<string, unknown> | undefined) || {}
+      if (!sameGrokMapping(normalizedGrokMapping(credentials.model_mapping), normalizedGrokMapping(buildModelRestrictionMapping()))) {
+        return true
+      }
+
+      const savedBase = typeof credentials.base_url === 'string' ? credentials.base_url.trim() : ''
+      if (propsRef.current.account.type === 'oauth') {
+        const savedCustom = isCustomGrokBaseUrl(savedBase)
+        if (grokOAuthCustomBaseUrlEnabled !== savedCustom) return true
+        return grokOAuthCustomBaseUrlEnabled && grokOAuthBaseUrl.trim() !== savedBase
+      }
+      if (propsRef.current.account.type === 'apikey') {
+        const savedEffective = savedBase || GROK_API_KEY_DEFAULT_BASE_URL
+        const current = editBaseUrl.trim() || GROK_API_KEY_DEFAULT_BASE_URL
+        return current !== savedEffective
+      }
+      return false
+    })()
+  const activeGrokWhitelist = (() => propsRef.current.account?.type === 'oauth'
+      ? grokOAuthWhitelistRef.current : grokApiKeyWhitelistRef.current)()
+  const isGrokCatalogSyncing = (() => grokDiagnosticsSyncing
+      || Boolean(activeGrokWhitelist?.isSyncingUpstream))()
+  const isGrokOAuthAccount = (() => propsRef.current.account?.platform === 'grok' && propsRef.current.account?.type === 'oauth')()
+  const supportsAccountSchedulingThresholdOverride = (() => supportsAccountSchedulingThresholdOverridePlatform(propsRef.current.account?.platform) && !isOllamaCreditsAccount)()
+  const umqModeOptions = (() => [
+      { value: '', label: t('admin.accounts.quotaControl.rpmLimit.umqModeOff') },
+      { value: 'throttle', label: t('admin.accounts.quotaControl.rpmLimit.umqModeThrottle') },
+      { value: 'serialize', label: t('admin.accounts.quotaControl.rpmLimit.umqModeSerialize') },
+    ])()
+  const tlsFingerprintEligible = (() => {
+      const platform = propsRef.current.account?.platform
+      const type = propsRef.current.account?.type
+      if (platform === 'anthropic') return type === 'oauth' || type === 'setup-token'
+      return isCodexTLSPlatform(platform, type)
+    })()
+  const tlsFingerprintProfileOptions = (() => {
+      const codex = isCodexTLSPlatform(propsRef.current.account?.platform, propsRef.current.account?.type)
+      const options: { value: number | null; label: string }[] = [
+        {
+          value: null,
+          label: t(
+            codex
+              ? 'admin.accounts.quotaControl.tlsFingerprint.codexProfile'
+              : 'admin.accounts.quotaControl.tlsFingerprint.defaultProfile'
+          ),
+        },
+      ]
+      // 随机模板只对 Anthropic 生效，Codex 账号不提供该选项。
+      if (!codex && tlsFingerprintProfiles.length > 0) {
+        options.push({ value: -1, label: t('admin.accounts.quotaControl.tlsFingerprint.randomProfile') })
+      }
+      for (const profile of tlsFingerprintProfiles) {
+        options.push({ value: profile.id, label: profile.name })
+      }
+      return options
+    })()
+  const ignoreDefaultTierDowngrade: boolean = (() =>
+      isCustomOpenAIBaseUrl(editBaseUrl) && openAIIgnoreDefaultServiceTierDowngradeEnabled)()
+  const codexCLIBridgeEnabled = (() => codexCLIEditor.current?.enabled === true)()
+  const codexTimezoneOptions = (() => [
+      { label: t('admin.accounts.openai.codexEnvironmentTimezoneNone'), value: '' },
+      ...getTimezoneOptions(),
+    ])()
+  const codexEgressCountryOptions = (() => [
+      { label: t('admin.accounts.openai.codexEgressCountryNone'), value: '' },
+      ...getCountryOptions(locale),
+    ])()
+  const codexFingerprintModeOptions = (() => [
+      { value: 'off' as CodexFingerprintMode, label: t('admin.accounts.openai.codexFingerprintOff') },
+      { value: 'device' as CodexFingerprintMode, label: t('admin.accounts.openai.codexFingerprintDevice') },
+      { value: 'session' as CodexFingerprintMode, label: t('admin.accounts.openai.codexFingerprintSession') },
+      { value: 'full' as CodexFingerprintMode, label: t('admin.accounts.openai.codexFingerprintFull') },
+    ])()
+  const openAIWSModeOptions = (() => [
+      { value: OPENAI_WS_MODE_OFF, label: t('admin.accounts.openai.wsModeOff') },
+      { value: OPENAI_WS_MODE_CTX_POOL, label: t('admin.accounts.openai.wsModeCtxPool') },
+      { value: OPENAI_WS_MODE_PASSTHROUGH, label: t('admin.accounts.openai.wsModePassthrough') },
+      { value: OPENAI_WS_MODE_HTTP_BRIDGE, label: t('admin.accounts.openai.wsModeHttpBridge') }
+    ])()
+  const openAIWSModeHintKey = (() =>
+      resolveOpenAIWSModeHintKey(openaiResponsesWebSocketV2Mode))()
+  const codexImageToolOptions: Array<{
+      value: CodexImageToolMode
+      label: string
+      description: string
+      selectedCardClass: string
+      selectedDotClass: string
+    }> = (() => [
+      {
+        value: 'inherit',
+        label: t('admin.accounts.openai.codexImageToolInherit'),
+        description: t('admin.accounts.openai.codexImageToolInheritDesc'),
+        selectedCardClass: 'border-sky-300 bg-sky-50/[0.15] text-sky-900 shadow-sm ring-1 ring-sky-200 dark:border-sky-700 dark:bg-sky-900/25 dark:text-sky-100 dark:ring-sky-800',
+        selectedDotClass: 'border-sky-500 bg-sky-500 text-white'
+      },
+      {
+        value: 'enabled',
+        label: t('admin.accounts.openai.codexImageToolEnabled'),
+        description: t('admin.accounts.openai.codexImageToolEnabledDesc'),
+        selectedCardClass: 'border-emerald-300 bg-emerald-50/[0.15] text-emerald-900 shadow-sm ring-1 ring-emerald-200 dark:border-emerald-700 dark:bg-emerald-900/25 dark:text-emerald-100 dark:ring-emerald-800',
+        selectedDotClass: 'border-emerald-500 bg-emerald-500 text-white'
+      },
+      {
+        value: 'disabled',
+        label: t('admin.accounts.openai.codexImageToolDisabled'),
+        description: t('admin.accounts.openai.codexImageToolDisabledDesc'),
+        selectedCardClass: 'border-amber-300 bg-amber-50/[0.15] text-amber-900 shadow-sm ring-1 ring-amber-200 dark:border-amber-700 dark:bg-amber-900/25 dark:text-amber-100 dark:ring-amber-800',
+        selectedDotClass: 'border-amber-500 bg-amber-500 text-white'
+      },
+      {
+        value: 'block',
+        label: t('admin.accounts.openai.codexImageToolBlock'),
+        description: t('admin.accounts.openai.codexImageToolBlockDesc'),
+        selectedCardClass: 'border-rose-300 bg-rose-50/[0.15] text-rose-900 shadow-sm ring-1 ring-rose-200 dark:border-rose-700 dark:bg-rose-900/25 dark:text-rose-100 dark:ring-rose-800',
+        selectedDotClass: 'border-rose-500 bg-rose-500 text-white'
+      }
+    ])()
+  const codexImageToolBadgeLabel = (() => {
+      switch (codexImageToolMode) {
+        case 'enabled':
+          return t('admin.accounts.openai.codexImageToolBadgeEnabled')
+        case 'disabled':
+          return t('admin.accounts.openai.codexImageToolBadgeDisabled')
+        case 'block':
+          return t('admin.accounts.openai.codexImageToolBadgeBlock')
+        default:
+          return t('admin.accounts.openai.codexImageToolBadgeInherit')
+      }
+    })()
+  const codexImageToolBadgeClass = (() => {
+      switch (codexImageToolMode) {
+        case 'enabled':
+          return 'bg-emerald-100/[0.15] text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+        case 'disabled':
+          return 'bg-amber-100/[0.15] text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
+        case 'block':
+          return 'bg-rose-100/[0.15] text-rose-700 dark:bg-rose-900/40 dark:text-rose-300'
+        default:
+          return 'surface-inset text-slate-600 dark:text-slate-300'
+      }
+    })()
+  const openAICompactModeOptions = (() => [
+      { value: 'auto', label: t('admin.accounts.openai.compactModeAuto') },
+      { value: 'force_on', label: t('admin.accounts.openai.compactModeForceOn') },
+      { value: 'force_off', label: t('admin.accounts.openai.compactModeForceOff') }
+    ])()
+  const planTypeOptions = (() =>
+      buildPlanTypeOptions(editPlanType, t('admin.accounts.openai.planTypeClear')))()
+  const openAIResponsesModeOptions = (() => [
+      { value: 'auto', label: t('admin.accounts.openai.responsesModeAuto') },
+      { value: 'force_responses', label: t('admin.accounts.openai.responsesModeForceResponses') },
+      { value: 'force_chat_completions', label: t('admin.accounts.openai.responsesModeForceChatCompletions') }
+    ])()
+  const openAITextEndpointCapabilityLabel = (() => {
+      if (openAIResponsesMode === 'force_responses') {
+        return t('admin.accounts.openai.capabilityResponses')
+      }
+      if (openAIResponsesMode === 'force_chat_completions') {
+        return t('admin.accounts.openai.capabilityChatCompletions')
+      }
+      const extra = propsRef.current.account?.extra as Record<string, unknown> | undefined
+      if (extra?.openai_responses_supported === true) {
+        return t('admin.accounts.openai.capabilityResponsesAuto')
+      }
+      if (extra?.openai_responses_supported === false) {
+        return t('admin.accounts.openai.capabilityChatCompletionsAuto')
+      }
+      return t('admin.accounts.openai.capabilityTextAuto')
+    })()
+  const openAIEndpointCapabilityOptions: { value: OpenAIEndpointCapability; label: string }[] = (() => [
+      { value: 'chat_completions', label: openAITextEndpointCapabilityLabel },
+      { value: 'embeddings', label: t('admin.accounts.openai.capabilityEmbeddings') },
+      { value: 'seedance', label: 'Seedance (Ark)' }
+    ])()
+  const openAITextGenerationCapabilityEnabled = (() =>
+      openAIEndpointCapabilities.includes('chat_completions'))()
+  const isOpenAIModelRestrictionDisabled = (() =>
+      propsRef.current.account?.platform === 'openai' && openaiPassthroughEnabled && !openaiPassthroughModelFilterEnabled)()
+  const openAIResponsesStatusKey = (() => {
+      if (openAIResponsesMode === 'force_responses') {
+        return 'admin.accounts.openai.responsesStatusForcedResponses'
+      }
+      if (openAIResponsesMode === 'force_chat_completions') {
+        return 'admin.accounts.openai.responsesStatusForcedChatCompletions'
+      }
+      const extra = propsRef.current.account?.extra as Record<string, unknown> | undefined
+      if (extra?.openai_responses_supported === true) {
+        return 'admin.accounts.openai.responsesStatusAutoSupported'
+      }
+      if (extra?.openai_responses_supported === false) {
+        return 'admin.accounts.openai.responsesStatusAutoUnsupported'
+      }
+      return 'admin.accounts.openai.responsesStatusAutoUnknown'
+    })()
+  const openAICompactStatusKey = (() => {
+      const extra = propsRef.current.account?.extra as Record<string, unknown> | undefined
+      if (!propsRef.current.account || propsRef.current.account.platform !== 'openai') return ''
+      const mode = typeof extra?.openai_compact_mode === 'string' ? extra.openai_compact_mode : 'auto'
+      if (mode === 'force_on') return 'admin.accounts.openai.compactSupported'
+      if (mode === 'force_off') return 'admin.accounts.openai.compactUnsupported'
+      if (typeof extra?.openai_compact_supported === 'boolean') {
+        return extra.openai_compact_supported
+          ? 'admin.accounts.openai.compactSupported'
+          : 'admin.accounts.openai.compactUnsupported'
+      }
+      return 'admin.accounts.openai.compactAuto'
+    })()
+  const presetMappings = (() => getPresetMappingsByPlatform(propsRef.current.account?.platform || 'anthropic'))()
+  const tempUnschedScopeOptions: Array<{ value: TempUnschedulableScope; label: string; description: string }> = (() => [
+      {
+        value: 'model',
+        label: t('admin.accounts.tempUnschedulable.scopeModel'),
+        description: t('admin.accounts.tempUnschedulable.scopeModelDesc')
+      },
+      {
+        value: 'account',
+        label: t('admin.accounts.tempUnschedulable.scopeAccount'),
+        description: t('admin.accounts.tempUnschedulable.scopeAccountDesc')
+      }
+    ])()
+  const tempUnschedPresets = (() => [
+      {
+        label: t('admin.accounts.tempUnschedulable.presets.overloadLabel'),
+        rule: {
+          error_code: 529,
+          keywords: 'overloaded, too many',
+          duration_minutes: 60,
+          description: t('admin.accounts.tempUnschedulable.presets.overloadDesc'),
+          scope: 'model' as const
+        }
+      },
+      {
+        label: t('admin.accounts.tempUnschedulable.presets.rateLimitLabel'),
+        rule: {
+          error_code: 429,
+          keywords: 'rate limit, too many requests',
+          duration_minutes: 10,
+          description: t('admin.accounts.tempUnschedulable.presets.rateLimitDesc'),
+          scope: 'model' as const
+        }
+      },
+      {
+        label: t('admin.accounts.tempUnschedulable.presets.unavailableLabel'),
+        rule: {
+          error_code: 503,
+          keywords: 'unavailable, maintenance',
+          duration_minutes: 30,
+          description: t('admin.accounts.tempUnschedulable.presets.unavailableDesc'),
+          scope: 'model' as const
+        }
+      }
+    ])()
+  const defaultBaseUrl = (() => {
+      if (propsRef.current.account?.platform === 'openai') return 'https://api.openai.com'
+      if (propsRef.current.account?.platform === 'gemini') return 'https://generativelanguage.googleapis.com'
+      if (propsRef.current.account?.platform === 'grok') return 'https://api.x.ai/v1'
+      if (propsRef.current.account?.platform === 'typesafe') return 'https://api.typesafe.ai'
+      // CN 供应商：按当前模式/协议回落到官方预设（清空输入框提交时使用），
+      // 不能落到 anthropic 默认值（会被当 CC base 拼出错误端点）。
+      if (propsRef.current.account && isMultiProtocolApiKeyPlatform(propsRef.current.account.platform)) {
+        return defaultCNBaseUrl(propsRef.current.account.platform, currentOpenCodeOrCNMode(), editApiProtocol)
+      }
+      return 'https://api.anthropic.com'
+    })()
+  const mixedChannelWarningMessageText = (() => {
+      if (mixedChannelWarningDetails) {
+        return t('admin.accounts.mixedChannelWarning', mixedChannelWarningDetails)
+      }
+      return mixedChannelWarningRawMessage
+    })()
+  const statusOptions = (() => {
+      const options = [
+        { value: 'active', label: t('common.active') },
+        { value: 'inactive', label: t('common.inactive') }
+      ]
+      if (form.status === 'error') {
+        options.push({ value: 'error', label: t('admin.accounts.status.error') })
+      }
+      return options
+    })()
+
+  return { t, i18n, locale, state, setState, stateRef, update, updateForm, cnOAuthGeneration, submitting, editBaseUrl, stepFunUsageQuery, editApiKey, editOllamaMonthlyCreditUsd, editApiProtocol, editOpenCodeGoProtocolRules, editAccountMode, editOpenCodeAccountMode, editZhipuOrganization, editZhipuProject, editAdaptiveBaseUrls, editBedrockAccessKeyId, editBedrockSecretAccessKey, editBedrockSessionToken, editBedrockRegion, editBedrockForceGlobal, editBedrockApiKeyValue, editVertexProjectId, editVertexLocation, editVertexApiKey, modelMappings, openAICompactModelMappings, modelRestrictionMode, allowedModels, poolModeEnabled, explicitCacheUpstreamEnabled, explicitCacheUpstreamMaxTTL, poolModeRetryCount, poolModeRetryStatusCodesInput, customErrorCodesEnabled, selectedErrorCodes, customErrorCodeInput, headerOverrideEnabled, headerOverrideRows, grokOAuthCustomBaseUrlEnabled, grokOAuthBaseUrl, grokDiagnostics, diagnosticsLoading, diagnosticsRefreshFailed, grokDiagnosticsSyncing, grokMediaEligibilityMode, grokMediaEligibilityState, grokMediaEligibilityLoading, grokMediaEligibilityError, interceptWarmupRequests, autoPauseOnExpired, autoPause5hThreshold, autoPause7dThreshold, autoPause5hDisabled, autoPause7dDisabled, autoResetCreditEnabled, autoResetCredit5hSelected, autoResetCredit7dSelected, autoResetCredit5hThreshold, autoResetCredit7dThreshold, mixedScheduling, allowOverages, antigravityProjectId, antigravityModelMappings, isSyncingAntigravityUpstream, tempUnschedEnabled, accountSchedulingThresholdOverrideEnabled, accountSchedulingThresholdOverrideValue, tempUnschedRules, showMixedChannelWarning, mixedChannelWarningDetails, mixedChannelWarningRawMessage, windowCostEnabled, windowCostLimit, windowCostStickyReserve, sessionLimitEnabled, maxSessions, sessionIdleTimeout, rpmLimitEnabled, baseRpm, rpmStrategy, rpmStickyBuffer, userMsgQueueMode, tlsFingerprintEnabled, tlsFingerprintProfileId, tlsFingerprintProfiles, sessionIdMaskingEnabled, cacheTTLOverrideEnabled, cacheTTLOverrideTarget, customBaseUrlEnabled, customBaseUrl, openaiPassthroughEnabled, openaiAccountUserAgent, outboundIdentitySelection, openaiOAuthSessionSharingEnabled, openaiPassthroughModelFilterEnabled, openaiFlattenNamespacesEnabled, openAILongContextBillingEnabled, openAIIgnoreDefaultServiceTierDowngradeEnabled, editPlanType, openAICompactMode, openAIResponsesMode, upstreamRequestIdHeader, openAIImagesUrlToB64JsonEnabled, openAIImageGenerationEnabled, openAIImageSizeTiers, openAIEndpointCapabilities, openaiOAuthResponsesWebSocketV2Mode, openaiAPIKeyResponsesWebSocketV2Mode, codexCLIOnlyEnabled, codexCLITaskOnlyEnabled, codexFingerprintMode, codexEnvironmentTimezone, codexEgressCountry, codexImageToolMode, anthropicPassthroughEnabled, anthropicAPIKeyAuthScheme, webSearchEmulationMode, webSearchGlobalEnabled, editQuotaLimit, editQuotaDailyLimit, editQuotaWeeklyLimit, editDailyResetMode, editDailyResetHour, editWeeklyResetMode, editWeeklyResetDay, editWeeklyResetHour, editResetTimezone, form, codexCLIEditor, grokApiKeyWhitelistRef, grokOAuthWhitelistRef, accountSaveSequenceRef, diagnosticsGenerationRef, grokDiagnosticsSyncVersionRef, grokMediaEligibilityRequestVersionRef, quotaNotifyGlobalEnabled, quotaNotifyState, loadQuotaNotifyGlobal, loadQuotaNotifyFromExtra, writeQuotaNotifyToExtra, resetQuotaNotify, setQuotaNotifyDim, setOpenaiResponsesWebSocketV2Mode, setExpiresAtInput, watchStarted1, emit, browserTimeZone, handleOllamaCloudUsageUpdated, watchStarted2, currentOpenCodeOrCNMode, NATIVE_PROTOCOL_LABEL_KEYS, watchPrev3, watchStarted3, watchPrev4, watchStarted4, watchPrev5, watchStarted5, onCnPresetSelect, parsePoolModeRetryStatusCodes, formatPoolModeRetryStatusCodes, GROK_API_KEY_DEFAULT_BASE_URL, normalizedGrokMapping, sameGrokMapping, resetGrokDiagnostics, refreshGrokDiagnostics, syncGrokDiagnostics, requestGrokCatalogSync, watchPrev6, watchStarted6, modeFromGrokMediaExtra, loadGrokMediaEligibility, ACCOUNT_SCHEDULING_THRESHOLD_CREDENTIAL_KEY, getModelMappingKeyRef, getModelMappingKey, getOpenAICompactModelMappingKeyRef, getOpenAICompactModelMappingKey, getAntigravityModelMappingKeyRef, getAntigravityModelMappingKey, getTempUnschedRuleKeyRef, getTempUnschedRuleKey, isCodexTLSPlatform, isValidAutoResetThreshold, normalizeOpenAIEndpointCapabilities, readOpenAIEndpointCapabilities, toggleOpenAIEndpointCapability, applyOpenAIEndpointCapabilities, normalizeOpenAIResponsesMode, normalizePoolModeRetryCount, loadModelRestrictionFromMapping, buildModelRestrictionMapping, applyOpenAIModelMappingCredentials, applyOpenAIAccountUserAgent, syncFormFromAccount, loadTLSProfiles, watchPrev7, watchStarted7, addModelMapping, removeModelMapping, addPresetMapping, addAntigravityModelMapping, addOpenAICompactModelMapping, removeOpenAICompactModelMapping, removeAntigravityModelMapping, addAntigravityPresetMapping, syncAntigravityUpstreamModels, toggleErrorCode, addCustomErrorCode, removeErrorCode, addTempUnschedRule, removeTempUnschedRule, moveTempUnschedRule, buildTempUnschedRules, applyTempUnschedConfig, supportsAccountSchedulingThresholdOverridePlatform, normalizeAccountSchedulingThresholdOverride, clampAccountSchedulingThresholdOverride, loadAccountSchedulingThresholdOverride, applyAccountSchedulingThresholdOverridePatch, loadTempUnschedRules, loadQuotaControlSettings, formatTempUnschedKeywords, resolveTempUnschedScope, splitTempUnschedKeywords, toPositiveNumber, needsMixedChannelCheck, buildMixedChannelDetails, clearMixedChannelDialog, openMixedChannelDialog, withAntigravityConfirmFlag, ensureAntigravityMixedChannelConfirmed, formatDateTimeLocal, parseDateTimeLocal, handleClose, persistGrokMediaEligibility, handleCNOAuthCompleted, submitUpdateAccount, handleSubmit, handleMixedChannelConfirm, handleMixedChannelCancel, openaiResponsesWebSocketV2Mode, expiresAtInput, headerOverrideAllowVariables, selectableGroups, isSparkShadow, hideAccountLongContextBilling, baseUrlHint, antigravityPresetMappings, bedrockPresets, isCNApiKeyAccount, isGenericMultiProtocolAccount, genericAccountModes, isOllamaCreditsAccount, cnPresetPlatform, adaptivePresetPlatform, cnPresetMode, cnAccountModeOptions, editAdaptiveProtocolOptions, cnProtocolOptions, cnProtocolDescKey, isVertexAPIKeyMode, isBedrockAPIKeyMode, headerOverrideCapable, grokUpstreamModels, grokDiagnosticsDirty, activeGrokWhitelist, isGrokCatalogSyncing, isGrokOAuthAccount, supportsAccountSchedulingThresholdOverride, umqModeOptions, tlsFingerprintEligible, tlsFingerprintProfileOptions, ignoreDefaultTierDowngrade, codexCLIBridgeEnabled, codexTimezoneOptions, codexEgressCountryOptions, codexFingerprintModeOptions, openAIWSModeOptions, openAIWSModeHintKey, codexImageToolOptions, codexImageToolBadgeLabel, codexImageToolBadgeClass, openAICompactModeOptions, planTypeOptions, openAIResponsesModeOptions, openAITextEndpointCapabilityLabel, openAIEndpointCapabilityOptions, openAITextGenerationCapabilityEnabled, isOpenAIModelRestrictionDisabled, openAIResponsesStatusKey, openAICompactStatusKey, presetMappings, tempUnschedScopeOptions, tempUnschedPresets, defaultBaseUrl, mixedChannelWarningMessageText, statusOptions }
+}
+
+type EditAccountModalController = ReturnType<typeof useEditAccountModalController>
+
+function EditAccountModalContent({ rawProps }: { rawProps: Props }) {
+  const props = rawProps as Props & { account: Account }
+  const controller = useEditAccountModalController(props)
+  return <EditAccountModalView props={props} controller={controller} />
+}
+
+export function EditAccountModalView({ props, controller }: { props: Props & { account: Account }; controller: EditAccountModalController }) {
+  const { t, stateRef, update, updateForm, cnOAuthGeneration, submitting, editBaseUrl, stepFunUsageQuery, editApiKey, editOllamaMonthlyCreditUsd, editApiProtocol, editOpenCodeGoProtocolRules, editAccountMode, editOpenCodeAccountMode, editZhipuOrganization, editZhipuProject, editAdaptiveBaseUrls, editBedrockAccessKeyId, editBedrockSecretAccessKey, editBedrockSessionToken, editBedrockRegion, editBedrockForceGlobal, editBedrockApiKeyValue, editVertexProjectId, editVertexLocation, editVertexApiKey, modelMappings, openAICompactModelMappings, modelRestrictionMode, allowedModels, poolModeEnabled, explicitCacheUpstreamEnabled, explicitCacheUpstreamMaxTTL, poolModeRetryCount, poolModeRetryStatusCodesInput, customErrorCodesEnabled, selectedErrorCodes, customErrorCodeInput, headerOverrideEnabled, headerOverrideRows, grokOAuthCustomBaseUrlEnabled, grokOAuthBaseUrl, grokDiagnostics, diagnosticsLoading, diagnosticsRefreshFailed, grokMediaEligibilityMode, grokMediaEligibilityState, grokMediaEligibilityLoading, grokMediaEligibilityError, interceptWarmupRequests, autoPauseOnExpired, autoPause5hThreshold, autoPause7dThreshold, autoPause5hDisabled, autoPause7dDisabled, autoResetCreditEnabled, autoResetCredit5hSelected, autoResetCredit7dSelected, autoResetCredit5hThreshold, autoResetCredit7dThreshold, mixedScheduling, allowOverages, antigravityProjectId, antigravityModelMappings, isSyncingAntigravityUpstream, tempUnschedEnabled, accountSchedulingThresholdOverrideEnabled, accountSchedulingThresholdOverrideValue, tempUnschedRules, showMixedChannelWarning, windowCostEnabled, windowCostLimit, windowCostStickyReserve, sessionLimitEnabled, maxSessions, sessionIdleTimeout, rpmLimitEnabled, baseRpm, rpmStrategy, rpmStickyBuffer, userMsgQueueMode, tlsFingerprintEnabled, tlsFingerprintProfileId, sessionIdMaskingEnabled, cacheTTLOverrideEnabled, cacheTTLOverrideTarget, customBaseUrlEnabled, customBaseUrl, openaiPassthroughEnabled, openaiAccountUserAgent, outboundIdentitySelection, openaiOAuthSessionSharingEnabled, openaiPassthroughModelFilterEnabled, openaiFlattenNamespacesEnabled, openAILongContextBillingEnabled, openAIIgnoreDefaultServiceTierDowngradeEnabled, editPlanType, openAICompactMode, openAIResponsesMode, upstreamRequestIdHeader, openAIImagesUrlToB64JsonEnabled, openAIImageGenerationEnabled, openAIImageSizeTiers, openAIEndpointCapabilities, codexCLIOnlyEnabled, codexCLITaskOnlyEnabled, codexFingerprintMode, codexEnvironmentTimezone, codexEgressCountry, codexImageToolMode, anthropicPassthroughEnabled, anthropicAPIKeyAuthScheme, webSearchEmulationMode, webSearchGlobalEnabled, editQuotaLimit, editQuotaDailyLimit, editQuotaWeeklyLimit, editDailyResetMode, editDailyResetHour, editWeeklyResetMode, editWeeklyResetDay, editWeeklyResetHour, editResetTimezone, form, codexCLIEditor, grokApiKeyWhitelistRef, grokOAuthWhitelistRef, quotaNotifyGlobalEnabled, quotaNotifyState, setQuotaNotifyDim, setOpenaiResponsesWebSocketV2Mode, setExpiresAtInput, browserTimeZone, handleOllamaCloudUsageUpdated, currentOpenCodeOrCNMode, onCnPresetSelect, refreshGrokDiagnostics, requestGrokCatalogSync, getModelMappingKey, getOpenAICompactModelMappingKey, getAntigravityModelMappingKey, getTempUnschedRuleKey, toggleOpenAIEndpointCapability, addModelMapping, removeModelMapping, addPresetMapping, addAntigravityModelMapping, addOpenAICompactModelMapping, removeOpenAICompactModelMapping, removeAntigravityModelMapping, addAntigravityPresetMapping, syncAntigravityUpstreamModels, toggleErrorCode, addCustomErrorCode, removeErrorCode, addTempUnschedRule, removeTempUnschedRule, moveTempUnschedRule, handleClose, handleCNOAuthCompleted, handleSubmit, handleMixedChannelConfirm, handleMixedChannelCancel, openaiResponsesWebSocketV2Mode, expiresAtInput, headerOverrideAllowVariables, selectableGroups, isSparkShadow, hideAccountLongContextBilling, baseUrlHint, antigravityPresetMappings, bedrockPresets, isCNApiKeyAccount, isGenericMultiProtocolAccount, genericAccountModes, isOllamaCreditsAccount, cnPresetPlatform, cnPresetMode, cnAccountModeOptions, editAdaptiveProtocolOptions, cnProtocolOptions, cnProtocolDescKey, isVertexAPIKeyMode, isBedrockAPIKeyMode, headerOverrideCapable, grokUpstreamModels, grokDiagnosticsDirty, isGrokCatalogSyncing, isGrokOAuthAccount, supportsAccountSchedulingThresholdOverride, umqModeOptions, tlsFingerprintEligible, tlsFingerprintProfileOptions, ignoreDefaultTierDowngrade, codexCLIBridgeEnabled, codexTimezoneOptions, codexEgressCountryOptions, codexFingerprintModeOptions, openAIWSModeOptions, openAIWSModeHintKey, codexImageToolOptions, codexImageToolBadgeLabel, codexImageToolBadgeClass, openAICompactModeOptions, planTypeOptions, openAIResponsesModeOptions, openAIEndpointCapabilityOptions, openAITextGenerationCapabilityEnabled, isOpenAIModelRestrictionDisabled, openAIResponsesStatusKey, openAICompactStatusKey, presetMappings, tempUnschedScopeOptions, tempUnschedPresets, mixedChannelWarningMessageText, statusOptions } = controller
+
+  return (
     <>
       <BaseDialog open={props.show}
               title={t('admin.accounts.editAccount')}
@@ -3320,15 +3332,15 @@ export default function EditAccountModal(rawProps: Props) {
                     <button className="btn btn-primary"
                       type="submit"
                       form="edit-account-form"
-                      disabled={submitting.value}
+                      disabled={submitting}
                       data-tour="account-form-submit">
-                      {submitting.value ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                      {submitting ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                           <path className="opacity-75"
                             fill="currentColor"
                             d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                         </svg> : null}
-                      {submitting.value ? t('admin.accounts.updating') : t('common.update')}
+                      {submitting ? t('admin.accounts.updating') : t('common.update')}
                     </button>
                   </div> : null}</Fragment>}>
               {props.account ? <form className="space-y-5"
@@ -3338,12 +3350,12 @@ export default function EditAccountModal(rawProps: Props) {
                       accountId={props.account.id}
                       initialRegion={String(props.account.credentials?.oauth_region || 'cn')}
                       onCompleted={handleCNOAuthCompleted}
-                      key={cnOAuthGeneration.value} /> : null}
+                      key={cnOAuthGeneration} /> : null}
                   <OutboundIdentityEditor platform={props.account?.platform || ''}
                     accountType={props.account?.type || ''}
-                    codexUserAgent={openaiAccountUserAgent.value}
-                    modelValue={outboundIdentitySelection.value}
-                    onUpdateModelValue={(v: any) => { outboundIdentitySelection.value = v }} />
+                    codexUserAgent={openaiAccountUserAgent}
+                    modelValue={outboundIdentitySelection}
+                    onUpdateModelValue={(v: any) => { update({ outboundIdentitySelection: v })}} />
                   <div>
                     <label className="input-label">{t('common.name')}</label>
                     <input className="input"
@@ -3351,7 +3363,7 @@ export default function EditAccountModal(rawProps: Props) {
                       required
                       data-tour="edit-account-form-name"
                       value={form.name ?? ''}
-                      onChange={($event: any) => { form.name = $event.target.value }} />
+                      onChange={($event: any) => { updateForm({ name: $event.target.value })}} />
                   </div>
                   <div>
                     <label className="input-label">{t('admin.accounts.notes')}</label>
@@ -3359,11 +3371,11 @@ export default function EditAccountModal(rawProps: Props) {
                       rows={3}
                       placeholder={t('admin.accounts.notesPlaceholder')}
                       value={form.notes ?? ''}
-                      onChange={($event: any) => { form.notes = $event.target.value }}></textarea>
+                      onChange={($event: any) => { updateForm({ notes: $event.target.value })}}></textarea>
                     <p className="input-hint">{t('admin.accounts.notesHint')}</p>
                   </div>
                   {props.account.type === 'apikey' ? <div className="space-y-4">
-                      {!isCNApiKeyAccount.value || editApiProtocol.value !== 'adaptive' ? <div>
+                      {!isCNApiKeyAccount || editApiProtocol !== 'adaptive' ? <div>
                           <label className="input-label">{t('admin.accounts.baseUrl')}</label>
                           <input className="input"
                             type="text"
@@ -3376,44 +3388,44 @@ export default function EditAccountModal(rawProps: Props) {
                           : props.account.platform === 'grok'
                             ? 'https://api.x.ai/v1'
                             : 'https://api.anthropic.com'}
-                            value={editBaseUrl.value ?? ''}
-                            onChange={($event: any) => { editBaseUrl.value = $event.target.value; if (props.account?.platform === 'openai' && props.account.type === 'apikey') openAIIgnoreDefaultServiceTierDowngradeEnabled.value = false }} />
-                          {baseUrlHint.value ? <p className="input-hint">{baseUrlHint.value}</p> : null}
-                          {props.account.platform === 'grok' ? <GrokBaseUrlPresets className="mt-2" onSelect={($event: any) => editBaseUrl.value = $event} /> : null}
-                          {isCNApiKeyAccount.value && isCNProviderPlatform(props.account.platform) ? <CnBaseUrlPresets className="mt-2"
-                              platform={cnPresetPlatform.value}
-                              mode={cnPresetMode.value}
-                              protocol={editApiProtocol.value}
-                              currentUrl={editBaseUrl.value}
+                            value={editBaseUrl ?? ''}
+                            onChange={($event: any) => { update({ editBaseUrl: $event.target.value }); if (props.account?.platform === 'openai' && props.account.type === 'apikey') update({ openAIIgnoreDefaultServiceTierDowngradeEnabled: false })}} />
+                          {baseUrlHint ? <p className="input-hint">{baseUrlHint}</p> : null}
+                          {props.account.platform === 'grok' ? <GrokBaseUrlPresets className="mt-2" onSelect={($event: any) => update({ editBaseUrl: $event })} /> : null}
+                          {isCNApiKeyAccount && isCNProviderPlatform(props.account.platform) ? <CnBaseUrlPresets className="mt-2"
+                              platform={cnPresetPlatform}
+                              mode={cnPresetMode}
+                              protocol={editApiProtocol}
+                              currentUrl={editBaseUrl}
                               onSelect={onCnPresetSelect} /> : null}
                         </div> : <div>
                           <label className="input-label">{t('admin.accounts.cnProviders.apiProtocol.endpoints')}</label>
                           <div className="mt-2 space-y-3">
-                            {vFor(editAdaptiveProtocolOptions.value, (item) => (<div key={item.value}>
+                            {editAdaptiveProtocolOptions.map((item) => (<div key={item.value}>
                                 <label className="mb-1 block text-xs font-medium surface-muted">{t(`admin.accounts.cnProviders.apiProtocol.${item.labelKey}`)}</label>
                                 <input className="input"
                                   type="text"
-                                  value={editAdaptiveBaseUrls.value[item.value] ?? ''}
-                                  onChange={($event: any) => { editAdaptiveBaseUrls.value[item.value] = $event.target.value }} />
+                                  value={editAdaptiveBaseUrls[item.value] ?? ''}
+                                  onChange={($event: any) => { update({ editAdaptiveBaseUrls: { ...stateRef.current.editAdaptiveBaseUrls, [item.value]: $event.target.value } })}} />
                               </div>))}
                           </div>
                           {!cnSupportsNativeResponses(props.account.platform, currentOpenCodeOrCNMode()) ? <p className="input-hint">{t('admin.accounts.cnProviders.apiProtocol.responsesFallbackDesc')}</p> : null}
                         </div>}
-                      {props.account.platform === 'stepfun' && isStepFunPlanCNBase(editBaseUrl.value) ? <StepFunUsageSettings modelValue={stepFunUsageQuery.value} onUpdateModelValue={(v: any) => { stepFunUsageQuery.value = v }} /> : null}
-                      {isCNApiKeyAccount.value && props.account.platform === 'opencode_go' ? <div>
+                      {props.account.platform === 'stepfun' && isStepFunPlanCNBase(editBaseUrl) ? <StepFunUsageSettings modelValue={stepFunUsageQuery} onUpdateModelValue={(v: any) => { update({ stepFunUsageQuery: v })}} /> : null}
+                      {isCNApiKeyAccount && props.account.platform === 'opencode_go' ? <div>
                           <label className="input-label">{t('admin.accounts.cnProviders.accountMode.title')}</label>
                           <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <button className={cls([
                       'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-                      editOpenCodeAccountMode.value === 'zen'
+                      editOpenCodeAccountMode === 'zen'
                         ? 'border-amber-500 bg-amber-50/[0.15] dark:bg-amber-900/20'
                         : 'border-[var(--surface-edge)] hover:border-gray-400 dark:hover:border-gray-600'
                     ])}
                               type="button"
-                              onClick={() => editOpenCodeAccountMode.value = 'zen'}>
+                              onClick={() => update({ editOpenCodeAccountMode: 'zen' })}>
                               <div className={cls([
                         'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                        editOpenCodeAccountMode.value === 'zen' ? 'bg-amber-500 text-white' : 'surface-inset text-gray-500 dark:text-gray-400'
+                        editOpenCodeAccountMode === 'zen' ? 'bg-amber-500 text-white' : 'surface-inset text-gray-500 dark:text-gray-400'
                       ])}><Icon name="creditCard" size="sm" /></div>
                               <div>
                                 <span className="block text-sm font-medium text-gray-900 dark:text-white">{t('admin.accounts.opencodeGo.accountMode.zen')}</span>
@@ -3422,15 +3434,15 @@ export default function EditAccountModal(rawProps: Props) {
                             </button>
                             <button className={cls([
                       'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-                      editOpenCodeAccountMode.value === 'go'
+                      editOpenCodeAccountMode === 'go'
                         ? 'border-amber-500 bg-amber-50/[0.15] dark:bg-amber-900/20'
                         : 'border-[var(--surface-edge)] hover:border-gray-400 dark:hover:border-gray-600'
                     ])}
                               type="button"
-                              onClick={() => editOpenCodeAccountMode.value = 'go'}>
+                              onClick={() => update({ editOpenCodeAccountMode: 'go' })}>
                               <div className={cls([
                         'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                        editOpenCodeAccountMode.value === 'go' ? 'bg-amber-500 text-white' : 'surface-inset text-gray-500 dark:text-gray-400'
+                        editOpenCodeAccountMode === 'go' ? 'bg-amber-500 text-white' : 'surface-inset text-gray-500 dark:text-gray-400'
                       ])}><Icon name="bolt" size="sm" /></div>
                               <div>
                                 <span className="block text-sm font-medium text-gray-900 dark:text-white">{t('admin.accounts.opencodeGo.accountMode.go')}</span>
@@ -3439,21 +3451,21 @@ export default function EditAccountModal(rawProps: Props) {
                             </button>
                           </div>
                         </div> : null}
-                      {isGenericMultiProtocolAccount.value && genericAccountModes.value.length > 1 ? <div data-testid="edit-generic-account-mode">
+                      {isGenericMultiProtocolAccount && genericAccountModes.length > 1 ? <div data-testid="edit-generic-account-mode">
                           <label className="input-label">{t('admin.accounts.cnProviders.accountMode.title')}</label>
                           <div className="mt-2 flex flex-wrap gap-2">
-                            {vFor(genericAccountModes.value, (mode) => (<button className={cls([
+                            {genericAccountModes.map((mode) => (<button className={cls([
                       'rounded-lg border-2 px-3 py-1.5 text-xs transition-all',
-                      editAccountMode.value === mode
+                      editAccountMode === mode
                         ? 'border-primary-500 bg-primary-50/[0.15] font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
                         : 'border-[var(--surface-edge)] text-gray-700 hover:border-gray-400 dark:text-gray-300 dark:hover:border-gray-600'
                     ])}
                                 type="button"
-                                onClick={() => editAccountMode.value = mode}
+                                onClick={() => update({ editAccountMode: mode })}
                                 key={mode}>{providerModeLabel(mode, t)}</button>))}
                           </div>
                         </div> : null}
-                      {isOllamaCreditsAccount.value ? <div data-testid="edit-ollama-monthly-credit">
+                      {isOllamaCreditsAccount ? <div data-testid="edit-ollama-monthly-credit">
                           <label className="input-label">{t('admin.accounts.ollamaCloud.accountMode.monthlyCreditUsd')}</label>
                           <input className="input"
                             type="number"
@@ -3461,44 +3473,44 @@ export default function EditAccountModal(rawProps: Props) {
                             step="any"
                             placeholder={t('admin.accounts.ollamaCloud.accountMode.monthlyCreditUsdPlaceholder')}
                             data-testid="edit-ollama-monthly-credit-usd"
-                            value={editOllamaMonthlyCreditUsd.value ?? ''}
-                            onChange={($event: any) => { editOllamaMonthlyCreditUsd.value = $event.target.value }} />
+                            value={editOllamaMonthlyCreditUsd ?? ''}
+                            onChange={($event: any) => { update({ editOllamaMonthlyCreditUsd: $event.target.value })}} />
                         </div> : null}
-                      {isCNApiKeyAccount.value && isCNProviderPlatform(props.account.platform) ? <div>
+                      {isCNApiKeyAccount && isCNProviderPlatform(props.account.platform) ? <div>
                           <label className="input-label">{t('admin.accounts.cnProviders.accountMode.title')}</label>
                           <div className="mt-2 flex flex-wrap gap-2">
-                            {vFor(cnAccountModeOptions.value, (opt) => (<button className={cls([
+                            {cnAccountModeOptions.map((opt) => (<button className={cls([
                       'rounded-lg border-2 px-3 py-1.5 text-xs transition-all',
-                      editAccountMode.value === opt.value
+                      editAccountMode === opt.value
                         ? 'border-primary-500 bg-primary-50/[0.15] font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
                         : 'border-[var(--surface-edge)] text-gray-700 hover:border-gray-400 dark:text-gray-300 dark:hover:border-gray-600'
                     ])}
                                 type="button"
-                                onClick={() => editAccountMode.value = opt.value}
+                                onClick={() => update({ editAccountMode: opt.value })}
                                 key={opt.value}>{t(`admin.accounts.cnProviders.accountMode.${opt.labelKey}`)}</button>))}
                           </div>
-                          <p className="input-hint">{t(`admin.accounts.cnProviders.accountMode.${editAccountMode.value}Desc`)}</p>
+                          <p className="input-hint">{t(`admin.accounts.cnProviders.accountMode.${editAccountMode}Desc`)}</p>
                         </div> : null}
-                      {isCNApiKeyAccount.value ? <div>
+                      {isCNApiKeyAccount ? <div>
                           <label className="input-label">{t('admin.accounts.cnProviders.apiProtocol.title')}</label>
                           <div className="mt-2 flex flex-wrap gap-2">
-                            {vFor(cnProtocolOptions.value, (opt) => (<button className={cls([
+                            {cnProtocolOptions.map((opt) => (<button className={cls([
                       'rounded-lg border-2 px-3 py-1.5 text-xs transition-all',
-                      editApiProtocol.value === opt.value
+                      editApiProtocol === opt.value
                         ? 'border-primary-500 bg-primary-50/[0.15] font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
                         : 'border-[var(--surface-edge)] text-gray-700 hover:border-gray-400 dark:text-gray-300 dark:hover:border-gray-600'
                     ])}
                                 type="button"
-                                onClick={() => editApiProtocol.value = opt.value}
+                                onClick={() => update({ editApiProtocol: opt.value })}
                                 key={opt.value}>{t(`admin.accounts.cnProviders.apiProtocol.${opt.labelKey}`)}</button>))}
                           </div>
-                          <p className="input-hint">{t(`admin.accounts.cnProviders.apiProtocol.${cnProtocolDescKey.value}Desc`)}</p>
+                          <p className="input-hint">{t(`admin.accounts.cnProviders.apiProtocol.${cnProtocolDescKey}Desc`)}</p>
                         </div> : null}
-                      {isCNApiKeyAccount.value && providerRoutesByModel(props.account.platform) && editApiProtocol.value === 'adaptive' ? <OpenCodeGoProtocolRulesEditor platform={props.account.platform}
+                      {isCNApiKeyAccount && providerRoutesByModel(props.account.platform) && editApiProtocol === 'adaptive' ? <OpenCodeGoProtocolRulesEditor platform={props.account.platform}
                           plan={currentOpenCodeOrCNMode()}
-                          rows={editOpenCodeGoProtocolRules.value}
-                          onUpdateRows={(v: any) => { editOpenCodeGoProtocolRules.value = v }} /> : null}
-                      {props.account.platform === 'zhipu' && editAccountMode.value === 'coding' ? <div>
+                          rows={editOpenCodeGoProtocolRules}
+                          onUpdateRows={(v: any) => { update({ editOpenCodeGoProtocolRules: v })}} /> : null}
+                      {props.account.platform === 'zhipu' && editAccountMode === 'coding' ? <div>
                           <div className="flex items-center">
                             <label className="input-label">{t('admin.accounts.cnProviders.zhipuTeam.title')}</label>
                             <HelpTooltip trigger="click" widthClass="w-80">
@@ -3518,16 +3530,16 @@ export default function EditAccountModal(rawProps: Props) {
                               <input className="input"
                                 type="text"
                                 placeholder={t('admin.accounts.cnProviders.zhipuTeam.organizationPlaceholder')}
-                                value={editZhipuOrganization.value ?? ''}
-                                onChange={($event: any) => { editZhipuOrganization.value = $event.target.value }} />
+                                value={editZhipuOrganization ?? ''}
+                                onChange={($event: any) => { update({ editZhipuOrganization: $event.target.value })}} />
                             </div>
                             <div>
                               <label className="input-label">{t('admin.accounts.cnProviders.zhipuTeam.project')}</label>
                               <input className="input"
                                 type="text"
                                 placeholder={t('admin.accounts.cnProviders.zhipuTeam.projectPlaceholder')}
-                                value={editZhipuProject.value ?? ''}
-                                onChange={($event: any) => { editZhipuProject.value = $event.target.value }} />
+                                value={editZhipuProject ?? ''}
+                                onChange={($event: any) => { update({ editZhipuProject: $event.target.value })}} />
                             </div>
                           </div>
                           <p className="input-hint mt-2">{t('admin.accounts.cnProviders.zhipuTeam.hint')}</p>
@@ -3549,14 +3561,14 @@ export default function EditAccountModal(rawProps: Props) {
                           : props.account.platform === 'grok'
                             ? 'xai-...'
                             : 'sk-ant-...'}
-                          value={editApiKey.value ?? ''}
-                          onChange={($event: any) => { editApiKey.value = $event.target.value }} />
+                          value={editApiKey ?? ''}
+                          onChange={($event: any) => { update({ editApiKey: $event.target.value })}} />
                         <p className="input-hint">{t('admin.accounts.leaveEmptyToKeep')}</p>
                       </div>
                       {props.account.platform !== 'antigravity' ? <div className="border-t border-[var(--surface-edge)] pt-4"
                           data-testid={props.account.platform === 'grok' ? 'grok-model-settings' : undefined}>
                           <label className="input-label">{t('admin.accounts.modelRestriction')}</label>
-                          {isOpenAIModelRestrictionDisabled.value ? <div className="mb-3 rounded-lg bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
+                          {isOpenAIModelRestrictionDisabled ? <div className="mb-3 rounded-lg bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
                               <p className="text-xs text-amber-700 dark:text-amber-400">{t('admin.accounts.openai.modelRestrictionDisabledByPassthrough')}</p>
                             </div> : <Fragment><div className={cls(props.account.platform === 'grok'
                       ? 'mb-4 flex gap-1 rounded-lg border border-[var(--surface-edge)] surface-inset p-1'
@@ -3565,19 +3577,19 @@ export default function EditAccountModal(rawProps: Props) {
                                 <button className={cls(props.account.platform === 'grok'
                         ? [
                             'rounded-md px-3 py-2 text-sm font-medium transition-colors',
-                            modelRestrictionMode.value === 'whitelist'
+                            modelRestrictionMode === 'whitelist'
                               ? 'surface-card text-cyan-700 shadow-sm dark:text-cyan-300'
                               : 'surface-muted hover:text-gray-900 dark:hover:text-gray-100'
                           ]
                         : [
                             'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                            modelRestrictionMode.value === 'whitelist'
+                            modelRestrictionMode === 'whitelist'
                               ? 'bg-primary-100/[0.15] text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
                               : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400'
                           ])}
                                   type="button"
-                                  onClick={() => modelRestrictionMode.value = 'whitelist'}
-                                  aria-pressed={props.account.platform === 'grok' ? modelRestrictionMode.value === 'whitelist' : undefined}>
+                                  onClick={() => update({ modelRestrictionMode: 'whitelist' })}
+                                  aria-pressed={props.account.platform === 'grok' ? modelRestrictionMode === 'whitelist' : undefined}>
                                   {props.account.platform !== 'grok' ? <svg className="mr-1.5 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                                     </svg> : null}
@@ -3586,45 +3598,45 @@ export default function EditAccountModal(rawProps: Props) {
                                 <button className={cls(props.account.platform === 'grok'
                         ? [
                             'rounded-md px-3 py-2 text-sm font-medium transition-colors',
-                            modelRestrictionMode.value === 'mapping'
+                            modelRestrictionMode === 'mapping'
                               ? 'surface-card text-purple-700 shadow-sm dark:text-purple-300'
                               : 'surface-muted hover:text-gray-900 dark:hover:text-gray-100'
                           ]
                         : [
                             'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                            modelRestrictionMode.value === 'mapping'
+                            modelRestrictionMode === 'mapping'
                               ? 'bg-purple-100/[0.15] text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
                               : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400'
                           ])}
                                   type="button"
-                                  onClick={() => modelRestrictionMode.value = 'mapping'}
-                                  aria-pressed={props.account.platform === 'grok' ? modelRestrictionMode.value === 'mapping' : undefined}>
+                                  onClick={() => update({ modelRestrictionMode: 'mapping' })}
+                                  aria-pressed={props.account.platform === 'grok' ? modelRestrictionMode === 'mapping' : undefined}>
                                   {props.account.platform !== 'grok' ? <svg className="mr-1.5 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path>
                                     </svg> : null}
                                   {t('admin.accounts.modelMapping')}
                                 </button>
-                              </div>{props.account.platform === 'grok' ? <GrokModelDiagnosticsPanel diagnostics={grokDiagnostics.value}
-                                  loading={diagnosticsLoading.value}
-                                  dirty={grokDiagnosticsDirty.value}
-                                  refreshFailed={diagnosticsRefreshFailed.value}
+                              </div>{props.account.platform === 'grok' ? <GrokModelDiagnosticsPanel diagnostics={grokDiagnostics}
+                                  loading={diagnosticsLoading}
+                                  dirty={grokDiagnosticsDirty}
+                                  refreshFailed={diagnosticsRefreshFailed}
                                   canSync={Boolean(props.account.id)}
-                                  syncing={isGrokCatalogSyncing.value}
+                                  syncing={isGrokCatalogSyncing}
                                   onSync={requestGrokCatalogSync}
-                                  key={'grok-diagnostics-' + props.account.id} /> : null}<ModelWhitelistSelector modelMappings={modelMappings.value}
+                                  key={'grok-diagnostics-' + props.account.id} /> : null}<ModelWhitelistSelector modelMappings={modelMappings}
                                 platform={props.account?.platform || 'anthropic'}
                                 accountId={props.account?.id}
                                 showSyncButton={props.account.platform !== 'grok' || !props.account.id}
-                                upstreamModels={grokUpstreamModels.value}
+                                upstreamModels={grokUpstreamModels}
                                 onUpstreamSyncFinished={refreshGrokDiagnostics}
-                                modelValue={allowedModels.value}
-                                onUpdateModelValue={(v: any) => { allowedModels.value = v }}
-                                style={sty({ display: (modelRestrictionMode.value === 'whitelist') ? undefined : 'none' })}
-                                ref={__refSetter(grokApiKeyWhitelistRef)} />{modelRestrictionMode.value === 'whitelist' ? <div>
+                                modelValue={allowedModels}
+                                onUpdateModelValue={(v: any) => { update({ allowedModels: v })}}
+                                style={sty({ display: (modelRestrictionMode === 'whitelist') ? undefined : 'none' })}
+                                ref={grokApiKeyWhitelistRef} />{modelRestrictionMode === 'whitelist' ? <div>
                                   <p className="text-xs text-gray-500 dark:text-gray-400">
-                                    {t('admin.accounts.selectedModels', { count: allowedModels.value.length })}
+                                    {t('admin.accounts.selectedModels', { count: allowedModels.length })}
                                     {" "}
-                                    {allowedModels.value.length === 0 && modelMappings.value.length === 0 ? <span>{t('admin.accounts.supportsAllModels')}</span> : null}
+                                    {allowedModels.length === 0 && modelMappings.length === 0 ? <span>{t('admin.accounts.supportsAllModels')}</span> : null}
                                   </p>
                                 </div> : <div data-testid={props.account.platform === 'grok' ? 'grok-model-mapping-editor' : undefined}>
                                   <div className={cls(props.account.platform === 'grok' ? 'mb-3' : 'mb-3 rounded-lg bg-purple-50/[0.15] p-3 dark:bg-purple-900/20')}>
@@ -3643,8 +3655,8 @@ export default function EditAccountModal(rawProps: Props) {
                                       <span></span>
                                       <span>{t('admin.accounts.grokModelDiagnostics.targetColumn')}</span>
                                     </div> : null}
-                                  {modelMappings.value.length > 0 ? <div className="mb-3 space-y-2">
-                                      {vFor(modelMappings.value, (mapping, index) => (<div className={cls(props.account.platform === 'grok'
+                                  {modelMappings.length > 0 ? <div className="mb-3 space-y-2">
+                                      {modelMappings.map((mapping, index) => (<div className={cls(props.account.platform === 'grok'
                         ? 'grid grid-cols-[minmax(0,1fr)_1rem_minmax(0,1.2fr)_2rem] items-center gap-1.5 sm:gap-2'
                         : 'flex items-center gap-2')}
                                           data-testid={props.account.platform === 'grok' ? 'grok-model-mapping-row' : undefined}
@@ -3654,7 +3666,7 @@ export default function EditAccountModal(rawProps: Props) {
                                             aria-label={props.account.platform === 'grok' ? t('admin.accounts.grokModelDiagnostics.mappingFromAria', { index: index + 1 }) : undefined}
                                             placeholder={t('admin.accounts.requestModel')}
                                             value={mapping.from ?? ''}
-                                            onChange={($event: any) => { mapping.from = $event.target.value }} />
+                                            onChange={($event: any) => { mapping.from = $event.target.value; update({ modelMappings: [...stateRef.current.modelMappings] }) }} />
                                           {props.account.platform === 'grok' ? <Icon className="w-4 shrink-0 text-gray-400" name="arrowRight" size="sm" aria-hidden="true" /> : <svg className="h-4 w-4 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
                                             </svg>}
@@ -3663,7 +3675,7 @@ export default function EditAccountModal(rawProps: Props) {
                                             aria-label={props.account.platform === 'grok' ? t('admin.accounts.grokModelDiagnostics.mappingTargetAria', { index: index + 1 }) : undefined}
                                             placeholder={t('admin.accounts.actualModel')}
                                             value={mapping.to ?? ''}
-                                            onChange={($event: any) => { mapping.to = $event.target.value }} />
+                                            onChange={($event: any) => { mapping.to = $event.target.value; update({ modelMappings: [...stateRef.current.modelMappings] }) }} />
                                           <button className={cls(props.account.platform === 'grok'
                           ? 'rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-gray-400 dark:hover:bg-dark-700'
                           : 'rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20')}
@@ -3692,7 +3704,7 @@ export default function EditAccountModal(rawProps: Props) {
                                     {t('admin.accounts.addMapping')}
                                   </button>
                                   <div className="flex flex-wrap gap-2">
-                                    {vFor(presetMappings.value, (preset) => (<button className={cls(['rounded-lg px-3 py-1 text-xs transition-colors', preset.color])}
+                                    {presetMappings.map((preset) => (<button className={cls(['rounded-lg px-3 py-1 text-xs transition-colors', preset.color])}
                                         type="button"
                                         onClick={() => addPresetMapping(preset.from, preset.to)}
                                         key={preset.label}>{" + "}{preset.label}</button>))}
@@ -3705,24 +3717,24 @@ export default function EditAccountModal(rawProps: Props) {
                             <label className="input-label mb-0">{t('admin.accounts.poolMode')}</label>
                             <p className="mt-1 text-xs surface-muted">{t('admin.accounts.poolModeHint')}</p>
                           </div>
-                          <Toggle modelValue={poolModeEnabled.value} onChange={(v: any) => { poolModeEnabled.value = v }} />
+                          <Toggle modelValue={poolModeEnabled} onChange={(v: any) => { update({ poolModeEnabled: v })}} />
                         </div>
-                        {poolModeEnabled.value ? <div className="rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
+                        {poolModeEnabled ? <div className="rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
                             <p className="text-xs text-blue-700 dark:text-blue-400">
                               <Icon className="mr-1 inline" name="exclamationCircle" size="sm" strokeWidth={2} />
                               {" "}
                               {t('admin.accounts.poolModeInfo')}
                             </p>
                           </div> : null}
-                        {poolModeEnabled.value ? <div className="mt-3">
+                        {poolModeEnabled ? <div className="mt-3">
                             <label className="input-label">{t('admin.accounts.poolModeRetryCount')}</label>
                             <input className="input"
                               type="number"
                               min="0"
                               max={MAX_POOL_MODE_RETRY_COUNT}
                               step="1"
-                              value={poolModeRetryCount.value ?? ''}
-                              onChange={($event: any) => { poolModeRetryCount.value = toNumber($event.target.value) }} />
+                              value={poolModeRetryCount ?? ''}
+                              onChange={($event: any) => { update({ poolModeRetryCount: Number($event.target.value) })}} />
                             <p className="mt-1 text-xs surface-muted">
                               {t('admin.accounts.poolModeRetryCountHint', {
                         default: DEFAULT_POOL_MODE_RETRY_COUNT,
@@ -3730,19 +3742,19 @@ export default function EditAccountModal(rawProps: Props) {
                       })}
                             </p>
                           </div> : null}
-                        {poolModeEnabled.value ? <div className="mt-3">
+                        {poolModeEnabled ? <div className="mt-3">
                             <label className="input-label">{t('admin.accounts.poolModeRetryStatusCodes')}</label>
                             <input className="input"
                               type="text"
                               placeholder={DEFAULT_POOL_MODE_RETRY_STATUS_CODES.join(', ')}
-                              value={poolModeRetryStatusCodesInput.value ?? ''}
-                              onChange={($event: any) => { poolModeRetryStatusCodesInput.value = $event.target.value }} />
+                              value={poolModeRetryStatusCodesInput ?? ''}
+                              onChange={($event: any) => { update({ poolModeRetryStatusCodesInput: $event.target.value })}} />
                             <p className="mt-1 text-xs surface-muted">
                               {t('admin.accounts.poolModeRetryStatusCodesHint', { default: DEFAULT_POOL_MODE_RETRY_STATUS_CODES.join(', ') })}
                             </p>
                           </div> : null}
                       </div>
-                      {props.account.platform === 'gemini' && !isOfficialGeminiBaseUrl(editBaseUrl.value) ? <div className="border-t border-[var(--surface-edge)] pt-4" data-testid="explicit-cache-upstream-section">
+                      {props.account.platform === 'gemini' && !isOfficialGeminiBaseUrl(editBaseUrl) ? <div className="border-t border-[var(--surface-edge)] pt-4" data-testid="explicit-cache-upstream-section">
                           <div className="flex items-center justify-between gap-4">
                             <div>
                               <label className="input-label mb-0">{t('admin.accounts.explicitCacheUpstream')}</label>
@@ -3750,17 +3762,17 @@ export default function EditAccountModal(rawProps: Props) {
                             </div>
                             <Toggle data-testid="explicit-cache-upstream-toggle"
                               aria-label={t('admin.accounts.explicitCacheUpstream')}
-                              modelValue={explicitCacheUpstreamEnabled.value}
-                              onChange={(v: any) => { explicitCacheUpstreamEnabled.value = v }} />
+                              modelValue={explicitCacheUpstreamEnabled}
+                              onChange={(v: any) => { update({ explicitCacheUpstreamEnabled: v })}} />
                           </div>
-                          {explicitCacheUpstreamEnabled.value ? <div className="mt-3 rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
+                          {explicitCacheUpstreamEnabled ? <div className="mt-3 rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
                               <p className="text-xs text-blue-700 dark:text-blue-400">
                                 <Icon className="mr-1 inline" name="exclamationCircle" size="sm" strokeWidth={2} />
                                 {" "}
                                 {t('admin.accounts.explicitCacheUpstreamInfo')}
                               </p>
                             </div> : null}
-                          {explicitCacheUpstreamEnabled.value ? <div className="mt-3">
+                          {explicitCacheUpstreamEnabled ? <div className="mt-3">
                               <label className="input-label">{t('admin.accounts.explicitCacheUpstreamMaxTTL')}</label>
                               <input className="input"
                                 data-testid="explicit-cache-upstream-max-ttl"
@@ -3768,8 +3780,8 @@ export default function EditAccountModal(rawProps: Props) {
                                 min="1"
                                 step="1"
                                 placeholder="86400"
-                                value={explicitCacheUpstreamMaxTTL.value ?? ''}
-                                onChange={($event: any) => { explicitCacheUpstreamMaxTTL.value = toNumber($event.target.value) }} />
+                                value={explicitCacheUpstreamMaxTTL ?? ''}
+                                onChange={($event: any) => { update({ explicitCacheUpstreamMaxTTL: Number($event.target.value) })}} />
                               <p className="mt-1 text-xs surface-muted">{t('admin.accounts.explicitCacheUpstreamMaxTTLHint')}</p>
                             </div> : null}
                         </div> : null}
@@ -3779,9 +3791,9 @@ export default function EditAccountModal(rawProps: Props) {
                             <label className="input-label mb-0">{t('admin.accounts.customErrorCodes')}</label>
                             <p className="mt-1 text-xs surface-muted">{t('admin.accounts.customErrorCodesHint')}</p>
                           </div>
-                          <Toggle modelValue={customErrorCodesEnabled.value} onChange={(v: any) => { customErrorCodesEnabled.value = v }} />
+                          <Toggle modelValue={customErrorCodesEnabled} onChange={(v: any) => { update({ customErrorCodesEnabled: v })}} />
                         </div>
-                        {customErrorCodesEnabled.value ? <div className="space-y-3">
+                        {customErrorCodesEnabled ? <div className="space-y-3">
                             <div className="rounded-lg bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
                               <p className="text-xs text-amber-700 dark:text-amber-400">
                                 <Icon className="mr-1 inline" name="exclamationTriangle" size="sm" strokeWidth={2} />
@@ -3790,9 +3802,9 @@ export default function EditAccountModal(rawProps: Props) {
                               </p>
                             </div>
                             <div className="flex flex-wrap gap-2">
-                              {vFor(commonErrorCodes, (code) => (<button className={cls([
+                              {commonErrorCodes.map((code) => (<button className={cls([
                         'rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
-                        selectedErrorCodes.value.includes(code.value)
+                        selectedErrorCodes.includes(code.value)
                           ? 'bg-red-100/[0.15] text-red-700 ring-1 ring-red-500 dark:bg-red-900/30 dark:text-red-400'
                           : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                       ])}
@@ -3807,8 +3819,8 @@ export default function EditAccountModal(rawProps: Props) {
                                 max="599"
                                 placeholder={t('admin.accounts.enterErrorCode')}
                                 onKeyUp={($event: any) => { if ($event.key !== "Enter") return; addCustomErrorCode() }}
-                                value={customErrorCodeInput.value ?? ''}
-                                onChange={($event: any) => { customErrorCodeInput.value = toNumber($event.target.value) }} />
+                                value={customErrorCodeInput ?? ''}
+                                onChange={($event: any) => { update({ customErrorCodeInput: Number($event.target.value) })}} />
                               <button className="btn btn-secondary px-3" type="button" onClick={addCustomErrorCode}>
                                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4"></path>
@@ -3816,7 +3828,7 @@ export default function EditAccountModal(rawProps: Props) {
                               </button>
                             </div>
                             <div className="flex flex-wrap gap-1.5">
-                              {vFor(selectedErrorCodes.value.sort((a, b) => a - b), (code) => (<span className="inline-flex items-center gap-1 rounded-md bg-red-100/[0.15] px-2.5 py-0.5 text-sm font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400"
+                              {[...selectedErrorCodes].sort((a, b) => a - b).map((code) => (<span className="inline-flex items-center gap-1 rounded-md bg-red-100/[0.15] px-2.5 py-0.5 text-sm font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400"
                                   key={code}>
                                   {code}
                                   {" "}
@@ -3824,38 +3836,38 @@ export default function EditAccountModal(rawProps: Props) {
                                     type="button"
                                     onClick={() => removeErrorCode(code)}><Icon name="x" size="sm" strokeWidth={2} /></button>
                                 </span>))}
-                              {selectedErrorCodes.value.length === 0 ? <span className="text-xs surface-muted">{t('admin.accounts.noneSelectedUsesDefault')}</span> : null}
+                              {selectedErrorCodes.length === 0 ? <span className="text-xs surface-muted">{t('admin.accounts.noneSelectedUsesDefault')}</span> : null}
                             </div>
                           </div> : null}
                       </div>
                     </div> : null}
-                  {isGrokOAuthAccount.value ? <div className="border-t border-[var(--surface-edge)] pt-4" data-testid="grok-media-eligibility-card">
+                  {isGrokOAuthAccount ? <div className="border-t border-[var(--surface-edge)] pt-4" data-testid="grok-media-eligibility-card">
                       <div className="space-y-3">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.grokMediaEligibility.title')}</label>
                           <p className="mt-1 text-xs surface-muted">{t('admin.accounts.grokMediaEligibility.hint')}</p>
                         </div>
                         <Select data-testid="grok-media-eligibility-mode"
-                          disabled={grokMediaEligibilityLoading.value}
+                          disabled={grokMediaEligibilityLoading}
                           searchable={false}
                           options={[{ value: 'auto', label: t('admin.accounts.grokMediaEligibility.auto') }, { value: 'enabled', label: t('admin.accounts.grokMediaEligibility.enabled') }, { value: 'disabled', label: t('admin.accounts.grokMediaEligibility.disabled') }]}
-                          value={grokMediaEligibilityMode.value}
-                          onChange={(v: any) => { grokMediaEligibilityMode.value = v }} />
-                        {grokMediaEligibilityLoading.value ? <p className="text-xs surface-muted">{t('admin.accounts.grokMediaEligibility.loading')}</p> : grokMediaEligibilityError.value ? <p className="text-xs text-red-600 dark:text-red-400">{grokMediaEligibilityError.value}</p> : grokMediaEligibilityState.value ? <div className="rounded-lg surface-inset p-3 text-xs">
+                          value={grokMediaEligibilityMode}
+                          onChange={(v: any) => { update({ grokMediaEligibilityMode: v })}} />
+                        {grokMediaEligibilityLoading ? <p className="text-xs surface-muted">{t('admin.accounts.grokMediaEligibility.loading')}</p> : grokMediaEligibilityError ? <p className="text-xs text-red-600 dark:text-red-400">{grokMediaEligibilityError}</p> : grokMediaEligibilityState ? <div className="rounded-lg surface-inset p-3 text-xs">
                             <span className="font-medium">{t('admin.accounts.grokMediaEligibility.current')}</span>
                             <span className="ml-1" data-testid="grok-media-eligibility-status">
-                              {grokMediaEligibilityState.value.eligible ? t('admin.accounts.grokMediaEligibility.eligible') : t('admin.accounts.grokMediaEligibility.ineligible')}
+                              {grokMediaEligibilityState.eligible ? t('admin.accounts.grokMediaEligibility.eligible') : t('admin.accounts.grokMediaEligibility.ineligible')}
                               {" · "}
-                              {t(`admin.accounts.grokMediaEligibility.reasons.${grokMediaEligibilityState.value.reason}`)}
+                              {t(`admin.accounts.grokMediaEligibility.reasons.${grokMediaEligibilityState.reason}`)}
                             </span>
                           </div> : null}
-                        {grokMediaEligibilityMode.value === 'enabled' ? <div className="rounded-lg bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
+                        {grokMediaEligibilityMode === 'enabled' ? <div className="rounded-lg bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
                             <p className="text-xs text-amber-700 dark:text-amber-400">
                               <Icon className="mr-1 inline" name="exclamationTriangle" size="sm" strokeWidth={2} />
                               {" "}
                               {t('admin.accounts.grokMediaEligibility.forceEnableWarning')}
                             </p>
-                          </div> : grokMediaEligibilityMode.value === 'auto' ? <p className="text-xs surface-muted">{t('admin.accounts.grokMediaEligibility.autoHint')}</p> : null}
+                          </div> : grokMediaEligibilityMode === 'auto' ? <p className="text-xs surface-muted">{t('admin.accounts.grokMediaEligibility.autoHint')}</p> : null}
                       </div>
                     </div> : null}
                   {props.account.platform === 'grok' && props.account.type === 'oauth' ? <div className="border-t border-[var(--surface-edge)] pt-4">
@@ -3865,28 +3877,28 @@ export default function EditAccountModal(rawProps: Props) {
                           <p className="mt-1 text-xs surface-muted">{t('admin.accounts.grokCustomBaseUrl.hint')}</p>
                         </div>
                         <Toggle data-testid="grok-custom-base-url-toggle"
-                          modelValue={grokOAuthCustomBaseUrlEnabled.value}
-                          onChange={(v: any) => { grokOAuthCustomBaseUrlEnabled.value = v }} />
+                          modelValue={grokOAuthCustomBaseUrlEnabled}
+                          onChange={(v: any) => { update({ grokOAuthCustomBaseUrlEnabled: v })}} />
                       </div>
-                      {grokOAuthCustomBaseUrlEnabled.value ? <div className="space-y-2">
+                      {grokOAuthCustomBaseUrlEnabled ? <div className="space-y-2">
                           <input className="input"
                             type="text"
                             data-testid="grok-custom-base-url-input"
                             placeholder={t('admin.accounts.grokCustomBaseUrl.placeholder')}
-                            value={grokOAuthBaseUrl.value ?? ''}
-                            onChange={($event: any) => { grokOAuthBaseUrl.value = $event.target.value }} />
-                          <GrokBaseUrlPresets onSelect={($event: any) => grokOAuthBaseUrl.value = $event} />
+                            value={grokOAuthBaseUrl ?? ''}
+                            onChange={($event: any) => { update({ grokOAuthBaseUrl: $event.target.value })}} />
+                          <GrokBaseUrlPresets onSelect={($event: any) => update({ grokOAuthBaseUrl: $event })} />
                         </div> : null}
                     </div> : null}
-                  {headerOverrideCapable.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {headerOverrideCapable ? <div className="border-t border-[var(--surface-edge)] pt-4">
                       <div className="mb-3 flex items-center justify-between">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.headerOverride.title')}</label>
                           <p className="mt-1 text-xs surface-muted">{t('admin.accounts.headerOverride.hint')}</p>
                         </div>
-                        <Toggle modelValue={headerOverrideEnabled.value} onChange={(v: any) => { headerOverrideEnabled.value = v }} />
+                        <Toggle modelValue={headerOverrideEnabled} onChange={(v: any) => { update({ headerOverrideEnabled: v })}} />
                       </div>
-                      {headerOverrideEnabled.value ? <div className="space-y-3">
+                      {headerOverrideEnabled ? <div className="space-y-3">
                           <div className="rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
                             <p className="text-xs text-blue-700 dark:text-blue-400">
                               <Icon className="mr-1 inline" name="exclamationCircle" size="sm" strokeWidth={2} />
@@ -3894,15 +3906,15 @@ export default function EditAccountModal(rawProps: Props) {
                               {t('admin.accounts.headerOverride.info')}
                             </p>
                           </div>
-                          <HeaderOverrideEditor rows={headerOverrideRows.value}
-                            allowVariables={headerOverrideAllowVariables.value}
-                            onUpdateRows={($event: any) => headerOverrideRows.value = $event} />
+                          <HeaderOverrideEditor rows={headerOverrideRows}
+                            allowVariables={headerOverrideAllowVariables}
+                            onUpdateRows={($event: any) => update({ headerOverrideRows: $event })} />
                         </div> : null}
                     </div> : null}
                   {(props.account.platform === 'openai' || props.account.platform === 'grok' || props.account.platform === 'stepfun') && props.account.type === 'oauth' ? <div className="border-t border-[var(--surface-edge)] pt-4"
                       data-testid={props.account.platform === 'grok' ? 'grok-model-settings' : undefined}>
                       <label className="input-label">{t('admin.accounts.modelRestriction')}</label>
-                      {isOpenAIModelRestrictionDisabled.value ? <div className="mb-3 rounded-lg bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
+                      {isOpenAIModelRestrictionDisabled ? <div className="mb-3 rounded-lg bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
                           <p className="text-xs text-amber-700 dark:text-amber-400">{t('admin.accounts.openai.modelRestrictionDisabledByPassthrough')}</p>
                         </div> : <Fragment><div className={cls(props.account.platform === 'grok'
                     ? 'mb-4 flex gap-1 rounded-lg border border-[var(--surface-edge)] surface-inset p-1'
@@ -3911,56 +3923,56 @@ export default function EditAccountModal(rawProps: Props) {
                             <button className={cls(props.account.platform === 'grok'
                       ? [
                           'rounded-md px-3 py-2 text-sm font-medium transition-colors',
-                          modelRestrictionMode.value === 'whitelist'
+                          modelRestrictionMode === 'whitelist'
                             ? 'surface-card text-cyan-700 shadow-sm dark:text-cyan-300'
                             : 'surface-muted hover:text-gray-900 dark:hover:text-gray-100'
                         ]
                       : [
                           'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                          modelRestrictionMode.value === 'whitelist'
+                          modelRestrictionMode === 'whitelist'
                             ? 'bg-primary-100/[0.15] text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
                             : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400'
                         ])}
                               type="button"
-                              onClick={() => modelRestrictionMode.value = 'whitelist'}
-                              aria-pressed={props.account.platform === 'grok' ? modelRestrictionMode.value === 'whitelist' : undefined}>{t('admin.accounts.modelWhitelist')}</button>
+                              onClick={() => update({ modelRestrictionMode: 'whitelist' })}
+                              aria-pressed={props.account.platform === 'grok' ? modelRestrictionMode === 'whitelist' : undefined}>{t('admin.accounts.modelWhitelist')}</button>
                             <button className={cls(props.account.platform === 'grok'
                       ? [
                           'rounded-md px-3 py-2 text-sm font-medium transition-colors',
-                          modelRestrictionMode.value === 'mapping'
+                          modelRestrictionMode === 'mapping'
                             ? 'surface-card text-purple-700 shadow-sm dark:text-purple-300'
                             : 'surface-muted hover:text-gray-900 dark:hover:text-gray-100'
                         ]
                       : [
                           'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                          modelRestrictionMode.value === 'mapping'
+                          modelRestrictionMode === 'mapping'
                             ? 'bg-purple-100/[0.15] text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
                             : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400'
                         ])}
                               type="button"
-                              onClick={() => modelRestrictionMode.value = 'mapping'}
-                              aria-pressed={props.account.platform === 'grok' ? modelRestrictionMode.value === 'mapping' : undefined}>{t('admin.accounts.modelMapping')}</button>
-                          </div>{props.account.platform === 'grok' ? <GrokModelDiagnosticsPanel diagnostics={grokDiagnostics.value}
-                              loading={diagnosticsLoading.value}
-                              dirty={grokDiagnosticsDirty.value}
-                              refreshFailed={diagnosticsRefreshFailed.value}
+                              onClick={() => update({ modelRestrictionMode: 'mapping' })}
+                              aria-pressed={props.account.platform === 'grok' ? modelRestrictionMode === 'mapping' : undefined}>{t('admin.accounts.modelMapping')}</button>
+                          </div>{props.account.platform === 'grok' ? <GrokModelDiagnosticsPanel diagnostics={grokDiagnostics}
+                              loading={diagnosticsLoading}
+                              dirty={grokDiagnosticsDirty}
+                              refreshFailed={diagnosticsRefreshFailed}
                               canSync={Boolean(props.account.id)}
-                              syncing={isGrokCatalogSyncing.value}
+                              syncing={isGrokCatalogSyncing}
                               onSync={requestGrokCatalogSync}
-                              key={'grok-diagnostics-' + props.account.id} /> : null}<ModelWhitelistSelector modelMappings={modelMappings.value}
+                              key={'grok-diagnostics-' + props.account.id} /> : null}<ModelWhitelistSelector modelMappings={modelMappings}
                             platform={props.account?.platform || 'anthropic'}
                             accountId={props.account?.id}
                             showSyncButton={props.account.platform !== 'grok' || !props.account.id}
-                            upstreamModels={grokUpstreamModels.value}
+                            upstreamModels={grokUpstreamModels}
                             onUpstreamSyncFinished={refreshGrokDiagnostics}
-                            modelValue={allowedModels.value}
-                            onUpdateModelValue={(v: any) => { allowedModels.value = v }}
-                            style={sty({ display: (modelRestrictionMode.value === 'whitelist') ? undefined : 'none' })}
-                            ref={__refSetter(grokOAuthWhitelistRef)} />{modelRestrictionMode.value === 'whitelist' ? <div>
+                            modelValue={allowedModels}
+                            onUpdateModelValue={(v: any) => { update({ allowedModels: v })}}
+                            style={sty({ display: (modelRestrictionMode === 'whitelist') ? undefined : 'none' })}
+                            ref={grokOAuthWhitelistRef} />{modelRestrictionMode === 'whitelist' ? <div>
                               <p className="text-xs text-gray-500 dark:text-gray-400">
-                                {t('admin.accounts.selectedModels', { count: allowedModels.value.length })}
+                                {t('admin.accounts.selectedModels', { count: allowedModels.length })}
                                 {" "}
-                                {allowedModels.value.length === 0 && modelMappings.value.length === 0 ? <span>{t('admin.accounts.supportsAllModels')}</span> : null}
+                                {allowedModels.length === 0 && modelMappings.length === 0 ? <span>{t('admin.accounts.supportsAllModels')}</span> : null}
                               </p>
                             </div> : <div data-testid={props.account.platform === 'grok' ? 'grok-model-mapping-editor' : undefined}>
                               <div className={cls(props.account.platform === 'grok' ? 'mb-3' : 'mb-3 rounded-lg bg-purple-50/[0.15] p-3 dark:bg-purple-900/20')}>
@@ -3971,8 +3983,8 @@ export default function EditAccountModal(rawProps: Props) {
                                   <span></span>
                                   <span>{t('admin.accounts.grokModelDiagnostics.targetColumn')}</span>
                                 </div> : null}
-                              {modelMappings.value.length > 0 ? <div className="mb-3 space-y-2">
-                                  {vFor(modelMappings.value, (mapping, index) => (<div className={cls(props.account.platform === 'grok'
+                              {modelMappings.length > 0 ? <div className="mb-3 space-y-2">
+                                  {modelMappings.map((mapping, index) => (<div className={cls(props.account.platform === 'grok'
                         ? 'grid grid-cols-[minmax(0,1fr)_1rem_minmax(0,1.2fr)_2rem] items-center gap-1.5 sm:gap-2'
                         : 'flex items-center gap-2')}
                                       data-testid={props.account.platform === 'grok' ? 'grok-model-mapping-row' : undefined}
@@ -3982,7 +3994,7 @@ export default function EditAccountModal(rawProps: Props) {
                                         aria-label={props.account.platform === 'grok' ? t('admin.accounts.grokModelDiagnostics.mappingFromAria', { index: index + 1 }) : undefined}
                                         placeholder={t('admin.accounts.requestModel')}
                                         value={mapping.from ?? ''}
-                                        onChange={($event: any) => { mapping.from = $event.target.value }} />
+                                        onChange={($event: any) => { mapping.from = $event.target.value; update({ modelMappings: [...stateRef.current.modelMappings] }) }} />
                                       {props.account.platform === 'grok' ? <Icon className="w-4 shrink-0 text-gray-400" name="arrowRight" size="sm" aria-hidden="true" /> : <svg className="h-4 w-4 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
                                         </svg>}
@@ -3991,7 +4003,7 @@ export default function EditAccountModal(rawProps: Props) {
                                         aria-label={props.account.platform === 'grok' ? t('admin.accounts.grokModelDiagnostics.mappingTargetAria', { index: index + 1 }) : undefined}
                                         placeholder={t('admin.accounts.actualModel')}
                                         value={mapping.to ?? ''}
-                                        onChange={($event: any) => { mapping.to = $event.target.value }} />
+                                        onChange={($event: any) => { mapping.to = $event.target.value; update({ modelMappings: [...stateRef.current.modelMappings] }) }} />
                                       <button className={cls(props.account.platform === 'grok'
                           ? 'rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-gray-400 dark:hover:bg-dark-700'
                           : 'rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20')}
@@ -4014,7 +4026,7 @@ export default function EditAccountModal(rawProps: Props) {
                                 onClick={addModelMapping}
                                 data-testid={props.account.platform === 'grok' ? 'grok-model-mapping-add' : undefined}>{" + "}{t('admin.accounts.addMapping')}</button>
                               <div className="flex flex-wrap gap-2">
-                                {vFor(presetMappings.value, (preset) => (<button className={cls(['rounded-lg px-3 py-1 text-xs transition-colors', preset.color])}
+                                {presetMappings.map((preset) => (<button className={cls(['rounded-lg px-3 py-1 text-xs transition-colors', preset.color])}
                                     type="button"
                                     onClick={() => addPresetMapping(preset.from, preset.to)}
                                     key={'oauth-' + preset.label}>{" + "}{preset.label}</button>))}
@@ -4027,8 +4039,8 @@ export default function EditAccountModal(rawProps: Props) {
                         <input className="input"
                           type="text"
                           placeholder="https://cloudcode-pa.googleapis.com"
-                          value={editBaseUrl.value ?? ''}
-                          onChange={($event: any) => { editBaseUrl.value = $event.target.value }} />
+                          value={editBaseUrl ?? ''}
+                          onChange={($event: any) => { update({ editBaseUrl: $event.target.value })}} />
                         <p className="input-hint">{t('admin.accounts.upstream.baseUrlHint')}</p>
                       </div>
                       <div>
@@ -4036,31 +4048,31 @@ export default function EditAccountModal(rawProps: Props) {
                         <input className="input font-mono"
                           type="password"
                           placeholder="sk-..."
-                          value={editApiKey.value ?? ''}
-                          onChange={($event: any) => { editApiKey.value = $event.target.value }} />
+                          value={editApiKey ?? ''}
+                          onChange={($event: any) => { update({ editApiKey: $event.target.value })}} />
                         <p className="input-hint">{t('admin.accounts.leaveEmptyToKeep')}</p>
                       </div>
                     </div> : null}
                   {(props.account.platform === 'gemini' || props.account.platform === 'anthropic') && props.account.type === 'service_account' ? <div className="space-y-4">
-                      {isVertexAPIKeyMode.value ? <div>
+                      {isVertexAPIKeyMode ? <div>
                           <label className="input-label">API Key</label>
                           <input className="input font-mono"
                             type="password"
                             data-testid="edit-vertex-api-key-input"
                             placeholder={t('admin.accounts.leaveEmptyToKeep')}
-                            value={editVertexApiKey.value ?? ''}
-                            onChange={($event: any) => { editVertexApiKey.value = $event.target.value }} />
+                            value={editVertexApiKey ?? ''}
+                            onChange={($event: any) => { update({ editVertexApiKey: $event.target.value })}} />
                           <p className="input-hint">{t('admin.accounts.vertexApiKeyHint')}</p>
                         </div> : null}
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        {isVertexAPIKeyMode.value ? <div>
+                        {isVertexAPIKeyMode ? <div>
                             <label className="input-label">Project ID</label>
                             <input className="input font-mono"
                               type="text"
                               data-testid="edit-vertex-api-key-project-id-input"
                               placeholder={t('admin.accounts.vertexApiKeyProjectIdPlaceholder')}
-                              value={editVertexProjectId.value ?? ''}
-                              onChange={($event: any) => { editVertexProjectId.value = $event.target.value }} />
+                              value={editVertexProjectId ?? ''}
+                              onChange={($event: any) => { update({ editVertexProjectId: $event.target.value })}} />
                             <p className="input-hint">{t('admin.accounts.vertexApiKeyProjectIdHint')}</p>
                           </div> : <div>
                             <label className="input-label">Project ID</label>
@@ -4068,18 +4080,18 @@ export default function EditAccountModal(rawProps: Props) {
                               type="text"
                               readOnly
                               placeholder={t('admin.accounts.vertexProjectIdPlaceholder')}
-                              value={editVertexProjectId.value ?? ''}
-                              onChange={($event: any) => { editVertexProjectId.value = $event.target.value }} />
+                              value={editVertexProjectId ?? ''}
+                              onChange={($event: any) => { update({ editVertexProjectId: $event.target.value })}} />
                             <p className="input-hint">{t('admin.accounts.vertexSaJsonEditHint')}</p>
                           </div>}
-                        {!isVertexAPIKeyMode.value || editVertexProjectId.value.trim() ? <div>
+                        {!isVertexAPIKeyMode || editVertexProjectId.trim() ? <div>
                             <label className="input-label">Location</label>
                             <Select aria-required="true"
                               triggerClass="font-mono"
                               searchable={false}
                               options={VERTEX_LOCATION_OPTIONS.flatMap(group => [{ value: 'group:' + group.label, label: group.label, kind: 'group', disabled: true }, ...group.options.map(option => ({ value: option.value, label: option.label }))])}
-                              value={editVertexLocation.value}
-                              onChange={(v: any) => { editVertexLocation.value = v }} />
+                              value={editVertexLocation}
+                              onChange={(v: any) => { update({ editVertexLocation: v })}} />
                             <p className="input-hint">{t('admin.accounts.vertexLocationHint')}</p>
                           </div> : null}
                       </div>
@@ -4088,12 +4100,12 @@ export default function EditAccountModal(rawProps: Props) {
                         <div className="mb-4 flex gap-2">
                           <button className={cls([
                       'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                      modelRestrictionMode.value === 'whitelist'
+                      modelRestrictionMode === 'whitelist'
                         ? 'bg-primary-100/[0.15] text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
                         : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                     ])}
                             type="button"
-                            onClick={() => modelRestrictionMode.value = 'whitelist'}>
+                            onClick={() => update({ modelRestrictionMode: 'whitelist' })}>
                             <svg className="mr-1.5 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                             </svg>
@@ -4102,12 +4114,12 @@ export default function EditAccountModal(rawProps: Props) {
                           </button>
                           <button className={cls([
                       'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                      modelRestrictionMode.value === 'mapping'
+                      modelRestrictionMode === 'mapping'
                         ? 'bg-purple-100/[0.15] text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
                         : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                     ])}
                             type="button"
-                            onClick={() => modelRestrictionMode.value = 'mapping'}>
+                            onClick={() => update({ modelRestrictionMode: 'mapping' })}>
                             <svg className="mr-1.5 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path>
                             </svg>
@@ -4115,16 +4127,16 @@ export default function EditAccountModal(rawProps: Props) {
                             {t('admin.accounts.modelMapping')}
                           </button>
                         </div>
-                        {modelRestrictionMode.value === 'whitelist' ? <div>
-                            <ModelWhitelistSelector modelMappings={modelMappings.value}
+                        {modelRestrictionMode === 'whitelist' ? <div>
+                            <ModelWhitelistSelector modelMappings={modelMappings}
                               platform={props.account?.platform || 'anthropic'}
                               accountId={props.account?.id}
-                              modelValue={allowedModels.value}
-                              onUpdateModelValue={(v: any) => { allowedModels.value = v }} />
+                              modelValue={allowedModels}
+                              onUpdateModelValue={(v: any) => { update({ allowedModels: v })}} />
                             <p className="text-xs surface-muted">
-                              {t('admin.accounts.selectedModels', { count: allowedModels.value.length })}
+                              {t('admin.accounts.selectedModels', { count: allowedModels.length })}
                               {" "}
-                              {allowedModels.value.length === 0 && modelMappings.value.length === 0 ? <span>{t('admin.accounts.supportsAllModels')}</span> : null}
+                              {allowedModels.length === 0 && modelMappings.length === 0 ? <span>{t('admin.accounts.supportsAllModels')}</span> : null}
                             </p>
                           </div> : <div>
                             <div className="mb-3 rounded-lg bg-purple-50/[0.15] p-3 dark:bg-purple-900/20">
@@ -4139,13 +4151,13 @@ export default function EditAccountModal(rawProps: Props) {
                                 {t('admin.accounts.mapRequestModels')}
                               </p>
                             </div>
-                            {modelMappings.value.length > 0 ? <div className="mb-3 space-y-2">
-                                {vFor(modelMappings.value, (mapping, index) => (<div className="flex items-center gap-2" key={getModelMappingKey(mapping)}>
+                            {modelMappings.length > 0 ? <div className="mb-3 space-y-2">
+                                {modelMappings.map((mapping, index) => (<div className="flex items-center gap-2" key={getModelMappingKey(mapping)}>
                                     <input className="input flex-1"
                                       type="text"
                                       placeholder={t('admin.accounts.requestModel')}
                                       value={mapping.from ?? ''}
-                                      onChange={($event: any) => { mapping.from = $event.target.value }} />
+                                      onChange={($event: any) => { mapping.from = $event.target.value; update({ modelMappings: [...stateRef.current.modelMappings] }) }} />
                                     <svg className="h-4 w-4 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
                                     </svg>
@@ -4153,7 +4165,7 @@ export default function EditAccountModal(rawProps: Props) {
                                       type="text"
                                       placeholder={t('admin.accounts.actualModel')}
                                       value={mapping.to ?? ''}
-                                      onChange={($event: any) => { mapping.to = $event.target.value }} />
+                                      onChange={($event: any) => { mapping.to = $event.target.value; update({ modelMappings: [...stateRef.current.modelMappings] }) }} />
                                     <button className="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 surface-control"
                                       type="button"
                                       onClick={() => removeModelMapping(index)}>
@@ -4176,7 +4188,7 @@ export default function EditAccountModal(rawProps: Props) {
                               {t('admin.accounts.addMapping')}
                             </button>
                             <div className="flex flex-wrap gap-2">
-                              {vFor(presetMappings.value, (preset) => (<button className={cls(['rounded-lg px-3 py-1 text-xs transition-colors', preset.color])}
+                              {presetMappings.map((preset) => (<button className={cls(['rounded-lg px-3 py-1 text-xs transition-colors', preset.color])}
                                   type="button"
                                   onClick={() => addPresetMapping(preset.from, preset.to)}
                                   key={preset.label}>{" + "}{preset.label}</button>))}
@@ -4185,37 +4197,37 @@ export default function EditAccountModal(rawProps: Props) {
                       </div>
                     </div> : null}
                   {props.account.type === 'bedrock' ? <div className="space-y-4">
-                      {!isBedrockAPIKeyMode.value ? <Fragment><div>
+                      {!isBedrockAPIKeyMode ? <Fragment><div>
                             <label className="input-label">{t('admin.accounts.bedrockAccessKeyId')}</label>
                             <input className="input font-mono"
                               type="text"
                               placeholder="AKIA..."
-                              value={editBedrockAccessKeyId.value ?? ''}
-                              onChange={($event: any) => { editBedrockAccessKeyId.value = $event.target.value }} />
+                              value={editBedrockAccessKeyId ?? ''}
+                              onChange={($event: any) => { update({ editBedrockAccessKeyId: $event.target.value })}} />
                           </div><div>
                             <label className="input-label">{t('admin.accounts.bedrockSecretAccessKey')}</label>
                             <input className="input font-mono"
                               type="password"
                               placeholder={t('admin.accounts.bedrockSecretKeyLeaveEmpty')}
-                              value={editBedrockSecretAccessKey.value ?? ''}
-                              onChange={($event: any) => { editBedrockSecretAccessKey.value = $event.target.value }} />
+                              value={editBedrockSecretAccessKey ?? ''}
+                              onChange={($event: any) => { update({ editBedrockSecretAccessKey: $event.target.value })}} />
                             <p className="input-hint">{t('admin.accounts.bedrockSecretKeyLeaveEmpty')}</p>
                           </div><div>
                             <label className="input-label">{t('admin.accounts.bedrockSessionToken')}</label>
                             <input className="input font-mono"
                               type="password"
                               placeholder={t('admin.accounts.bedrockSecretKeyLeaveEmpty')}
-                              value={editBedrockSessionToken.value ?? ''}
-                              onChange={($event: any) => { editBedrockSessionToken.value = $event.target.value }} />
+                              value={editBedrockSessionToken ?? ''}
+                              onChange={($event: any) => { update({ editBedrockSessionToken: $event.target.value })}} />
                             <p className="input-hint">{t('admin.accounts.bedrockSessionTokenHint')}</p>
                           </div></Fragment> : null}
-                      {isBedrockAPIKeyMode.value ? <div>
+                      {isBedrockAPIKeyMode ? <div>
                           <label className="input-label">{t('admin.accounts.bedrockApiKeyInput')}</label>
                           <input className="input font-mono"
                             type="password"
                             placeholder={t('admin.accounts.bedrockApiKeyLeaveEmpty')}
-                            value={editBedrockApiKeyValue.value ?? ''}
-                            onChange={($event: any) => { editBedrockApiKeyValue.value = $event.target.value }} />
+                            value={editBedrockApiKeyValue ?? ''}
+                            onChange={($event: any) => { update({ editBedrockApiKeyValue: $event.target.value })}} />
                           <p className="input-hint">{t('admin.accounts.bedrockApiKeyLeaveEmpty')}</p>
                         </div> : null}
                       <div>
@@ -4223,16 +4235,16 @@ export default function EditAccountModal(rawProps: Props) {
                         <input className="input"
                           type="text"
                           placeholder="us-east-1"
-                          value={editBedrockRegion.value ?? ''}
-                          onChange={($event: any) => { editBedrockRegion.value = $event.target.value }} />
+                          value={editBedrockRegion ?? ''}
+                          onChange={($event: any) => { update({ editBedrockRegion: $event.target.value })}} />
                         <p className="input-hint">{t('admin.accounts.bedrockRegionHint')}</p>
                       </div>
                       <div>
                         <label className="flex items-center gap-2 cursor-pointer">
                           <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                             type="checkbox"
-                            checked={chkChecked(editBedrockForceGlobal.value, undefined, undefined)}
-                            onChange={($event: any) => { editBedrockForceGlobal.value = chkNext(editBedrockForceGlobal.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                            checked={Boolean(editBedrockForceGlobal)}
+                            onChange={($event: any) => { update({ editBedrockForceGlobal: $event.target.checked }) }} />
                           <span className="text-sm surface-muted">{t('admin.accounts.bedrockForceGlobal')}</span>
                         </label>
                         <p className="input-hint mt-1">{t('admin.accounts.bedrockForceGlobalHint')}</p>
@@ -4242,55 +4254,55 @@ export default function EditAccountModal(rawProps: Props) {
                         <div className="mb-4 flex gap-2">
                           <button className={cls([
                       'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                      modelRestrictionMode.value === 'whitelist'
+                      modelRestrictionMode === 'whitelist'
                         ? 'bg-primary-100/[0.15] text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
                         : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                     ])}
                             type="button"
-                            onClick={() => modelRestrictionMode.value = 'whitelist'}>{t('admin.accounts.modelWhitelist')}</button>
+                            onClick={() => update({ modelRestrictionMode: 'whitelist' })}>{t('admin.accounts.modelWhitelist')}</button>
                           <button className={cls([
                       'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                      modelRestrictionMode.value === 'mapping'
+                      modelRestrictionMode === 'mapping'
                         ? 'bg-purple-100/[0.15] text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
                         : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                     ])}
                             type="button"
-                            onClick={() => modelRestrictionMode.value = 'mapping'}>{t('admin.accounts.modelMapping')}</button>
+                            onClick={() => update({ modelRestrictionMode: 'mapping' })}>{t('admin.accounts.modelMapping')}</button>
                         </div>
-                        {modelRestrictionMode.value === 'whitelist' ? <div>
-                            <ModelWhitelistSelector modelMappings={modelMappings.value}
+                        {modelRestrictionMode === 'whitelist' ? <div>
+                            <ModelWhitelistSelector modelMappings={modelMappings}
                               platform="anthropic"
-                              modelValue={allowedModels.value}
-                              onUpdateModelValue={(v: any) => { allowedModels.value = v }} />
+                              modelValue={allowedModels}
+                              onUpdateModelValue={(v: any) => { update({ allowedModels: v })}} />
                             <p className="text-xs surface-muted">
-                              {t('admin.accounts.selectedModels', { count: allowedModels.value.length })}
+                              {t('admin.accounts.selectedModels', { count: allowedModels.length })}
                               {" "}
-                              {allowedModels.value.length === 0 && modelMappings.value.length === 0 ? <span>{t('admin.accounts.supportsAllModels')}</span> : null}
+                              {allowedModels.length === 0 && modelMappings.length === 0 ? <span>{t('admin.accounts.supportsAllModels')}</span> : null}
                             </p>
                           </div> : <div className="space-y-3">
-                            {vFor(modelMappings.value, (mapping, index) => (<div className="flex items-center gap-2" key={getModelMappingKey(mapping)}>
+                            {modelMappings.map((mapping, index) => (<div className="flex items-center gap-2" key={getModelMappingKey(mapping)}>
                                 <input className="input flex-1"
                                   type="text"
                                   placeholder={t('admin.accounts.fromModel')}
                                   value={mapping.from ?? ''}
-                                  onChange={($event: any) => { mapping.from = $event.target.value }} />
+                                  onChange={($event: any) => { mapping.from = $event.target.value; update({ modelMappings: [...stateRef.current.modelMappings] }) }} />
                                 <span className="surface-muted">→</span>
                                 <input className="input flex-1"
                                   type="text"
                                   placeholder={t('admin.accounts.toModel')}
                                   value={mapping.to ?? ''}
-                                  onChange={($event: any) => { mapping.to = $event.target.value }} />
+                                  onChange={($event: any) => { mapping.to = $event.target.value; update({ modelMappings: [...stateRef.current.modelMappings] }) }} />
                                 <button className="text-red-500 hover:text-red-700 surface-control"
                                   type="button"
-                                  onClick={() => modelMappings.value.splice(index, 1)}><Icon name="trash" size="sm" /></button>
+                                  onClick={() => update({ modelMappings: stateRef.current.modelMappings.filter((_, i) => i !== (index)) })}><Icon name="trash" size="sm" /></button>
                               </div>))}
                             <button className="btn btn-secondary text-sm"
                               type="button"
-                              onClick={() => modelMappings.value.push({ from: '', to: '' })}>{" + "}{t('admin.accounts.addMapping')}</button>
+                              onClick={() => update({ modelMappings: [...stateRef.current.modelMappings, { from: '', to: '' }] })}>{" + "}{t('admin.accounts.addMapping')}</button>
                             <div className="flex flex-wrap gap-2">
-                              {vFor(bedrockPresets.value, (preset) => (<button className={cls(['rounded-lg px-3 py-1 text-xs transition-colors', preset.color])}
+                              {bedrockPresets.map((preset) => (<button className={cls(['rounded-lg px-3 py-1 text-xs transition-colors', preset.color])}
                                   type="button"
-                                  onClick={() => modelMappings.value.push({ from: preset.from, to: preset.to })}
+                                  onClick={() => update({ modelMappings: [...stateRef.current.modelMappings, { from: preset.from, to: preset.to }] })}
                                   key={preset.from}>{" + "}{preset.label}</button>))}
                             </div>
                           </div>}
@@ -4301,24 +4313,24 @@ export default function EditAccountModal(rawProps: Props) {
                             <label className="input-label mb-0">{t('admin.accounts.poolMode')}</label>
                             <p className="mt-1 text-xs surface-muted">{t('admin.accounts.poolModeHint')}</p>
                           </div>
-                          <Toggle modelValue={poolModeEnabled.value} onChange={(v: any) => { poolModeEnabled.value = v }} />
+                          <Toggle modelValue={poolModeEnabled} onChange={(v: any) => { update({ poolModeEnabled: v })}} />
                         </div>
-                        {poolModeEnabled.value ? <div className="rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
+                        {poolModeEnabled ? <div className="rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
                             <p className="text-xs text-blue-700 dark:text-blue-400">
                               <Icon className="mr-1 inline" name="exclamationCircle" size="sm" strokeWidth={2} />
                               {" "}
                               {t('admin.accounts.poolModeInfo')}
                             </p>
                           </div> : null}
-                        {poolModeEnabled.value ? <div className="mt-3">
+                        {poolModeEnabled ? <div className="mt-3">
                             <label className="input-label">{t('admin.accounts.poolModeRetryCount')}</label>
                             <input className="input"
                               type="number"
                               min="0"
                               max={MAX_POOL_MODE_RETRY_COUNT}
                               step="1"
-                              value={poolModeRetryCount.value ?? ''}
-                              onChange={($event: any) => { poolModeRetryCount.value = toNumber($event.target.value) }} />
+                              value={poolModeRetryCount ?? ''}
+                              onChange={($event: any) => { update({ poolModeRetryCount: Number($event.target.value) })}} />
                             <p className="mt-1 text-xs surface-muted">
                               {t('admin.accounts.poolModeRetryCountHint', {
                         default: DEFAULT_POOL_MODE_RETRY_COUNT,
@@ -4326,13 +4338,13 @@ export default function EditAccountModal(rawProps: Props) {
                       })}
                             </p>
                           </div> : null}
-                        {poolModeEnabled.value ? <div className="mt-3">
+                        {poolModeEnabled ? <div className="mt-3">
                             <label className="input-label">{t('admin.accounts.poolModeRetryStatusCodes')}</label>
                             <input className="input"
                               type="text"
                               placeholder={DEFAULT_POOL_MODE_RETRY_STATUS_CODES.join(', ')}
-                              value={poolModeRetryStatusCodesInput.value ?? ''}
-                              onChange={($event: any) => { poolModeRetryStatusCodesInput.value = $event.target.value }} />
+                              value={poolModeRetryStatusCodesInput ?? ''}
+                              onChange={($event: any) => { update({ poolModeRetryStatusCodesInput: $event.target.value })}} />
                             <p className="mt-1 text-xs surface-muted">
                               {t('admin.accounts.poolModeRetryStatusCodesHint', { default: DEFAULT_POOL_MODE_RETRY_STATUS_CODES.join(', ') })}
                             </p>
@@ -4345,8 +4357,8 @@ export default function EditAccountModal(rawProps: Props) {
                         data-testid="antigravity-project-id-input"
                         type="text"
                         placeholder={t('admin.accounts.antigravityProjectIdPlaceholder')}
-                        value={antigravityProjectId.value ?? ''}
-                        onChange={($event: any) => { antigravityProjectId.value = $event.target.value }} />
+                        value={antigravityProjectId ?? ''}
+                        onChange={($event: any) => { update({ antigravityProjectId: $event.target.value })}} />
                       <p className="input-hint">{t('admin.accounts.antigravityProjectIdHint')}</p>
                     </div> : null}
                   {props.account.platform === 'antigravity' ? <div className="border-t border-[var(--surface-edge)] pt-4">
@@ -4359,12 +4371,12 @@ export default function EditAccountModal(rawProps: Props) {
                           <button className="rounded-lg border border-primary-200 px-3 py-1.5 text-sm text-primary-600 hover:bg-primary-50/25 disabled:cursor-not-allowed disabled:opacity-60 dark:border-primary-800 dark:text-primary-400 dark:hover:bg-primary-900/30 surface-control"
                             type="button"
                             onClick={syncAntigravityUpstreamModels}
-                            disabled={isSyncingAntigravityUpstream.value || !props.account?.id}>
-                            {isSyncingAntigravityUpstream.value ? t('admin.accounts.syncUpstreamModelsLoading') : t('admin.accounts.syncUpstreamModels')}
+                            disabled={isSyncingAntigravityUpstream || !props.account?.id}>
+                            {isSyncingAntigravityUpstream ? t('admin.accounts.syncUpstreamModelsLoading') : t('admin.accounts.syncUpstreamModels')}
                           </button>
                         </div>
-                        {antigravityModelMappings.value.length > 0 ? <div className="mb-3 space-y-2">
-                            {vFor(antigravityModelMappings.value, (mapping, index) => (<div className="space-y-1" key={getAntigravityModelMappingKey(mapping)}>
+                        {antigravityModelMappings.length > 0 ? <div className="mb-3 space-y-2">
+                            {antigravityModelMappings.map((mapping, index) => (<div className="space-y-1" key={getAntigravityModelMappingKey(mapping)}>
                                 <div className="flex items-center gap-2">
                                   <input className={cls([
                           'input flex-1',
@@ -4374,7 +4386,7 @@ export default function EditAccountModal(rawProps: Props) {
                                     type="text"
                                     placeholder={t('admin.accounts.requestModel')}
                                     value={mapping.from ?? ''}
-                                    onChange={($event: any) => { mapping.from = $event.target.value }} />
+                                    onChange={($event: any) => { mapping.from = $event.target.value; update({ antigravityModelMappings: [...stateRef.current.antigravityModelMappings] }) }} />
                                   <svg className="h-4 w-4 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
                                   </svg>
@@ -4385,7 +4397,7 @@ export default function EditAccountModal(rawProps: Props) {
                                     type="text"
                                     placeholder={t('admin.accounts.actualModel')}
                                     value={mapping.to ?? ''}
-                                    onChange={($event: any) => { mapping.to = $event.target.value }} />
+                                    onChange={($event: any) => { mapping.to = $event.target.value; update({ antigravityModelMappings: [...stateRef.current.antigravityModelMappings] }) }} />
                                   <button className="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 surface-control"
                                     type="button"
                                     onClick={() => removeAntigravityModelMapping(index)}>
@@ -4411,7 +4423,7 @@ export default function EditAccountModal(rawProps: Props) {
                           {t('admin.accounts.addMapping')}
                         </button>
                         <div className="flex flex-wrap gap-2">
-                          {vFor(antigravityPresetMappings.value, (preset) => (<button className={cls(['rounded-lg px-3 py-1 text-xs transition-colors', preset.color])}
+                          {antigravityPresetMappings.map((preset) => (<button className={cls(['rounded-lg px-3 py-1 text-xs transition-colors', preset.color])}
                               type="button"
                               onClick={() => addAntigravityPresetMapping(preset.from, preset.to)}
                               key={preset.label}>{" + "}{preset.label}</button>))}
@@ -4424,9 +4436,9 @@ export default function EditAccountModal(rawProps: Props) {
                         <label className="input-label mb-0">{t('admin.accounts.tempUnschedulable.title')}</label>
                         <p className="mt-1 text-xs surface-muted">{t('admin.accounts.tempUnschedulable.hint')}</p>
                       </div>
-                      <Toggle modelValue={tempUnschedEnabled.value} onChange={(v: any) => { tempUnschedEnabled.value = v }} />
+                      <Toggle modelValue={tempUnschedEnabled} onChange={(v: any) => { update({ tempUnschedEnabled: v })}} />
                     </div>
-                    {tempUnschedEnabled.value ? <div className="space-y-3">
+                    {tempUnschedEnabled ? <div className="space-y-3">
                         <div className="rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
                           <p className="text-xs text-blue-700 dark:text-blue-400">
                             <Icon className="mr-1 inline" name="exclamationTriangle" size="sm" strokeWidth={2} />
@@ -4435,13 +4447,13 @@ export default function EditAccountModal(rawProps: Props) {
                           </p>
                         </div>
                         <div className="flex flex-wrap gap-2">
-                          {vFor(tempUnschedPresets.value, (preset) => (<button className="rounded-lg px-3 py-1.5 text-xs font-medium transition-colors hover:surface-hover dark:hover:bg-dark-500 surface-control surface-muted"
+                          {tempUnschedPresets.map((preset) => (<button className="rounded-lg px-3 py-1.5 text-xs font-medium transition-colors hover:surface-hover dark:hover:bg-dark-500 surface-control surface-muted"
                               type="button"
                               onClick={() => addTempUnschedRule(preset.rule)}
                               key={preset.label}>{" + "}{preset.label}</button>))}
                         </div>
-                        {tempUnschedRules.value.length > 0 ? <div className="space-y-3">
-                            {vFor(tempUnschedRules.value, (rule, index) => (<div className="rounded-lg border border-[var(--surface-edge)] p-3" key={getTempUnschedRuleKey(rule)}>
+                        {tempUnschedRules.length > 0 ? <div className="space-y-3">
+                            {tempUnschedRules.map((rule, index) => (<div className="rounded-lg border border-[var(--surface-edge)] p-3" key={getTempUnschedRuleKey(rule)}>
                                 <div className="mb-2 flex items-center justify-between">
                                   <span className="text-xs font-medium surface-muted">{t('admin.accounts.tempUnschedulable.ruleIndex', { index: index + 1 })}</span>
                                   <div className="flex items-center gap-2">
@@ -4451,7 +4463,7 @@ export default function EditAccountModal(rawProps: Props) {
                                       onClick={() => moveTempUnschedRule(index, -1)}><Icon name="chevronUp" size="sm" strokeWidth={2} /></button>
                                     <button className="rounded p-1 transition-colors hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:text-gray-200 surface-control surface-muted"
                                       type="button"
-                                      disabled={index === tempUnschedRules.value.length - 1}
+                                      disabled={index === tempUnschedRules.length - 1}
                                       onClick={() => moveTempUnschedRule(index, 1)}>
                                       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path>
@@ -4471,7 +4483,7 @@ export default function EditAccountModal(rawProps: Props) {
                                       max="599"
                                       placeholder={t('admin.accounts.tempUnschedulable.errorCodePlaceholder')}
                                       value={rule.error_code ?? ''}
-                                      onChange={($event: any) => { rule.error_code = toNumber($event.target.value) }} />
+                                      onChange={($event: any) => { update({ tempUnschedRules: stateRef.current.tempUnschedRules.map((item, i) => i === index ? { ...item, error_code: Number($event.target.value) } : item) })}} />
                                   </div>
                                   <div>
                                     <label className="input-label">{t('admin.accounts.tempUnschedulable.durationMinutes')}</label>
@@ -4480,14 +4492,14 @@ export default function EditAccountModal(rawProps: Props) {
                                       min="1"
                                       placeholder={t('admin.accounts.tempUnschedulable.durationPlaceholder')}
                                       value={rule.duration_minutes ?? ''}
-                                      onChange={($event: any) => { rule.duration_minutes = toNumber($event.target.value) }} />
+                                      onChange={($event: any) => { update({ tempUnschedRules: stateRef.current.tempUnschedRules.map((item, i) => i === index ? { ...item, duration_minutes: Number($event.target.value) } : item) })}} />
                                   </div>
                                   <div className="sm:col-span-2">
                                     <label className="input-label">{t('admin.accounts.tempUnschedulable.scope')}</label>
                                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2"
                                       role="radiogroup"
                                       aria-label={t('admin.accounts.tempUnschedulable.scope')}>
-                                      {vFor(tempUnschedScopeOptions.value, (option) => (<button className={cls([
+                                      {tempUnschedScopeOptions.map((option) => (<button className={cls([
                               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
                               rule.scope === option.value
                                 ? 'border-primary-500 bg-primary-50/[0.15] dark:bg-primary-900/20'
@@ -4497,7 +4509,7 @@ export default function EditAccountModal(rawProps: Props) {
                                           role="radio"
                                           aria-checked={rule.scope === option.value}
                                           data-testid={`temp-unsched-scope-${option.value}`}
-                                          onClick={() => rule.scope = option.value}
+                                          onClick={() => update({ tempUnschedRules: stateRef.current.tempUnschedRules.map((item, i) => i === index ? { ...item, scope: option.value } : item) })}
                                           key={option.value}>
                                           <span className={cls([
                                 'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2',
@@ -4519,7 +4531,7 @@ export default function EditAccountModal(rawProps: Props) {
                                       type="text"
                                       placeholder={t('admin.accounts.tempUnschedulable.keywordsPlaceholder')}
                                       value={rule.keywords ?? ''}
-                                      onChange={($event: any) => { rule.keywords = $event.target.value }} />
+                                      onChange={($event: any) => { update({ tempUnschedRules: stateRef.current.tempUnschedRules.map((item, i) => i === index ? { ...item, keywords: $event.target.value } : item) })}} />
                                     <p className="input-hint">{t('admin.accounts.tempUnschedulable.keywordsHint')}</p>
                                   </div>
                                   <div className="sm:col-span-2">
@@ -4528,7 +4540,7 @@ export default function EditAccountModal(rawProps: Props) {
                                       type="text"
                                       placeholder={t('admin.accounts.tempUnschedulable.descriptionPlaceholder')}
                                       value={rule.description ?? ''}
-                                      onChange={($event: any) => { rule.description = $event.target.value }} />
+                                      onChange={($event: any) => { update({ tempUnschedRules: stateRef.current.tempUnschedRules.map((item, i) => i === index ? { ...item, description: $event.target.value } : item) })}} />
                                   </div>
                                 </div>
                               </div>))}
@@ -4544,7 +4556,7 @@ export default function EditAccountModal(rawProps: Props) {
                         </button>
                       </div> : null}
                   </div>
-                  {supportsAccountSchedulingThresholdOverride.value ? <div className="border-t border-[var(--surface-edge)] pt-4" data-testid="account-scheduling-threshold-section">
+                  {supportsAccountSchedulingThresholdOverride ? <div className="border-t border-[var(--surface-edge)] pt-4" data-testid="account-scheduling-threshold-section">
                       <div className="mb-3 flex items-center justify-between">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.accountSchedulingThresholdOverride')}</label>
@@ -4553,18 +4565,18 @@ export default function EditAccountModal(rawProps: Props) {
                         <input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                           data-testid="account-scheduling-threshold-override-enabled"
                           type="checkbox"
-                          checked={chkChecked(accountSchedulingThresholdOverrideEnabled.value, undefined, undefined)}
-                          onChange={($event: any) => { accountSchedulingThresholdOverrideEnabled.value = chkNext(accountSchedulingThresholdOverrideEnabled.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                          checked={Boolean(accountSchedulingThresholdOverrideEnabled)}
+                          onChange={($event: any) => { update({ accountSchedulingThresholdOverrideEnabled: $event.target.checked }) }} />
                       </div>
-                      {accountSchedulingThresholdOverrideEnabled.value ? <div>
+                      {accountSchedulingThresholdOverrideEnabled ? <div>
                           <label className="input-label">{t('admin.accounts.accountSchedulingThresholdOverrideValue')}</label>
                           <input className="input"
                             data-testid="account-scheduling-threshold-override-value"
                             type="number"
                             min="1"
                             max="100"
-                            value={accountSchedulingThresholdOverrideValue.value ?? ''}
-                            onChange={($event: any) => { accountSchedulingThresholdOverrideValue.value = toNumber($event.target.value) }} />
+                            value={accountSchedulingThresholdOverrideValue ?? ''}
+                            onChange={($event: any) => { update({ accountSchedulingThresholdOverrideValue: Number($event.target.value) })}} />
                           <p className="input-hint">{t('admin.accounts.accountSchedulingThresholdOverrideDisabledHint')}</p>
                         </div> : null}
                     </div> : null}
@@ -4574,17 +4586,17 @@ export default function EditAccountModal(rawProps: Props) {
                           <label className="input-label mb-0">{t('admin.accounts.interceptWarmupRequests')}</label>
                           <p className="mt-1 text-xs surface-muted">{t('admin.accounts.interceptWarmupRequestsDesc')}</p>
                         </div>
-                        <Toggle modelValue={interceptWarmupRequests.value} onChange={(v: any) => { interceptWarmupRequests.value = v }} />
+                        <Toggle modelValue={interceptWarmupRequests} onChange={(v: any) => { update({ interceptWarmupRequests: v })}} />
                       </div>
                     </div> : null}
-                  {!isSparkShadow.value ? <div>
+                  {!isSparkShadow ? <div>
                       <label className="input-label">{t('admin.accounts.proxy')}</label>
-                      <ProxySelector proxies={props.proxies} modelValue={form.proxy_id} onUpdateModelValue={(v: any) => { form.proxy_id = v }} />
+                      <ProxySelector proxies={props.proxies} modelValue={form.proxy_id} onUpdateModelValue={(v: any) => { updateForm({ proxy_id: v })}} />
                     </div> : null}
                   <UpstreamRequestIdHeaderField platform={props.account.platform}
                     type={props.account.type}
-                    modelValue={upstreamRequestIdHeader.value}
-                    onUpdateModelValue={(v: any) => { upstreamRequestIdHeader.value = v }} />
+                    modelValue={upstreamRequestIdHeader}
+                    onUpdateModelValue={(v: any) => { update({ upstreamRequestIdHeader: v })}} />
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div>
                       <label className="input-label">{t('admin.accounts.concurrency')}</label>
@@ -4595,8 +4607,8 @@ export default function EditAccountModal(rawProps: Props) {
                         step="1"
                         placeholder="1"
                         value={form.concurrency ?? ''}
-                        onBlur={($event: any) => { form.concurrency = normalizePositiveIntOnBlur($event.target.value) }}
-                        onChange={($event: any) => { form.concurrency = $event.target.value === '' ? '' : Number($event.target.value) }} />
+                        onBlur={($event: any) => { updateForm({ concurrency: normalizePositiveIntOnBlur($event.target.value) })}}
+                        onChange={($event: any) => { updateForm({ concurrency: $event.target.value === '' ? '' : Number($event.target.value) })}} />
                     </div>
                     <div>
                       <label className="input-label">{t('admin.accounts.loadFactor')}</label>
@@ -4607,8 +4619,8 @@ export default function EditAccountModal(rawProps: Props) {
                         step="1"
                         placeholder={String(resolvePositiveIntInput(form.concurrency, 1))}
                         value={form.load_factor ?? ''}
-                        onBlur={($event: any) => { form.load_factor = resolveOptionalPositiveIntInput($event.target.value) }}
-                        onChange={($event: any) => { form.load_factor = $event.target.value === '' ? '' : Number($event.target.value) }} />
+                        onBlur={($event: any) => { updateForm({ load_factor: resolveOptionalPositiveIntInput($event.target.value) })}}
+                        onChange={($event: any) => { updateForm({ load_factor: $event.target.value === '' ? '' : Number($event.target.value) })}} />
                       <p className="input-hint">{t('admin.accounts.loadFactorHint')}</p>
                     </div>
                     <div>
@@ -4621,8 +4633,8 @@ export default function EditAccountModal(rawProps: Props) {
                         placeholder="1"
                         data-tour="account-form-priority"
                         value={form.priority ?? ''}
-                        onBlur={($event: any) => { form.priority = normalizePositiveIntOnBlur($event.target.value) }}
-                        onChange={($event: any) => { form.priority = $event.target.value === '' ? '' : Number($event.target.value) }} />
+                        onBlur={($event: any) => { updateForm({ priority: normalizePositiveIntOnBlur($event.target.value) })}}
+                        onChange={($event: any) => { updateForm({ priority: $event.target.value === '' ? '' : Number($event.target.value) })}} />
                       <p className="input-hint">{t('admin.accounts.priorityHint')}</p>
                     </div>
                     <div>
@@ -4635,8 +4647,8 @@ export default function EditAccountModal(rawProps: Props) {
                         placeholder="1"
                         data-testid="account-rate-multiplier"
                         value={form.rate_multiplier ?? ''}
-                        onBlur={($event: any) => { form.rate_multiplier = normalizeNonNegativeNumberOnBlur($event.target.value) }}
-                        onChange={($event: any) => { form.rate_multiplier = $event.target.value === '' ? '' : Number($event.target.value) }} />
+                        onBlur={($event: any) => { updateForm({ rate_multiplier: normalizeNonNegativeNumberOnBlur($event.target.value) })}}
+                        onChange={($event: any) => { updateForm({ rate_multiplier: $event.target.value === '' ? '' : Number($event.target.value) })}} />
                       <p className="input-hint">{t('admin.accounts.billingRateMultiplierHint')}</p>
                     </div>
                   </div>
@@ -4645,15 +4657,15 @@ export default function EditAccountModal(rawProps: Props) {
                     <DateTimePicker className="input"
                       aria-label={t('admin.accounts.expiresAt')}
                       type="datetime-local"
-                      value={expiresAtInput.value}
-                      onChange={(v: any) => { expiresAtInput.value = v }} />
+                      value={expiresAtInput}
+                      onChange={(v: any) => { setExpiresAtInput(v)}} />
                     <div className="mt-2 flex gap-2">
                       <button className="btn btn-secondary btn-sm"
                         type="button"
-                        onClick={() => form.expires_at = getAccountExpiryTimestamp(1)}>{t('payment.oneMonth')}</button>
+                        onClick={() => updateForm({ expires_at: getAccountExpiryTimestamp(1) })}>{t('payment.oneMonth')}</button>
                       <button className="btn btn-secondary btn-sm"
                         type="button"
-                        onClick={() => form.expires_at = getAccountExpiryTimestamp(12)}>{t('payment.oneYear')}</button>
+                        onClick={() => updateForm({ expires_at: getAccountExpiryTimestamp(12) })}>{t('payment.oneYear')}</button>
                     </div>
                     <p className="input-hint">
                       {t('admin.accounts.expiresAtHint')}
@@ -4669,15 +4681,15 @@ export default function EditAccountModal(rawProps: Props) {
                         </div>
                         <Toggle data-testid="edit-openai-passthrough-toggle"
                           aria-label={t('admin.accounts.openai.oauthPassthrough')}
-                          modelValue={openaiPassthroughEnabled.value}
-                          onChange={(v: any) => { openaiPassthroughEnabled.value = v }} />
+                          modelValue={openaiPassthroughEnabled}
+                          onChange={(v: any) => { update({ openaiPassthroughEnabled: v })}} />
                       </div>
-                      {openaiPassthroughEnabled.value ? <label className="mt-3 flex items-start gap-2">
+                      {openaiPassthroughEnabled ? <label className="mt-3 flex items-start gap-2">
                           <input className="mt-1 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                             type="checkbox"
                             data-testid="edit-openai-passthrough-model-filter"
-                            checked={chkChecked(openaiPassthroughModelFilterEnabled.value, undefined, undefined)}
-                            onChange={($event: any) => { openaiPassthroughModelFilterEnabled.value = chkNext(openaiPassthroughModelFilterEnabled.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                            checked={Boolean(openaiPassthroughModelFilterEnabled)}
+                            onChange={($event: any) => { update({ openaiPassthroughModelFilterEnabled: $event.target.checked }) }} />
                           <span className="text-sm">
                             {t('admin.accounts.openai.passthroughModelFilter')}
                             {" "}
@@ -4685,7 +4697,7 @@ export default function EditAccountModal(rawProps: Props) {
                           </span>
                         </label> : null}
                     </div> : null}
-                  {props.account?.platform === 'openai' && !isSparkShadow.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'openai' && !isSparkShadow ? <div className="border-t border-[var(--surface-edge)] pt-4">
                       <label className="input-label" htmlFor="edit-openai-account-user-agent">{t('admin.accounts.openai.accountUserAgent')}</label>
                       <input className="input"
                         id="edit-openai-account-user-agent"
@@ -4693,21 +4705,21 @@ export default function EditAccountModal(rawProps: Props) {
                         maxLength={512}
                         data-testid="edit-openai-account-user-agent"
                         placeholder={t('admin.accounts.openai.accountUserAgentPlaceholder')}
-                        value={openaiAccountUserAgent.value ?? ''}
-                        onChange={($event: any) => { openaiAccountUserAgent.value = $event.target.value }} />
+                        value={openaiAccountUserAgent ?? ''}
+                        onChange={($event: any) => { update({ openaiAccountUserAgent: $event.target.value })}} />
                       <p className="input-hint">{t('admin.accounts.openai.accountUserAgentDesc')}</p>
                     </div> : null}
-                  {props.account ? <CodexCLIEditor account={props.account} active={props.show} disabled={submitting.value} ref={__refSetter(codexCLIEditor)} /> : null}
-                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' && !isSparkShadow.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account ? <CodexCLIEditor account={props.account} active={props.show} disabled={submitting} ref={codexCLIEditor} /> : null}
+                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' && !isSparkShadow ? <div className="border-t border-[var(--surface-edge)] pt-4">
                       <div className="flex items-center justify-between gap-4">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.openai.oauthSessionSharing')}</label>
                           <p className="mt-1 text-xs surface-muted">{t('admin.accounts.openai.oauthSessionSharingDesc')}</p>
                         </div>
-                        <Toggle modelValue={openaiOAuthSessionSharingEnabled.value}
-                          onChange={(v: any) => { openaiOAuthSessionSharingEnabled.value = v }} />
+                        <Toggle modelValue={openaiOAuthSessionSharingEnabled}
+                          onChange={(v: any) => { update({ openaiOAuthSessionSharingEnabled: v })}} />
                       </div>
-                      {openaiOAuthSessionSharingEnabled.value ? <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">{t('admin.accounts.openai.oauthSessionSharingGroupsHint')}</p> : null}
+                      {openaiOAuthSessionSharingEnabled ? <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">{t('admin.accounts.openai.oauthSessionSharingGroupsHint')}</p> : null}
                     </div> : null}
                   {props.account?.platform === 'openai' && props.account?.type === 'oauth' ? <div className="border-t border-[var(--surface-edge)] pt-4">
                       <div className="flex items-center justify-between">
@@ -4716,21 +4728,21 @@ export default function EditAccountModal(rawProps: Props) {
                           <p className="mt-1 text-xs surface-muted">{t('admin.accounts.openai.flattenNamespacesDesc')}</p>
                         </div>
                         <Toggle data-testid="edit-openai-flatten-namespaces-toggle"
-                          modelValue={openaiFlattenNamespacesEnabled.value}
-                          onChange={(v: any) => { openaiFlattenNamespacesEnabled.value = v }} />
+                          modelValue={openaiFlattenNamespacesEnabled}
+                          onChange={(v: any) => { update({ openaiFlattenNamespacesEnabled: v })}} />
                       </div>
                     </div> : null}
-                  {props.account?.platform === 'openai' && (props.account?.type === 'oauth' || codexCLITaskOnlyEnabled.value) ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'openai' && (props.account?.type === 'oauth' || codexCLITaskOnlyEnabled) ? <div className="border-t border-[var(--surface-edge)] pt-4">
                       <div className="flex items-center justify-between gap-4">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.openai.codexCliTaskOnly')}</label>
                           <p className="mt-1 text-xs surface-muted">{t('admin.accounts.openai.codexCliTaskOnlyDesc')}</p>
-                          {!codexCLIBridgeEnabled.value ? <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">{t('admin.accounts.openai.codexCliTaskOnlyNeedsBridge')}</p> : null}
+                          {!codexCLIBridgeEnabled ? <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">{t('admin.accounts.openai.codexCliTaskOnlyNeedsBridge')}</p> : null}
                         </div>
-                        <Toggle disabled={!codexCLIBridgeEnabled.value && !codexCLITaskOnlyEnabled.value}
+                        <Toggle disabled={!codexCLIBridgeEnabled && !codexCLITaskOnlyEnabled}
                           data-testid="codex-cli-task-only"
-                          modelValue={codexCLITaskOnlyEnabled.value}
-                          onChange={(v: any) => { codexCLITaskOnlyEnabled.value = v }} />
+                          modelValue={codexCLITaskOnlyEnabled}
+                          onChange={(v: any) => { update({ codexCLITaskOnlyEnabled: v })}} />
                       </div>
                     </div> : null}
                   {props.account?.platform === 'openai' && (props.account?.type === 'oauth' || props.account?.type === 'setup-token' || props.account?.type === 'apikey') ? <div className="border-t border-[var(--surface-edge)] pt-4">
@@ -4740,26 +4752,26 @@ export default function EditAccountModal(rawProps: Props) {
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <label className="input-label mb-0">{t('admin.accounts.openai.codexImageTool')}</label>
-                              <span className={cls("rounded-md px-2 py-0.5 text-[11px] font-medium", codexImageToolBadgeClass.value)}>{codexImageToolBadgeLabel.value}</span>
+                              <span className={cls("rounded-md px-2 py-0.5 text-[11px] font-medium", codexImageToolBadgeClass)}>{codexImageToolBadgeLabel}</span>
                             </div>
                             <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">{t('admin.accounts.openai.codexImageToolDesc')}</p>
                           </div>
                         </div>
                         <div className="border-t border-sky-100 surface-inset p-2 dark:border-sky-900/50">
                           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                            {vFor(codexImageToolOptions.value, (option) => (<button className={cls([
+                            {codexImageToolOptions.map((option) => (<button className={cls([
                         'group flex min-h-[62px] items-start gap-2 rounded-lg border px-3 py-2 text-left transition-all',
-                        codexImageToolMode.value === option.value
+                        codexImageToolMode === option.value
                           ? option.selectedCardClass
                           : 'border-transparent bg-transparent text-slate-600 hover:border-[var(--surface-edge)] hover:surface-hover dark:text-slate-300 dark:hover:border-dark-500 dark:hover:surface-hover'
                       ])}
                                 type="button"
                                 data-testid={`codex-image-tool-${option.value}`}
-                                onClick={() => codexImageToolMode.value = option.value}
+                                onClick={() => update({ codexImageToolMode: option.value })}
                                 key={option.value}>
                                 <span className={cls([
                           'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors',
-                          codexImageToolMode.value === option.value
+                          codexImageToolMode === option.value
                             ? option.selectedDotClass
                             : 'border-[var(--surface-edge)] text-transparent group-hover:border-gray-400'
                         ])}><Icon name="check" size="xs" strokeWidth={2} /></span>
@@ -4777,13 +4789,13 @@ export default function EditAccountModal(rawProps: Props) {
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.openai.wsMode')}</label>
                           <p className="mt-1 text-xs surface-muted">{t('admin.accounts.openai.wsModeDesc')}</p>
-                          {openAIWSModeHintKey.value ? <p className="mt-1 text-xs surface-muted">{t(openAIWSModeHintKey.value)}</p> : null}
+                          {openAIWSModeHintKey ? <p className="mt-1 text-xs surface-muted">{t(openAIWSModeHintKey)}</p> : null}
                         </div>
                         <div className="w-52">
                           <Select data-testid="edit-openai-ws-mode-select"
-                            options={openAIWSModeOptions.value}
-                            value={openaiResponsesWebSocketV2Mode.value}
-                            onChange={(v: any) => { openaiResponsesWebSocketV2Mode.value = v }} />
+                            options={openAIWSModeOptions}
+                            value={openaiResponsesWebSocketV2Mode}
+                            onChange={(v: any) => { setOpenaiResponsesWebSocketV2Mode(v)}} />
                         </div>
                       </div>
                     </div> : null}
@@ -4794,14 +4806,14 @@ export default function EditAccountModal(rawProps: Props) {
                           <p className="mt-1 text-xs surface-muted">{t('admin.accounts.openai.responsesModeDesc')}</p>
                         </div>
                         <div className="w-56">
-                          <Select options={openAIResponsesModeOptions.value}
-                            disabled={!openAITextGenerationCapabilityEnabled.value}
+                          <Select options={openAIResponsesModeOptions}
+                            disabled={!openAITextGenerationCapabilityEnabled}
                             data-testid="openai-responses-mode-select"
-                            value={openAIResponsesMode.value}
-                            onChange={(v: any) => { openAIResponsesMode.value = v }} />
+                            value={openAIResponsesMode}
+                            onChange={(v: any) => { update({ openAIResponsesMode: v })}} />
                         </div>
                       </div>
-                      {openAITextGenerationCapabilityEnabled.value ? <div className="rounded-lg surface-inset px-3 py-2 text-xs surface-muted"><span className="font-medium">{t(openAIResponsesStatusKey.value)}</span></div> : <div className="rounded-lg bg-amber-50/[0.15] px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
+                      {openAITextGenerationCapabilityEnabled ? <div className="rounded-lg surface-inset px-3 py-2 text-xs surface-muted"><span className="font-medium">{t(openAIResponsesStatusKey)}</span></div> : <div className="rounded-lg bg-amber-50/[0.15] px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
                           data-testid="openai-responses-mode-not-applicable">{t('admin.accounts.openai.responsesModeTextDisabledHint')}</div>}
                       <div className="flex items-center justify-between gap-4">
                         <div>
@@ -4809,18 +4821,18 @@ export default function EditAccountModal(rawProps: Props) {
                           <p className="mt-1 text-xs surface-muted">{t('admin.accounts.openai.imagesUrlToB64JsonDesc')}</p>
                         </div>
                         <Toggle data-testid="openai-images-url-to-b64-json-toggle"
-                          modelValue={openAIImagesUrlToB64JsonEnabled.value}
-                          onChange={(v: any) => { openAIImagesUrlToB64JsonEnabled.value = v }} />
+                          modelValue={openAIImagesUrlToB64JsonEnabled}
+                          onChange={(v: any) => { update({ openAIImagesUrlToB64JsonEnabled: v })}} />
                       </div>
                       <div>
                         <label className="input-label mb-2 block">{t('admin.accounts.openai.endpointCapabilities')}</label>
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                          {vFor(openAIEndpointCapabilityOptions.value, (option) => (<label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--surface-edge)] px-3 py-2 text-sm"
+                          {openAIEndpointCapabilityOptions.map((option) => (<label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--surface-edge)] px-3 py-2 text-sm"
                               key={option.value}>
                               <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                                 type="checkbox"
                                 data-testid={`openai-endpoint-capability-${option.value}`}
-                                checked={openAIEndpointCapabilities.value.includes(option.value)}
+                                checked={openAIEndpointCapabilities.includes(option.value)}
                                 onChange={($event: any) => toggleOpenAIEndpointCapability(option.value, $event)} />
                               <span className="surface-muted">{option.label}</span>
                             </label>))}
@@ -4836,10 +4848,10 @@ export default function EditAccountModal(rawProps: Props) {
                         </div>
                         <Toggle aria-label={t('admin.accounts.openai.imageGenerationEnabled')}
                           data-testid="openai-image-generation-toggle"
-                          modelValue={openAIImageGenerationEnabled.value}
-                          onChange={(v: any) => { openAIImageGenerationEnabled.value = v }} />
+                          modelValue={openAIImageGenerationEnabled}
+                          onChange={(v: any) => { update({ openAIImageGenerationEnabled: v })}} />
                       </div>
-                      {openAIImageGenerationEnabled.value ? <OpenAIImageSizeTiersField modelValue={openAIImageSizeTiers.value} onUpdateModelValue={(v: any) => { openAIImageSizeTiers.value = v }} /> : null}
+                      {openAIImageGenerationEnabled ? <OpenAIImageSizeTiersField modelValue={openAIImageSizeTiers} onUpdateModelValue={(v: any) => { update({ openAIImageSizeTiers: v })}} /> : null}
                     </div> : null}
                   {props.account?.ollama_cloud_usage?.eligible ? <OllamaCloudUsageSettings account={props.account} onUpdated={handleOllamaCloudUsageUpdated} /> : null}
                   {props.account?.platform === 'anthropic' && props.account?.type === 'apikey' ? <div className="border-t border-[var(--surface-edge)] pt-4">
@@ -4848,7 +4860,7 @@ export default function EditAccountModal(rawProps: Props) {
                           <label className="input-label mb-0">{t('admin.accounts.anthropic.apiKeyPassthrough')}</label>
                           <p className="mt-1 text-xs surface-muted">{t('admin.accounts.anthropic.apiKeyPassthroughDesc')}</p>
                         </div>
-                        <Toggle modelValue={anthropicPassthroughEnabled.value} onChange={(v: any) => { anthropicPassthroughEnabled.value = v }} />
+                        <Toggle modelValue={anthropicPassthroughEnabled} onChange={(v: any) => { update({ anthropicPassthroughEnabled: v })}} />
                       </div>
                     </div> : null}
                   {props.account?.platform === 'anthropic' && props.account?.type === 'apikey' ? <div className="border-t border-[var(--surface-edge)] pt-4">
@@ -4861,11 +4873,11 @@ export default function EditAccountModal(rawProps: Props) {
                           triggerClass="text-sm"
                           searchable={false}
                           options={[{ value: 'x_api_key', label: t('admin.accounts.anthropic.apiKeyAuthSchemeXApiKey') }, { value: 'authorization_bearer', label: t('admin.accounts.anthropic.apiKeyAuthSchemeBearer') }]}
-                          value={anthropicAPIKeyAuthScheme.value}
-                          onChange={(v: any) => { anthropicAPIKeyAuthScheme.value = v }} />
+                          value={anthropicAPIKeyAuthScheme}
+                          onChange={(v: any) => { update({ anthropicAPIKeyAuthScheme: v })}} />
                       </div>
                     </div> : null}
-                  {(props.account?.platform === 'anthropic' || props.account?.platform === 'openai') && props.account?.type === 'apikey' && webSearchGlobalEnabled.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {(props.account?.platform === 'anthropic' || props.account?.platform === 'openai') && props.account?.type === 'apikey' && webSearchGlobalEnabled ? <div className="border-t border-[var(--surface-edge)] pt-4">
                       <div className="flex items-center justify-between">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.anthropic.webSearchEmulation')}</label>
@@ -4875,8 +4887,8 @@ export default function EditAccountModal(rawProps: Props) {
                           triggerClass="text-sm"
                           searchable={false}
                           options={[{ value: 'default', label: t('admin.accounts.anthropic.webSearchDefault') }, { value: 'enabled', label: t('admin.accounts.anthropic.webSearchEnabled') }, { value: 'disabled', label: t('admin.accounts.anthropic.webSearchDisabled') }]}
-                          value={webSearchEmulationMode.value}
-                          onChange={(v: any) => { webSearchEmulationMode.value = v }} />
+                          value={webSearchEmulationMode}
+                          onChange={(v: any) => { update({ webSearchEmulationMode: v })}} />
                       </div>
                     </div> : null}
                   {props.account?.platform === 'anthropic' && (props.account?.type === 'apikey' || props.account?.type === 'bedrock') ? <div className="border-t border-[var(--surface-edge)] pt-4 space-y-4">
@@ -4884,16 +4896,16 @@ export default function EditAccountModal(rawProps: Props) {
                         <h3 className="input-label mb-0 text-base font-semibold">{t('admin.accounts.quotaControl.title')}</h3>
                         <p className="mt-1 text-xs surface-muted">{t('admin.accounts.quotaControl.hint')}</p>
                       </div>
-                      <QuotaLimitCard totalLimit={editQuotaLimit.value}
-                        dailyLimit={editQuotaDailyLimit.value}
-                        weeklyLimit={editQuotaWeeklyLimit.value}
-                        dailyResetMode={editDailyResetMode.value}
-                        dailyResetHour={editDailyResetHour.value}
-                        weeklyResetMode={editWeeklyResetMode.value}
-                        weeklyResetDay={editWeeklyResetDay.value}
-                        weeklyResetHour={editWeeklyResetHour.value}
-                        resetTimezone={editResetTimezone.value}
-                        quotaNotifyGlobalEnabled={quotaNotifyGlobalEnabled.value}
+                      <QuotaLimitCard totalLimit={editQuotaLimit}
+                        dailyLimit={editQuotaDailyLimit}
+                        weeklyLimit={editQuotaWeeklyLimit}
+                        dailyResetMode={editDailyResetMode}
+                        dailyResetHour={editDailyResetHour}
+                        weeklyResetMode={editWeeklyResetMode}
+                        weeklyResetDay={editWeeklyResetDay}
+                        weeklyResetHour={editWeeklyResetHour}
+                        resetTimezone={editResetTimezone}
+                        quotaNotifyGlobalEnabled={quotaNotifyGlobalEnabled}
                         quotaNotifyDailyEnabled={quotaNotifyState.daily.enabled}
                         quotaNotifyDailyThreshold={quotaNotifyState.daily.threshold}
                         quotaNotifyDailyThresholdType={quotaNotifyState.daily.thresholdType}
@@ -4903,39 +4915,39 @@ export default function EditAccountModal(rawProps: Props) {
                         quotaNotifyTotalEnabled={quotaNotifyState.total.enabled}
                         quotaNotifyTotalThreshold={quotaNotifyState.total.threshold}
                         quotaNotifyTotalThresholdType={quotaNotifyState.total.thresholdType}
-                        onUpdateTotalLimit={($event: any) => editQuotaLimit.value = $event}
-                        onUpdateDailyLimit={($event: any) => editQuotaDailyLimit.value = $event}
-                        onUpdateWeeklyLimit={($event: any) => editQuotaWeeklyLimit.value = $event}
-                        onUpdateDailyResetMode={($event: any) => editDailyResetMode.value = $event}
-                        onUpdateDailyResetHour={($event: any) => editDailyResetHour.value = $event}
-                        onUpdateWeeklyResetMode={($event: any) => editWeeklyResetMode.value = $event}
-                        onUpdateWeeklyResetDay={($event: any) => editWeeklyResetDay.value = $event}
-                        onUpdateWeeklyResetHour={($event: any) => editWeeklyResetHour.value = $event}
-                        onUpdateResetTimezone={($event: any) => editResetTimezone.value = $event}
-                        onUpdateQuotaNotifyDailyEnabled={($event: any) => quotaNotifyState.daily.enabled = $event}
-                        onUpdateQuotaNotifyDailyThreshold={($event: any) => quotaNotifyState.daily.threshold = $event}
-                        onUpdateQuotaNotifyDailyThresholdType={($event: any) => quotaNotifyState.daily.thresholdType = $event}
-                        onUpdateQuotaNotifyWeeklyEnabled={($event: any) => quotaNotifyState.weekly.enabled = $event}
-                        onUpdateQuotaNotifyWeeklyThreshold={($event: any) => quotaNotifyState.weekly.threshold = $event}
-                        onUpdateQuotaNotifyWeeklyThresholdType={($event: any) => quotaNotifyState.weekly.thresholdType = $event}
-                        onUpdateQuotaNotifyTotalEnabled={($event: any) => quotaNotifyState.total.enabled = $event}
-                        onUpdateQuotaNotifyTotalThreshold={($event: any) => quotaNotifyState.total.threshold = $event}
-                        onUpdateQuotaNotifyTotalThresholdType={($event: any) => quotaNotifyState.total.thresholdType = $event} />
+                        onUpdateTotalLimit={($event: any) => update({ editQuotaLimit: $event })}
+                        onUpdateDailyLimit={($event: any) => update({ editQuotaDailyLimit: $event })}
+                        onUpdateWeeklyLimit={($event: any) => update({ editQuotaWeeklyLimit: $event })}
+                        onUpdateDailyResetMode={($event: any) => update({ editDailyResetMode: $event })}
+                        onUpdateDailyResetHour={($event: any) => update({ editDailyResetHour: $event })}
+                        onUpdateWeeklyResetMode={($event: any) => update({ editWeeklyResetMode: $event })}
+                        onUpdateWeeklyResetDay={($event: any) => update({ editWeeklyResetDay: $event })}
+                        onUpdateWeeklyResetHour={($event: any) => update({ editWeeklyResetHour: $event })}
+                        onUpdateResetTimezone={($event: any) => update({ editResetTimezone: $event })}
+                        onUpdateQuotaNotifyDailyEnabled={($event: any) => setQuotaNotifyDim('daily', { enabled: $event })}
+                        onUpdateQuotaNotifyDailyThreshold={($event: any) => setQuotaNotifyDim('daily', { threshold: $event })}
+                        onUpdateQuotaNotifyDailyThresholdType={($event: any) => setQuotaNotifyDim('daily', { thresholdType: $event })}
+                        onUpdateQuotaNotifyWeeklyEnabled={($event: any) => setQuotaNotifyDim('weekly', { enabled: $event })}
+                        onUpdateQuotaNotifyWeeklyThreshold={($event: any) => setQuotaNotifyDim('weekly', { threshold: $event })}
+                        onUpdateQuotaNotifyWeeklyThresholdType={($event: any) => setQuotaNotifyDim('weekly', { thresholdType: $event })}
+                        onUpdateQuotaNotifyTotalEnabled={($event: any) => setQuotaNotifyDim('total', { enabled: $event })}
+                        onUpdateQuotaNotifyTotalThreshold={($event: any) => setQuotaNotifyDim('total', { threshold: $event })}
+                        onUpdateQuotaNotifyTotalThresholdType={($event: any) => setQuotaNotifyDim('total', { thresholdType: $event })} />
                     </div> : supportsAccountQuota(props.account?.type) ? <div className="border-t border-[var(--surface-edge)] pt-4 space-y-4">
                       <div className="mb-3">
                         <h3 className="input-label mb-0 text-base font-semibold">{t('admin.accounts.quotaControl.title')}</h3>
                         <p className="mt-1 text-xs surface-muted">{t('admin.accounts.quotaLimitHint')}</p>
                       </div>
-                      <QuotaLimitCard totalLimit={editQuotaLimit.value}
-                        dailyLimit={editQuotaDailyLimit.value}
-                        weeklyLimit={editQuotaWeeklyLimit.value}
-                        dailyResetMode={editDailyResetMode.value}
-                        dailyResetHour={editDailyResetHour.value}
-                        weeklyResetMode={editWeeklyResetMode.value}
-                        weeklyResetDay={editWeeklyResetDay.value}
-                        weeklyResetHour={editWeeklyResetHour.value}
-                        resetTimezone={editResetTimezone.value}
-                        quotaNotifyGlobalEnabled={quotaNotifyGlobalEnabled.value}
+                      <QuotaLimitCard totalLimit={editQuotaLimit}
+                        dailyLimit={editQuotaDailyLimit}
+                        weeklyLimit={editQuotaWeeklyLimit}
+                        dailyResetMode={editDailyResetMode}
+                        dailyResetHour={editDailyResetHour}
+                        weeklyResetMode={editWeeklyResetMode}
+                        weeklyResetDay={editWeeklyResetDay}
+                        weeklyResetHour={editWeeklyResetHour}
+                        resetTimezone={editResetTimezone}
+                        quotaNotifyGlobalEnabled={quotaNotifyGlobalEnabled}
                         quotaNotifyDailyEnabled={quotaNotifyState.daily.enabled}
                         quotaNotifyDailyThreshold={quotaNotifyState.daily.threshold}
                         quotaNotifyDailyThresholdType={quotaNotifyState.daily.thresholdType}
@@ -4945,34 +4957,34 @@ export default function EditAccountModal(rawProps: Props) {
                         quotaNotifyTotalEnabled={quotaNotifyState.total.enabled}
                         quotaNotifyTotalThreshold={quotaNotifyState.total.threshold}
                         quotaNotifyTotalThresholdType={quotaNotifyState.total.thresholdType}
-                        onUpdateTotalLimit={($event: any) => editQuotaLimit.value = $event}
-                        onUpdateDailyLimit={($event: any) => editQuotaDailyLimit.value = $event}
-                        onUpdateWeeklyLimit={($event: any) => editQuotaWeeklyLimit.value = $event}
-                        onUpdateDailyResetMode={($event: any) => editDailyResetMode.value = $event}
-                        onUpdateDailyResetHour={($event: any) => editDailyResetHour.value = $event}
-                        onUpdateWeeklyResetMode={($event: any) => editWeeklyResetMode.value = $event}
-                        onUpdateWeeklyResetDay={($event: any) => editWeeklyResetDay.value = $event}
-                        onUpdateWeeklyResetHour={($event: any) => editWeeklyResetHour.value = $event}
-                        onUpdateResetTimezone={($event: any) => editResetTimezone.value = $event}
-                        onUpdateQuotaNotifyDailyEnabled={($event: any) => quotaNotifyState.daily.enabled = $event}
-                        onUpdateQuotaNotifyDailyThreshold={($event: any) => quotaNotifyState.daily.threshold = $event}
-                        onUpdateQuotaNotifyDailyThresholdType={($event: any) => quotaNotifyState.daily.thresholdType = $event}
-                        onUpdateQuotaNotifyWeeklyEnabled={($event: any) => quotaNotifyState.weekly.enabled = $event}
-                        onUpdateQuotaNotifyWeeklyThreshold={($event: any) => quotaNotifyState.weekly.threshold = $event}
-                        onUpdateQuotaNotifyWeeklyThresholdType={($event: any) => quotaNotifyState.weekly.thresholdType = $event}
-                        onUpdateQuotaNotifyTotalEnabled={($event: any) => quotaNotifyState.total.enabled = $event}
-                        onUpdateQuotaNotifyTotalThreshold={($event: any) => quotaNotifyState.total.threshold = $event}
-                        onUpdateQuotaNotifyTotalThresholdType={($event: any) => quotaNotifyState.total.thresholdType = $event} />
+                        onUpdateTotalLimit={($event: any) => update({ editQuotaLimit: $event })}
+                        onUpdateDailyLimit={($event: any) => update({ editQuotaDailyLimit: $event })}
+                        onUpdateWeeklyLimit={($event: any) => update({ editQuotaWeeklyLimit: $event })}
+                        onUpdateDailyResetMode={($event: any) => update({ editDailyResetMode: $event })}
+                        onUpdateDailyResetHour={($event: any) => update({ editDailyResetHour: $event })}
+                        onUpdateWeeklyResetMode={($event: any) => update({ editWeeklyResetMode: $event })}
+                        onUpdateWeeklyResetDay={($event: any) => update({ editWeeklyResetDay: $event })}
+                        onUpdateWeeklyResetHour={($event: any) => update({ editWeeklyResetHour: $event })}
+                        onUpdateResetTimezone={($event: any) => update({ editResetTimezone: $event })}
+                        onUpdateQuotaNotifyDailyEnabled={($event: any) => setQuotaNotifyDim('daily', { enabled: $event })}
+                        onUpdateQuotaNotifyDailyThreshold={($event: any) => setQuotaNotifyDim('daily', { threshold: $event })}
+                        onUpdateQuotaNotifyDailyThresholdType={($event: any) => setQuotaNotifyDim('daily', { thresholdType: $event })}
+                        onUpdateQuotaNotifyWeeklyEnabled={($event: any) => setQuotaNotifyDim('weekly', { enabled: $event })}
+                        onUpdateQuotaNotifyWeeklyThreshold={($event: any) => setQuotaNotifyDim('weekly', { threshold: $event })}
+                        onUpdateQuotaNotifyWeeklyThresholdType={($event: any) => setQuotaNotifyDim('weekly', { thresholdType: $event })}
+                        onUpdateQuotaNotifyTotalEnabled={($event: any) => setQuotaNotifyDim('total', { enabled: $event })}
+                        onUpdateQuotaNotifyTotalThreshold={($event: any) => setQuotaNotifyDim('total', { threshold: $event })}
+                        onUpdateQuotaNotifyTotalThresholdType={($event: any) => setQuotaNotifyDim('total', { thresholdType: $event })} />
                     </div> : null}
-                  {props.account?.platform === 'openai' && !isSparkShadow.value && !hideAccountLongContextBilling.value && (props.account?.type === 'oauth' || props.account?.type === 'setup-token' || props.account?.type === 'apikey') ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'openai' && !isSparkShadow && !hideAccountLongContextBilling && (props.account?.type === 'oauth' || props.account?.type === 'setup-token' || props.account?.type === 'apikey') ? <div className="border-t border-[var(--surface-edge)] pt-4">
                       <div className="flex items-center justify-between gap-4">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.openai.longContextBilling')}</label>
                           <p className="mt-1 text-xs surface-muted">{t('admin.accounts.openai.longContextBillingDesc')}</p>
                         </div>
                         <Toggle data-testid="openai-long-context-billing-toggle"
-                          modelValue={openAILongContextBillingEnabled.value}
-                          onChange={(v: any) => { openAILongContextBillingEnabled.value = v }} />
+                          modelValue={openAILongContextBillingEnabled}
+                          onChange={(v: any) => { update({ openAILongContextBillingEnabled: v })}} />
                       </div>
                     </div> : null}
                   {props.account?.platform === 'openai' && props.account?.type === 'apikey' ? <div className="border-t border-gray-200 pt-4 dark:border-dark-600">
@@ -4984,22 +4996,22 @@ export default function EditAccountModal(rawProps: Props) {
                         <button className={cls([
                     'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
                     'disabled:cursor-not-allowed disabled:opacity-50',
-                    ignoreDefaultTierDowngrade.value ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+                    ignoreDefaultTierDowngrade ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
                   ])}
                           type="button"
                           data-testid="openai-ignore-default-service-tier-downgrade-toggle"
                           role="switch"
                           aria-labelledby="edit-openai-ignore-default-service-tier-downgrade-label"
-                          disabled={!isCustomOpenAIBaseUrl(editBaseUrl.value)}
-                          aria-checked={ignoreDefaultTierDowngrade.value}
-                          onClick={() => openAIIgnoreDefaultServiceTierDowngradeEnabled.value = !openAIIgnoreDefaultServiceTierDowngradeEnabled.value}>
+                          disabled={!isCustomOpenAIBaseUrl(editBaseUrl)}
+                          aria-checked={ignoreDefaultTierDowngrade}
+                          onClick={() => update({ openAIIgnoreDefaultServiceTierDowngradeEnabled: !openAIIgnoreDefaultServiceTierDowngradeEnabled })}>
                           <span className={cls([
                       'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                      ignoreDefaultTierDowngrade.value ? 'translate-x-5' : 'translate-x-0'
+                      ignoreDefaultTierDowngrade ? 'translate-x-5' : 'translate-x-0'
                     ])}></span>
                         </button>
                       </div>
-                      {isCustomOpenAIBaseUrl(editBaseUrl.value) && !openAIIgnoreDefaultServiceTierDowngradeEnabled.value ? <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
+                      {isCustomOpenAIBaseUrl(editBaseUrl) && !openAIIgnoreDefaultServiceTierDowngradeEnabled ? <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
                           data-testid="openai-ignore-default-service-tier-downgrade-custom-base-url-hint">{t('admin.accounts.openai.ignoreDefaultServiceTierDowngradeCustomBaseUrlHint')}</p> : null}
                     </div> : null}
                   {props.account?.platform === 'openai' && (props.account?.type === 'oauth' || props.account?.type === 'setup-token') ? <div className="border-t border-[var(--surface-edge)] pt-4">
@@ -5008,10 +5020,10 @@ export default function EditAccountModal(rawProps: Props) {
                           <label className="input-label mb-0">{t('admin.accounts.openai.codexCLIOnly')}</label>
                           <p className="mt-1 text-xs surface-muted">{t('admin.accounts.openai.codexCLIOnlyDesc')}</p>
                         </div>
-                        <Toggle modelValue={codexCLIOnlyEnabled.value} onChange={(v: any) => { codexCLIOnlyEnabled.value = v }} />
+                        <Toggle modelValue={codexCLIOnlyEnabled} onChange={(v: any) => { update({ codexCLIOnlyEnabled: v })}} />
                       </div>
                     </div> : null}
-                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' && !isSparkShadow.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' && !isSparkShadow ? <div className="border-t border-[var(--surface-edge)] pt-4">
                       <div className="flex items-center justify-between gap-4">
                         <div className="min-w-0">
                           <label className="input-label mb-0">{t('admin.accounts.openai.codexFingerprintMode')}</label>
@@ -5019,42 +5031,42 @@ export default function EditAccountModal(rawProps: Props) {
                         </div>
                         <div className="w-52 shrink-0">
                           <Select data-testid="edit-codex-fingerprint-mode-select"
-                            options={codexFingerprintModeOptions.value}
-                            value={codexFingerprintMode.value}
-                            onChange={(v: any) => { codexFingerprintMode.value = v }} />
+                            options={codexFingerprintModeOptions}
+                            value={codexFingerprintMode}
+                            onChange={(v: any) => { update({ codexFingerprintMode: v })}} />
                         </div>
                       </div>
                     </div> : null}
-                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' && !isSparkShadow.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' && !isSparkShadow ? <div className="border-t border-[var(--surface-edge)] pt-4">
                       <div className="space-y-2">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.openai.codexEnvironmentTimezone')}</label>
                           <p className="mt-1 text-xs surface-muted">{t('admin.accounts.openai.codexEnvironmentTimezoneDesc')}</p>
                         </div>
                         <Select data-testid="edit-codex-environment-timezone-input"
-                          options={codexTimezoneOptions.value}
+                          options={codexTimezoneOptions}
                           searchable
-                          value={codexEnvironmentTimezone.value}
-                          onChange={(v: any) => { codexEnvironmentTimezone.value = v }} />
+                          value={codexEnvironmentTimezone}
+                          onChange={(v: any) => { update({ codexEnvironmentTimezone: v })}} />
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.openai.codexEgressCountry')}</label>
                           <p className="mt-1 text-xs surface-muted">{t('admin.accounts.openai.codexEgressCountryDesc')}</p>
                         </div>
                         <Select data-testid="edit-codex-egress-country-input"
-                          options={codexEgressCountryOptions.value}
+                          options={codexEgressCountryOptions}
                           searchable
-                          value={codexEgressCountry.value}
-                          onChange={(v: any) => { codexEgressCountry.value = v }} />
+                          value={codexEgressCountry}
+                          onChange={(v: any) => { update({ codexEgressCountry: v })}} />
                       </div>
                     </div> : null}
-                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' && !isSparkShadow.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' && !isSparkShadow ? <div className="border-t border-[var(--surface-edge)] pt-4">
                       <div className="flex items-center justify-between gap-4">
                         <div className="min-w-0">
                           <label className="input-label mb-0">{t('admin.accounts.openai.planType')}</label>
                           <p className="mt-1 text-xs surface-muted">{t('admin.accounts.openai.planTypeDesc')}</p>
                         </div>
                         <div className="w-44 shrink-0">
-                          <Select options={planTypeOptions.value} value={editPlanType.value} onChange={(v: any) => { editPlanType.value = v }} />
+                          <Select options={planTypeOptions} value={editPlanType} onChange={(v: any) => { update({ editPlanType: v })}} />
                         </div>
                       </div>
                     </div> : null}
@@ -5065,13 +5077,13 @@ export default function EditAccountModal(rawProps: Props) {
                           <p className="mt-1 text-xs surface-muted">{t('admin.accounts.openai.compactModeDesc')}</p>
                         </div>
                         <div className="w-44">
-                          <Select options={openAICompactModeOptions.value}
-                            value={openAICompactMode.value}
-                            onChange={(v: any) => { openAICompactMode.value = v }} />
+                          <Select options={openAICompactModeOptions}
+                            value={openAICompactMode}
+                            onChange={(v: any) => { update({ openAICompactMode: v })}} />
                         </div>
                       </div>
                       <div className="rounded-lg surface-inset px-3 py-2 text-xs surface-muted">
-                        <span className="font-medium">{t(openAICompactStatusKey.value)}</span>
+                        <span className="font-medium">{t(openAICompactStatusKey)}</span>
                         {props.account?.extra?.openai_compact_checked_at ? <span className="ml-2 surface-muted">
                             {t('admin.accounts.openai.compactLastChecked')}
                             {": "}
@@ -5081,19 +5093,19 @@ export default function EditAccountModal(rawProps: Props) {
                       <div>
                         <label className="input-label">{t('admin.accounts.openai.compactModelMapping')}</label>
                         <p className="input-hint">{t('admin.accounts.openai.compactModelMappingDesc')}</p>
-                        {openAICompactModelMappings.value.length > 0 ? <div className="mb-3 space-y-2">
-                            {vFor(openAICompactModelMappings.value, (mapping, index) => (<div className="flex items-center gap-2" key={getOpenAICompactModelMappingKey(mapping)}>
+                        {openAICompactModelMappings.length > 0 ? <div className="mb-3 space-y-2">
+                            {openAICompactModelMappings.map((mapping, index) => (<div className="flex items-center gap-2" key={getOpenAICompactModelMappingKey(mapping)}>
                                 <input className="input flex-1"
                                   type="text"
                                   placeholder={t('admin.accounts.fromModel')}
                                   value={mapping.from ?? ''}
-                                  onChange={($event: any) => { mapping.from = $event.target.value }} />
+                                  onChange={($event: any) => { mapping.from = $event.target.value; update({ openAICompactModelMappings: [...stateRef.current.openAICompactModelMappings] }) }} />
                                 <span className="surface-muted">→</span>
                                 <input className="input flex-1"
                                   type="text"
                                   placeholder={t('admin.accounts.toModel')}
                                   value={mapping.to ?? ''}
-                                  onChange={($event: any) => { mapping.to = $event.target.value }} />
+                                  onChange={($event: any) => { mapping.to = $event.target.value; update({ openAICompactModelMappings: [...stateRef.current.openAICompactModelMappings] }) }} />
                                 <button className="text-red-500 hover:text-red-700 surface-control"
                                   type="button"
                                   onClick={() => removeOpenAICompactModelMapping(index)}><Icon name="trash" size="sm" /></button>
@@ -5108,7 +5120,7 @@ export default function EditAccountModal(rawProps: Props) {
                         <label className="input-label mb-0">{t('admin.accounts.autoPauseOnExpired')}</label>
                         <p className="mt-1 text-xs surface-muted">{t('admin.accounts.autoPauseOnExpiredDesc')}</p>
                       </div>
-                      <Toggle modelValue={autoPauseOnExpired.value} onChange={(v: any) => { autoPauseOnExpired.value = v }} />
+                      <Toggle modelValue={autoPauseOnExpired} onChange={(v: any) => { update({ autoPauseOnExpired: v })}} />
                     </div>
                   </div>
                   {props.account?.platform === 'openai' ? <div className="border-t border-[var(--surface-edge)] pt-4 space-y-4">
@@ -5116,8 +5128,8 @@ export default function EditAccountModal(rawProps: Props) {
                         <div className="flex items-center justify-between">
                           <label className="input-label mb-0">{t('admin.accounts.autoPause5hDisabled')}</label>
                           <Toggle data-testid="auto-pause-5h-disabled"
-                            modelValue={autoPause5hDisabled.value}
-                            onChange={(v: any) => { autoPause5hDisabled.value = v }} />
+                            modelValue={autoPause5hDisabled}
+                            onChange={(v: any) => { update({ autoPause5hDisabled: v })}} />
                         </div>
                         <p className="input-hint">{t('admin.accounts.autoPauseDisabledHint')}</p>
                       </div>
@@ -5128,18 +5140,18 @@ export default function EditAccountModal(rawProps: Props) {
                           min="0"
                           max="100"
                           step="0.1"
-                          disabled={autoPause5hDisabled.value}
+                          disabled={autoPause5hDisabled}
                           data-testid="auto-pause-5h-threshold"
-                          value={autoPause5hThreshold.value ?? ''}
-                          onChange={($event: any) => { autoPause5hThreshold.value = toNumber($event.target.value) }} />
+                          value={autoPause5hThreshold ?? ''}
+                          onChange={($event: any) => { update({ autoPause5hThreshold: Number($event.target.value) })}} />
                         <p className="input-hint">{t('admin.accounts.autoPauseThresholdHint')}</p>
                       </div>
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
                           <label className="input-label mb-0">{t('admin.accounts.autoPause7dDisabled')}</label>
                           <Toggle data-testid="auto-pause-7d-disabled"
-                            modelValue={autoPause7dDisabled.value}
-                            onChange={(v: any) => { autoPause7dDisabled.value = v }} />
+                            modelValue={autoPause7dDisabled}
+                            onChange={(v: any) => { update({ autoPause7dDisabled: v })}} />
                         </div>
                         <p className="input-hint">{t('admin.accounts.autoPauseDisabledHint')}</p>
                       </div>
@@ -5150,32 +5162,32 @@ export default function EditAccountModal(rawProps: Props) {
                           min="0"
                           max="100"
                           step="0.1"
-                          disabled={autoPause7dDisabled.value}
+                          disabled={autoPause7dDisabled}
                           data-testid="auto-pause-7d-threshold"
-                          value={autoPause7dThreshold.value ?? ''}
-                          onChange={($event: any) => { autoPause7dThreshold.value = toNumber($event.target.value) }} />
+                          value={autoPause7dThreshold ?? ''}
+                          onChange={($event: any) => { update({ autoPause7dThreshold: Number($event.target.value) })}} />
                         <p className="input-hint">{t('admin.accounts.autoPauseThresholdHint')}</p>
                       </div>
                     </div> : null}
-                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' && !isSparkShadow.value ? <div className="space-y-4 border-t border-[var(--surface-edge)] pt-4" data-testid="auto-reset-credit-settings">
+                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' && !isSparkShadow ? <div className="space-y-4 border-t border-[var(--surface-edge)] pt-4" data-testid="auto-reset-credit-settings">
                       <div className="flex items-center justify-between gap-4">
                         <div className="min-w-0">
                           <label className="input-label mb-0">{t('admin.accounts.autoResetCredit.title')}</label>
                           <p className="mt-1 text-xs surface-muted">{t('admin.accounts.autoResetCredit.hint')}</p>
                         </div>
                         <Toggle data-testid="auto-reset-credit-enabled"
-                          modelValue={autoResetCreditEnabled.value}
-                          onChange={(v: any) => { autoResetCreditEnabled.value = v }} />
+                          modelValue={autoResetCreditEnabled}
+                          onChange={(v: any) => { update({ autoResetCreditEnabled: v })}} />
                       </div>
                       <div className="grid gap-4 sm:grid-cols-2">
                         <div>
                           <label className="mb-2 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                             <input className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-500"
                               type="checkbox"
-                              disabled={!autoResetCreditEnabled.value}
+                              disabled={!autoResetCreditEnabled}
                               data-testid="auto-reset-credit-5h-condition"
-                              checked={chkChecked(autoResetCredit5hSelected.value, undefined, undefined)}
-                              onChange={($event: any) => { autoResetCredit5hSelected.value = chkNext(autoResetCredit5hSelected.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                              checked={Boolean(autoResetCredit5hSelected)}
+                              onChange={($event: any) => { update({ autoResetCredit5hSelected: $event.target.checked }) }} />
                             {" "}
                             {t('admin.accounts.autoResetCredit.condition5h')}
                           </label>
@@ -5185,19 +5197,19 @@ export default function EditAccountModal(rawProps: Props) {
                             min="0.1"
                             max="100"
                             step="0.1"
-                            disabled={!autoResetCreditEnabled.value || !autoResetCredit5hSelected.value}
+                            disabled={!autoResetCreditEnabled || !autoResetCredit5hSelected}
                             data-testid="auto-reset-credit-5h-threshold"
-                            value={autoResetCredit5hThreshold.value ?? ''}
-                            onChange={($event: any) => { autoResetCredit5hThreshold.value = toNumber($event.target.value) }} />
+                            value={autoResetCredit5hThreshold ?? ''}
+                            onChange={($event: any) => { update({ autoResetCredit5hThreshold: Number($event.target.value) })}} />
                         </div>
                         <div>
                           <label className="mb-2 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                             <input className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-500"
                               type="checkbox"
-                              disabled={!autoResetCreditEnabled.value}
+                              disabled={!autoResetCreditEnabled}
                               data-testid="auto-reset-credit-7d-condition"
-                              checked={chkChecked(autoResetCredit7dSelected.value, undefined, undefined)}
-                              onChange={($event: any) => { autoResetCredit7dSelected.value = chkNext(autoResetCredit7dSelected.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                              checked={Boolean(autoResetCredit7dSelected)}
+                              onChange={($event: any) => { update({ autoResetCredit7dSelected: $event.target.checked }) }} />
                             {" "}
                             {t('admin.accounts.autoResetCredit.condition7d')}
                           </label>
@@ -5207,10 +5219,10 @@ export default function EditAccountModal(rawProps: Props) {
                             min="0.1"
                             max="100"
                             step="0.1"
-                            disabled={!autoResetCreditEnabled.value || !autoResetCredit7dSelected.value}
+                            disabled={!autoResetCreditEnabled || !autoResetCredit7dSelected}
                             data-testid="auto-reset-credit-7d-threshold"
-                            value={autoResetCredit7dThreshold.value ?? ''}
-                            onChange={($event: any) => { autoResetCredit7dThreshold.value = toNumber($event.target.value) }} />
+                            value={autoResetCredit7dThreshold ?? ''}
+                            onChange={($event: any) => { update({ autoResetCredit7dThreshold: Number($event.target.value) })}} />
                         </div>
                       </div>
                       <p className="input-hint">{t('admin.accounts.autoResetCredit.thresholdHint')}</p>
@@ -5226,9 +5238,9 @@ export default function EditAccountModal(rawProps: Props) {
                             <label className="input-label mb-0">{t('admin.accounts.quotaControl.windowCost.label')}</label>
                             <p className="mt-1 text-xs surface-muted">{t('admin.accounts.quotaControl.windowCost.hint')}</p>
                           </div>
-                          <Toggle modelValue={windowCostEnabled.value} onChange={(v: any) => { windowCostEnabled.value = v }} />
+                          <Toggle modelValue={windowCostEnabled} onChange={(v: any) => { update({ windowCostEnabled: v })}} />
                         </div>
-                        {windowCostEnabled.value ? <div className="grid grid-cols-2 gap-4">
+                        {windowCostEnabled ? <div className="grid grid-cols-2 gap-4">
                             <div>
                               <label className="input-label">{t('admin.accounts.quotaControl.windowCost.limit')}</label>
                               <div className="relative">
@@ -5238,8 +5250,8 @@ export default function EditAccountModal(rawProps: Props) {
                                   min="0"
                                   step="1"
                                   placeholder={t('admin.accounts.quotaControl.windowCost.limitPlaceholder')}
-                                  value={windowCostLimit.value ?? ''}
-                                  onChange={($event: any) => { windowCostLimit.value = toNumber($event.target.value) }} />
+                                  value={windowCostLimit ?? ''}
+                                  onChange={($event: any) => { update({ windowCostLimit: Number($event.target.value) })}} />
                               </div>
                               <p className="input-hint">{t('admin.accounts.quotaControl.windowCost.limitHint')}</p>
                             </div>
@@ -5252,8 +5264,8 @@ export default function EditAccountModal(rawProps: Props) {
                                   min="0"
                                   step="1"
                                   placeholder={t('admin.accounts.quotaControl.windowCost.stickyReservePlaceholder')}
-                                  value={windowCostStickyReserve.value ?? ''}
-                                  onChange={($event: any) => { windowCostStickyReserve.value = toNumber($event.target.value) }} />
+                                  value={windowCostStickyReserve ?? ''}
+                                  onChange={($event: any) => { update({ windowCostStickyReserve: Number($event.target.value) })}} />
                               </div>
                               <p className="input-hint">{t('admin.accounts.quotaControl.windowCost.stickyReserveHint')}</p>
                             </div>
@@ -5265,9 +5277,9 @@ export default function EditAccountModal(rawProps: Props) {
                             <label className="input-label mb-0">{t('admin.accounts.quotaControl.sessionLimit.label')}</label>
                             <p className="mt-1 text-xs surface-muted">{t('admin.accounts.quotaControl.sessionLimit.hint')}</p>
                           </div>
-                          <Toggle modelValue={sessionLimitEnabled.value} onChange={(v: any) => { sessionLimitEnabled.value = v }} />
+                          <Toggle modelValue={sessionLimitEnabled} onChange={(v: any) => { update({ sessionLimitEnabled: v })}} />
                         </div>
-                        {sessionLimitEnabled.value ? <div className="grid grid-cols-2 gap-4">
+                        {sessionLimitEnabled ? <div className="grid grid-cols-2 gap-4">
                             <div>
                               <label className="input-label">{t('admin.accounts.quotaControl.sessionLimit.maxSessions')}</label>
                               <input className="input"
@@ -5275,8 +5287,8 @@ export default function EditAccountModal(rawProps: Props) {
                                 min="1"
                                 step="1"
                                 placeholder={t('admin.accounts.quotaControl.sessionLimit.maxSessionsPlaceholder')}
-                                value={maxSessions.value ?? ''}
-                                onChange={($event: any) => { maxSessions.value = toNumber($event.target.value) }} />
+                                value={maxSessions ?? ''}
+                                onChange={($event: any) => { update({ maxSessions: Number($event.target.value) })}} />
                               <p className="input-hint">{t('admin.accounts.quotaControl.sessionLimit.maxSessionsHint')}</p>
                             </div>
                             <div>
@@ -5287,8 +5299,8 @@ export default function EditAccountModal(rawProps: Props) {
                                   min="1"
                                   step="1"
                                   placeholder={t('admin.accounts.quotaControl.sessionLimit.idleTimeoutPlaceholder')}
-                                  value={sessionIdleTimeout.value ?? ''}
-                                  onChange={($event: any) => { sessionIdleTimeout.value = toNumber($event.target.value) }} />
+                                  value={sessionIdleTimeout ?? ''}
+                                  onChange={($event: any) => { update({ sessionIdleTimeout: Number($event.target.value) })}} />
                                 <span className="absolute right-3 top-1/2 -translate-y-1/2 surface-muted">{t('common.minutes')}</span>
                               </div>
                               <p className="input-hint">{t('admin.accounts.quotaControl.sessionLimit.idleTimeoutHint')}</p>
@@ -5301,9 +5313,9 @@ export default function EditAccountModal(rawProps: Props) {
                             <label className="input-label mb-0">{t('admin.accounts.quotaControl.rpmLimit.label')}</label>
                             <p className="mt-1 text-xs surface-muted">{t('admin.accounts.quotaControl.rpmLimit.hint')}</p>
                           </div>
-                          <Toggle modelValue={rpmLimitEnabled.value} onChange={(v: any) => { rpmLimitEnabled.value = v }} />
+                          <Toggle modelValue={rpmLimitEnabled} onChange={(v: any) => { update({ rpmLimitEnabled: v })}} />
                         </div>
-                        {rpmLimitEnabled.value ? <div className="space-y-4">
+                        {rpmLimitEnabled ? <div className="space-y-4">
                             <div>
                               <label className="input-label">{t('admin.accounts.quotaControl.rpmLimit.baseRpm')}</label>
                               <input className="input"
@@ -5312,8 +5324,8 @@ export default function EditAccountModal(rawProps: Props) {
                                 max="1000"
                                 step="1"
                                 placeholder={t('admin.accounts.quotaControl.rpmLimit.baseRpmPlaceholder')}
-                                value={baseRpm.value ?? ''}
-                                onChange={($event: any) => { baseRpm.value = toNumber($event.target.value) }} />
+                                value={baseRpm ?? ''}
+                                onChange={($event: any) => { update({ baseRpm: Number($event.target.value) })}} />
                               <p className="input-hint">{t('admin.accounts.quotaControl.rpmLimit.baseRpmHint')}</p>
                             </div>
                             <div>
@@ -5321,12 +5333,12 @@ export default function EditAccountModal(rawProps: Props) {
                               <div className="flex gap-2">
                                 <button className={cls([
                           'flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-all',
-                          rpmStrategy.value === 'tiered'
+                          rpmStrategy === 'tiered'
                             ? 'bg-primary-100/[0.15] text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
                             : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                         ])}
                                   type="button"
-                                  onClick={() => rpmStrategy.value = 'tiered'}>
+                                  onClick={() => update({ rpmStrategy: 'tiered' })}>
                                   <div className="text-center">
                                     <div>{t('admin.accounts.quotaControl.rpmLimit.strategyTiered')}</div>
                                     <div className="mt-0.5 text-[10px] opacity-70">{t('admin.accounts.quotaControl.rpmLimit.strategyTieredHint')}</div>
@@ -5334,12 +5346,12 @@ export default function EditAccountModal(rawProps: Props) {
                                 </button>
                                 <button className={cls([
                           'flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-all',
-                          rpmStrategy.value === 'sticky_exempt'
+                          rpmStrategy === 'sticky_exempt'
                             ? 'bg-primary-100/[0.15] text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
                             : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                         ])}
                                   type="button"
-                                  onClick={() => rpmStrategy.value = 'sticky_exempt'}>
+                                  onClick={() => update({ rpmStrategy: 'sticky_exempt' })}>
                                   <div className="text-center">
                                     <div>{t('admin.accounts.quotaControl.rpmLimit.strategyStickyExempt')}</div>
                                     <div className="mt-0.5 text-[10px] opacity-70">{t('admin.accounts.quotaControl.rpmLimit.strategyStickyExemptHint')}</div>
@@ -5347,15 +5359,15 @@ export default function EditAccountModal(rawProps: Props) {
                                 </button>
                               </div>
                             </div>
-                            {rpmStrategy.value === 'tiered' ? <div>
+                            {rpmStrategy === 'tiered' ? <div>
                                 <label className="input-label">{t('admin.accounts.quotaControl.rpmLimit.stickyBuffer')}</label>
                                 <input className="input"
                                   type="number"
                                   min="1"
                                   step="1"
                                   placeholder={t('admin.accounts.quotaControl.rpmLimit.stickyBufferPlaceholder')}
-                                  value={rpmStickyBuffer.value ?? ''}
-                                  onChange={($event: any) => { rpmStickyBuffer.value = toNumber($event.target.value) }} />
+                                  value={rpmStickyBuffer ?? ''}
+                                  onChange={($event: any) => { update({ rpmStickyBuffer: Number($event.target.value) })}} />
                                 <p className="input-hint">{t('admin.accounts.quotaControl.rpmLimit.stickyBufferHint')}</p>
                               </div> : null}
                           </div> : null}
@@ -5363,14 +5375,14 @@ export default function EditAccountModal(rawProps: Props) {
                           <label className="input-label">{t('admin.accounts.quotaControl.rpmLimit.userMsgQueue')}</label>
                           <p className="mt-1 text-xs mb-2 surface-muted">{t('admin.accounts.quotaControl.rpmLimit.userMsgQueueHint')}</p>
                           <div className="flex space-x-2">
-                            {vFor(umqModeOptions.value, (opt) => (<button className={cls([
+                            {umqModeOptions.map((opt) => (<button className={cls([
                         'px-3 py-1.5 text-sm rounded-md border transition-colors',
-                        userMsgQueueMode.value === opt.value
+                        userMsgQueueMode === opt.value
                           ? 'bg-primary-600 text-white border-primary-600'
                           : 'surface-inset surface-muted border-[var(--surface-edge)] hover:surface-hover dark:hover:surface-hover'
                       ])}
                                 type="button"
-                                onClick={() => userMsgQueueMode.value = opt.value}
+                                onClick={() => update({ userMsgQueueMode: opt.value })}
                                 key={opt.value}>{opt.label}</button>))}
                           </div>
                         </div>
@@ -5381,7 +5393,7 @@ export default function EditAccountModal(rawProps: Props) {
                             <label className="input-label mb-0">{t('admin.accounts.quotaControl.sessionIdMasking.label')}</label>
                             <p className="mt-1 text-xs surface-muted">{t('admin.accounts.quotaControl.sessionIdMasking.hint')}</p>
                           </div>
-                          <Toggle modelValue={sessionIdMaskingEnabled.value} onChange={(v: any) => { sessionIdMaskingEnabled.value = v }} />
+                          <Toggle modelValue={sessionIdMaskingEnabled} onChange={(v: any) => { update({ sessionIdMaskingEnabled: v })}} />
                         </div>
                       </div>
                       <div className="rounded-lg border border-[var(--surface-edge)] p-4">
@@ -5390,15 +5402,15 @@ export default function EditAccountModal(rawProps: Props) {
                             <label className="input-label mb-0">{t('admin.accounts.quotaControl.cacheTTLOverride.label')}</label>
                             <p className="mt-1 text-xs surface-muted">{t('admin.accounts.quotaControl.cacheTTLOverride.hint')}</p>
                           </div>
-                          <Toggle modelValue={cacheTTLOverrideEnabled.value} onChange={(v: any) => { cacheTTLOverrideEnabled.value = v }} />
+                          <Toggle modelValue={cacheTTLOverrideEnabled} onChange={(v: any) => { update({ cacheTTLOverrideEnabled: v })}} />
                         </div>
-                        {cacheTTLOverrideEnabled.value ? <div className="mt-3">
+                        {cacheTTLOverrideEnabled ? <div className="mt-3">
                             <label className="input-label text-xs">{t('admin.accounts.quotaControl.cacheTTLOverride.target')}</label>
                             <Select className="mt-1"
                               searchable={false}
                               options={[{ value: '5m', label: '5m' }, { value: '1h', label: '1h' }]}
-                              value={cacheTTLOverrideTarget.value}
-                              onChange={(v: any) => { cacheTTLOverrideTarget.value = v }} />
+                              value={cacheTTLOverrideTarget}
+                              onChange={(v: any) => { update({ cacheTTLOverrideTarget: v })}} />
                             <p className="mt-1 text-xs surface-muted">{t('admin.accounts.quotaControl.cacheTTLOverride.targetHint')}</p>
                           </div> : null}
                       </div>
@@ -5408,46 +5420,46 @@ export default function EditAccountModal(rawProps: Props) {
                             <label className="input-label mb-0">{t('admin.accounts.quotaControl.customBaseUrl.label')}</label>
                             <p className="mt-1 text-xs surface-muted">{t('admin.accounts.quotaControl.customBaseUrl.hint')}</p>
                           </div>
-                          <Toggle modelValue={customBaseUrlEnabled.value} onChange={(v: any) => { customBaseUrlEnabled.value = v }} />
+                          <Toggle modelValue={customBaseUrlEnabled} onChange={(v: any) => { update({ customBaseUrlEnabled: v })}} />
                         </div>
-                        {customBaseUrlEnabled.value ? <div className="mt-3">
+                        {customBaseUrlEnabled ? <div className="mt-3">
                             <input className="input"
                               type="text"
                               placeholder={t('admin.accounts.quotaControl.customBaseUrl.urlHint')}
-                              value={customBaseUrl.value ?? ''}
-                              onChange={($event: any) => { customBaseUrl.value = $event.target.value }} />
+                              value={customBaseUrl ?? ''}
+                              onChange={($event: any) => { update({ customBaseUrl: $event.target.value })}} />
                           </div> : null}
                       </div>
                     </div> : null}
-                  {tlsFingerprintEligible.value ? <div className="border-t border-[var(--surface-edge)] pt-4" data-testid="edit-tls-fingerprint">
+                  {tlsFingerprintEligible ? <div className="border-t border-[var(--surface-edge)] pt-4" data-testid="edit-tls-fingerprint">
                       <div className="flex items-center justify-between gap-4">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.quotaControl.tlsFingerprint.label')}</label>
                           <p className="mt-1 text-xs surface-muted">{t('admin.accounts.quotaControl.tlsFingerprint.hint')}</p>
                         </div>
                         <Toggle data-testid="edit-tls-fingerprint-toggle"
-                          modelValue={tlsFingerprintEnabled.value}
-                          onChange={(v: any) => { tlsFingerprintEnabled.value = v }} />
+                          modelValue={tlsFingerprintEnabled}
+                          onChange={(v: any) => { update({ tlsFingerprintEnabled: v })}} />
                       </div>
-                      {tlsFingerprintEnabled.value ? <div className="mt-3">
+                      {tlsFingerprintEnabled ? <div className="mt-3">
                           <Select searchable={false}
-                            options={tlsFingerprintProfileOptions.value}
-                            value={tlsFingerprintProfileId.value}
-                            onChange={(v: any) => { tlsFingerprintProfileId.value = v }} />
+                            options={tlsFingerprintProfileOptions}
+                            value={tlsFingerprintProfileId}
+                            onChange={(v: any) => { update({ tlsFingerprintProfileId: v })}} />
                         </div> : null}
                     </div> : null}
                   <div className="border-t border-[var(--surface-edge)] pt-4">
                     <div>
                       <label className="input-label">{t('common.status')}</label>
-                      <Select options={statusOptions.value} value={form.status} onChange={(v: any) => { form.status = v }} />
+                      <Select options={statusOptions} value={form.status} onChange={(v: any) => { updateForm({ status: v })}} />
                     </div>
                     {props.account?.platform === 'antigravity' ? <div className="flex items-center gap-2">
                         <label className="flex cursor-not-allowed items-center gap-2 opacity-60">
                           <input className="h-4 w-4 cursor-not-allowed rounded border-[var(--surface-edge)] text-primary-500 focus:ring-primary-500"
                             type="checkbox"
                             disabled
-                            checked={chkChecked(mixedScheduling.value, undefined, undefined)}
-                            onChange={($event: any) => { mixedScheduling.value = chkNext(mixedScheduling.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                            checked={Boolean(mixedScheduling)}
+                            onChange={($event: any) => { update({ mixedScheduling: $event.target.checked }) }} />
                           <span className="text-sm font-medium surface-muted">{t('admin.accounts.mixedScheduling')}</span>
                         </label>
                         <HelpTooltip content={t('admin.accounts.mixedSchedulingTooltip')} widthClass="w-72" />
@@ -5456,29 +5468,28 @@ export default function EditAccountModal(rawProps: Props) {
                         <label className="flex cursor-pointer items-center gap-2">
                           <input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-500 focus:ring-primary-500"
                             type="checkbox"
-                            checked={chkChecked(allowOverages.value, undefined, undefined)}
-                            onChange={($event: any) => { allowOverages.value = chkNext(allowOverages.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                            checked={Boolean(allowOverages)}
+                            onChange={($event: any) => { update({ allowOverages: $event.target.checked }) }} />
                           <span className="text-sm font-medium surface-muted">{t('admin.accounts.allowOverages')}</span>
                         </label>
                         <HelpTooltip content={t('admin.accounts.allowOveragesTooltip')} widthClass="w-72" />
                       </div> : null}
                   </div>
-                  <GroupSelector groups={selectableGroups.value}
+                  <GroupSelector groups={selectableGroups}
                     platform={props.account?.platform}
-                    mixedScheduling={mixedScheduling.value}
+                    mixedScheduling={mixedScheduling}
                     value={form.group_ids}
-                    onChange={(v: any) => { form.group_ids = v }} />
+                    onChange={(v: any) => { updateForm({ group_ids: v })}} />
                 </form> : null}
             </BaseDialog>
-      <ConfirmDialog open={showMixedChannelWarning.value}
+      <ConfirmDialog open={showMixedChannelWarning}
               title={t('admin.accounts.mixedChannelWarningTitle')}
-              message={mixedChannelWarningMessageText.value}
+              message={mixedChannelWarningMessageText}
               confirmText={t('common.confirm')}
               cancelText={t('common.cancel')}
               danger={true}
               onConfirm={handleMixedChannelConfirm}
               onClose={handleMixedChannelCancel} />
     </>
-    )
-  })()
+  )
 }

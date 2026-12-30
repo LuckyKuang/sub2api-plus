@@ -3,7 +3,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(), get: vi.fn(), sync: vi.fn(), risk: vi.fn(),
   cliGet: vi.fn(), cliUpdate: vi.fn(), runtime: vi.fn(),
   eligibilityGet: vi.fn(), eligibilityUpdate: vi.fn(),
-  error: vi.fn(), success: vi.fn(), warning: vi.fn(),
+  error: vi.fn(), success: vi.fn(), warning: vi.fn(), info: vi.fn(),
   webSearch: vi.fn(), tlsList: vi.fn(),
 }))
 
@@ -15,9 +15,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
 const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 
-vi.mock('@/lib/compatServices', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/compatServices')>(), useAppStore: () => ({ showError: mocks.error, showSuccess: mocks.success, showWarning: mocks.warning, showInfo: vi.fn() }), useAuthStore: () => ({ isSimpleMode: false }) }))
-vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError: mocks.error, showSuccess: mocks.success, showWarning: mocks.warning, showInfo: vi.fn() }) }))
-vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isSimpleMode: false }) }))
+vi.mock('@/lib/compatServices', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/compatServices')>(), useAppStore: () => ({ showError: mocks.error, showSuccess: mocks.success, showWarning: mocks.warning, showInfo: mocks.info }), useAuthStore: () => ({ isSimpleMode: false }) }))
+vi.mock('@/stores/app', () => { const state = () => ({ showError: mocks.error, showSuccess: mocks.success, showWarning: mocks.warning, showInfo: mocks.info }); return { useAppStore: Object.assign(state, { getState: state }) } })
+vi.mock('@/stores/auth', () => { const state = () => ({ isSimpleMode: false }); return { useAuthStore: Object.assign(state, { getState: state }) } })
 vi.mock('@/api/admin', () => ({ adminAPI: {
   accounts: { update: mocks.update, getById: mocks.get, syncUpstreamModels: mocks.sync, checkMixedChannelRisk: mocks.risk,
     getGrokMediaEligibility: mocks.eligibilityGet, updateGrokMediaEligibility: mocks.eligibilityUpdate },
@@ -82,12 +82,25 @@ vi.mock('@/components/account/GrokBaseUrlPresets', () => ({ default: ({ onSelect
 vi.mock('@/components/account/CnBaseUrlPresets', () => ({ default: () => null }))
 vi.mock('@/components/account/UpstreamRequestIdHeaderField', () => ({ default: ({ modelValue, onUpdateModelValue }: any) => <input data-testid="upstream-request-id-header" value={modelValue} onChange={e => onUpdateModelValue(e.target.value)} /> }))
 
-import EditAccountModal from '../EditAccountModal'
+import { EditAccountModalView, useEditAccountModalController } from '../EditAccountModal'
 import i18next from 'i18next'
+
+let latestController: any = null
+function EditModalHarness(props: any) {
+  if (!props.account) return null
+  return <EditModalHarnessContent {...props} />
+}
+function EditModalHarnessContent(props: any) {
+  const controller = useEditAccountModalController(props)
+  latestController = controller
+  return <EditAccountModalView props={props} controller={controller} />
+}
+export function controller() { return latestController }
 
 let currentAccount: Account | null = null
 beforeEach(() => {
   currentAccount = null
+  latestController = null
   vi.clearAllMocks()
   vi.spyOn(i18next, 't').mockImplementation(((key: string) => key) as any)
   mocks.risk.mockResolvedValue({ has_risk: false })
@@ -117,11 +130,11 @@ export const cliView = () => ({ enabled: false, config_toml: 'sandbox_mode = "da
 export function deferred<T>() { let resolve!: (v: T) => void; let reject!: (v: unknown) => void; const promise = new Promise<T>((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }
 export function modal(value: Account = account(), groups: any[] = [], onUpdated?: (...args: any[]) => void) {
   currentAccount = value
-  return render(<EditAccountModal show account={value} proxies={[]} groups={groups} onClose={vi.fn()} onUpdated={onUpdated} />, { wrapper })
+  return render(<EditModalHarness show account={value} proxies={[]} groups={groups} onClose={vi.fn()} onUpdated={onUpdated} />, { wrapper })
 }
 export async function rerenderModal(view: ReturnType<typeof modal>, value: Account, show = true) {
   currentAccount = value
-  await act(async () => { view.rerender(<EditAccountModal show={show} account={value} proxies={[]} groups={[]} onClose={vi.fn()} />); await new Promise(resolve => setTimeout(resolve, 0)) })
+  await act(async () => { view.rerender(<EditModalHarness show={show} account={value} proxies={[]} groups={[]} onClose={vi.fn()} />); await new Promise(resolve => setTimeout(resolve, 0)) })
 }
 export async function submit() { await act(async () => { fireEvent.submit(document.getElementById('edit-account-form')!); await new Promise(resolve => setTimeout(resolve, 0)) }) }
 export async function savedPayload() { await vi.waitFor(() => expect(mocks.update).toHaveBeenCalled()); return mocks.update.mock.calls.at(-1)![1] }

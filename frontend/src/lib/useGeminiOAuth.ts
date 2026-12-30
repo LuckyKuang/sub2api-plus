@@ -1,6 +1,6 @@
-import { ref } from '@/lib/compatRuntime'
-import { useI18n } from '@/lib/compatRuntime'
-import { useAppStore } from '@/lib/compatServices'
+import { useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import type { GeminiOAuthCapabilities } from '@/api/admin/gemini'
@@ -19,21 +19,27 @@ export interface GeminiTokenInfo {
 }
 
 export function useGeminiOAuth() {
-  const appStore = useAppStore()
-  const { t } = useI18n()
+  const { t } = useTranslation()
+  const tRef = useRef(t)
+  tRef.current = t
 
-  const authUrl = ref('')
-  const sessionId = ref('')
-  const state = ref('')
-  const loading = ref(false)
-  const error = ref('')
+  const [authUrl, setAuthUrl] = useState('')
+  const [sessionId, setSessionIdState] = useState('')
+  const [state, setStateValue] = useState('')
+  const [loading, setLoadingState] = useState(false)
+  const [error, setErrorState] = useState('')
+  const liveRef = useRef<Record<string, unknown> | null>(null)
+  const setSessionId = (value: string) => { if (liveRef.current) liveRef.current.sessionId = value; setSessionIdState(value) }
+  const setState = (value: string) => { if (liveRef.current) liveRef.current.state = value; setStateValue(value) }
+  const setLoading = (value: boolean) => { if (liveRef.current) liveRef.current.loading = value; setLoadingState(value) }
+  const setError = (value: string) => { if (liveRef.current) liveRef.current.error = value; setErrorState(value) }
 
   const resetState = () => {
-    authUrl.value = ''
-    sessionId.value = ''
-    state.value = ''
-    loading.value = false
-    error.value = ''
+    setAuthUrl('')
+    setSessionId('')
+    setState('')
+    setLoading(false)
+    setError('')
   }
 
   const generateAuthUrl = async (
@@ -42,11 +48,11 @@ export function useGeminiOAuth() {
     oauthType?: string,
     tierId?: string
   ): Promise<boolean> => {
-    loading.value = true
-    authUrl.value = ''
-    sessionId.value = ''
-    state.value = ''
-    error.value = ''
+    setLoading(true)
+    setAuthUrl('')
+    setSessionId('')
+    setState('')
+    setError('')
 
     try {
       const payload: Record<string, unknown> = {}
@@ -58,16 +64,17 @@ export function useGeminiOAuth() {
       if (trimmedTierID) payload.tier_id = trimmedTierID
 
       const response = await adminAPI.gemini.generateAuthUrl(payload as any)
-      authUrl.value = response.auth_url
-      sessionId.value = response.session_id
-      state.value = response.state
+      setAuthUrl(response.auth_url)
+      setSessionId(response.session_id)
+      setState(response.state)
       return true
     } catch (err: unknown) {
-      error.value = extractApiErrorMessage(err, t('admin.accounts.oauth.gemini.failedToGenerateUrl'))
-      appStore.showError(error.value)
+      const message = extractApiErrorMessage(err, tRef.current('admin.accounts.oauth.gemini.failedToGenerateUrl'))
+      setError(message)
+      useAppStore.getState().showError(message)
       return false
     } finally {
-      loading.value = false
+      setLoading(false)
     }
   }
 
@@ -81,12 +88,12 @@ export function useGeminiOAuth() {
   }): Promise<GeminiTokenInfo | null> => {
     const code = params.code?.trim()
     if (!code || !params.sessionId || !params.state) {
-      error.value = t('admin.accounts.oauth.gemini.missingExchangeParams')
+      setError(tRef.current('admin.accounts.oauth.gemini.missingExchangeParams'))
       return null
     }
 
-    loading.value = true
-    error.value = ''
+    setLoading(true)
+    setError('')
 
     try {
       const payload: Record<string, unknown> = {
@@ -102,17 +109,15 @@ export function useGeminiOAuth() {
       const tokenInfo = await adminAPI.gemini.exchangeCode(payload as any)
       return tokenInfo as GeminiTokenInfo
     } catch (err: any) {
-      // Check for specific missing project_id error
       const errorMessage = err.message || err.response?.data?.message || ''
-      if (errorMessage.includes('missing project_id')) {
-        error.value = t('admin.accounts.oauth.gemini.missingProjectId')
-      } else {
-        error.value = errorMessage || t('admin.accounts.oauth.gemini.failedToExchangeCode')
-      }
-      appStore.showError(error.value)
+      const message = errorMessage.includes('missing project_id')
+        ? tRef.current('admin.accounts.oauth.gemini.missingProjectId')
+        : errorMessage || tRef.current('admin.accounts.oauth.gemini.failedToExchangeCode')
+      setError(message)
+      useAppStore.getState().showError(message)
       return null
     } finally {
-      loading.value = false
+      setLoading(false)
     }
   }
 
@@ -149,18 +154,34 @@ export function useGeminiOAuth() {
       return null
     }
   }
-
-  return {
-    authUrl,
-    sessionId,
-    state,
-    loading,
-    error,
-    resetState,
-    generateAuthUrl,
-    exchangeAuthCode,
-    buildCredentials,
-    buildExtraInfo,
-    getCapabilities
+  const apiRef = useRef<{
+    authUrl: string
+    sessionId: string
+    state: string
+    loading: boolean
+    error: string
+    setError: typeof setError
+    setLoading: typeof setLoading
+    resetState: typeof resetState
+    generateAuthUrl: typeof generateAuthUrl
+    exchangeAuthCode: typeof exchangeAuthCode
+    buildCredentials: typeof buildCredentials
+    buildExtraInfo: typeof buildExtraInfo
+    getCapabilities: typeof getCapabilities
+    setSessionId: typeof setSessionId
+    setOauthState: typeof setState
+  } | null>(null)
+  if (!apiRef.current) {
+    apiRef.current = {
+      authUrl: '', sessionId: '', state: '', loading: false, error: '', setError, setLoading, resetState, generateAuthUrl, exchangeAuthCode, buildCredentials, buildExtraInfo, getCapabilities, setSessionId, setOauthState: setState
+    }
   }
+  const api = apiRef.current
+  liveRef.current = api
+  api.authUrl = authUrl
+  api.sessionId = sessionId
+  api.state = state
+  api.loading = loading
+  api.error = error
+  return api
 }

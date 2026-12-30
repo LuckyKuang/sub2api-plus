@@ -1,5 +1,5 @@
-import { ref } from '@/lib/compatRuntime'
-import { useAppStore } from '@/lib/compatServices'
+import { useRef, useState } from 'react'
+import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
 
 export type AddMethod = 'oauth' | 'setup-token'
@@ -34,35 +34,38 @@ export interface TokenInfo {
 }
 
 export function useAccountOAuth() {
-  const appStore = useAppStore()
+  const [authUrl, setAuthUrl] = useState('')
+  const [authCode, setAuthCodeState] = useState('')
+  const [sessionId, setSessionIdState] = useState('')
+  const [sessionKey, setSessionKeyState] = useState('')
+  const [loading, setLoadingState] = useState(false)
+  const [error, setErrorState] = useState('')
+  const liveRef = useRef<Record<string, unknown> | null>(null)
+  const setAuthCode = (value: string) => { if (liveRef.current) liveRef.current.authCode = value; setAuthCodeState(value) }
+  const setSessionId = (value: string) => { if (liveRef.current) liveRef.current.sessionId = value; setSessionIdState(value) }
+  const setSessionKey = (value: string) => { if (liveRef.current) liveRef.current.sessionKey = value; setSessionKeyState(value) }
+  const setLoading = (value: boolean) => { if (liveRef.current) liveRef.current.loading = value; setLoadingState(value) }
+  const setError = (value: string) => { if (liveRef.current) liveRef.current.error = value; setErrorState(value) }
+  const stateRef = useRef({ authCode, sessionId })
+  stateRef.current = { authCode, sessionId }
 
-  // State
-  const authUrl = ref('')
-  const authCode = ref('')
-  const sessionId = ref('')
-  const sessionKey = ref('')
-  const loading = ref(false)
-  const error = ref('')
-
-  // Reset state
   const resetState = () => {
-    authUrl.value = ''
-    authCode.value = ''
-    sessionId.value = ''
-    sessionKey.value = ''
-    loading.value = false
-    error.value = ''
+    setAuthUrl('')
+    setAuthCode('')
+    setSessionId('')
+    setSessionKey('')
+    setLoading(false)
+    setError('')
   }
 
-  // Generate auth URL
   const generateAuthUrl = async (
     addMethod: AddMethod,
     proxyId?: number | null
   ): Promise<boolean> => {
-    loading.value = true
-    authUrl.value = ''
-    sessionId.value = ''
-    error.value = ''
+    setLoading(true)
+    setAuthUrl('')
+    setSessionId('')
+    setError('')
 
     try {
       const proxyConfig = proxyId ? { proxy_id: proxyId } : {}
@@ -72,30 +75,30 @@ export function useAccountOAuth() {
           : '/admin/accounts/generate-setup-token-url'
 
       const response = await adminAPI.accounts.generateAuthUrl(endpoint, proxyConfig)
-      authUrl.value = response.auth_url
-      sessionId.value = response.session_id
+      setAuthUrl(response.auth_url)
+      setSessionId(response.session_id)
       return true
     } catch (err: any) {
-      error.value = err.response?.data?.detail || 'Failed to generate auth URL'
-      appStore.showError(error.value)
+      const message = err.response?.data?.detail || 'Failed to generate auth URL'
+      setError(message)
+      useAppStore.getState().showError(message)
       return false
     } finally {
-      loading.value = false
+      setLoading(false)
     }
   }
 
-  // Exchange auth code for tokens
   const exchangeAuthCode = async (
     addMethod: AddMethod,
     proxyId?: number | null
   ): Promise<TokenInfo | null> => {
-    if (!authCode.value.trim() || !sessionId.value) {
-      error.value = 'Missing auth code or session ID'
+    if (!stateRef.current.authCode.trim() || !stateRef.current.sessionId) {
+      setError('Missing auth code or session ID')
       return null
     }
 
-    loading.value = true
-    error.value = ''
+    setLoading(true)
+    setError('')
 
     try {
       const proxyConfig = proxyId ? { proxy_id: proxyId } : {}
@@ -105,34 +108,34 @@ export function useAccountOAuth() {
           : '/admin/accounts/exchange-setup-token-code'
 
       const tokenInfo = await adminAPI.accounts.exchangeCode(endpoint, {
-        session_id: sessionId.value,
-        code: authCode.value.trim(),
+        session_id: stateRef.current.sessionId,
+        code: stateRef.current.authCode.trim(),
         ...proxyConfig
       })
 
       return tokenInfo as TokenInfo
     } catch (err: any) {
-      error.value = err.response?.data?.detail || 'Failed to exchange auth code'
-      appStore.showError(error.value)
+      const message = err.response?.data?.detail || 'Failed to exchange auth code'
+      setError(message)
+      useAppStore.getState().showError(message)
       return null
     } finally {
-      loading.value = false
+      setLoading(false)
     }
   }
 
-  // Cookie-based authentication
   const cookieAuth = async (
     addMethod: AddMethod,
     sessionKeyValue: string,
     proxyId?: number | null
   ): Promise<TokenInfo | null> => {
     if (!sessionKeyValue.trim()) {
-      error.value = 'Please enter sessionKey'
+      setError('Please enter sessionKey')
       return null
     }
 
-    loading.value = true
-    error.value = ''
+    setLoading(true)
+    setError('')
 
     try {
       const proxyConfig = proxyId ? { proxy_id: proxyId } : {}
@@ -149,14 +152,13 @@ export function useAccountOAuth() {
 
       return tokenInfo as TokenInfo
     } catch (err: any) {
-      error.value = err.response?.data?.detail || 'Cookie authorization failed'
+      setError(err.response?.data?.detail || 'Cookie authorization failed')
       return null
     } finally {
-      loading.value = false
+      setLoading(false)
     }
   }
 
-  // Parse multiple session keys
   const parseSessionKeys = (input: string): string[] => {
     return input
       .split('\n')
@@ -164,7 +166,6 @@ export function useAccountOAuth() {
       .filter((k) => k)
   }
 
-  // Build extra info from token response
   const buildExtraInfo = (tokenInfo: TokenInfo): Record<string, string> | undefined => {
     const extra: Record<string, string> = {}
     if (tokenInfo.org_uuid) {
@@ -179,20 +180,39 @@ export function useAccountOAuth() {
     return Object.keys(extra).length > 0 ? extra : undefined
   }
 
-  return {
-    // State
-    authUrl,
-    authCode,
-    sessionId,
-    sessionKey,
-    loading,
-    error,
-    // Methods
-    resetState,
-    generateAuthUrl,
-    exchangeAuthCode,
-    cookieAuth,
-    parseSessionKeys,
-    buildExtraInfo
+  const apiRef = useRef<{
+    authUrl: string
+    authCode: string
+    sessionId: string
+    sessionKey: string
+    loading: boolean
+    error: string
+    setAuthCode: typeof setAuthCode
+    setSessionKey: typeof setSessionKey
+    setSessionId: typeof setSessionId
+    setLoading: typeof setLoading
+    setError: typeof setError
+    resetState: typeof resetState
+    generateAuthUrl: typeof generateAuthUrl
+    exchangeAuthCode: typeof exchangeAuthCode
+    cookieAuth: typeof cookieAuth
+    parseSessionKeys: typeof parseSessionKeys
+    buildExtraInfo: typeof buildExtraInfo
+  } | null>(null)
+  if (!apiRef.current) {
+    apiRef.current = {
+      authUrl: '', authCode: '', sessionId: '', sessionKey: '', loading: false, error: '',
+      setAuthCode, setSessionKey, setSessionId, setLoading, setError, resetState,
+      generateAuthUrl, exchangeAuthCode, cookieAuth, parseSessionKeys, buildExtraInfo
+    }
   }
+  const api = apiRef.current
+  liveRef.current = api
+  api.authUrl = authUrl
+  api.authCode = authCode
+  api.sessionId = sessionId
+  api.sessionKey = sessionKey
+  api.loading = loading
+  api.error = error
+  return api
 }

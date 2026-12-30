@@ -32,8 +32,10 @@ vi.mock('@/api/admin', () => ({
   },
 }))
 
-vi.mock('@/lib/compatServices', () => ({
-  useAppStore: () => ({ showError, showSuccess }),
+vi.mock('@/stores/app', () => ({
+  useAppStore: { getState: () => ({ showError, showSuccess }) },
+}))
+vi.mock('@/hooks/useClipboard', () => ({
   useClipboard: () => ({ copyToClipboard }),
 }))
 

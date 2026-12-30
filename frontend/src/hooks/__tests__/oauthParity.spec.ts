@@ -1,6 +1,5 @@
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useSetup } from '@/lib/compatRuntime'
 
 const api = vi.hoisted(() => ({
   showError: vi.fn(),
@@ -16,14 +15,11 @@ const stateHint = 'Grok OAuth state does not match this session; paste the callb
 vi.mock('@/api/admin', () => ({ adminAPI: { gemini: api.gemini, accounts: api.accounts, grok: api.grok, antigravity: api.antigravity } }))
 vi.mock('@/api/admin/zhipu', () => api.zhipu)
 vi.mock('@/api/admin/cnOAuth', () => ({ cnOAuthRequest: api.cnOAuthRequest }))
-vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showError: api.showError }) }))
-vi.mock('@/lib/compatRuntime', async importOriginal => ({
-  ...await importOriginal<typeof import('@/lib/compatRuntime')>(),
-  useI18n: () => ({ t: (key: string) => ({
-    'admin.accounts.oauth.openai.errors.OPENAI_OAUTH_PROXY_REQUIRED': proxyHint,
-    'admin.accounts.oauth.grok.errors.GROK_OAUTH_INVALID_STATE': stateHint,
-  }[key] ?? key) }),
-}))
+vi.mock('@/stores/app', () => ({ useAppStore: { getState: () => ({ showError: api.showError }) } }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => ({
+  'admin.accounts.oauth.openai.errors.OPENAI_OAUTH_PROXY_REQUIRED': proxyHint,
+  'admin.accounts.oauth.grok.errors.GROK_OAUTH_INVALID_STATE': stateHint,
+}[key] ?? key) }) }))
 
 import { useGeminiOAuth } from '@/lib/useGeminiOAuth'
 import { useOpenAIOAuth } from '@/lib/useOpenAIOAuth'
@@ -53,52 +49,52 @@ describe('Gemini authorization URL errors', () => {
     [null, 'admin.accounts.oauth.gemini.failedToGenerateUrl'],
   ])('preserves useful API feedback for %j', async (error, expected) => {
     api.gemini.generateAuthUrl.mockRejectedValue(error)
-    const { result } = renderHook(() => useSetup(() => useGeminiOAuth()))
+    const { result } = renderHook(() => useGeminiOAuth())
     await act(async () => { expect(await result.current.generateAuthUrl(7)).toBe(false) })
-    expect(result.current.error.value).toBe(expected)
+    expect(result.current.error).toBe(expected)
     expect(api.showError).toHaveBeenCalledWith(expected)
-    expect(result.current.loading.value).toBe(false)
-    expect(result.current.authUrl.value).toBe('')
+    expect(result.current.loading).toBe(false)
+    expect(result.current.authUrl).toBe('')
   })
 
   it('can retry successfully after an error and trims project identity', async () => {
     api.gemini.generateAuthUrl.mockRejectedValueOnce({ message: 'Temporary failure' }).mockResolvedValueOnce({ auth_url: 'https://example.com/auth', session_id: 'session', state: 'state' })
-    const { result } = renderHook(() => useSetup(() => useGeminiOAuth()))
+    const { result } = renderHook(() => useGeminiOAuth())
     await act(async () => { expect(await result.current.generateAuthUrl(7)).toBe(false) })
     await act(async () => { expect(await result.current.generateAuthUrl(7, ' project ')).toBe(true) })
-    expect(result.current.error.value).toBe('')
-    expect(result.current.authUrl.value).toBe('https://example.com/auth')
-    expect(result.current.sessionId.value).toBe('session')
-    expect(result.current.state.value).toBe('state')
+    expect(result.current.error).toBe('')
+    expect(result.current.authUrl).toBe('https://example.com/auth')
+    expect(result.current.sessionId).toBe('session')
+    expect(result.current.state).toBe('state')
     expect(api.gemini.generateAuthUrl).toHaveBeenLastCalledWith({ proxy_id: 7, project_id: 'project' })
   })
 })
 
 describe('OpenAI credential and proxy contracts', () => {
   it('keeps a returned client_id and access/refresh tokens', () => {
-    const { result } = renderHook(() => useSetup(() => useOpenAIOAuth()))
+    const { result } = renderHook(() => useOpenAIOAuth())
     const creds = result.current.buildCredentials({ access_token: 'at', refresh_token: 'rt', client_id: 'app_test_client', expires_at: 1700000000 })
     expect(creds).toMatchObject({ client_id: 'app_test_client', access_token: 'at', refresh_token: 'rt' })
   })
 
   it('does not invent client_id for legacy responses', () => {
-    const { result } = renderHook(() => useSetup(() => useOpenAIOAuth()))
+    const { result } = renderHook(() => useOpenAIOAuth())
     const creds = result.current.buildCredentials({ access_token: 'at', refresh_token: 'rt', expires_at: 1700000000 })
     expect(creds).not.toHaveProperty('client_id')
     expect(creds).toMatchObject({ access_token: 'at', refresh_token: 'rt' })
   })
 
   it('preserves ChatGPT plan and subscription expiration', () => {
-    const { result } = renderHook(() => useSetup(() => useOpenAIOAuth()))
+    const { result } = renderHook(() => useOpenAIOAuth())
     const creds = result.current.buildCredentials({ access_token: 'at', refresh_token: 'rt', expires_at: 1700000000, plan_type: 'team', subscription_expires_at: '2026-07-20T19:22:48+00:00' })
     expect(creds).toMatchObject({ plan_type: 'team', subscription_expires_at: '2026-07-20T19:22:48+00:00' })
   })
 
   it('shows the proxy recovery hint when exchange fails without a proxy', async () => {
     api.accounts.exchangeCode.mockRejectedValue({ status: 502, reason: 'OPENAI_OAUTH_PROXY_REQUIRED', message: 'no proxy configured' })
-    const { result } = renderHook(() => useSetup(() => useOpenAIOAuth()))
+    const { result } = renderHook(() => useOpenAIOAuth())
     await act(async () => { expect(await result.current.exchangeAuthCode('code', 'session-id', 'state')).toBeNull() })
-    expect(result.current.error.value).toBe(proxyHint)
+    expect(result.current.error).toBe(proxyHint)
     expect(api.showError).toHaveBeenCalledWith(proxyHint)
   })
 })
@@ -106,13 +102,13 @@ describe('OpenAI credential and proxy contracts', () => {
 describe('Grok OAuth security and credential shape', () => {
   it('shows the structured state mismatch recovery hint', async () => {
     api.grok.exchangeCode.mockRejectedValue({ status: 400, reason: 'GROK_OAUTH_INVALID_STATE', message: 'invalid oauth state' })
-    const { result } = renderHook(() => useSetup(() => useGrokOAuth()))
+    const { result } = renderHook(() => useGrokOAuth())
     await act(async () => { expect(await result.current.exchangeAuthCode({ code: 'code', sessionId: 'session-id', state: 'wrong-state' })).toBeNull() })
-    expect(result.current.error.value).toBe(stateHint)
+    expect(result.current.error).toBe(stateHint)
   })
 
   it('builds credentials without forcing base_url or leaking browser secrets', () => {
-    const { result } = renderHook(() => useSetup(() => useGrokOAuth()))
+    const { result } = renderHook(() => useGrokOAuth())
     const credentials = result.current.buildCredentials({ access_token: 'access-token', token_type: 'Bearer', expires_at: 1900000000, client_id: 'client-id', scope: 'openid grok-cli:access', email: 'grok@example.com', password: 'secret', sso_token: 'cookie', sso: 'cookie', 'sso-rw': 'cookie' })
     expect(credentials).toMatchObject({ access_token: 'access-token', email: 'grok@example.com' })
     expect(credentials.base_url).toBeUndefined()
@@ -125,17 +121,17 @@ describe('Antigravity credentials and subscription metadata', () => {
     [{ access_token: 'access-token', expires_at: 1900000000 }, 'submitted-refresh-token'],
     [{ access_token: 'access-token', refresh_token: 'rotated-refresh-token', expires_at: 1900000000 }, 'rotated-refresh-token'],
   ])('selects the usable refresh token for %j', (token, expected) => {
-    const { result } = renderHook(() => useSetup(() => useAntigravityOAuth()))
+    const { result } = renderHook(() => useAntigravityOAuth())
     expect(result.current.buildCredentials(token, 'submitted-refresh-token').refresh_token).toBe(expected)
   })
 
   it.each(['pro', 'ultra', 'free'])('preserves upstream %s plan metadata', plan => {
-    const { result } = renderHook(() => useSetup(() => useAntigravityOAuth()))
+    const { result } = renderHook(() => useAntigravityOAuth())
     expect(result.current.buildCredentials({ plan_type: plan }).plan_type).toBe(plan)
   })
 
   it('does not invent a plan when discovery is unavailable', () => {
-    const { result } = renderHook(() => useSetup(() => useAntigravityOAuth()))
+    const { result } = renderHook(() => useAntigravityOAuth())
     expect(result.current.buildCredentials({})).not.toHaveProperty('plan_type')
   })
 })

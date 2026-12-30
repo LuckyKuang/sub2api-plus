@@ -1,56 +1,62 @@
-import { getCurrentScope, onScopeDispose, ref } from '@/lib/compatRuntime'
-import { useI18n } from '@/lib/compatRuntime'
-import { useAppStore } from '@/lib/compatServices'
+import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
 import type { GrokTokenInfo } from '@/api/admin/grok'
 import { extractApiErrorMessage, extractI18nErrorMessage } from '@/utils/apiError'
 
 export function useGrokOAuth() {
-  const appStore = useAppStore()
-  const { t } = useI18n()
+  const { t } = useTranslation()
+  const tRef = useRef(t)
+  tRef.current = t
 
-  const authUrl = ref('')
-  const sessionId = ref('')
-  const state = ref('')
-  const loading = ref(false)
-  const error = ref('')
-
-  let generation = 0
+  const [authUrl, setAuthUrl] = useState('')
+  const [sessionId, setSessionIdState] = useState('')
+  const [state, setStateValue] = useState('')
+  const [loading, setLoadingState] = useState(false)
+  const [error, setErrorState] = useState('')
+  const liveRef = useRef<Record<string, unknown> | null>(null)
+  const setSessionId = (value: string) => { if (liveRef.current) liveRef.current.sessionId = value; setSessionIdState(value) }
+  const setState = (value: string) => { if (liveRef.current) liveRef.current.state = value; setStateValue(value) }
+  const setLoading = (value: boolean) => { if (liveRef.current) liveRef.current.loading = value; setLoadingState(value) }
+  const setError = (value: string) => { if (liveRef.current) liveRef.current.error = value; setErrorState(value) }
+  const generationRef = useRef(0)
 
   const resetState = () => {
-    generation += 1
-    authUrl.value = ''
-    sessionId.value = ''
-    state.value = ''
-    loading.value = false
-    error.value = ''
+    generationRef.current += 1
+    setAuthUrl('')
+    setSessionId('')
+    setState('')
+    setLoading(false)
+    setError('')
   }
 
   const generateAuthUrl = async (proxyId: number | null | undefined): Promise<boolean> => {
-    const run = ++generation
-    loading.value = true
-    authUrl.value = ''
-    sessionId.value = ''
-    state.value = ''
-    error.value = ''
+    const run = ++generationRef.current
+    setLoading(true)
+    setAuthUrl('')
+    setSessionId('')
+    setState('')
+    setError('')
 
     try {
       const payload: Record<string, unknown> = {}
       if (proxyId) payload.proxy_id = proxyId
 
       const response = await adminAPI.grok.generateAuthUrl(payload)
-      if (run !== generation) return false
-      authUrl.value = response.auth_url
-      sessionId.value = response.session_id
-      state.value = response.state
+      if (run !== generationRef.current) return false
+      setAuthUrl(response.auth_url)
+      setSessionId(response.session_id)
+      setState(response.state)
       return true
     } catch (err: any) {
-      if (run !== generation) return false
-      error.value = extractApiErrorMessage(err, t('admin.accounts.oauth.grok.failedToGenerateUrl'))
-      appStore.showError(error.value)
+      if (run !== generationRef.current) return false
+      const message = extractApiErrorMessage(err, tRef.current('admin.accounts.oauth.grok.failedToGenerateUrl'))
+      setError(message)
+      useAppStore.getState().showError(message)
       return false
     } finally {
-      if (run === generation) loading.value = false
+      if (run === generationRef.current) setLoading(false)
     }
   }
 
@@ -62,13 +68,13 @@ export function useGrokOAuth() {
   }): Promise<GrokTokenInfo | null> => {
     const code = params.code?.trim()
     if (!code || !params.sessionId || !params.state) {
-      error.value = t('admin.accounts.oauth.grok.missingExchangeParams')
+      setError(tRef.current('admin.accounts.oauth.grok.missingExchangeParams'))
       return null
     }
 
-    const run = ++generation
-    loading.value = true
-    error.value = ''
+    const run = ++generationRef.current
+    setLoading(true)
+    setError('')
 
     try {
       const payload: Record<string, unknown> = {
@@ -79,19 +85,20 @@ export function useGrokOAuth() {
       if (params.proxyId) payload.proxy_id = params.proxyId
 
       const result = await adminAPI.grok.exchangeCode(payload as any)
-      return run === generation ? result : null
+      return run === generationRef.current ? result : null
     } catch (err: any) {
-      if (run !== generation) return null
-      error.value = extractI18nErrorMessage(
+      if (run !== generationRef.current) return null
+      const message = extractI18nErrorMessage(
         err,
         t,
         'admin.accounts.oauth.grok.errors',
-        t('admin.accounts.oauth.grok.failedToExchangeCode')
+        tRef.current('admin.accounts.oauth.grok.failedToExchangeCode')
       )
-      appStore.showError(error.value)
+      setError(message)
+      useAppStore.getState().showError(message)
       return null
     } finally {
-      if (run === generation) loading.value = false
+      if (run === generationRef.current) setLoading(false)
     }
   }
 
@@ -100,28 +107,28 @@ export function useGrokOAuth() {
     proxyId?: number | null
   ): Promise<GrokTokenInfo | null> => {
     if (!refreshToken.trim()) {
-      error.value = t('admin.accounts.oauth.grok.pleaseEnterRefreshToken')
+      setError(tRef.current('admin.accounts.oauth.grok.pleaseEnterRefreshToken'))
       return null
     }
 
-    const run = ++generation
-    loading.value = true
-    error.value = ''
+    const run = ++generationRef.current
+    setLoading(true)
+    setError('')
 
     try {
       const result = await adminAPI.grok.refreshGrokToken(refreshToken.trim(), proxyId)
-      return run === generation ? result : null
+      return run === generationRef.current ? result : null
     } catch (err: any) {
-      if (run !== generation) return null
-      error.value = extractI18nErrorMessage(
+      if (run !== generationRef.current) return null
+      setError(extractI18nErrorMessage(
         err,
         t,
         'admin.accounts.oauth.grok.errors',
-        t('admin.accounts.oauth.grok.failedToValidateRT')
-      )
+        tRef.current('admin.accounts.oauth.grok.failedToValidateRT')
+      ))
       return null
     } finally {
-      if (run === generation) loading.value = false
+      if (run === generationRef.current) setLoading(false)
     }
   }
 
@@ -164,27 +171,28 @@ export function useGrokOAuth() {
     proxyId?: number | null
   ): Promise<GrokTokenInfo | null> => {
     if (!ssoToken.trim()) {
-      error.value = t('admin.accounts.oauth.grok.pleaseEnterSSOToken', 'Please enter an SSO token')
+      setError(tRef.current('admin.accounts.oauth.grok.pleaseEnterSSOToken', 'Please enter an SSO token'))
       return null
     }
-    const run = ++generation
-    loading.value = true
-    error.value = ''
+    const run = ++generationRef.current
+    setLoading(true)
+    setError('')
     try {
       const result = await adminAPI.grok.validateSSOToken(ssoToken.trim(), proxyId)
-      return run === generation ? result : null
+      return run === generationRef.current ? result : null
     } catch (err: any) {
-      if (run !== generation) return null
-      error.value = extractI18nErrorMessage(
+      if (run !== generationRef.current) return null
+      const message = extractI18nErrorMessage(
         err,
         t,
         'admin.accounts.oauth.grok.errors',
-        t('admin.accounts.oauth.grok.failedToValidateSSO', 'Failed to validate SSO token')
+        tRef.current('admin.accounts.oauth.grok.failedToValidateSSO', 'Failed to validate SSO token')
       )
-      appStore.showError(error.value)
+      setError(message)
+      useAppStore.getState().showError(message)
       return null
     } finally {
-      if (run === generation) loading.value = false
+      if (run === generationRef.current) setLoading(false)
     }
   }
 
@@ -193,45 +201,62 @@ export function useGrokOAuth() {
     proxyId?: number | null
   ): Promise<GrokTokenInfo | null> => {
     if (!emailAndPassword.trim()) {
-      error.value = t('admin.accounts.oauth.grok.pleaseEnterPassword', 'Please enter email----password')
+      setError(tRef.current('admin.accounts.oauth.grok.pleaseEnterPassword', 'Please enter email----password'))
       return null
     }
-    const run = ++generation
-    loading.value = true
-    error.value = ''
+    const run = ++generationRef.current
+    setLoading(true)
+    setError('')
     try {
       const result = await adminAPI.grok.authorizePassword(emailAndPassword, proxyId)
-      return run === generation ? result : null
+      return run === generationRef.current ? result : null
     } catch (err: any) {
-      if (run !== generation) return null
-      error.value = extractI18nErrorMessage(
+      if (run !== generationRef.current) return null
+      const message = extractI18nErrorMessage(
         err,
         t,
         'admin.accounts.oauth.grok.errors',
-        t('admin.accounts.oauth.grok.failedToAuthorizePassword', 'Password authorization failed')
+        tRef.current('admin.accounts.oauth.grok.failedToAuthorizePassword', 'Password authorization failed')
       )
-      appStore.showError(error.value)
+      setError(message)
+      useAppStore.getState().showError(message)
       return null
     } finally {
-      if (run === generation) loading.value = false
+      if (run === generationRef.current) setLoading(false)
     }
   }
 
-  if (getCurrentScope()) onScopeDispose(resetState)
-
-  return {
-    authUrl,
-    sessionId,
-    state,
-    loading,
-    error,
-    resetState,
-    generateAuthUrl,
-    exchangeAuthCode,
-    validateRefreshToken,
-    validateSSOToken,
-    authorizePassword,
-    buildCredentials,
-    buildExtraInfo
+  useEffect(() => () => { generationRef.current += 1 }, [])
+  const apiRef = useRef<{
+    authUrl: string
+    sessionId: string
+    state: string
+    loading: boolean
+    error: string
+    setError: typeof setError
+    setLoading: typeof setLoading
+    resetState: typeof resetState
+    generateAuthUrl: typeof generateAuthUrl
+    exchangeAuthCode: typeof exchangeAuthCode
+    validateRefreshToken: typeof validateRefreshToken
+    validateSSOToken: typeof validateSSOToken
+    authorizePassword: typeof authorizePassword
+    buildCredentials: typeof buildCredentials
+    buildExtraInfo: typeof buildExtraInfo
+    setSessionId: typeof setSessionId
+    setOauthState: typeof setState
+  } | null>(null)
+  if (!apiRef.current) {
+    apiRef.current = {
+      authUrl: '', sessionId: '', state: '', loading: false, error: '', setError, setLoading, resetState, generateAuthUrl, exchangeAuthCode, validateRefreshToken, validateSSOToken, authorizePassword, buildCredentials, buildExtraInfo, setSessionId, setOauthState: setState
+    }
   }
+  const api = apiRef.current
+  liveRef.current = api
+  api.authUrl = authUrl
+  api.sessionId = sessionId
+  api.state = state
+  api.loading = loading
+  api.error = error
+  return api
 }

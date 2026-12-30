@@ -1,50 +1,56 @@
-import { ref } from '@/lib/compatRuntime'
-import { useI18n } from '@/lib/compatRuntime'
-import { useAppStore } from '@/lib/compatServices'
+import { useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
 import type { AntigravityTokenInfo } from '@/api/admin/antigravity'
 
 export function useAntigravityOAuth() {
-  const appStore = useAppStore()
-  const { t } = useI18n()
+  const { t } = useTranslation()
+  const tRef = useRef(t)
+  tRef.current = t
 
-  const authUrl = ref('')
-  const sessionId = ref('')
-  const state = ref('')
-  const loading = ref(false)
-  const error = ref('')
+  const [authUrl, setAuthUrl] = useState('')
+  const [sessionId, setSessionIdState] = useState('')
+  const [state, setStateValue] = useState('')
+  const [loading, setLoadingState] = useState(false)
+  const [error, setErrorState] = useState('')
+  const liveRef = useRef<Record<string, unknown> | null>(null)
+  const setSessionId = (value: string) => { if (liveRef.current) liveRef.current.sessionId = value; setSessionIdState(value) }
+  const setState = (value: string) => { if (liveRef.current) liveRef.current.state = value; setStateValue(value) }
+  const setLoading = (value: boolean) => { if (liveRef.current) liveRef.current.loading = value; setLoadingState(value) }
+  const setError = (value: string) => { if (liveRef.current) liveRef.current.error = value; setErrorState(value) }
 
   const resetState = () => {
-    authUrl.value = ''
-    sessionId.value = ''
-    state.value = ''
-    loading.value = false
-    error.value = ''
+    setAuthUrl('')
+    setSessionId('')
+    setState('')
+    setLoading(false)
+    setError('')
   }
 
   const generateAuthUrl = async (proxyId: number | null | undefined): Promise<boolean> => {
-    loading.value = true
-    authUrl.value = ''
-    sessionId.value = ''
-    state.value = ''
-    error.value = ''
+    setLoading(true)
+    setAuthUrl('')
+    setSessionId('')
+    setState('')
+    setError('')
 
     try {
       const payload: Record<string, unknown> = {}
       if (proxyId) payload.proxy_id = proxyId
 
       const response = await adminAPI.antigravity.generateAuthUrl(payload as any)
-      authUrl.value = response.auth_url
-      sessionId.value = response.session_id
-      state.value = response.state
+      setAuthUrl(response.auth_url)
+      setSessionId(response.session_id)
+      setState(response.state)
       return true
     } catch (err: any) {
-      error.value =
-        err.response?.data?.detail || t('admin.accounts.oauth.antigravity.failedToGenerateUrl')
-      appStore.showError(error.value)
+      const message = err.response?.data?.detail || tRef.current('admin.accounts.oauth.antigravity.failedToGenerateUrl')
+      setError(message)
+      useAppStore.getState().showError(message)
       return false
     } finally {
-      loading.value = false
+      setLoading(false)
     }
   }
 
@@ -56,12 +62,12 @@ export function useAntigravityOAuth() {
   }): Promise<AntigravityTokenInfo | null> => {
     const code = params.code?.trim()
     if (!code || !params.sessionId || !params.state) {
-      error.value = t('admin.accounts.oauth.antigravity.missingExchangeParams')
+      setError(tRef.current('admin.accounts.oauth.antigravity.missingExchangeParams'))
       return null
     }
 
-    loading.value = true
-    error.value = ''
+    setLoading(true)
+    setError('')
 
     try {
       const payload: Record<string, unknown> = {
@@ -74,12 +80,12 @@ export function useAntigravityOAuth() {
       const tokenInfo = await adminAPI.antigravity.exchangeCode(payload as any)
       return tokenInfo as AntigravityTokenInfo
     } catch (err: any) {
-      error.value =
-        err.response?.data?.detail || t('admin.accounts.oauth.antigravity.failedToExchangeCode')
-      appStore.showError(error.value)
+      const message = err.response?.data?.detail || tRef.current('admin.accounts.oauth.antigravity.failedToExchangeCode')
+      setError(message)
+      useAppStore.getState().showError(message)
       return null
     } finally {
-      loading.value = false
+      setLoading(false)
     }
   }
 
@@ -88,12 +94,12 @@ export function useAntigravityOAuth() {
     proxyId?: number | null
   ): Promise<AntigravityTokenInfo | null> => {
     if (!refreshToken.trim()) {
-      error.value = t('admin.accounts.oauth.antigravity.pleaseEnterRefreshToken')
+      setError(tRef.current('admin.accounts.oauth.antigravity.pleaseEnterRefreshToken'))
       return null
     }
 
-    loading.value = true
-    error.value = ''
+    setLoading(true)
+    setError('')
 
     try {
       const tokenInfo = await adminAPI.antigravity.refreshAntigravityToken(
@@ -102,13 +108,11 @@ export function useAntigravityOAuth() {
       )
       return tokenInfo as AntigravityTokenInfo
     } catch (err: any) {
-      error.value =
-        err.response?.data?.detail || t('admin.accounts.oauth.antigravity.failedToValidateRT')
+      setError(err.response?.data?.detail || tRef.current('admin.accounts.oauth.antigravity.failedToValidateRT'))
       // Don't show global error toast for batch validation to avoid spamming
-      // appStore.showError(error.value)
       return null
     } finally {
-      loading.value = false
+      setLoading(false)
     }
   }
 
@@ -136,17 +140,33 @@ export function useAntigravityOAuth() {
       ...(tokenInfo.plan_type ? { plan_type: tokenInfo.plan_type } : {})
     }
   }
-
-  return {
-    authUrl,
-    sessionId,
-    state,
-    loading,
-    error,
-    resetState,
-    generateAuthUrl,
-    exchangeAuthCode,
-    validateRefreshToken,
-    buildCredentials
+  const apiRef = useRef<{
+    authUrl: string
+    sessionId: string
+    state: string
+    loading: boolean
+    error: string
+    setError: typeof setError
+    setLoading: typeof setLoading
+    resetState: typeof resetState
+    generateAuthUrl: typeof generateAuthUrl
+    exchangeAuthCode: typeof exchangeAuthCode
+    validateRefreshToken: typeof validateRefreshToken
+    buildCredentials: typeof buildCredentials
+    setSessionId: typeof setSessionId
+    setOauthState: typeof setState
+  } | null>(null)
+  if (!apiRef.current) {
+    apiRef.current = {
+      authUrl: '', sessionId: '', state: '', loading: false, error: '', setError, setLoading, resetState, generateAuthUrl, exchangeAuthCode, validateRefreshToken, buildCredentials, setSessionId, setOauthState: setState
+    }
   }
+  const api = apiRef.current
+  liveRef.current = api
+  api.authUrl = authUrl
+  api.sessionId = sessionId
+  api.state = state
+  api.loading = loading
+  api.error = error
+  return api
 }

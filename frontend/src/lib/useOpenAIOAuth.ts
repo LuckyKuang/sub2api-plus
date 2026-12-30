@@ -1,6 +1,6 @@
-import { getCurrentScope, onScopeDispose, ref } from '@/lib/compatRuntime'
-import { useI18n } from '@/lib/compatRuntime'
-import { useAppStore } from '@/lib/compatServices'
+import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
 import { extractApiErrorMessage, extractI18nErrorMessage } from '@/utils/apiError'
 
@@ -28,41 +28,44 @@ export interface OpenAITokenInfo {
 export type OpenAIOAuthPlatform = 'openai'
 
 export function useOpenAIOAuth() {
-  const appStore = useAppStore()
-  const { t } = useI18n()
+  const { t } = useTranslation()
+  const tRef = useRef(t)
+  tRef.current = t
   const endpointPrefix = '/admin/openai'
 
-  // State
-  const authUrl = ref('')
-  const sessionId = ref('')
-  const oauthState = ref('')
-  const loading = ref(false)
-  const error = ref('')
-
-  let generation = 0
+  const [authUrl, setAuthUrl] = useState('')
+  const [sessionId, setSessionIdState] = useState('')
+  const [oauthState, setOauthStateValue] = useState('')
+  const [loading, setLoadingState] = useState(false)
+  const [error, setErrorState] = useState('')
+  const liveRef = useRef<Record<string, unknown> | null>(null)
+  const setSessionId = (value: string) => { if (liveRef.current) liveRef.current.sessionId = value; setSessionIdState(value) }
+  const setOauthState = (value: string) => { if (liveRef.current) liveRef.current.oauthState = value; setOauthStateValue(value) }
+  const setLoading = (value: boolean) => { if (liveRef.current) liveRef.current.loading = value; setLoadingState(value) }
+  const setError = (value: string) => { if (liveRef.current) liveRef.current.error = value; setErrorState(value) }
+  const generationRef = useRef(0)
 
   // A reset revokes pending results as well as clearing visible state.
   const resetState = () => {
-    generation += 1
-    authUrl.value = ''
-    sessionId.value = ''
-    oauthState.value = ''
-    loading.value = false
-    error.value = ''
+    generationRef.current += 1
+    setAuthUrl('')
+    setSessionId('')
+    setOauthState('')
+    setLoading(false)
+    setError('')
   }
 
-  // Generate auth URL for OpenAI OAuth
   const generateAuthUrl = async (
     proxyId?: number | null,
     redirectUri?: string,
     accountId?: number
   ): Promise<boolean> => {
-    const run = ++generation
-    loading.value = true
-    authUrl.value = ''
-    sessionId.value = ''
-    oauthState.value = ''
-    error.value = ''
+    const run = ++generationRef.current
+    setLoading(true)
+    setAuthUrl('')
+    setSessionId('')
+    setOauthState('')
+    setError('')
 
     try {
       const payload: Record<string, unknown> = {}
@@ -80,32 +83,33 @@ export function useOpenAIOAuth() {
         `${endpointPrefix}/generate-auth-url`,
         payload
       )
-      if (run !== generation) return false
-      authUrl.value = response.auth_url
-      sessionId.value = response.session_id
+      if (run !== generationRef.current) return false
+      setAuthUrl(response.auth_url)
+      setSessionId(response.session_id)
       try {
         const parsed = new URL(response.auth_url)
-        oauthState.value = parsed.searchParams.get('state') || ''
+        setOauthState(parsed.searchParams.get('state') || '')
       } catch {
-        oauthState.value = ''
+        setOauthState('')
       }
       return true
     } catch (err: any) {
-      if (run !== generation) return false
-      error.value = extractApiErrorMessage(err, t('admin.accounts.oauth.openai.failedToGenerateUrl'))
-      appStore.showError(error.value)
+      if (run !== generationRef.current) return false
+      const message = extractApiErrorMessage(err, tRef.current('admin.accounts.oauth.openai.failedToGenerateUrl'))
+      setError(message)
+      useAppStore.getState().showError(message)
       return false
     } finally {
-      if (run === generation) loading.value = false
+      if (run === generationRef.current) setLoading(false)
     }
   }
 
   const startDeviceCode = async (
     proxyId?: number | null
   ): Promise<{ session_id: string; user_code: string; verification_url: string; interval_seconds: number } | null> => {
-    const run = ++generation
-    loading.value = true
-    error.value = ''
+    const run = ++generationRef.current
+    setLoading(true)
+    setError('')
     try {
       const payload: { proxy_id?: number } = {}
       if (proxyId) {
@@ -115,41 +119,43 @@ export function useOpenAIOAuth() {
         `${endpointPrefix}/device-code/start`,
         payload
       )
-      if (run !== generation) return null
-      sessionId.value = result.session_id
+      if (run !== generationRef.current) return null
+      setSessionId(result.session_id)
       return result
     } catch (err: any) {
-      if (run !== generation) return null
-      error.value = extractApiErrorMessage(err, t('admin.accounts.oauth.openai.failedToStartDeviceCode'))
-      appStore.showError(error.value)
+      if (run !== generationRef.current) return null
+      const message = extractApiErrorMessage(err, tRef.current('admin.accounts.oauth.openai.failedToStartDeviceCode'))
+      setError(message)
+      useAppStore.getState().showError(message)
       return null
     } finally {
-      if (run === generation) loading.value = false
+      if (run === generationRef.current) setLoading(false)
     }
   }
 
   const pollDeviceCode = async (currentSessionId: string): Promise<OpenAITokenInfo | { pending: true } | null> => {
-    const run = generation
-    error.value = ''
+    const run = generationRef.current
+    setError('')
     try {
       const result = await adminAPI.accounts.pollOpenAIDeviceCode(
         `${endpointPrefix}/device-code/poll`,
         currentSessionId
       )
-      if (run !== generation) return null
+      if (run !== generationRef.current) return null
       if (result && result.pending === true) {
         return { pending: true }
       }
       return result as OpenAITokenInfo
     } catch (err: any) {
-      if (run !== generation) return null
-      error.value = extractI18nErrorMessage(
+      if (run !== generationRef.current) return null
+      const message = extractI18nErrorMessage(
         err,
         t,
         'admin.accounts.oauth.openai.errors',
-        t('admin.accounts.oauth.openai.failedToPollDeviceCode')
+        tRef.current('admin.accounts.oauth.openai.failedToPollDeviceCode')
       )
-      appStore.showError(error.value)
+      setError(message)
+      useAppStore.getState().showError(message)
       return null
     }
   }
@@ -162,13 +168,13 @@ export function useOpenAIOAuth() {
     proxyId?: number | null
   ): Promise<OpenAITokenInfo | null> => {
     if (!code.trim() || !currentSessionId || !state.trim()) {
-      error.value = 'Missing auth code, session ID, or state'
+      setError('Missing auth code, session ID, or state')
       return null
     }
 
-    const run = ++generation
-    loading.value = true
-    error.value = ''
+    const run = ++generationRef.current
+    setLoading(true)
+    setError('')
 
     try {
       const payload: { session_id: string; code: string; state: string; proxy_id?: number } = {
@@ -181,19 +187,20 @@ export function useOpenAIOAuth() {
       }
 
       const tokenInfo = await adminAPI.accounts.exchangeCode(`${endpointPrefix}/exchange-code`, payload)
-      return run === generation ? tokenInfo as OpenAITokenInfo : null
+      return run === generationRef.current ? tokenInfo as OpenAITokenInfo : null
     } catch (err: any) {
-      if (run !== generation) return null
-      error.value = extractI18nErrorMessage(
+      if (run !== generationRef.current) return null
+      const message = extractI18nErrorMessage(
         err,
         t,
         'admin.accounts.oauth.openai.errors',
-        t('admin.accounts.oauth.openai.failedToExchangeCode')
+        tRef.current('admin.accounts.oauth.openai.failedToExchangeCode')
       )
-      appStore.showError(error.value)
+      setError(message)
+      useAppStore.getState().showError(message)
       return null
     } finally {
-      if (run === generation) loading.value = false
+      if (run === generationRef.current) setLoading(false)
     }
   }
 
@@ -205,13 +212,13 @@ export function useOpenAIOAuth() {
     clientId?: string
   ): Promise<OpenAITokenInfo | null> => {
     if (!refreshToken.trim()) {
-      error.value = 'Missing refresh token'
+      setError('Missing refresh token')
       return null
     }
 
-    const run = ++generation
-    loading.value = true
-    error.value = ''
+    const run = ++generationRef.current
+    setLoading(true)
+    setError('')
 
     try {
       // Use dedicated refresh-token endpoint
@@ -221,19 +228,20 @@ export function useOpenAIOAuth() {
         `${endpointPrefix}/refresh-token`,
         clientId
       )
-      return run === generation ? tokenInfo as OpenAITokenInfo : null
+      return run === generationRef.current ? tokenInfo as OpenAITokenInfo : null
     } catch (err: any) {
-      if (run !== generation) return null
-      error.value = extractI18nErrorMessage(
+      if (run !== generationRef.current) return null
+      const message = extractI18nErrorMessage(
         err,
         t,
         'admin.accounts.oauth.openai.errors',
-        t('admin.accounts.oauth.openai.failedToValidateRT')
+        tRef.current('admin.accounts.oauth.openai.failedToValidateRT')
       )
-      appStore.showError(error.value)
+      setError(message)
+      useAppStore.getState().showError(message)
       return null
     } finally {
-      if (run === generation) loading.value = false
+      if (run === generationRef.current) setLoading(false)
     }
   }
 
@@ -291,23 +299,37 @@ export function useOpenAIOAuth() {
     return Object.keys(extra).length > 0 ? extra : undefined
   }
 
-  if (getCurrentScope()) onScopeDispose(resetState)
-
-  return {
-    // State
-    authUrl,
-    sessionId,
-    oauthState,
-    loading,
-    error,
-    // Methods
-    resetState,
-    generateAuthUrl,
-    startDeviceCode,
-    pollDeviceCode,
-    exchangeAuthCode,
-    validateRefreshToken,
-    buildCredentials,
-    buildExtraInfo
+  useEffect(() => () => { generationRef.current += 1 }, [])
+  const apiRef = useRef<{
+    authUrl: string
+    sessionId: string
+    oauthState: string
+    loading: boolean
+    error: string
+    setError: typeof setError
+    setLoading: typeof setLoading
+    resetState: typeof resetState
+    generateAuthUrl: typeof generateAuthUrl
+    startDeviceCode: typeof startDeviceCode
+    pollDeviceCode: typeof pollDeviceCode
+    exchangeAuthCode: typeof exchangeAuthCode
+    validateRefreshToken: typeof validateRefreshToken
+    buildCredentials: typeof buildCredentials
+    buildExtraInfo: typeof buildExtraInfo
+    setSessionId: typeof setSessionId
+    setOauthState: typeof setOauthState
+  } | null>(null)
+  if (!apiRef.current) {
+    apiRef.current = {
+      authUrl: '', sessionId: '', oauthState: '', loading: false, error: '', setError, setLoading, resetState, generateAuthUrl, startDeviceCode, pollDeviceCode, exchangeAuthCode, validateRefreshToken, buildCredentials, buildExtraInfo, setSessionId, setOauthState
+    }
   }
+  const api = apiRef.current
+  liveRef.current = api
+  api.authUrl = authUrl
+  api.sessionId = sessionId
+  api.oauthState = oauthState
+  api.loading = loading
+  api.error = error
+  return api
 }

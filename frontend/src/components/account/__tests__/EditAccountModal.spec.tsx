@@ -1,17 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen } from '@testing-library/react'
 import { BUILTIN_PLATFORM_CATALOG, resetPlatformCatalog, setPlatformCatalog } from '@/constants/platformCatalog'
-import { account, change, click, deferred, modal, mocks, queryTestId, queryText, rerenderModal, submit, testId, text, toggleCheckbox } from './EditAccountModal.testUtils'
+import { account, change, click, controller, deferred, modal, mocks, queryTestId, queryText, rerenderModal, submit, testId, text, toggleCheckbox } from './EditAccountModal.testUtils'
 
-const setups = vi.hoisted(() => [] as Record<string, any>[])
-vi.mock('@/lib/compatRuntime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
-  return { ...actual, useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
-    const state = actual.useSetup(setup, props)
-    setups.push(state)
-    return state
-  } }
-})
 
 // These cases assert persisted values and forbidden side effects, not child
 // control styling. Each expected value comes from the provider save contract.
@@ -200,10 +191,10 @@ describe('EditAccountModal credential preservation and validation', () => {
     [[{ name: 'X-Test', value: 'one' }, { name: 'x-test', value: 'two' }], 'admin.accounts.headerOverride.duplicateName'],
   ] as const)('rejects invalid or duplicate header overrides before writing: %j', async (rows, errorKey) => {
     modal(account())
-    const state = setups.filter(item => typeof item.normalizedGrokMapping === 'function').at(-1)!
+    const state = controller()
     await act(async () => {
-      state.headerOverrideEnabled.value = true
-      state.headerOverrideRows.value = rows.map(row => ({ ...row }))
+      state.update({ headerOverrideEnabled: true })
+      state.update({ headerOverrideRows: rows.map(row => ({ ...row })) })
     })
     await submit()
     expect(mocks.error).toHaveBeenCalledWith(errorKey)
@@ -906,7 +897,7 @@ describe('EditAccountModal second wave: credentials and provider settings', () =
 })
 
 describe('EditAccountModal account rendering and parsing parity', () => {
-  const setup = () => setups.filter(state => typeof state.normalizedGrokMapping === 'function').at(-1)!
+  const setup = () => controller()
   it.each([
     ['openai', 'apikey'], ['openai', 'oauth'], ['openai', 'setup-token'],
     ['anthropic', 'oauth'], ['anthropic', 'setup-token'], ['gemini', 'oauth'],
@@ -924,9 +915,9 @@ describe('EditAccountModal account rendering and parsing parity', () => {
   it('switches credential modes locally without submitting or losing the account name', async () => {
     modal(account({ id: 20, platform: 'gemini', type: 'service_account', credentials: { project_id: 'p', client_email: 'e', location: 'global' } }))
     const state = setup()
-    await act(async () => { state.editVertexApiKey.value = 'local-only' })
-    expect(state.form.name).toBe('Account')
-    expect(state.editVertexApiKey.value).toBe('local-only')
+    await act(async () => { state.update({ editVertexApiKey: 'local-only' })})
+    expect(state.stateRef.current.form.name).toBe('Account')
+    expect(state.stateRef.current.editVertexApiKey).toBe('local-only')
     expect(mocks.update).not.toHaveBeenCalled()
   })
 
@@ -955,48 +946,47 @@ describe('EditAccountModal account rendering and parsing parity', () => {
     await act(async () => pending.resolve({ models: ['new-id'], discovery_source: 'configured_fallback', warnings: [{ code: 'upstream_model_metadata_partial' }] }))
     await Promise.all([first, duplicate])
     expect(mocks.warning).toHaveBeenCalledWith('admin.accounts.syncUpstreamModelsMetadataPartial')
-    expect(state.grokDiagnostics.value.models).toEqual(['grok-new'])
-    expect(state.isGrokCatalogSyncing.value).toBe(false)
+    expect(state.stateRef.current.grokDiagnostics.models).toEqual(['grok-new'])
+    expect(controller().isGrokCatalogSyncing).toBe(false)
     expect(mocks.update).not.toHaveBeenCalled()
   })
 })
 
 
 describe('EditAccountModal helper and provider boundary coverage', () => {
-  const setup = () => setups.filter(state => typeof state.normalizedGrokMapping === 'function').at(-1)!
+  const setup = () => controller()
 
-  it('reads capability maps, status keys, base URL hints and endpoint toggle guards', () => {
+  it('reads capability maps, status keys, base URL hints and endpoint toggle guards', async () => {
     const view = modal(account({ platform: 'openai', type: 'apikey', credentials: { api_key: 'sk', openai_capabilities: { chat_completions: true, embeddings: false } } }))
     const state = setup()
-    expect(state.openAIEndpointCapabilities.value).toEqual(['chat_completions'])
-    state.openAIEndpointCapabilities.value = ['chat_completions']
-    state.toggleOpenAIEndpointCapability('chat_completions', { target: { checked: false } } as never)
-    expect(state.openAIEndpointCapabilities.value).toEqual(['chat_completions'])
-    state.openAIEndpointCapabilities.value = ['chat_completions', 'embeddings']
-    state.openAIResponsesMode.value = 'force_responses'
-    state.toggleOpenAIEndpointCapability('chat_completions', { target: { checked: false } } as never)
-    expect(state.openAIResponsesMode.value).toBe('auto')
-    state.openAIEndpointCapabilities.value = ['chat_completions']
-    state.toggleOpenAIEndpointCapability('embeddings', { target: { checked: true } } as never)
-    expect(state.openAIEndpointCapabilities.value).toEqual(['chat_completions', 'embeddings'])
+    expect(state.stateRef.current.openAIEndpointCapabilities).toEqual(['chat_completions'])
+    await act(async () => { state.update({ openAIEndpointCapabilities: ['chat_completions'] }) })
+    await act(async () => { controller().toggleOpenAIEndpointCapability('chat_completions', { target: { checked: false } } as never) })
+    expect(state.stateRef.current.openAIEndpointCapabilities).toEqual(['chat_completions'])
+    await act(async () => {
+      state.update({ openAIEndpointCapabilities: ['chat_completions', 'embeddings'] })
+      state.update({ openAIResponsesMode: 'force_responses' })
+    })
+    await act(async () => { controller().toggleOpenAIEndpointCapability('chat_completions', { target: { checked: false } } as never) })
+    expect(state.stateRef.current.openAIResponsesMode).toBe('auto')
+    await act(async () => { state.update({ openAIEndpointCapabilities: ['chat_completions'] }) })
+    await act(async () => { controller().toggleOpenAIEndpointCapability('embeddings', { target: { checked: true } } as never) })
+    expect(state.stateRef.current.openAIEndpointCapabilities).toEqual(['chat_completions', 'embeddings'])
     view.unmount()
 
     const compact = modal(account({ platform: 'openai', extra: { openai_compact_mode: 'force_off', openai_responses_supported: false } }))
-    const compactState = setup()
-    expect(compactState.openAICompactStatusKey.value).toBe('admin.accounts.openai.compactUnsupported')
-    expect(compactState.openAIResponsesStatusKey.value).toBe('admin.accounts.openai.responsesStatusAutoUnsupported')
+    expect(controller().openAICompactStatusKey).toBe('admin.accounts.openai.compactUnsupported')
+    expect(controller().openAIResponsesStatusKey).toBe('admin.accounts.openai.responsesStatusAutoUnsupported')
     compact.unmount()
 
     const supported = modal(account({ platform: 'openai', extra: { openai_compact_supported: true, openai_responses_supported: true } }))
-    const supportedState = setup()
-    expect(supportedState.openAICompactStatusKey.value).toBe('admin.accounts.openai.compactSupported')
-    expect(supportedState.openAIResponsesStatusKey.value).toBe('admin.accounts.openai.responsesStatusAutoSupported')
+    expect(controller().openAICompactStatusKey).toBe('admin.accounts.openai.compactSupported')
+    expect(controller().openAIResponsesStatusKey).toBe('admin.accounts.openai.responsesStatusAutoSupported')
     supported.unmount()
 
     const anthropic = modal(account({ platform: 'anthropic', type: 'apikey', credentials: { api_key: 'sk' } }))
-    const anthropicState = setup()
-    expect(anthropicState.openAICompactStatusKey.value).toBe('')
-    expect(anthropicState.baseUrlHint.value).toBe('admin.accounts.baseUrlHint')
+    expect(controller().openAICompactStatusKey).toBe('')
+    expect(controller().baseUrlHint).toBe('admin.accounts.baseUrlHint')
     anthropic.unmount()
 
     for (const [platform, key] of [
@@ -1006,7 +996,7 @@ describe('EditAccountModal helper and provider boundary coverage', () => {
       ['kimi', 'admin.accounts.baseUrlHint'],
     ] as const) {
       const current = modal(account({ platform, type: 'apikey', credentials: { api_key: 'sk' } }))
-      expect(setup().baseUrlHint.value).toBe(key)
+      expect(controller().baseUrlHint).toBe(key)
       current.unmount()
     }
   })
@@ -1016,7 +1006,7 @@ describe('EditAccountModal helper and provider boundary coverage', () => {
     const state = setup()
     state.addPresetMapping('a', 'b')
     state.addPresetMapping('a', 'c')
-    expect(state.modelMappings.value).toEqual([{ from: 'a', to: 'b' }])
+    expect(state.stateRef.current.modelMappings).toEqual([{ from: 'a', to: 'b' }])
     state.addModelMapping()
     state.removeModelMapping(1)
     state.addOpenAICompactModelMapping()
@@ -1025,29 +1015,29 @@ describe('EditAccountModal helper and provider boundary coverage', () => {
     state.addAntigravityPresetMapping('x', 'y')
     state.addAntigravityPresetMapping('x', 'z')
     state.removeAntigravityModelMapping(0)
-    expect(state.antigravityModelMappings.value).toEqual([{ from: 'x', to: 'y' }])
+    expect(state.stateRef.current.antigravityModelMappings).toEqual([{ from: 'x', to: 'y' }])
 
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     try {
-      state.selectedErrorCodes.value = []
+      state.update({ selectedErrorCodes: [] })
       state.toggleErrorCode(529)
-      state.customErrorCodeInput.value = 429
+      state.update({ customErrorCodeInput: 429 })
       state.addCustomErrorCode()
-      state.customErrorCodeInput.value = 529
+      state.update({ customErrorCodeInput: 529 })
       state.addCustomErrorCode()
-      expect(state.selectedErrorCodes.value).toEqual([])
+      expect(state.stateRef.current.selectedErrorCodes).toEqual([])
       confirm.mockReturnValue(true)
       state.toggleErrorCode(529)
-      state.customErrorCodeInput.value = 600
+      state.update({ customErrorCodeInput: 600 })
       state.addCustomErrorCode()
-      state.customErrorCodeInput.value = 429
+      state.update({ customErrorCodeInput: 429 })
       state.addCustomErrorCode()
-      state.customErrorCodeInput.value = 429
+      state.update({ customErrorCodeInput: 429 })
       state.addCustomErrorCode()
       state.removeErrorCode(999)
       state.removeErrorCode(429)
       expect(mocks.error).toHaveBeenCalledWith('admin.accounts.invalidErrorCode')
-      expect(state.selectedErrorCodes.value).toEqual([529])
+      expect(state.stateRef.current.selectedErrorCodes).toEqual([529])
     } finally { confirm.mockRestore() }
 
     state.addTempUnschedRule()
@@ -1055,17 +1045,17 @@ describe('EditAccountModal helper and provider boundary coverage', () => {
     state.moveTempUnschedRule(0, -1)
     state.moveTempUnschedRule(1, 1)
     state.removeTempUnschedRule(1)
-    expect(state.tempUnschedRules.value).toHaveLength(1)
+    expect(state.stateRef.current.tempUnschedRules).toHaveLength(1)
     view.unmount()
   })
 
   it('syncs Antigravity upstream models with empty, complete, duplicate, warning and failure outcomes', async () => {
     const view = modal(account({ id: 5, platform: 'antigravity', type: 'oauth', credentials: { access_token: 'token' } }))
     const state = setup()
-    state.isSyncingAntigravityUpstream.value = true
+    state.update({ isSyncingAntigravityUpstream: true })
     await state.syncAntigravityUpstreamModels()
     expect(mocks.sync).not.toHaveBeenCalled()
-    state.isSyncingAntigravityUpstream.value = false
+    state.update({ isSyncingAntigravityUpstream: false })
 
     mocks.sync.mockResolvedValueOnce({ models: [] })
     await state.syncAntigravityUpstreamModels()
@@ -1074,12 +1064,12 @@ describe('EditAccountModal helper and provider boundary coverage', () => {
     mocks.sync.mockResolvedValueOnce({ models: [' m1 ', 'm1'] })
     await state.syncAntigravityUpstreamModels()
     expect(mocks.success).toHaveBeenCalledWith('admin.accounts.syncUpstreamModelsSuccess')
-    expect(state.antigravityModelMappings.value).toEqual([{ from: 'm1', to: 'm1' }])
+    expect(state.stateRef.current.antigravityModelMappings).toEqual([{ from: 'm1', to: 'm1' }])
 
     mocks.sync.mockResolvedValueOnce({ models: ['m2'], warnings: [{ code: 'upstream_model_metadata_incomplete' }] })
     await state.syncAntigravityUpstreamModels()
     expect(mocks.warning).toHaveBeenCalledWith('admin.accounts.syncUpstreamModelsMetadataIncomplete')
-    expect(state.antigravityModelMappings.value).toEqual([{ from: 'm1', to: 'm1' }, { from: 'm2', to: 'm2' }])
+    expect(state.stateRef.current.antigravityModelMappings).toEqual([{ from: 'm1', to: 'm1' }, { from: 'm2', to: 'm2' }])
 
     mocks.sync.mockResolvedValueOnce({ models: ['m1'] })
     await state.syncAntigravityUpstreamModels()
@@ -1088,7 +1078,7 @@ describe('EditAccountModal helper and provider boundary coverage', () => {
     mocks.sync.mockRejectedValueOnce({ response: { data: { message: 'boom' } }, message: 'boom' })
     await state.syncAntigravityUpstreamModels()
     expect(mocks.error).toHaveBeenCalledWith('admin.accounts.syncUpstreamModelsError')
-    expect(state.isSyncingAntigravityUpstream.value).toBe(false)
+    expect(state.stateRef.current.isSyncingAntigravityUpstream).toBe(false)
     view.unmount()
   })
 
@@ -1099,7 +1089,7 @@ describe('EditAccountModal helper and provider boundary coverage', () => {
     const syncButton = screen.getAllByRole('button').find(button => button.textContent?.includes('admin.accounts.syncUpstreamModels'))!
     await click(syncButton)
     await vi.waitFor(() => expect(mocks.sync).toHaveBeenCalledWith(3))
-    expect(state.antigravityModelMappings.value).toContainEqual({ from: 'new-model', to: 'new-model' })
+    expect(state.stateRef.current.antigravityModelMappings).toContainEqual({ from: 'new-model', to: 'new-model' })
     expect(mocks.success).toHaveBeenCalledWith('admin.accounts.syncUpstreamModelsSuccess')
 
     mocks.sync.mockResolvedValueOnce({ models: [] })
@@ -1107,14 +1097,14 @@ describe('EditAccountModal helper and provider boundary coverage', () => {
     await vi.waitFor(() => expect(mocks.sync).toHaveBeenCalledTimes(2))
     expect(mocks.success).toHaveBeenCalledTimes(1)
 
-    await act(async () => { state.tempUnschedEnabled.value = true })
+    await act(async () => { state.update({ tempUnschedEnabled: true })})
     const preset = screen.getAllByRole('button').find(button => button.textContent?.includes('admin.accounts.tempUnschedulable.presets.overloadLabel'))!
     await click(preset)
     await click(preset)
-    expect(state.tempUnschedRules.value).toHaveLength(2)
-    expect(state.tempUnschedRules.value[0]).toMatchObject({ error_code: 529, scope: 'model' })
+    expect(state.stateRef.current.tempUnschedRules).toHaveLength(2)
+    expect(state.stateRef.current.tempUnschedRules[0]).toMatchObject({ error_code: 529, scope: 'model' })
     await act(async () => { state.moveTempUnschedRule(1, 99); state.moveTempUnschedRule(0, -99) })
-    expect(state.tempUnschedRules.value).toHaveLength(2)
+    expect(state.stateRef.current.tempUnschedRules).toHaveLength(2)
     view.unmount()
   })
 
@@ -1122,43 +1112,43 @@ describe('EditAccountModal helper and provider boundary coverage', () => {
     const openCode = modal(account({ platform: 'opencode_go', type: 'apikey', credentials: { api_key: 'sk', account_mode: 'zen', api_protocol: 'adaptive', base_url: 'https://opencode.ai/zen/v1' } }))
     const openCodeState = setup()
     await act(async () => { await Promise.resolve() })
-    await act(async () => { openCodeState.editOpenCodeAccountMode.value = 'go' })
-    expect(openCodeState.editBaseUrl.value).toBe('https://opencode.ai/zen/go/v1')
-    await act(async () => { openCodeState.editApiProtocol.value = 'chat_completions' })
-    await act(async () => { openCodeState.editOpenCodeAccountMode.value = 'zen' })
-    expect(openCodeState.editBaseUrl.value).toBe('https://opencode.ai/zen/v1')
+    await act(async () => { openCodeState.update({ editOpenCodeAccountMode: 'go' })})
+    expect(openCodeState.stateRef.current.editBaseUrl).toBe('https://opencode.ai/zen/go/v1')
+    await act(async () => { openCodeState.update({ editApiProtocol: 'chat_completions' })})
+    await act(async () => { openCodeState.update({ editOpenCodeAccountMode: 'zen' })})
+    expect(openCodeState.stateRef.current.editBaseUrl).toBe('https://opencode.ai/zen/v1')
     openCode.unmount()
 
     const cn = modal(account({ platform: 'zhipu', type: 'apikey', credentials: { api_key: 'sk', account_mode: 'payg', api_protocol: 'adaptive', base_url: 'https://open.bigmodel.cn/api/paas/v4' } }))
     const cnState = setup()
     await act(async () => { await Promise.resolve() })
-    await act(async () => { cnState.editApiProtocol.value = 'chat_completions' })
-    await act(async () => { cnState.editApiProtocol.value = 'adaptive' })
-    await act(async () => { cnState.editAccountMode.value = 'coding' })
-    await act(async () => { cnState.editOpenCodeAccountMode.value = 'go' })
+    await act(async () => { cnState.update({ editApiProtocol: 'chat_completions' })})
+    await act(async () => { cnState.update({ editApiProtocol: 'adaptive' })})
+    await act(async () => { cnState.update({ editAccountMode: 'coding' })})
+    await act(async () => { cnState.update({ editOpenCodeAccountMode: 'go' })})
     await act(async () => { cnState.onCnPresetSelect({ mode: 'coding', protocol: 'adaptive', url: 'https://relay.example/v1' }) })
-    expect(cnState.editAccountMode.value).toBe('coding')
-    expect(cnState.editApiProtocol.value).toBe('adaptive')
-    expect(cnState.editBaseUrl.value).toBe('https://relay.example/v1')
+    expect(cnState.stateRef.current.editAccountMode).toBe('coding')
+    expect(cnState.stateRef.current.editApiProtocol).toBe('adaptive')
+    expect(cnState.stateRef.current.editBaseUrl).toBe('https://relay.example/v1')
     cn.unmount()
   })
 })
 
 describe('EditAccountModal remaining quota, flag and mixed-channel flows', () => {
-  const setup = () => setups.filter(state => typeof state.normalizedGrokMapping === 'function').at(-1)!
+  const setup = () => controller()
 
   it('persists and clears Anthropic OAuth quota, TLS, cache and custom relay controls', async () => {
     modal(account({ platform: 'anthropic', type: 'oauth', credentials: { access_token: 'token' }, extra: {} }))
     const state = setup()
     await act(async () => {
-      state.windowCostEnabled.value = true; state.windowCostLimit.value = 20; state.windowCostStickyReserve.value = null
-      state.sessionLimitEnabled.value = true; state.maxSessions.value = 3; state.sessionIdleTimeout.value = null
-      state.rpmLimitEnabled.value = true; state.baseRpm.value = 0; state.rpmStrategy.value = 'sticky_exempt'; state.rpmStickyBuffer.value = 0
-      state.userMsgQueueMode.value = 'serialize'
-      state.tlsFingerprintEnabled.value = true; state.tlsFingerprintProfileId.value = 9
-      state.sessionIdMaskingEnabled.value = true
-      state.cacheTTLOverrideEnabled.value = true; state.cacheTTLOverrideTarget.value = '1h'
-      state.customBaseUrlEnabled.value = true; state.customBaseUrl.value = ' https://relay.example '
+      state.update({ windowCostEnabled: true }); state.update({ windowCostLimit: 20 }); state.update({ windowCostStickyReserve: null })
+      state.update({ sessionLimitEnabled: true }); state.update({ maxSessions: 3 }); state.update({ sessionIdleTimeout: null })
+      state.update({ rpmLimitEnabled: true }); state.update({ baseRpm: 0 }); state.update({ rpmStrategy: 'sticky_exempt' }); state.update({ rpmStickyBuffer: 0 })
+      state.update({ userMsgQueueMode: 'serialize' })
+      state.update({ tlsFingerprintEnabled: true }); state.update({ tlsFingerprintProfileId: 9 })
+      state.update({ sessionIdMaskingEnabled: true })
+      state.update({ cacheTTLOverrideEnabled: true }); state.update({ cacheTTLOverrideTarget: '1h' })
+      state.update({ customBaseUrlEnabled: true }); state.update({ customBaseUrl: ' https://relay.example ' })
     })
     await submit()
     const extra = mocks.update.mock.calls[0][1].extra
@@ -1175,17 +1165,17 @@ describe('EditAccountModal remaining quota, flag and mixed-channel flows', () =>
     expect(extra).not.toHaveProperty('rpm_sticky_buffer')
 
     await act(async () => {
-      state.windowCostEnabled.value = false
-      state.sessionLimitEnabled.value = false
-      state.rpmLimitEnabled.value = false
-      state.userMsgQueueMode.value = ''
-      state.tlsFingerprintEnabled.value = false
-      state.tlsFingerprintProfileId.value = null
-      state.sessionIdMaskingEnabled.value = false
-      state.cacheTTLOverrideEnabled.value = false
-      state.customBaseUrlEnabled.value = true
-      state.customBaseUrl.value = '   '
-      state.rpmStickyBuffer.value = 5
+      state.update({ windowCostEnabled: false })
+      state.update({ sessionLimitEnabled: false })
+      state.update({ rpmLimitEnabled: false })
+      state.update({ userMsgQueueMode: '' })
+      state.update({ tlsFingerprintEnabled: false })
+      state.update({ tlsFingerprintProfileId: null })
+      state.update({ sessionIdMaskingEnabled: false })
+      state.update({ cacheTTLOverrideEnabled: false })
+      state.update({ customBaseUrlEnabled: true })
+      state.update({ customBaseUrl: '   ' })
+      state.update({ rpmStickyBuffer: 5 })
     })
     await submit()
     const cleared = mocks.update.mock.calls[1][1].extra
@@ -1203,22 +1193,22 @@ describe('EditAccountModal remaining quota, flag and mixed-channel flows', () =>
     modal(account({ platform: 'openai', type: 'oauth', credentials: { access_token: 'token' }, extra: { codex_cli_only: true, codex_image_generation_bridge: true, auto_pause_5h_threshold: 0.5 } }))
     const state = setup()
     await act(async () => {
-      state.openaiPassthroughEnabled.value = true
-      state.openaiPassthroughModelFilterEnabled.value = true
-      state.openaiOAuthSessionSharingEnabled.value = true
-      state.openaiFlattenNamespacesEnabled.value = true
-      state.codexCLIOnlyEnabled.value = false
-      state.codexCLITaskOnlyEnabled.value = true
-      state.codexImageToolMode.value = 'block'
-      state.codexFingerprintMode.value = 'full'
-      state.codexEnvironmentTimezone.value = ' Asia/Shanghai '
-      state.codexEgressCountry.value = ' us '
-      state.autoPauseOnExpired.value = true
-      state.autoPause5hDisabled.value = true
-      state.autoPause7dDisabled.value = true
-      state.autoPause5hThreshold.value = 85
-      state.autoPause7dThreshold.value = 0
-      state.openAILongContextBillingEnabled.value = true
+      state.update({ openaiPassthroughEnabled: true })
+      state.update({ openaiPassthroughModelFilterEnabled: true })
+      state.update({ openaiOAuthSessionSharingEnabled: true })
+      state.update({ openaiFlattenNamespacesEnabled: true })
+      state.update({ codexCLIOnlyEnabled: false })
+      state.update({ codexCLITaskOnlyEnabled: true })
+      state.update({ codexImageToolMode: 'block' })
+      state.update({ codexFingerprintMode: 'full' })
+      state.update({ codexEnvironmentTimezone: ' Asia/Shanghai ' })
+      state.update({ codexEgressCountry: ' us ' })
+      state.update({ autoPauseOnExpired: true })
+      state.update({ autoPause5hDisabled: true })
+      state.update({ autoPause7dDisabled: true })
+      state.update({ autoPause5hThreshold: 85 })
+      state.update({ autoPause7dThreshold: 0 })
+      state.update({ openAILongContextBillingEnabled: true })
     })
     await submit()
     const extra = mocks.update.mock.calls[0][1].extra
@@ -1246,22 +1236,22 @@ describe('EditAccountModal remaining quota, flag and mixed-channel flows', () =>
     modal(account({ platform: 'openai', type: 'apikey', credentials: { api_key: 'sk', base_url: 'https://api.openai.com' }, extra: {} }))
     const state = setup()
     await act(async () => {
-      state.editQuotaLimit.value = 100
-      state.editQuotaDailyLimit.value = 50
-      state.editQuotaWeeklyLimit.value = 20
-      state.editDailyResetMode.value = 'fixed'
-      state.editDailyResetHour.value = null
-      state.editWeeklyResetMode.value = 'fixed'
-      state.editWeeklyResetDay.value = null
-      state.editWeeklyResetHour.value = null
-      state.editResetTimezone.value = ''
-      state.openAICompactMode.value = 'force_on'
-      state.openAIResponsesMode.value = 'force_responses'
-      state.openAIImagesUrlToB64JsonEnabled.value = true
-      state.openAIImageGenerationEnabled.value = false
-      state.webSearchEmulationMode.value = 'disabled'
-      state.autoPauseOnExpired.value = true
-      state.interceptWarmupRequests.value = true
+      state.update({ editQuotaLimit: 100 })
+      state.update({ editQuotaDailyLimit: 50 })
+      state.update({ editQuotaWeeklyLimit: 20 })
+      state.update({ editDailyResetMode: 'fixed' })
+      state.update({ editDailyResetHour: null })
+      state.update({ editWeeklyResetMode: 'fixed' })
+      state.update({ editWeeklyResetDay: null })
+      state.update({ editWeeklyResetHour: null })
+      state.update({ editResetTimezone: '' })
+      state.update({ openAICompactMode: 'force_on' })
+      state.update({ openAIResponsesMode: 'force_responses' })
+      state.update({ openAIImagesUrlToB64JsonEnabled: true })
+      state.update({ openAIImageGenerationEnabled: false })
+      state.update({ webSearchEmulationMode: 'disabled' })
+      state.update({ autoPauseOnExpired: true })
+      state.update({ interceptWarmupRequests: true })
     })
     await submit()
     const saved = mocks.update.mock.calls[0][1]
@@ -1282,12 +1272,12 @@ describe('EditAccountModal remaining quota, flag and mixed-channel flows', () =>
   it('validates status and requires mixed-channel confirmation or cancellation before updating', async () => {
     modal(account({ platform: 'antigravity', type: 'oauth', credentials: { access_token: 'token' }, extra: {} }))
     const state = setup()
-    await act(async () => { state.form.status = 'bogus' })
+    await act(async () => { state.updateForm({ status: 'bogus' })})
     await submit()
     expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.pleaseSelectStatus')
     expect(mocks.update).not.toHaveBeenCalled()
 
-    await act(async () => { state.form.status = 'active' })
+    await act(async () => { state.updateForm({ status: 'active' })})
     mocks.risk.mockRejectedValueOnce(new Error('risk unavailable'))
     await submit()
     expect(mocks.error).toHaveBeenLastCalledWith('risk unavailable')
@@ -1296,14 +1286,14 @@ describe('EditAccountModal remaining quota, flag and mixed-channel flows', () =>
     mocks.risk.mockResolvedValueOnce({ has_risk: true, message: 'risk message', details: { group_name: 'G', current_platform: 'anthropic', other_platform: 'antigravity' } })
     await submit()
     expect(mocks.update).not.toHaveBeenCalled()
-    expect(state.showMixedChannelWarning.value).toBe(true)
-    expect(state.mixedChannelWarningMessageText.value).toContain('admin.accounts.mixedChannelWarning')
+    expect(state.stateRef.current.showMixedChannelWarning).toBe(true)
+    expect(controller().mixedChannelWarningMessageText).toContain('admin.accounts.mixedChannelWarning')
     await act(async () => { state.handleMixedChannelCancel() })
-    expect(state.showMixedChannelWarning.value).toBe(false)
+    expect(state.stateRef.current.showMixedChannelWarning).toBe(false)
 
     mocks.risk.mockResolvedValueOnce({ has_risk: true })
     await submit()
-    expect(state.mixedChannelWarningMessageText.value).toContain('admin.accounts.failedToUpdate')
+    expect(controller().mixedChannelWarningMessageText).toContain('admin.accounts.failedToUpdate')
     await act(async () => { await state.handleMixedChannelConfirm() })
     await vi.waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1))
     expect(mocks.update.mock.calls[0][1].confirm_mixed_channel_risk).toBe(true)
@@ -1313,8 +1303,8 @@ describe('EditAccountModal remaining quota, flag and mixed-channel flows', () =>
     mocks.update.mockRejectedValueOnce({ status: 409, error: 'mixed_channel_warning', message: 'conflict risk' })
     await submit()
     expect(mocks.update).toHaveBeenCalledTimes(1)
-    expect(state.showMixedChannelWarning.value).toBe(true)
-    expect(state.mixedChannelWarningMessageText.value).toContain('conflict risk')
+    expect(state.stateRef.current.showMixedChannelWarning).toBe(true)
+    expect(controller().mixedChannelWarningMessageText).toContain('conflict risk')
     await act(async () => { await state.handleMixedChannelConfirm() })
     await vi.waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(2))
     expect(mocks.update.mock.calls[1][1].confirm_mixed_channel_risk).toBe(true)
@@ -1346,22 +1336,22 @@ describe('EditAccountModal remaining quota, flag and mixed-channel flows', () =>
     }))
     const bedrockState = setup()
     await click(text('admin.accounts.modelMapping'))
-    expect(bedrockState.modelRestrictionMode.value).toBe('mapping')
+    expect(bedrockState.stateRef.current.modelRestrictionMode).toBe('mapping')
     await click(screen.getByRole('button', { name: /admin\.accounts\.addMapping/ }))
     const fromInputs = screen.getAllByPlaceholderText('admin.accounts.fromModel')
     const toInputs = screen.getAllByPlaceholderText('admin.accounts.toModel')
     change(fromInputs.at(-1)!, 'claude-old')
     change(toInputs.at(-1)!, 'claude-new')
     await click(screen.getByRole('button', { name: /Fable 5\.2/ }))
-    expect(bedrockState.modelMappings.value).toEqual(expect.arrayContaining([
+    expect(bedrockState.stateRef.current.modelMappings).toEqual(expect.arrayContaining([
       { from: 'claude-old', to: 'claude-new' },
       { from: 'claude-fable-5-2', to: 'anthropic.claude-fable-5-2' },
     ]))
     const mappingRows = screen.getAllByPlaceholderText('admin.accounts.fromModel').map(input => input.parentElement!)
     await click(mappingRows.at(-1)!.querySelector('button')!)
-    expect(bedrockState.modelMappings.value).toEqual([{ from: 'claude-old', to: 'claude-new' }])
+    expect(bedrockState.stateRef.current.modelMappings).toEqual([{ from: 'claude-old', to: 'claude-new' }])
     await click(text('admin.accounts.modelWhitelist'))
-    expect(bedrockState.modelRestrictionMode.value).toBe('whitelist')
+    expect(bedrockState.stateRef.current.modelRestrictionMode).toBe('whitelist')
     await click(text('admin.accounts.modelMapping'))
     await submit()
     expect(mocks.update.mock.calls[0][1].credentials.model_mapping).toEqual({ 'claude-old': 'claude-new' })
@@ -1373,17 +1363,17 @@ describe('EditAccountModal remaining quota, flag and mixed-channel flows', () =>
       const apiKeyState = setup()
       const customToggle = text('admin.accounts.customErrorCodes').closest('div.flex.items-center.justify-between')!.querySelector<HTMLElement>('[role="switch"]')!
       await click(customToggle)
-      expect(apiKeyState.customErrorCodesEnabled.value).toBe(true)
+      expect(apiKeyState.stateRef.current.customErrorCodesEnabled).toBe(true)
       const rateLimitButton = screen.getAllByRole('button').find(button => button.textContent?.startsWith('429'))!
       await click(rateLimitButton)
-      expect(apiKeyState.selectedErrorCodes.value).toEqual([429])
+      expect(apiKeyState.stateRef.current.selectedErrorCodes).toEqual([429])
       const customInput = screen.getByPlaceholderText('admin.accounts.enterErrorCode')
       change(customInput, '503')
       await act(async () => { fireEvent.keyUp(customInput, { key: 'Enter' }) })
-      expect(apiKeyState.selectedErrorCodes.value).toEqual(expect.arrayContaining([429, 503]))
+      expect(apiKeyState.stateRef.current.selectedErrorCodes).toEqual(expect.arrayContaining([429, 503]))
       const selectedBadge = screen.getAllByText('429').find(node => node.closest('span')?.querySelector('button'))
       await click(selectedBadge!.closest('span')!.querySelector('button')!)
-      expect(apiKeyState.selectedErrorCodes.value).toEqual([503])
+      expect(apiKeyState.stateRef.current.selectedErrorCodes).toEqual([503])
       await submit()
       expect(mocks.update.mock.calls[1][1].credentials).toMatchObject({ custom_error_codes_enabled: true, custom_error_codes: [503] })
       apiKeyView.unmount()
@@ -1394,7 +1384,7 @@ describe('EditAccountModal remaining quota, flag and mixed-channel flows', () =>
 })
 
 describe('EditAccountModal additional branch coverage', () => {
-  const setup = () => setups.filter(state => typeof state.normalizedGrokMapping === 'function').at(-1)!
+  const setup = () => controller()
 
   it('covers provider URL defaults, Zhipu team credentials, status fallbacks and assigned groups', async () => {
     for (const [platform, expected] of [
@@ -1411,8 +1401,8 @@ describe('EditAccountModal additional branch coverage', () => {
         status: 'bogus' as any,
       }))
       const state = setup()
-      expect(state.form.rate_multiplier).toBe(1)
-      expect(state.form.status).toBe('active')
+      expect(state.stateRef.current.form.rate_multiplier).toBe(1)
+      expect(state.stateRef.current.form.status).toBe('active')
       await submit()
       expect(mocks.update).toHaveBeenLastCalledWith(1, expect.objectContaining({
         credentials: expect.objectContaining({ base_url: expected }),
@@ -1421,14 +1411,14 @@ describe('EditAccountModal additional branch coverage', () => {
     }
 
     const errorStatus = modal(account({ status: 'error' }))
-    expect(setup().statusOptions.value).toContainEqual({ value: 'error', label: 'admin.accounts.status.error' })
+    expect(controller().statusOptions).toContainEqual({ value: 'error', label: 'admin.accounts.status.error' })
     errorStatus.unmount()
 
     const grouped = modal(
       account({ group_ids: [9], groups: [{ id: 9, name: 'Assigned missing', platform: 'openai', status: 'active' } as any] }),
       [{ id: 1, name: 'Active', platform: 'openai', status: 'active' } as any],
     )
-    expect(setup().selectableGroups.value.map((group: any) => group.id).sort()).toEqual([1, 9])
+    expect(controller().selectableGroups.map((group: any) => group.id).sort()).toEqual([1, 9])
     expect(setup().handleOllamaCloudUsageUpdated({ mode: 'auto', eligible: false, reason: 'x' } as any)).toBeUndefined()
     grouped.unmount()
 
@@ -1446,17 +1436,17 @@ describe('EditAccountModal additional branch coverage', () => {
       },
     }))
     const zhipu = setup()
-    expect(zhipu.editZhipuOrganization.value).toBe('org')
-    expect(zhipu.editZhipuProject.value).toBe('proj')
+    expect(zhipu.stateRef.current.editZhipuOrganization).toBe('org')
+    expect(zhipu.stateRef.current.editZhipuProject).toBe('proj')
     await submit()
     expect(mocks.update.mock.calls.at(-1)![1].credentials).toMatchObject({ zhipu_organization: 'org', zhipu_project: 'proj' })
-    await act(async () => { zhipu.editZhipuProject.value = '  ' })
+    await act(async () => { zhipu.update({ editZhipuProject: '  ' })})
     await submit()
     expect(mocks.update.mock.calls.at(-1)![1].credentials).toMatchObject({ zhipu_organization: 'org' })
     expect(mocks.update.mock.calls.at(-1)![1].credentials).not.toHaveProperty('zhipu_project')
     await act(async () => {
-      zhipu.editZhipuOrganization.value = ''
-      zhipu.editZhipuProject.value = 'ignored'
+      zhipu.update({ editZhipuOrganization: '' })
+      zhipu.update({ editZhipuProject: 'ignored' })
     })
     await submit()
     expect(mocks.update.mock.calls.at(-1)![1].credentials).not.toHaveProperty('zhipu_organization')
@@ -1487,21 +1477,21 @@ describe('EditAccountModal additional branch coverage', () => {
       extra: {},
     } as any))
     const state = setup()
-    expect(state.windowCostEnabled.value).toBe(true)
-    expect(state.windowCostStickyReserve.value).toBe(10)
-    expect(state.sessionLimitEnabled.value).toBe(true)
-    expect(state.sessionIdleTimeout.value).toBe(5)
-    expect(state.rpmLimitEnabled.value).toBe(true)
-    expect(state.rpmStrategy.value).toBe('tiered')
-    expect(state.sessionIdMaskingEnabled.value).toBe(true)
-    expect(state.cacheTTLOverrideEnabled.value).toBe(true)
-    expect(state.cacheTTLOverrideTarget.value).toBe('5m')
-    expect(state.customBaseUrlEnabled.value).toBe(true)
-    expect(state.customBaseUrl.value).toBe('')
-    expect(state.accountSchedulingThresholdOverrideEnabled.value).toBe(true)
-    expect(state.accountSchedulingThresholdOverrideValue.value).toBe(85)
-    expect(state.tempUnschedEnabled.value).toBe(true)
-    expect(state.tempUnschedRules.value).toHaveLength(3)
+    expect(state.stateRef.current.windowCostEnabled).toBe(true)
+    expect(state.stateRef.current.windowCostStickyReserve).toBe(10)
+    expect(state.stateRef.current.sessionLimitEnabled).toBe(true)
+    expect(state.stateRef.current.sessionIdleTimeout).toBe(5)
+    expect(state.stateRef.current.rpmLimitEnabled).toBe(true)
+    expect(state.stateRef.current.rpmStrategy).toBe('tiered')
+    expect(state.stateRef.current.sessionIdMaskingEnabled).toBe(true)
+    expect(state.stateRef.current.cacheTTLOverrideEnabled).toBe(true)
+    expect(state.stateRef.current.cacheTTLOverrideTarget).toBe('5m')
+    expect(state.stateRef.current.customBaseUrlEnabled).toBe(true)
+    expect(state.stateRef.current.customBaseUrl).toBe('')
+    expect(state.stateRef.current.accountSchedulingThresholdOverrideEnabled).toBe(true)
+    expect(state.stateRef.current.accountSchedulingThresholdOverrideValue).toBe(85)
+    expect(state.stateRef.current.tempUnschedEnabled).toBe(true)
+    expect(state.stateRef.current.tempUnschedRules).toHaveLength(3)
     await submit()
     expect(mocks.update.mock.calls[0][1].credentials.temp_unschedulable_rules).toEqual([
       expect.objectContaining({ error_code: 529, keywords: ['a', 'b'], duration_minutes: 10 }),
@@ -1516,10 +1506,10 @@ describe('EditAccountModal additional branch coverage', () => {
     })
     expect(mocks.update.mock.calls[0][1].extra).not.toHaveProperty('custom_base_url_enabled')
     expect(mocks.update.mock.calls[0][1].extra).not.toHaveProperty('custom_base_url')
-    await act(async () => { state.accountSchedulingThresholdOverrideValue.value = 150 })
+    await act(async () => { state.update({ accountSchedulingThresholdOverrideValue: 150 })})
     await submit()
     expect(mocks.update.mock.calls.at(-1)![1].credentials.account_scheduling_threshold).toBe(100)
-    await act(async () => { state.accountSchedulingThresholdOverrideEnabled.value = false })
+    await act(async () => { state.update({ accountSchedulingThresholdOverrideEnabled: false })})
     await submit()
     expect(mocks.update.mock.calls.at(-1)![1].credentials.account_scheduling_threshold).toBeNull()
     view.unmount()
@@ -1529,8 +1519,8 @@ describe('EditAccountModal additional branch coverage', () => {
       type: 'apikey',
       credentials: { api_key: 'sk', account_scheduling_threshold: 150 },
     }))
-    expect(setup().accountSchedulingThresholdOverrideEnabled.value).toBe(false)
-    expect(setup().accountSchedulingThresholdOverrideValue.value).toBe(100)
+    expect(setup().stateRef.current.accountSchedulingThresholdOverrideEnabled).toBe(false)
+    expect(setup().stateRef.current.accountSchedulingThresholdOverrideValue).toBe(100)
     invalidThreshold.unmount()
 
     mocks.update.mockClear()
@@ -1557,10 +1547,10 @@ describe('EditAccountModal additional branch coverage', () => {
       credentials: { base_url: 'https://old.example', api_key: 'old-key' },
     }))
     const upstreamState = setup()
-    expect(upstreamState.editBaseUrl.value).toBe('https://old.example')
+    expect(upstreamState.stateRef.current.editBaseUrl).toBe('https://old.example')
     await act(async () => {
-      upstreamState.editBaseUrl.value = ' https://new.example '
-      upstreamState.editApiKey.value = ' new-key '
+      upstreamState.update({ editBaseUrl: ' https://new.example ' })
+      upstreamState.update({ editApiKey: ' new-key ' })
     })
     await submit()
     expect(mocks.update.mock.calls.at(-1)![1].credentials).toMatchObject({ base_url: 'https://new.example', api_key: 'new-key' })
@@ -1576,11 +1566,11 @@ describe('EditAccountModal additional branch coverage', () => {
     } as any))
     const bedrockState = setup()
     await act(async () => {
-      bedrockState.editBedrockSecretAccessKey.value = ' new-secret '
-      bedrockState.editBedrockSessionToken.value = ' session '
-      bedrockState.poolModeEnabled.value = true
-      bedrockState.poolModeRetryCount.value = 2
-      bedrockState.poolModeRetryStatusCodesInput.value = '401, 429, bad'
+      bedrockState.update({ editBedrockSecretAccessKey: ' new-secret ' })
+      bedrockState.update({ editBedrockSessionToken: ' session ' })
+      bedrockState.update({ poolModeEnabled: true })
+      bedrockState.update({ poolModeRetryCount: 2 })
+      bedrockState.update({ poolModeRetryStatusCodesInput: '401, 429, bad' })
     })
     await submit()
     expect(mocks.update.mock.calls.at(-1)![1].credentials).toMatchObject({
@@ -1599,7 +1589,7 @@ describe('EditAccountModal additional branch coverage', () => {
       type: 'service_account',
       credentials: { project_id: 'p', client_email: 'e', location: 'us-central1', service_account_json: '{}' },
     } as any))
-    await act(async () => { setup().editVertexLocation.value = '' })
+    await act(async () => { setup().stateRef.current.editVertexLocation = '' })
     await submit()
     expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.vertexLocationRequired')
     expect(mocks.update).not.toHaveBeenCalled()
@@ -1613,12 +1603,12 @@ describe('EditAccountModal additional branch coverage', () => {
     } as any))
     const vertexKeyState = setup()
     await act(async () => {
-      vertexKeyState.editVertexLocation.value = ''
-      vertexKeyState.editVertexProjectId.value = 'p'
+      vertexKeyState.update({ editVertexLocation: '' })
+      vertexKeyState.update({ editVertexProjectId: 'p' })
     })
     await submit()
     expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.vertexLocationRequired')
-    await act(async () => { vertexKeyState.editVertexProjectId.value = '' })
+    await act(async () => { vertexKeyState.update({ editVertexProjectId: '' })})
     await submit()
     expect(mocks.update.mock.calls.at(-1)![1].credentials).toMatchObject({ location: 'global' })
     expect(mocks.update.mock.calls.at(-1)![1].credentials).not.toHaveProperty('project_id')
@@ -1631,11 +1621,11 @@ describe('EditAccountModal additional branch coverage', () => {
       credentials: { access_token: 'token' },
       extra: { mixed_scheduling: true, allow_overages: true },
     }))
-    expect(setup().mixedScheduling.value).toBe(true)
-    expect(setup().allowOverages.value).toBe(true)
+    expect(setup().stateRef.current.mixedScheduling).toBe(true)
+    expect(setup().stateRef.current.allowOverages).toBe(true)
     await act(async () => {
-      setup().mixedScheduling.value = false
-      setup().allowOverages.value = false
+      setup().stateRef.current.mixedScheduling = false
+      setup().stateRef.current.allowOverages = false
     })
     await submit()
     expect(mocks.update.mock.calls.at(-1)![1].extra).not.toHaveProperty('mixed_scheduling')
@@ -1644,11 +1634,11 @@ describe('EditAccountModal additional branch coverage', () => {
 
     mocks.eligibilityGet.mockRejectedValueOnce({})
     const grok = modal(account({ platform: 'grok', type: 'oauth', credentials: { access_token: 'token' } }))
-    await vi.waitFor(() => expect(setup().grokMediaEligibilityError.value).toBe('admin.accounts.grokMediaEligibility.loadFailed'))
+    await vi.waitFor(() => expect(setup().stateRef.current.grokMediaEligibilityError).toBe('admin.accounts.grokMediaEligibility.loadFailed'))
     grok.unmount()
     mocks.eligibilityGet.mockRejectedValueOnce(new Error('eligibility offline'))
     const grok2 = modal(account({ platform: 'grok', type: 'oauth', credentials: { access_token: 'token' } }))
-    await vi.waitFor(() => expect(setup().grokMediaEligibilityError.value).toBe('eligibility offline'))
+    await vi.waitFor(() => expect(setup().stateRef.current.grokMediaEligibilityError).toBe('eligibility offline'))
     grok2.unmount()
   })
 
@@ -1660,19 +1650,19 @@ describe('EditAccountModal additional branch coverage', () => {
       await act(async () => {
         state.toggleErrorCode(429)
         state.toggleErrorCode(529)
-        state.customErrorCodeInput.value = 429
+        state.update({ customErrorCodeInput: 429 })
         state.addCustomErrorCode()
-        state.customErrorCodeInput.value = 529
+        state.update({ customErrorCodeInput: 529 })
         state.addCustomErrorCode()
       })
-      expect(state.selectedErrorCodes.value).toEqual([])
+      expect(state.stateRef.current.selectedErrorCodes).toEqual([])
       confirm.mockReturnValue(true)
       await act(async () => { state.toggleErrorCode(429) })
-      expect(state.selectedErrorCodes.value).toEqual([429])
+      expect(state.stateRef.current.selectedErrorCodes).toEqual([429])
       await act(async () => { state.toggleErrorCode(429) })
-      expect(state.selectedErrorCodes.value).toEqual([])
+      expect(state.stateRef.current.selectedErrorCodes).toEqual([])
       await act(async () => {
-        state.customErrorCodeInput.value = 600
+        state.update({ customErrorCodeInput: 600 })
         state.addCustomErrorCode()
       })
       expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.invalidErrorCode')
@@ -1687,7 +1677,7 @@ describe('EditAccountModal additional branch coverage', () => {
       credentials: { access_token: 'token', model_mapping: { 'claude-*': 'claude-x' } },
     }))
     const agState = setup()
-    expect(agState.antigravityModelMappings.value).toEqual([{ from: 'claude-*', to: 'claude-x' }])
+    expect(agState.stateRef.current.antigravityModelMappings).toEqual([{ from: 'claude-*', to: 'claude-x' }])
     const fromInput = screen.getByDisplayValue('claude-*')
     const row = fromInput.closest('.space-y-1')!
     change(fromInput, 'bad*mid')
@@ -1696,9 +1686,9 @@ describe('EditAccountModal additional branch coverage', () => {
     expect(await screen.findByText('admin.accounts.wildcardOnlyAtEnd')).toBeVisible()
     expect(screen.getByText('admin.accounts.targetNoWildcard')).toBeVisible()
     await click(row.querySelector('button')!)
-    expect(agState.antigravityModelMappings.value).toEqual([])
+    expect(agState.stateRef.current.antigravityModelMappings).toEqual([])
     await click(screen.getByRole('button', { name: /admin\.accounts\.addMapping/ }))
-    expect(agState.antigravityModelMappings.value).toEqual([{ from: '', to: '' }])
+    expect(agState.stateRef.current.antigravityModelMappings).toEqual([{ from: '', to: '' }])
     await submit()
     expect(mocks.update.mock.calls.at(-1)![1].credentials).not.toHaveProperty('model_mapping')
     antigravity.unmount()
@@ -1706,7 +1696,7 @@ describe('EditAccountModal additional branch coverage', () => {
 })
 
 describe('EditAccountModal gap coverage: capability labels, guards, and mixed channels', () => {
-  const setup = () => setups.filter(state => typeof state.normalizedGrokMapping === 'function').at(-1)!
+  const setup = () => controller()
 
   it('covers TLS profile options, OpenAI status labels, mappings, and validation guards', async () => {
     mocks.webSearch.mockRejectedValueOnce(new Error('settings offline'))
@@ -1715,84 +1705,84 @@ describe('EditAccountModal gap coverage: capability labels, guards, and mixed ch
     const state = setup()
     const confirm = vi.spyOn(window, 'confirm')
     try {
-      await vi.waitFor(() => expect(state.tlsFingerprintProfileOptions.value).toContainEqual({ value: 11, label: 'Desktop' }))
-      expect(state.webSearchGlobalEnabled.value).toBe(false)
-      expect(state.tlsFingerprintProfileOptions.value.map((option: any) => option.value)).toEqual([null, 11])
-      expect(state.tlsFingerprintProfileOptions.value[0].label).toBe('admin.accounts.quotaControl.tlsFingerprint.codexProfile')
+      await vi.waitFor(() => expect(controller().tlsFingerprintProfileOptions).toContainEqual({ value: 11, label: 'Desktop' }))
+      expect(state.stateRef.current.webSearchGlobalEnabled).toBe(false)
+      expect(controller().tlsFingerprintProfileOptions.map((option: any) => option.value)).toEqual([null, 11])
+      expect(controller().tlsFingerprintProfileOptions[0].label).toBe('admin.accounts.quotaControl.tlsFingerprint.codexProfile')
 
       await rerenderModal(view, account({ platform: 'anthropic', type: 'oauth', credentials: { access_token: 'token' } }))
-      expect(state.tlsFingerprintProfileOptions.value.map((option: any) => option.value)).toEqual([null, -1, 11])
-      expect(state.tlsFingerprintProfileOptions.value[0].label).toBe('admin.accounts.quotaControl.tlsFingerprint.defaultProfile')
+      expect(controller().tlsFingerprintProfileOptions.map((option: any) => option.value)).toEqual([null, -1, 11])
+      expect(controller().tlsFingerprintProfileOptions[0].label).toBe('admin.accounts.quotaControl.tlsFingerprint.defaultProfile')
 
       await rerenderModal(view, account({ extra: { openai_compact_mode: 'force_on' } }))
-      expect(state.openAICompactStatusKey.value).toBe('admin.accounts.openai.compactSupported')
+      expect(controller().openAICompactStatusKey).toBe('admin.accounts.openai.compactSupported')
       await rerenderModal(view, account({ extra: { openai_compact_mode: 'force_off' } }))
-      expect(state.openAICompactStatusKey.value).toBe('admin.accounts.openai.compactUnsupported')
+      expect(controller().openAICompactStatusKey).toBe('admin.accounts.openai.compactUnsupported')
       await rerenderModal(view, account({ platform: 'anthropic', extra: {} }))
-      expect(state.openAICompactStatusKey.value).toBe('')
+      expect(controller().openAICompactStatusKey).toBe('')
       await rerenderModal(view, account({ extra: { openai_compact_supported: true } }))
-      expect(state.openAICompactStatusKey.value).toBe('admin.accounts.openai.compactSupported')
+      expect(controller().openAICompactStatusKey).toBe('admin.accounts.openai.compactSupported')
       await rerenderModal(view, account({ extra: { openai_compact_supported: false } }))
-      expect(state.openAICompactStatusKey.value).toBe('admin.accounts.openai.compactUnsupported')
+      expect(controller().openAICompactStatusKey).toBe('admin.accounts.openai.compactUnsupported')
       await rerenderModal(view, account())
 
-      state.openAIResponsesMode.value = 'force_responses'
-      expect(state.openAIResponsesStatusKey.value).toBe('admin.accounts.openai.responsesStatusForcedResponses')
-      state.openAIResponsesMode.value = 'force_chat_completions'
-      expect(state.openAIResponsesStatusKey.value).toBe('admin.accounts.openai.responsesStatusForcedChatCompletions')
-      state.openAIResponsesMode.value = 'auto'
+      await act(async () => { state.update({ openAIResponsesMode: 'force_responses' }) })
+      expect(controller().openAIResponsesStatusKey).toBe('admin.accounts.openai.responsesStatusForcedResponses')
+      await act(async () => { state.update({ openAIResponsesMode: 'force_chat_completions' }) })
+      expect(controller().openAIResponsesStatusKey).toBe('admin.accounts.openai.responsesStatusForcedChatCompletions')
+      await act(async () => { state.update({ openAIResponsesMode: 'auto' }) })
       await rerenderModal(view, account({ extra: { openai_responses_supported: true } }))
-      expect(state.openAIResponsesStatusKey.value).toBe('admin.accounts.openai.responsesStatusAutoSupported')
-      expect(state.openAIEndpointCapabilityOptions.value[0].label).toBe('admin.accounts.openai.capabilityResponsesAuto')
+      expect(controller().openAIResponsesStatusKey).toBe('admin.accounts.openai.responsesStatusAutoSupported')
+      expect(controller().openAIEndpointCapabilityOptions[0].label).toBe('admin.accounts.openai.capabilityResponsesAuto')
       await rerenderModal(view, account({ extra: { openai_responses_supported: false } }))
-      expect(state.openAIResponsesStatusKey.value).toBe('admin.accounts.openai.responsesStatusAutoUnsupported')
-      expect(state.openAIEndpointCapabilityOptions.value[0].label).toBe('admin.accounts.openai.capabilityChatCompletionsAuto')
+      expect(controller().openAIResponsesStatusKey).toBe('admin.accounts.openai.responsesStatusAutoUnsupported')
+      expect(controller().openAIEndpointCapabilityOptions[0].label).toBe('admin.accounts.openai.capabilityChatCompletionsAuto')
       await rerenderModal(view, account())
-      expect(state.openAIResponsesStatusKey.value).toBe('admin.accounts.openai.responsesStatusAutoUnknown')
-      expect(state.openAIEndpointCapabilityOptions.value[0].label).toBe('admin.accounts.openai.capabilityTextAuto')
+      expect(controller().openAIResponsesStatusKey).toBe('admin.accounts.openai.responsesStatusAutoUnknown')
+      expect(controller().openAIEndpointCapabilityOptions[0].label).toBe('admin.accounts.openai.capabilityTextAuto')
 
       await act(async () => {
-        state.antigravityModelMappings.value = []
+        state.update({ antigravityModelMappings: [] })
         state.addAntigravityModelMapping()
       })
-      await act(async () => { state.antigravityModelMappings.value[0] = { from: 'a-model', to: 'b-model' } })
+      await act(async () => { state.update({ antigravityModelMappings: [{ from: 'a-model', to: 'b-model' }] }) })
       state.addAntigravityPresetMapping('a-model', 'other')
-      expect(state.antigravityModelMappings.value).toEqual([{ from: 'a-model', to: 'b-model' }])
+      expect(state.stateRef.current.antigravityModelMappings).toEqual([{ from: 'a-model', to: 'b-model' }])
       state.addAntigravityPresetMapping('m-model', 'n-model')
-      expect(state.antigravityModelMappings.value).toHaveLength(2)
+      expect(state.stateRef.current.antigravityModelMappings).toHaveLength(2)
       state.removeAntigravityModelMapping(1)
-      expect(state.antigravityModelMappings.value).toEqual([{ from: 'a-model', to: 'b-model' }])
+      expect(state.stateRef.current.antigravityModelMappings).toEqual([{ from: 'a-model', to: 'b-model' }])
 
       await act(async () => {
-        state.openAICompactModelMappings.value = []
+        state.update({ openAICompactModelMappings: [] })
         state.addOpenAICompactModelMapping()
       })
-      await act(async () => { state.openAICompactModelMappings.value[0] = { from: 'c-model', to: 'd-model' } })
+      await act(async () => { state.update({ openAICompactModelMappings: [{ from: 'c-model', to: 'd-model' }] }) })
       state.removeOpenAICompactModelMapping(0)
-      expect(state.openAICompactModelMappings.value).toEqual([])
+      expect(state.stateRef.current.openAICompactModelMappings).toEqual([])
 
       confirm.mockReturnValue(false)
-      state.selectedErrorCodes.value = []
+      state.update({ selectedErrorCodes: [] })
       state.toggleErrorCode(429)
-      expect(state.selectedErrorCodes.value).toEqual([])
+      expect(state.stateRef.current.selectedErrorCodes).toEqual([])
       confirm.mockReturnValue(true)
       state.toggleErrorCode(429)
       state.toggleErrorCode(429)
-      expect(state.selectedErrorCodes.value).toEqual([])
+      expect(state.stateRef.current.selectedErrorCodes).toEqual([])
       confirm.mockReturnValue(false)
       state.toggleErrorCode(529)
-      expect(state.selectedErrorCodes.value).toEqual([])
-      state.customErrorCodeInput.value = 529
+      expect(state.stateRef.current.selectedErrorCodes).toEqual([])
+      state.update({ customErrorCodeInput: 529 })
       state.addCustomErrorCode()
-      expect(state.selectedErrorCodes.value).toEqual([])
+      expect(state.stateRef.current.selectedErrorCodes).toEqual([])
       confirm.mockReturnValue(true)
       state.addCustomErrorCode()
       state.addCustomErrorCode()
-      expect(state.selectedErrorCodes.value).toEqual([529])
+      expect(state.stateRef.current.selectedErrorCodes).toEqual([529])
       state.removeErrorCode(999)
-      expect(state.selectedErrorCodes.value).toEqual([529])
+      expect(state.stateRef.current.selectedErrorCodes).toEqual([529])
       state.removeErrorCode(529)
-      expect(state.selectedErrorCodes.value).toEqual([])
+      expect(state.stateRef.current.selectedErrorCodes).toEqual([])
 
       expect(state.buildTempUnschedRules([
         { error_code: 99, keywords: 'busy', duration_minutes: 30, description: '', scope: 'model' },
@@ -1801,16 +1791,16 @@ describe('EditAccountModal gap coverage: capability labels, guards, and mixed ch
         { error_code: 529, keywords: 'busy', duration_minutes: 30.9, description: ' trimmed ', scope: 'model' },
       ] as any)).toEqual([{ error_code: 529, keywords: ['busy'], duration_minutes: 30, description: 'trimmed', scope: 'model' }])
       await act(async () => {
-        state.tempUnschedRules.value = []
+        state.update({ tempUnschedRules: [] })
         state.addTempUnschedRule({ error_code: 529, keywords: 'busy', duration_minutes: 10, description: '', scope: 'model' } as any)
         state.addTempUnschedRule()
       })
-      expect(state.tempUnschedRules.value).toHaveLength(2)
-      expect(state.tempUnschedRules.value[1]).toMatchObject({ error_code: null, scope: 'model' })
+      expect(state.stateRef.current.tempUnschedRules).toHaveLength(2)
+      expect(state.stateRef.current.tempUnschedRules[1]).toMatchObject({ error_code: null, scope: 'model' })
       state.moveTempUnschedRule(0, -1)
       state.moveTempUnschedRule(0, 5)
       state.removeTempUnschedRule(1)
-      expect(state.tempUnschedRules.value).toHaveLength(1)
+      expect(state.stateRef.current.tempUnschedRules).toHaveLength(1)
     } finally {
       confirm.mockRestore()
       view.unmount()
@@ -1819,7 +1809,7 @@ describe('EditAccountModal gap coverage: capability labels, guards, and mixed ch
 })
 
 describe('EditAccountModal remaining settings and mixed-channel workflows', () => {
-  const setup = () => setups.filter(state => typeof state.normalizedGrokMapping === 'function').at(-1)!
+  const setup = () => controller()
 
   it('propagates Ollama Cloud usage updates to the parent account only when an account is loaded', async () => {
     const value = account({
@@ -1846,9 +1836,8 @@ describe('EditAccountModal remaining settings and mixed-channel workflows', () =
 
     onUpdated.mockClear()
     const emptyView = modal(null as any, [], onUpdated)
-    const emptyState = setup()
     try {
-      await act(async () => { emptyState.handleOllamaCloudUsageUpdated(updatedState as any) })
+      expect(emptyView.container).toBeEmptyDOMElement()
       expect(onUpdated).not.toHaveBeenCalled()
     } finally {
       emptyView.unmount()
@@ -1995,7 +1984,7 @@ describe('EditAccountModal interactive provider forms', () => {
 })
 
 describe('EditAccountModal submit, validation, and quota-control boundaries', () => {
-  const setup = () => setups.filter(state => typeof state.normalizedGrokMapping === 'function').at(-1)!
+  const setup = () => controller()
 
   async function submitAccount(value: any, mutate?: (state: any) => void) {
     mocks.update.mockClear()
@@ -2013,41 +2002,41 @@ describe('EditAccountModal submit, validation, and quota-control boundaries', ()
 
   it('validates and submits provider-specific credentials and extras', async () => {
     const zhipu = account({ id: 31, platform: 'zhipu', type: 'apikey', credentials: { api_key: 'zhipu-key', account_mode: 'coding', api_protocol: 'anthropic' }, extra: {} })
-    await submitAccount(zhipu, (state) => { state.editZhipuOrganization.value = 'org-1'; state.editZhipuProject.value = 'project-1' })
+    await submitAccount(zhipu, (state) => { state.update({ editZhipuOrganization: 'org-1' }); state.update({ editZhipuProject: 'project-1' })})
     expect(mocks.update.mock.calls.at(-1)![1].credentials).toMatchObject({ zhipu_organization: 'org-1', zhipu_project: 'project-1' })
-    await submitAccount(zhipu, (state) => { state.editZhipuOrganization.value = 'org-only'; state.editZhipuProject.value = '' })
+    await submitAccount(zhipu, (state) => { state.update({ editZhipuOrganization: 'org-only' }); state.update({ editZhipuProject: '' })})
     expect(mocks.update.mock.calls.at(-1)![1].credentials.zhipu_organization).toBe('org-only')
     expect(mocks.update.mock.calls.at(-1)![1].credentials).not.toHaveProperty('zhipu_project')
-    await submitAccount(zhipu, (state) => { state.editZhipuOrganization.value = ''; state.editZhipuProject.value = '' })
+    await submitAccount(zhipu, (state) => { state.update({ editZhipuOrganization: '' }); state.update({ editZhipuProject: '' })})
     expect(mocks.update.mock.calls.at(-1)![1].credentials).not.toHaveProperty('zhipu_organization')
 
     const stepfun = account({ id: 32, platform: 'stepfun', type: 'apikey', credentials: { api_key: 'step-key', account_mode: 'coding', api_protocol: 'adaptive' }, extra: {} })
-    await submitAccount(stepfun, (state) => { state.editBaseUrl.value = 'https://api.stepfun.ai/v1'; state.stepFunUsageQuery.value = 'manual' })
+    await submitAccount(stepfun, (state) => { state.update({ editBaseUrl: 'https://api.stepfun.ai/v1' }); state.update({ stepFunUsageQuery: 'manual' })})
     expect(mocks.update.mock.calls.at(-1)![1].credentials).toMatchObject({ region: 'global' })
     expect(mocks.update.mock.calls.at(-1)![1].credentials).not.toHaveProperty('stepfun_usage_query')
-    await submitAccount(stepfun, (state) => { state.editBaseUrl.value = 'https://api.stepfun.com/step_plan/v1'; state.stepFunUsageQuery.value = 'manual' })
+    await submitAccount(stepfun, (state) => { state.update({ editBaseUrl: 'https://api.stepfun.com/step_plan/v1' }); state.update({ stepFunUsageQuery: 'manual' })})
     expect(mocks.update.mock.calls.at(-1)![1].credentials).toMatchObject({ region: 'cn', stepfun_usage_query: 'manual' })
 
     const ollama = account({ id: 33, platform: 'ollama_cloud', type: 'apikey', credentials: { api_key: 'ollama-key', account_mode: 'ollama_credits', monthly_credit_usd: 60 }, extra: {} })
-    await submitAccount(ollama, (state) => { state.editOllamaMonthlyCreditUsd.value = '' })
+    await submitAccount(ollama, (state) => { state.update({ editOllamaMonthlyCreditUsd: '' })})
     expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.ollamaCloud.accountMode.monthlyCreditUsdInvalid')
     expect(mocks.update).not.toHaveBeenCalled()
-    await submitAccount(ollama, (state) => { state.editOllamaMonthlyCreditUsd.value = '120' })
+    await submitAccount(ollama, (state) => { state.update({ editOllamaMonthlyCreditUsd: '120' })})
     expect(mocks.update.mock.calls.at(-1)![1].credentials.monthly_credit_usd).toBe(120)
 
     const openaiKey = account()
     await submitAccount(openaiKey, (state) => {
-      state.form.load_factor = 0
-      state.poolModeEnabled.value = true
-      state.poolModeRetryStatusCodesInput.value = ''
-      state.poolModeRetryCount.value = 2
-      state.customErrorCodesEnabled.value = true
-      state.selectedErrorCodes.value = [429]
-      state.headerOverrideEnabled.value = true
-      state.headerOverrideRows.value = [{ name: 'X-Test', value: '1' }]
-      state.tempUnschedEnabled.value = true
-      state.tempUnschedRules.value = [{ error_code: 429, keywords: 'limit', duration_minutes: 5, description: 'rate', scope: 'model' } as any]
-      state.interceptWarmupRequests.value = true
+      state.updateForm({ load_factor: 0 })
+      state.update({ poolModeEnabled: true })
+      state.update({ poolModeRetryStatusCodesInput: '' })
+      state.update({ poolModeRetryCount: 2 })
+      state.update({ customErrorCodesEnabled: true })
+      state.update({ selectedErrorCodes: [429] })
+      state.update({ headerOverrideEnabled: true })
+      state.update({ headerOverrideRows: [{ name: 'X-Test', value: '1' }] })
+      state.update({ tempUnschedEnabled: true })
+      state.update({ tempUnschedRules: [{ error_code: 429, keywords: 'limit', duration_minutes: 5, description: 'rate', scope: 'model' } as any] })
+      state.update({ interceptWarmupRequests: true })
     })
     expect(mocks.update.mock.calls.at(-1)![1]).toMatchObject({
       load_factor: 0,
@@ -2063,31 +2052,31 @@ describe('EditAccountModal submit, validation, and quota-control boundaries', ()
     expect(mocks.update.mock.calls.at(-1)![1].credentials).not.toHaveProperty('pool_mode_retry_status_codes')
 
     await submitAccount(openaiKey, (state) => {
-      state.poolModeEnabled.value = true
-      state.poolModeRetryStatusCodesInput.value = '429, 500'
-      state.headerOverrideEnabled.value = true
-      state.headerOverrideRows.value = [{ name: '', value: '1' }]
+      state.update({ poolModeEnabled: true })
+      state.update({ poolModeRetryStatusCodesInput: '429, 500' })
+      state.update({ headerOverrideEnabled: true })
+      state.update({ headerOverrideRows: [{ name: '', value: '1' }] })
     })
     expect(mocks.error).toHaveBeenLastCalledWith(expect.stringContaining('admin.accounts.headerOverride.'))
-    await submitAccount(openaiKey, (state) => { state.tempUnschedEnabled.value = true; state.tempUnschedRules.value = [] })
+    await submitAccount(openaiKey, (state) => { state.update({ tempUnschedEnabled: true }); state.update({ tempUnschedRules: [] })})
     expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.tempUnschedulable.rulesInvalid')
 
     const upstream = account({ id: 34, platform: 'antigravity', type: 'upstream', credentials: {}, extra: {} })
     await submitAccount(upstream, (state) => {
-      state.editBaseUrl.value = 'https://upstream.example.test'
-      state.editApiKey.value = 'upstream-key'
-      state.interceptWarmupRequests.value = true
+      state.update({ editBaseUrl: 'https://upstream.example.test' })
+      state.update({ editApiKey: 'upstream-key' })
+      state.update({ interceptWarmupRequests: true })
     })
     expect(mocks.update.mock.calls.at(-1)![1].credentials).toMatchObject({ base_url: 'https://upstream.example.test', api_key: 'upstream-key', intercept_warmup_requests: true })
-    await submitAccount(upstream, (state) => { state.editBaseUrl.value = 'https://upstream.example.test'; state.editApiKey.value = '' })
+    await submitAccount(upstream, (state) => { state.update({ editBaseUrl: 'https://upstream.example.test' }); state.update({ editApiKey: '' })})
     expect(mocks.update.mock.calls.at(-1)![1].credentials).not.toHaveProperty('api_key')
 
     const vertexKey = account({ platform: 'gemini', type: 'service_account', credentials: { api_key: 'masked', auth_mode: 'apikey', project_id: 'proj', location: 'us-central1' }, credentials_status: { has_api_key: true }, extra: {} } as any)
-    await submitAccount(vertexKey, (state) => { state.editVertexApiKey.value = ''; state.editVertexProjectId.value = 'proj-2'; state.editVertexLocation.value = '' })
+    await submitAccount(vertexKey, (state) => { state.update({ editVertexApiKey: '' }); state.update({ editVertexProjectId: 'proj-2' }); state.update({ editVertexLocation: '' })})
     expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.vertexLocationRequired')
-    await submitAccount(vertexKey, (state) => { state.editVertexApiKey.value = ' new-key '; state.editVertexProjectId.value = 'proj-2'; state.editVertexLocation.value = 'global' })
+    await submitAccount(vertexKey, (state) => { state.update({ editVertexApiKey: ' new-key ' }); state.update({ editVertexProjectId: 'proj-2' }); state.update({ editVertexLocation: 'global' })})
     expect(mocks.update.mock.calls.at(-1)![1].credentials).toMatchObject({ api_key: 'new-key', project_id: 'proj-2', location: 'global', tier_id: 'vertex' })
-    await submitAccount(vertexKey, (state) => { state.editVertexApiKey.value = 'new-key'; state.editVertexProjectId.value = ''; state.editVertexLocation.value = 'global' })
+    await submitAccount(vertexKey, (state) => { state.update({ editVertexApiKey: 'new-key' }); state.update({ editVertexProjectId: '' }); state.update({ editVertexLocation: 'global' })})
     expect(mocks.update.mock.calls.at(-1)![1].credentials).not.toHaveProperty('project_id')
 
     const vertexSa = account({
@@ -2102,110 +2091,110 @@ describe('EditAccountModal submit, validation, and quota-control boundaries', ()
       },
       extra: {},
     } as any)
-    await submitAccount(vertexSa, (state) => { state.editVertexProjectId.value = '' })
+    await submitAccount(vertexSa, (state) => { state.update({ editVertexProjectId: '' })})
     expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.vertexSaJsonMissingProjectId')
-    await submitAccount(vertexSa, (state) => { state.editVertexProjectId.value = 'proj'; state.editVertexClientEmail.value = '' })
+    await submitAccount(vertexSa, (state) => { state.update({ editVertexProjectId: 'proj' }); state.update({ editVertexClientEmail: '' })})
     expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.vertexSaJsonMissingClientEmail')
-    await submitAccount(vertexSa, (state) => { state.editVertexProjectId.value = 'proj'; state.editVertexClientEmail.value = 'sa@example.test'; state.editVertexLocation.value = '' })
+    await submitAccount(vertexSa, (state) => { state.update({ editVertexProjectId: 'proj' }); state.update({ editVertexClientEmail: 'sa@example.test' }); state.update({ editVertexLocation: '' })})
     expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.vertexLocationRequired')
     const vertexSaMissing = account({ platform: 'gemini', type: 'service_account', credentials: { project_id: 'p', client_email: 'e' }, credentials_status: {}, extra: {} } as any)
-    await submitAccount(vertexSaMissing, (state) => { state.editVertexProjectId.value = 'proj'; state.editVertexClientEmail.value = 'sa@example.test'; state.editVertexLocation.value = 'us-central1' })
+    await submitAccount(vertexSaMissing, (state) => { state.update({ editVertexProjectId: 'proj' }); state.update({ editVertexClientEmail: 'sa@example.test' }); state.update({ editVertexLocation: 'us-central1' })})
     expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.vertexSaJsonRequired')
     await submitAccount(vertexSa)
     expect(mocks.update.mock.calls.at(-1)![1].credentials).toMatchObject({ project_id: 'demo-project', client_email: 'sa@example.iam.gserviceaccount.com', location: 'us-central1', tier_id: 'vertex' })
 
     const bedrock = account({ id: 35, platform: 'anthropic', type: 'bedrock', credentials: { aws_region: 'us-east-1', aws_access_key_id: 'old', aws_secret_access_key: 'secret' }, extra: {} })
     await submitAccount(bedrock, (state) => {
-      state.editBedrockRegion.value = 'eu-west-1'
-      state.editBedrockForceGlobal.value = false
-      state.editBedrockSecretAccessKey.value = ''
-      state.editBedrockSessionToken.value = 'session-token'
-      state.poolModeEnabled.value = false
-      state.modelRestrictionMode.value = 'whitelist'
-      state.allowedModels.value = []
+      state.update({ editBedrockRegion: 'eu-west-1' })
+      state.update({ editBedrockForceGlobal: false })
+      state.update({ editBedrockSecretAccessKey: '' })
+      state.update({ editBedrockSessionToken: 'session-token' })
+      state.update({ poolModeEnabled: false })
+      state.update({ modelRestrictionMode: 'whitelist' })
+      state.update({ allowedModels: [] })
     })
     expect(mocks.update.mock.calls.at(-1)![1].credentials).toMatchObject({ aws_region: 'eu-west-1', aws_session_token: 'session-token' })
     expect(mocks.update.mock.calls.at(-1)![1].credentials).not.toHaveProperty('aws_force_global')
     await submitAccount(account({ platform: 'anthropic', type: 'bedrock', credentials: { aws_region: 'us-east-1', auth_mode: 'apikey', api_key: 'masked-key' }, extra: {} } as any), (state) => {
-      state.editBedrockApiKeyValue.value = ' rotated-key '
-      state.editBedrockForceGlobal.value = true
-      state.editBedrockRegion.value = 'us-west-2'
-      state.poolModeEnabled.value = true
-      state.poolModeRetryStatusCodesInput.value = '503'
-      state.modelRestrictionMode.value = 'mapping'
-      state.modelMappings.value = [{ from: 'b1', to: 'b2' }]
+      state.update({ editBedrockApiKeyValue: ' rotated-key ' })
+      state.update({ editBedrockForceGlobal: true })
+      state.update({ editBedrockRegion: 'us-west-2' })
+      state.update({ poolModeEnabled: true })
+      state.update({ poolModeRetryStatusCodesInput: '503' })
+      state.update({ modelRestrictionMode: 'mapping' })
+      state.update({ modelMappings: [{ from: 'b1', to: 'b2' }] })
     })
     expect(mocks.update.mock.calls.at(-1)![1].credentials).toMatchObject({ api_key: 'rotated-key', aws_force_global: 'true', aws_region: 'us-west-2', pool_mode: true, pool_mode_retry_status_codes: [503], model_mapping: { b1: 'b2' } })
 
     const grok = account({ name: 'Grok OAuth', platform: 'grok', type: 'oauth', credentials: { refresh_token: 'grok-rt', base_url: 'https://api.x.ai/v1', model_mapping: { 'grok-latest': 'grok-4.3' } }, extra: {} })
-    await submitAccount(grok, (state) => { state.grokOAuthCustomBaseUrlEnabled.value = true; state.grokOAuthBaseUrl.value = '' })
+    await submitAccount(grok, (state) => { state.update({ grokOAuthCustomBaseUrlEnabled: true }); state.update({ grokOAuthBaseUrl: '' })})
     expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.grokCustomBaseUrl.required')
-    await submitAccount(grok, (state) => { state.grokOAuthCustomBaseUrlEnabled.value = true; state.grokOAuthBaseUrl.value = 'file:///bad' })
+    await submitAccount(grok, (state) => { state.update({ grokOAuthCustomBaseUrlEnabled: true }); state.update({ grokOAuthBaseUrl: 'file:///bad' })})
     expect(mocks.error).toHaveBeenLastCalledWith('admin.accounts.grokCustomBaseUrl.invalid')
     await submitAccount(grok, (state) => {
-      state.grokOAuthCustomBaseUrlEnabled.value = true
-      state.grokOAuthBaseUrl.value = 'https://grok.example.test'
-      state.headerOverrideEnabled.value = true
-      state.headerOverrideRows.value = [{ name: 'X-Grok', value: '1' }]
+      state.update({ grokOAuthCustomBaseUrlEnabled: true })
+      state.update({ grokOAuthBaseUrl: 'https://grok.example.test' })
+      state.update({ headerOverrideEnabled: true })
+      state.update({ headerOverrideRows: [{ name: 'X-Grok', value: '1' }] })
     })
     expect(mocks.update.mock.calls.at(-1)![1].credentials).toMatchObject({ base_url: 'https://grok.example.test' })
-    await submitAccount(grok, (state) => { state.grokOAuthCustomBaseUrlEnabled.value = false })
+    await submitAccount(grok, (state) => { state.update({ grokOAuthCustomBaseUrlEnabled: false })})
     expect(mocks.update.mock.calls.at(-1)![1].credentials).not.toHaveProperty('base_url')
 
     const antigravity = account({ platform: 'antigravity', type: 'oauth', credentials: { antigravity_project_id: 'configured-project', model_mapping: { 'gemini-2.5-flash': 'gemini-2.5-flash' } }, extra: {} })
     await submitAccount(antigravity, (state) => {
-      state.mixedScheduling.value = true
-      state.allowOverages.value = true
-      state.antigravityProjectId.value = 'proj-ag'
-      state.antigravityModelMappings.value = [{ from: 'a1', to: 'a2' }]
+      state.update({ mixedScheduling: true })
+      state.update({ allowOverages: true })
+      state.update({ antigravityProjectId: 'proj-ag' })
+      state.update({ antigravityModelMappings: [{ from: 'a1', to: 'a2' }] })
     })
     expect(mocks.update.mock.calls.at(-1)![1]).toMatchObject({ extra: { mixed_scheduling: true, allow_overages: true }, credentials: { antigravity_project_id: 'proj-ag', model_mapping: { a1: 'a2' } } })
     await submitAccount(antigravity, (state) => {
-      state.mixedScheduling.value = false
-      state.allowOverages.value = false
-      state.antigravityModelMappings.value = []
+      state.update({ mixedScheduling: false })
+      state.update({ allowOverages: false })
+      state.update({ antigravityModelMappings: [] })
     })
     expect(mocks.update.mock.calls.at(-1)![1].extra).toEqual({})
 
     const anthropicKey = account({ id: 36, platform: 'anthropic', type: 'apikey', credentials: { api_key: 'sk-ant' }, extra: {} })
     await submitAccount(anthropicKey, (state) => {
-      state.anthropicPassthroughEnabled.value = true
-      state.anthropicAPIKeyAuthScheme.value = 'authorization_bearer'
-      state.webSearchEmulationMode.value = 'enabled'
+      state.update({ anthropicPassthroughEnabled: true })
+      state.update({ anthropicAPIKeyAuthScheme: 'authorization_bearer' })
+      state.update({ webSearchEmulationMode: 'enabled' })
     })
     expect(mocks.update.mock.calls.at(-1)![1].extra).toMatchObject({ anthropic_passthrough: true, anthropic_apikey_auth_scheme: 'authorization_bearer', web_search_emulation: 'enabled' })
     await submitAccount(anthropicKey, (state) => {
-      state.anthropicPassthroughEnabled.value = false
-      state.anthropicAPIKeyAuthScheme.value = 'x_api_key'
-      state.webSearchEmulationMode.value = 'default'
+      state.update({ anthropicPassthroughEnabled: false })
+      state.update({ anthropicAPIKeyAuthScheme: 'x_api_key' })
+      state.update({ webSearchEmulationMode: 'default' })
     })
     expect(mocks.update.mock.calls.at(-1)![1].extra).toEqual({})
 
     const oauthAccount = account({ id: 37, name: 'OpenAI OAuth Parent', type: 'oauth', parent_account_id: null, credentials: { access_token: 'oauth-token' }, extra: {} })
     await submitAccount(oauthAccount, (state) => {
-      state.openaiPassthroughEnabled.value = true
-      state.openaiOAuthSessionSharingEnabled.value = true
-      state.openaiPassthroughModelFilterEnabled.value = true
-      state.openaiFlattenNamespacesEnabled.value = true
+      state.update({ openaiPassthroughEnabled: true })
+      state.update({ openaiOAuthSessionSharingEnabled: true })
+      state.update({ openaiPassthroughModelFilterEnabled: true })
+      state.update({ openaiFlattenNamespacesEnabled: true })
     })
     expect(mocks.update.mock.calls.at(-1)![1].extra).toMatchObject({ openai_passthrough: true, openai_passthrough_model_filter: true, openai_responses_flatten_namespaces: true, openai_oauth_session_policy: { enabled: true } })
     await submitAccount(oauthAccount, (state) => {
-      state.openaiPassthroughEnabled.value = false
-      state.openaiOAuthSessionSharingEnabled.value = false
-      state.openaiPassthroughModelFilterEnabled.value = false
-      state.openaiFlattenNamespacesEnabled.value = false
+      state.update({ openaiPassthroughEnabled: false })
+      state.update({ openaiOAuthSessionSharingEnabled: false })
+      state.update({ openaiPassthroughModelFilterEnabled: false })
+      state.update({ openaiFlattenNamespacesEnabled: false })
     })
     expect(mocks.update.mock.calls.at(-1)![1].extra).not.toHaveProperty('openai_passthrough')
-    await submitAccount(account(), (state) => { state.openaiResponsesWebSocketV2Mode.value = 'http_bridge' })
+    await submitAccount(account(), (state) => { state.setOpenaiResponsesWebSocketV2Mode('http_bridge')})
     expect(mocks.update.mock.calls.at(-1)![1].extra).toMatchObject({ openai_apikey_responses_websockets_v2_mode: 'http_bridge' })
 
-    await submitAccount(oauthAccount, (state) => { state.editPlanType.value = 'pro' })
+    await submitAccount(oauthAccount, (state) => { state.update({ editPlanType: 'pro' })})
     expect(mocks.update.mock.calls.at(-1)![1].credentials.plan_type).toBe('pro')
   }, 60000)
 })
 
 describe('EditAccountModal template control and CNOAuth boundaries', () => {
-  const setup = () => setups.filter(state => typeof state.normalizedGrokMapping === 'function').at(-1)!
+  const setup = () => controller()
 
   it('clicks remaining mapping, error-code, temp-rule, RPM, and compact controls and reloads CNOAuth completions', async () => {
     const value = account({ platform: 'openai', type: 'apikey' })
@@ -2223,7 +2212,7 @@ describe('EditAccountModal template control and CNOAuth boundaries', () => {
       await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
       await clickText('admin.accounts.modelMapping')
       await clickText('admin.accounts.addMapping')
-      await act(async () => { state.modelMappings.value = [{ from: 'm1', to: 'm2' }] })
+      await act(async () => { state.update({ modelMappings: [{ from: 'm1', to: 'm2' }] })})
       await clickText('admin.accounts.modelWhitelist')
       await clickText('admin.accounts.modelMapping')
       const removeMapping = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((button) => button.classList.contains('rounded-lg') && button.classList.contains('text-red-500'))
@@ -2231,7 +2220,7 @@ describe('EditAccountModal template control and CNOAuth boundaries', () => {
       const presetAdds = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).filter((button) => (button.textContent || '').trim().startsWith('+'))
       for (const button of presetAdds.slice(0, 2)) await click(button)
 
-      await act(async () => { state.customErrorCodesEnabled.value = true })
+      await act(async () => { state.update({ customErrorCodesEnabled: true })})
       await act(async () => { await Promise.resolve() })
       const errorCode = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((button) => button.textContent?.includes('429'))
       if (errorCode) await click(errorCode)
@@ -2244,7 +2233,7 @@ describe('EditAccountModal template control and CNOAuth boundaries', () => {
         if (addCode) await click(addCode)
       }
 
-      await act(async () => { state.tempUnschedEnabled.value = true })
+      await act(async () => { state.update({ tempUnschedEnabled: true })})
       await act(async () => { await Promise.resolve() })
       const tempAdd = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((button) => button.textContent?.includes('admin.accounts.tempUnschedulable.addRule'))
       if (tempAdd) await click(tempAdd)
@@ -2257,13 +2246,13 @@ describe('EditAccountModal template control and CNOAuth boundaries', () => {
       const moveButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).filter((button) => button.classList.contains('p-1') && !button.disabled)
       for (const button of moveButtons.slice(0, 3)) await click(button)
 
-      await act(async () => { state.openAICompactModelMappings.value = [{ from: 'c1', to: 'c2' }] })
+      await act(async () => { state.update({ openAICompactModelMappings: [{ from: 'c1', to: 'c2' }] })})
       await act(async () => { await Promise.resolve() })
       const compactRemove = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((button) => button.classList.contains('text-red-500') && button.querySelector('svg'))
       if (compactRemove) await click(compactRemove)
       await clickText('admin.accounts.addMapping')
 
-      await act(async () => { state.rpmLimitEnabled.value = true })
+      await act(async () => { state.update({ rpmLimitEnabled: true })})
       await act(async () => { await Promise.resolve() })
       const strategyTiered = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((button) => button.textContent?.includes('admin.accounts.quotaControl.rpmLimit.strategyTiered'))
       if (strategyTiered) await click(strategyTiered)
