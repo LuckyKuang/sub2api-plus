@@ -4,7 +4,8 @@ import PlazaModelPricingTable from '../PlazaModelPricingTable'
 import type { PlazaModel } from '@/api/modelPlaza'
 
 const { copyToClipboard } = vi.hoisted(() => ({ copyToClipboard: vi.fn() }))
-vi.mock('@/lib/compatServices', () => ({ useClipboard: () => ({ copyToClipboard }) }))
+vi.mock('@/hooks/useClipboard', () => ({ useClipboard: () => ({ copied: false, copyToClipboard }) }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock('i18next', () => ({
   default: {
     t: (key: string) => key,

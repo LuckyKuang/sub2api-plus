@@ -19,6 +19,8 @@ vi.mock('@/lib/compatServices', async importOriginal => ({
   useClipboard: () => ({ copyToClipboard: clipboard.copy }),
   useMediaQuery: () => false,
 }))
+vi.mock('@/hooks/useClipboard', () => ({ useClipboard: () => ({ copied: false, copyToClipboard: clipboard.copy }) }))
+vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
 vi.mock('@/views/admin/ops/utils/accountNameMap', () => ({ getAccountNameMap: clipboard.names }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
