@@ -245,18 +245,26 @@ describe('MonitorFormDialog templates and advanced request config', () => {
   it('forwards advanced config events and clears snapshots when provider or API mode changes', async () => {
     renderDialog()
     await flush()
-    const advanced = childState('commitHeaders')
+    const nameInput = screen.getByPlaceholderText('admin.channelMonitor.advanced.headerNamePlaceholder')
+    const valueInput = screen.getByPlaceholderText('admin.channelMonitor.advanced.headerValuePlaceholder')
     await act(async () => {
-      advanced.emit('update:extraHeaders', { authorization: 'x' })
-      advanced.emit('update:bodyOverrideMode', 'override')
-      advanced.emit('update:bodyOverride', { model: 'm' })
-      advanced.emit('update:streamProbe', true)
+      fireEvent.change(nameInput, { target: { value: 'authorization' } })
+      fireEvent.change(valueInput, { target: { value: 'x' } })
+      fireEvent.blur(valueInput)
       await Promise.resolve()
     })
     expect(state().form.extra_headers).toEqual({ authorization: 'x' })
-    expect(state().form.body_override_mode).toBe('override')
+
+    await click(screen.getByRole('button', { name: 'admin.channelMonitor.advanced.bodyModeReplace' }))
+    await flush()
+    expect(state().form.body_override_mode).toBe('replace')
+    const bodyTextarea = document.querySelector('textarea')!
+    await act(async () => {
+      fireEvent.change(bodyTextarea, { target: { value: '{"model":"m"}' } })
+      fireEvent.blur(bodyTextarea)
+      await Promise.resolve()
+    })
     expect(state().form.body_override).toEqual({ model: 'm' })
-    expect(state().form.stream_probe).toBe(true)
 
     const modelInput = screen.getByPlaceholderText('admin.channelMonitor.form.extraModelsPlaceholder')
     await act(async () => {
@@ -281,7 +289,9 @@ describe('MonitorFormDialog templates and advanced request config', () => {
     const responsesButton = screen.getAllByRole('button').find(button => button.textContent?.includes('apiModeResponses'))!
     await click(responsesButton)
     await flush()
-    await act(async () => { advanced.emit('update:streamProbe', true); await Promise.resolve() })
+    const streamProbeInput = screen.getByText('monitorCommon.streamProbe').closest('label')!.querySelector('input[type="checkbox"]')!
+    await click(streamProbeInput)
+    await flush()
     expect(state().form.stream_probe).toBe(true)
     const chatButton = screen.getAllByRole('button').find(button => button.textContent?.includes('apiModeChatCompletions'))!
     await click(chatButton)

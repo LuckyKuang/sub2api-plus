@@ -122,7 +122,12 @@ export default function UserPlatformQuotaModal(props: Props) {
   }
 
   useEffect(() => {
-    if (props.show && propsRef.current.user) void load()
+    if (!props.show) return
+    let cancelled = false
+    queueMicrotask(() => {
+      if (!cancelled && propsRef.current.user) void load()
+    })
+    return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.show])
 
