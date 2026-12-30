@@ -9,6 +9,8 @@ const { copyToClipboard, translate } = vi.hoisted(() => ({
   translate: (key: string, params: Record<string, unknown> = {}) => [key, ...Object.values(params)].join(' '),
 }))
 vi.mock('@/lib/compatServices', () => ({ useClipboard: () => ({ copied: { value: false }, copyToClipboard }), useAppStore: () => ({ cachedPublicSettings: { server_utc_offset: '+08:00' } }) }))
+vi.mock('@/hooks/useClipboard', () => ({ useClipboard: () => ({ copied: false, copyToClipboard }) }))
+vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: object) => unknown) => selector({ cachedPublicSettings: { server_utc_offset: '+08:00' } }), { getState: () => ({ cachedPublicSettings: { server_utc_offset: '+08:00' } }), subscribe: () => () => {} }) }))
 vi.mock('i18next', () => ({
   default: { t: (key: string, params?: Record<string, unknown>) => translate(key, params), resolvedLanguage: 'en', language: 'en', on: vi.fn(), off: vi.fn() },
 }))

@@ -12,13 +12,10 @@ const messages: Record<string, string> = {
   'keys.endpoints.clickToCopy': '点击可复制此端点',
   'keys.endpoints.speedTest': '测速',
 }
-vi.mock('i18next', () => ({
-  default: {
-    t: (key: string) => messages[key] ?? key,
-    resolvedLanguage: 'en', language: 'en', on: vi.fn(), off: vi.fn(),
-  },
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => messages[key] ?? key, i18n: { language: 'en' } }),
 }))
-vi.mock('@/lib/compatServices', () => ({ useClipboard: () => ({ copyToClipboard }) }))
+vi.mock('@/hooks/useClipboard', () => ({ useClipboard: () => ({ copied: false, copyToClipboard }) }))
 
 beforeEach(() => { vi.clearAllMocks(); copyToClipboard.mockResolvedValue(true) })
 

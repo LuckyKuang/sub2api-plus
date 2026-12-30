@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-import { useSetup, computed, sty, vFor, withDefaults } from '@/lib/compatRuntime'
 import './modelIcon.css'
 
 interface IconData {
@@ -17,13 +15,9 @@ interface Props {
 }
 
 export default function ModelIcon(rawProps: Props) {
-  const props = withDefaults(rawProps, {
-  size: '18px'
-})
-  const $s = useSetup(function useSetupState(props: Props) {
-
-
-    // SVG paths extracted from @lobehub/icons Mono.js files
+  const size = rawProps.size ?? '18px'
+  const model = rawProps.model
+  // SVG paths extracted from @lobehub/icons Mono.js files
     const iconData: Record<string, IconData> = {
       claude: {
         color: '#D97706',
@@ -149,10 +143,10 @@ export default function ModelIcon(rawProps: Props) {
       }
     }
 
-    const fallbackText = computed(() => props.model.charAt(0).toUpperCase())
+    const fallbackText = model.charAt(0).toUpperCase()
 
-    const iconKey = computed(() => {
-      const modelLower = props.model.toLowerCase()
+    const iconKey = (() => {
+      const modelLower = model.toLowerCase()
 
       // OpenAI models
       if (modelLower.startsWith('gpt') || modelLower.startsWith('o1') ||
@@ -248,26 +242,17 @@ export default function ModelIcon(rawProps: Props) {
       if (modelLower.includes('coze')) return 'coze'
 
       return null
-    })
+    })()
 
-    const iconInfo = computed(() => iconKey.value ? iconData[iconKey.value] : null)
-
-    return { iconInfo, fallbackText }
-  }, props)
-  const { iconInfo, fallbackText } = $s
-  const info = iconInfo.value
-  return (
-    <>
-      {info ? <svg className="model-icon"
-                width={props.size}
-                height={props.size}
-                viewBox="0 0 24 24"
-                xmlns="http://www.w3.org/2000/svg"
-                fill="currentColor"
-                fillRule="evenodd">
-                {vFor(info.paths, (p, idx) => (<path d={p} fill={info.color} key={idx}></path>))}
-              </svg> : <span className="model-icon-fallback"
-                style={sty({ width: props.size, height: props.size, fontSize: `calc(${props.size} * 0.5)` })}>{fallbackText.value}</span>}
-    </>
-  )
+    const info = iconKey ? iconData[iconKey] : null
+    return info ? <svg className="model-icon"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      xmlns="http://www.w3.org/2000/svg"
+      fill="currentColor"
+      fillRule="evenodd">
+      {info.paths.map((p, idx) => <path d={p} fill={info.color} key={idx}></path>)}
+    </svg> : <span className="model-icon-fallback"
+      style={{ width: size, height: size, fontSize: `calc(${size} * 0.5)` }}>{fallbackText}</span>
 }
