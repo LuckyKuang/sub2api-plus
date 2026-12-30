@@ -12,7 +12,7 @@ vi.mock('@/lib/compatRuntime', async importOriginal => {
     useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => params ? `${key}:${JSON.stringify(params)}` : key, te: () => false, locale: { value: 'en' } }),
   }
 })
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, params?: Record<string, unknown>) => params ? `${key}:${JSON.stringify(params)}` : key, i18n: { language: 'en' } }) }))
 
 const click = async (element: Element) => { await act(async () => { fireEvent.click(element) }) }
 const allGroups = [
