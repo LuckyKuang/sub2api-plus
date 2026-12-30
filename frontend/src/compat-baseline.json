@@ -1,5 +1,4 @@
 [
-  "components/account/BulkEditAccountModal.tsx",
   "components/account/CreateAccountModal.tsx",
   "components/account/EditAccountModal.tsx",
   "components/account/OAuthAuthorizationFlow.tsx",

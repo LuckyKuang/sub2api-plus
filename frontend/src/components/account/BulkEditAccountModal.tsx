@@ -1,7 +1,8 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-import { useSetup, ref, computed, watch, useI18n, cls, vFor, toNumber, chkChecked, chkNext } from '@/lib/compatRuntime'
-import { Fragment } from 'react'
-import { useAppStore } from '@/lib/compatServices'
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useAppStore } from '@/stores/app'
+import { cls } from '@/utils/classNames'
 import { adminAPI } from '@/api/admin'
 import type {
   Proxy as ProxyConfig,
@@ -87,351 +88,378 @@ interface Props {
   [key: `on${string}`]: ((...args: any[]) => void) | undefined
 }
 
+interface FormState {
+  enableBaseUrl: boolean
+  enableModelRestriction: boolean
+  enableCustomErrorCodes: boolean
+  enableInterceptWarmup: boolean
+  enableHeaderOverride: boolean
+  enableProxy: boolean
+  enableConcurrency: boolean
+  enableLoadFactor: boolean
+  enablePriority: boolean
+  enableRateMultiplier: boolean
+  enableStatus: boolean
+  enableGroups: boolean
+  enableOpenAIPassthrough: boolean
+  enableOpenAIPassthroughModelFilter: boolean
+  enableOpenAIFlattenNamespaces: boolean
+  enableOpenAILongContextBilling: boolean
+  enableOpenAIIgnoreDefaultServiceTierDowngrade: boolean
+  enableOpenAIImageSizeTiers: boolean
+  enableOpenAIEndpointCapabilities: boolean
+  enableOpenAIResponsesMode: boolean
+  enableOpenAIWSMode: boolean
+  enableOpenAIAPIKeyWSMode: boolean
+  enableCodexCLIOnly: boolean
+  enableCodexFingerprintMode: boolean
+  enableOpenAICompactMode: boolean
+  enableOpenAICompactModelMapping: boolean
+  enableRpmLimit: boolean
+  submitting: boolean
+  showMixedChannelWarning: boolean
+  mixedChannelWarningMessage: string
+  pendingUpdatesForConfirm: Record<string, unknown> | null
+  baseUrl: string
+  modelRestrictionMode: 'whitelist' | 'mapping'
+  allowedModels: string[]
+  modelMappings: ModelMapping[]
+  selectedErrorCodes: number[]
+  customErrorCodeInput: number | null
+  interceptWarmupRequests: boolean
+  headerOverrideEnabled: boolean
+  headerOverrideRows: HeaderOverrideRow[]
+  proxyId: number | null
+  concurrency: NumericInputValue
+  loadFactor: NumericInputValue
+  priority: NumericInputValue
+  rateMultiplier: NumericInputValue
+  status: 'active' | 'inactive'
+  groupIds: number[]
+  openaiPassthroughEnabled: boolean
+  openaiPassthroughModelFilterEnabled: boolean
+  openaiFlattenNamespacesEnabled: boolean
+  openAILongContextBillingEnabled: boolean
+  openAIIgnoreDefaultServiceTierDowngradeEnabled: boolean
+  openAIImageSizeTiers: OpenAIImageSizeTier[]
+  openAIEndpointCapabilities: OpenAIEndpointCapability[]
+  openAIResponsesMode: OpenAIResponsesMode
+  openaiOAuthResponsesWebSocketV2Mode: OpenAIWSMode
+  openaiAPIKeyResponsesWebSocketV2Mode: OpenAIWSMode
+  codexCLIOnlyEnabled: boolean
+  codexFingerprintMode: CodexFingerprintMode
+  openAICompactMode: OpenAICompactMode
+  openAICompactModelMappings: ModelMapping[]
+  rpmLimitEnabled: boolean
+  bulkBaseRpm: number | null
+  bulkRpmStrategy: 'tiered' | 'sticky_exempt'
+  bulkRpmStickyBuffer: number | null
+  userMsgQueueMode: string | null
+  mixedChannelConfirmed: boolean
+}
+
+const commonErrorCodes = [
+  { value: 401, label: 'Unauthorized' },
+  { value: 403, label: 'Forbidden' },
+  { value: 429, label: 'Rate Limit' },
+  { value: 500, label: 'Server Error' },
+  { value: 502, label: 'Bad Gateway' },
+  { value: 503, label: 'Unavailable' },
+  { value: 529, label: 'Overloaded' }
+]
+
+function createInitialForm(): FormState {
+  return {
+    enableBaseUrl: false,
+    enableModelRestriction: false,
+    enableCustomErrorCodes: false,
+    enableInterceptWarmup: false,
+    enableHeaderOverride: false,
+    enableProxy: false,
+    enableConcurrency: false,
+    enableLoadFactor: false,
+    enablePriority: false,
+    enableRateMultiplier: false,
+    enableStatus: false,
+    enableGroups: false,
+    enableOpenAIPassthrough: false,
+    enableOpenAIPassthroughModelFilter: false,
+    enableOpenAIFlattenNamespaces: false,
+    enableOpenAILongContextBilling: false,
+    enableOpenAIIgnoreDefaultServiceTierDowngrade: false,
+    enableOpenAIImageSizeTiers: false,
+    enableOpenAIEndpointCapabilities: false,
+    enableOpenAIResponsesMode: false,
+    enableOpenAIWSMode: false,
+    enableOpenAIAPIKeyWSMode: false,
+    enableCodexCLIOnly: false,
+    enableCodexFingerprintMode: false,
+    enableOpenAICompactMode: false,
+    enableOpenAICompactModelMapping: false,
+    enableRpmLimit: false,
+    submitting: false,
+    showMixedChannelWarning: false,
+    mixedChannelWarningMessage: '',
+    pendingUpdatesForConfirm: null,
+    baseUrl: '',
+    modelRestrictionMode: 'whitelist',
+    allowedModels: [],
+    modelMappings: [],
+    selectedErrorCodes: [],
+    customErrorCodeInput: null,
+    interceptWarmupRequests: false,
+    headerOverrideEnabled: false,
+    headerOverrideRows: [],
+    proxyId: null,
+    concurrency: null,
+    loadFactor: null,
+    priority: null,
+    rateMultiplier: null,
+    status: 'active',
+    groupIds: [],
+    openaiPassthroughEnabled: false,
+    openaiPassthroughModelFilterEnabled: false,
+    openaiFlattenNamespacesEnabled: false,
+    openAILongContextBillingEnabled: false,
+    openAIIgnoreDefaultServiceTierDowngradeEnabled: false,
+    openAIImageSizeTiers: [...OPENAI_IMAGE_SIZE_TIERS],
+    openAIEndpointCapabilities: ['chat_completions', 'embeddings'],
+    openAIResponsesMode: 'auto',
+    openaiOAuthResponsesWebSocketV2Mode: OPENAI_WS_MODE_OFF,
+    openaiAPIKeyResponsesWebSocketV2Mode: OPENAI_WS_MODE_OFF,
+    codexCLIOnlyEnabled: false,
+    codexFingerprintMode: 'device',
+    openAICompactMode: 'auto',
+    openAICompactModelMappings: [],
+    rpmLimitEnabled: false,
+    bulkBaseRpm: null,
+    bulkRpmStrategy: 'tiered',
+    bulkRpmStickyBuffer: null,
+    userMsgQueueMode: null,
+    mixedChannelConfirmed: false
+  }
+}
+
+function normalizeOpenAIEndpointCapabilities(values: OpenAIEndpointCapability[]) {
+  const allowed: OpenAIEndpointCapability[] = ['chat_completions', 'embeddings', 'seedance']
+  const selected = allowed.filter((value) => values.includes(value))
+  return selected.length > 0 ? selected : ['chat_completions', 'embeddings'] as OpenAIEndpointCapability[]
+}
+
 export default function BulkEditAccountModal(props: Props) {
-  const $s = useSetup(function useSetupState(props: Props) {
+  const { t } = useTranslation()
+  const [form, setForm] = useState<FormState>(createInitialForm)
+  const formRef = useRef(form)
+  formRef.current = form
+  const update = (patch: Partial<FormState>) => {
+    const next = { ...formRef.current, ...patch }
+    formRef.current = next
+    setForm(next)
+  }
+  const emit = (event: string, ...args: any[]) => {
+    const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]
+    if (typeof handler === 'function') handler(...args)
+  }
 
+  // Platform awareness
+  const targetMode = props.target?.mode ?? 'selected'
+  const targetPreviewCount = props.target?.previewCount ?? props.accountIds.length
+  const targetSelectedPlatforms = props.target?.selectedPlatforms ?? props.selectedPlatforms
+  const targetSelectedTypes = props.target?.selectedTypes ?? props.selectedTypes
+  // Grok 快捷端点仅在所选账号全部为 grok 平台时展示（其他平台不显示）
+  const allTargetsGrok =
+    targetSelectedPlatforms.length > 0 &&
+    targetSelectedPlatforms.every((p) => p === 'grok')
+  const isMixedPlatform = targetSelectedPlatforms.length > 1
 
-    const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
+  const allOpenAIPassthroughCapable =
+    targetSelectedPlatforms.length === 1 &&
+    targetSelectedPlatforms[0] === 'openai' &&
+    targetSelectedTypes.length > 0 &&
+    targetSelectedTypes.every(t => t === 'oauth' || t === 'setup-token' || t === 'apikey')
 
-    const { t } = useI18n()
-    const appStore = useAppStore()
+  const allOpenAIOAuth =
+    targetSelectedPlatforms.length === 1 &&
+    targetSelectedPlatforms[0] === 'openai' &&
+    targetSelectedTypes.length > 0 &&
+    targetSelectedTypes.every(t => t === 'oauth' || t === 'setup-token')
 
-    // Platform awareness
-    const targetMode = computed(() => props.target?.mode ?? 'selected')
-    const targetPreviewCount = computed(() => props.target?.previewCount ?? props.accountIds.length)
-    const targetSelectedPlatforms = computed(() => props.target?.selectedPlatforms ?? props.selectedPlatforms)
-    const targetSelectedTypes = computed(() => props.target?.selectedTypes ?? props.selectedTypes)
-    // Grok 快捷端点仅在所选账号全部为 grok 平台时展示（其他平台不显示）
-    const allTargetsGrok = computed(
-      () =>
-        targetSelectedPlatforms.value.length > 0 &&
-        targetSelectedPlatforms.value.every((p) => p === 'grok')
+  // 严格 OAuth（不含 setup-token）：仅真实 OAuth 账号可使用的控制项。
+  const allOpenAIOAuthOnly =
+    targetSelectedPlatforms.length === 1 &&
+    targetSelectedPlatforms[0] === 'openai' &&
+    targetSelectedTypes.length > 0 &&
+    targetSelectedTypes.every(t => t === 'oauth')
+
+  const allOpenAIAPIKey =
+    targetSelectedPlatforms.length === 1 &&
+    targetSelectedPlatforms[0] === 'openai' &&
+    targetSelectedTypes.length > 0 &&
+    targetSelectedTypes.every(t => t === 'apikey')
+
+  // 是否全部为支持请求头覆写的平台/账号类型
+  // 所选平台 × 所选类型的全组合均需具备覆写资格（实际选中账号是该组合的子集，
+  // 按交叉积判定偏保守但绝不放行不合资格的账号）
+  const allHeaderOverrideCapable =
+    targetSelectedPlatforms.length > 0 &&
+    targetSelectedTypes.length > 0 &&
+    targetSelectedPlatforms.every(p =>
+      targetSelectedTypes.every(ty => isHeaderOverrideCapable(p, ty))
     )
-    const isMixedPlatform = computed(() => targetSelectedPlatforms.value.length > 1)
 
-    const allOpenAIPassthroughCapable = computed(() => {
-      return (
-        targetSelectedPlatforms.value.length === 1 &&
-        targetSelectedPlatforms.value[0] === 'openai' &&
-        targetSelectedTypes.value.length > 0 &&
-        targetSelectedTypes.value.every(t => t === 'oauth' || t === 'setup-token' || t === 'apikey')
-      )
-    })
+  // 是否全部为 Anthropic OAuth/SetupToken（RPM 配置仅在此条件下显示）
+  const allAnthropicOAuthOrSetupToken =
+    targetSelectedPlatforms.length === 1 &&
+    targetSelectedPlatforms[0] === 'anthropic' &&
+    targetSelectedTypes.every(t => t === 'oauth' || t === 'setup-token')
 
-    const allOpenAIOAuth = computed(() => {
-      return (
-        targetSelectedPlatforms.value.length === 1 &&
-        targetSelectedPlatforms.value[0] === 'openai' &&
-        targetSelectedTypes.value.length > 0 &&
-        targetSelectedTypes.value.every(t => t === 'oauth' || t === 'setup-token')
-      )
-    })
+  const filteredPresets = (() => {
+    if (targetSelectedPlatforms.length === 0) return []
 
-    // 严格 OAuth（不含 setup-token）：仅真实 OAuth 账号可使用的控制项。
-    const allOpenAIOAuthOnly = computed(() => {
-      return (
-        targetSelectedPlatforms.value.length === 1 &&
-        targetSelectedPlatforms.value[0] === 'openai' &&
-        targetSelectedTypes.value.length > 0 &&
-        targetSelectedTypes.value.every(t => t === 'oauth')
-      )
-    })
-
-    const allOpenAIAPIKey = computed(() => {
-      return (
-        targetSelectedPlatforms.value.length === 1 &&
-        targetSelectedPlatforms.value[0] === 'openai' &&
-        targetSelectedTypes.value.length > 0 &&
-        targetSelectedTypes.value.every(t => t === 'apikey')
-      )
-    })
-
-    // 是否全部为支持请求头覆写的平台/账号类型
-    // 所选平台 × 所选类型的全组合均需具备覆写资格（实际选中账号是该组合的子集，
-    // 按交叉积判定偏保守但绝不放行不合资格的账号）
-    const allHeaderOverrideCapable = computed(() => {
-      return (
-        targetSelectedPlatforms.value.length > 0 &&
-        targetSelectedTypes.value.length > 0 &&
-        targetSelectedPlatforms.value.every(p =>
-          targetSelectedTypes.value.every(ty => isHeaderOverrideCapable(p, ty))
-        )
-      )
-    })
-
-    // 是否全部为 Anthropic OAuth/SetupToken（RPM 配置仅在此条件下显示）
-    const allAnthropicOAuthOrSetupToken = computed(() => {
-      return (
-        targetSelectedPlatforms.value.length === 1 &&
-        targetSelectedPlatforms.value[0] === 'anthropic' &&
-        targetSelectedTypes.value.every(t => t === 'oauth' || t === 'setup-token')
-      )
-    })
-
-    const filteredPresets = computed(() => {
-      if (targetSelectedPlatforms.value.length === 0) return []
-
-      const dedupedPresets = new Map<string, ReturnType<typeof getPresetMappingsByPlatform>[number]>()
-      for (const platform of targetSelectedPlatforms.value) {
-        for (const preset of getPresetMappingsByPlatform(platform)) {
-          const key = `${preset.from}=>${preset.to}`
-          if (!dedupedPresets.has(key)) {
-            dedupedPresets.set(key, preset)
-          }
+    const dedupedPresets = new Map<string, ReturnType<typeof getPresetMappingsByPlatform>[number]>()
+    for (const platform of targetSelectedPlatforms) {
+      for (const preset of getPresetMappingsByPlatform(platform)) {
+        const key = `${preset.from}=>${preset.to}`
+        if (!dedupedPresets.has(key)) {
+          dedupedPresets.set(key, preset)
         }
       }
-
-      return Array.from(dedupedPresets.values())
-    })
-
-    // Model mapping type
-
-    // State - field enable flags
-    const enableBaseUrl = ref(false)
-    const enableModelRestriction = ref(false)
-    const enableCustomErrorCodes = ref(false)
-    const enableInterceptWarmup = ref(false)
-    const enableHeaderOverride = ref(false)
-    const enableProxy = ref(false)
-    const enableConcurrency = ref(false)
-    const enableLoadFactor = ref(false)
-    const enablePriority = ref(false)
-    const enableRateMultiplier = ref(false)
-    const enableStatus = ref(false)
-    const enableGroups = ref(false)
-    const enableOpenAIPassthrough = ref(false)
-    const enableOpenAIPassthroughModelFilter = ref(false)
-    const enableOpenAIFlattenNamespaces = ref(false)
-    const enableOpenAILongContextBilling = ref(false)
-    const enableOpenAIIgnoreDefaultServiceTierDowngrade = ref(false)
-    const enableOpenAIImageSizeTiers = ref(false)
-    const enableOpenAIEndpointCapabilities = ref(false)
-    const enableOpenAIResponsesMode = ref(false)
-    const enableOpenAIWSMode = ref(false)
-    const enableOpenAIAPIKeyWSMode = ref(false)
-    const enableCodexCLIOnly = ref(false)
-    const enableOpenAICompactMode = ref(false)
-    const enableOpenAICompactModelMapping = ref(false)
-    const enableRpmLimit = ref(false)
-
-    // State - field values
-    const submitting = ref(false)
-    const showMixedChannelWarning = ref(false)
-    const mixedChannelWarningMessage = ref('')
-    const pendingUpdatesForConfirm = ref<Record<string, unknown> | null>(null)
-    const baseUrl = ref('')
-    const modelRestrictionMode = ref<'whitelist' | 'mapping'>('whitelist')
-    const allowedModels = ref<string[]>([])
-    const modelMappings = ref<ModelMapping[]>([])
-    const selectedErrorCodes = ref<number[]>([])
-    const customErrorCodeInput = ref<number | null>(null)
-    const interceptWarmupRequests = ref(false)
-    const headerOverrideEnabled = ref(false)
-    const headerOverrideRows = ref<HeaderOverrideRow[]>([])
-    const proxyId = ref<number | null>(null)
-    const concurrency = ref<NumericInputValue>(null)
-    const loadFactor = ref<NumericInputValue>(null)
-    const priority = ref<NumericInputValue>(null)
-    const rateMultiplier = ref<NumericInputValue>(null)
-    const resolvedConcurrency = computed(() => resolvePositiveIntInput(concurrency.value, 1))
-    const status = ref<'active' | 'inactive'>('active')
-    const groupIds = ref<number[]>([])
-    const openaiPassthroughEnabled = ref(false)
-    const openaiPassthroughModelFilterEnabled = ref(false)
-    // Codex namespace 工具摊平兼容开关（仅 OAuth），缺省关闭即原样保留
-    const openaiFlattenNamespacesEnabled = ref(false)
-    const openAILongContextBillingEnabled = ref(false)
-    const openAIIgnoreDefaultServiceTierDowngradeEnabled = ref(false)
-    const openAIImageSizeTiers = ref<OpenAIImageSizeTier[]>([...OPENAI_IMAGE_SIZE_TIERS])
-    const openAIEndpointCapabilities = ref<OpenAIEndpointCapability[]>([
-      'chat_completions',
-      'embeddings'
-    ])
-    const openAIResponsesMode = ref<OpenAIResponsesMode>('auto')
-    const openaiOAuthResponsesWebSocketV2Mode = ref<OpenAIWSMode>(OPENAI_WS_MODE_OFF)
-    const openaiAPIKeyResponsesWebSocketV2Mode = ref<OpenAIWSMode>(OPENAI_WS_MODE_OFF)
-    const codexCLIOnlyEnabled = ref(false)
-
-    const enableCodexFingerprintMode = ref(false)
-    const codexFingerprintMode = ref<CodexFingerprintMode>('device')
-    const codexFingerprintModeOptions = computed(() => [
-      { value: 'off' as CodexFingerprintMode, label: t('admin.accounts.openai.codexFingerprintOff') },
-      { value: 'device' as CodexFingerprintMode, label: t('admin.accounts.openai.codexFingerprintDevice') },
-      { value: 'session' as CodexFingerprintMode, label: t('admin.accounts.openai.codexFingerprintSession') },
-      { value: 'full' as CodexFingerprintMode, label: t('admin.accounts.openai.codexFingerprintFull') },
-    ])
-    const openAICompactMode = ref<OpenAICompactMode>('auto')
-    const openAICompactModelMappings = ref<ModelMapping[]>([])
-    const rpmLimitEnabled = ref(false)
-    const bulkBaseRpm = ref<number | null>(null)
-    const bulkRpmStrategy = ref<'tiered' | 'sticky_exempt'>('tiered')
-    const bulkRpmStickyBuffer = ref<number | null>(null)
-    const userMsgQueueMode = ref<string | null>(null)
-    const umqModeOptions = computed(() => [
-      { value: '', label: t('admin.accounts.quotaControl.rpmLimit.umqModeOff') },
-      { value: 'throttle', label: t('admin.accounts.quotaControl.rpmLimit.umqModeThrottle') },
-      { value: 'serialize', label: t('admin.accounts.quotaControl.rpmLimit.umqModeSerialize') },
-    ])
-
-    // Common HTTP error codes
-    const commonErrorCodes = [
-      { value: 401, label: 'Unauthorized' },
-      { value: 403, label: 'Forbidden' },
-      { value: 429, label: 'Rate Limit' },
-      { value: 500, label: 'Server Error' },
-      { value: 502, label: 'Bad Gateway' },
-      { value: 503, label: 'Unavailable' },
-      { value: 529, label: 'Overloaded' }
-    ]
-
-    const statusOptions = computed(() => [
-      { value: 'active', label: t('common.active') },
-      { value: 'inactive', label: t('common.inactive') }
-    ])
-    const isOpenAIModelRestrictionDisabled = computed(
-      () =>
-        allOpenAIPassthroughCapable.value &&
-        enableOpenAIPassthrough.value &&
-        openaiPassthroughEnabled.value &&
-        enableOpenAIPassthroughModelFilter.value &&
-        !openaiPassthroughModelFilterEnabled.value
-    )
-
-    const openAIWSModeOptions = computed(() => [
-      { value: OPENAI_WS_MODE_OFF, label: t('admin.accounts.openai.wsModeOff') },
-      { value: OPENAI_WS_MODE_CTX_POOL, label: t('admin.accounts.openai.wsModeCtxPool') },
-      { value: OPENAI_WS_MODE_PASSTHROUGH, label: t('admin.accounts.openai.wsModePassthrough') },
-      { value: OPENAI_WS_MODE_HTTP_BRIDGE, label: t('admin.accounts.openai.wsModeHttpBridge') }
-    ])
-    const openAICompactModeOptions = computed(() => [
-      { value: 'auto', label: t('admin.accounts.openai.compactModeAuto') },
-      { value: 'force_on', label: t('admin.accounts.openai.compactModeForceOn') },
-      { value: 'force_off', label: t('admin.accounts.openai.compactModeForceOff') }
-    ])
-    const openAIResponsesModeOptions = computed(() => [
-      { value: 'auto', label: t('admin.accounts.openai.responsesModeAuto') },
-      { value: 'force_responses', label: t('admin.accounts.openai.responsesModeForceResponses') },
-      {
-        value: 'force_chat_completions',
-        label: t('admin.accounts.openai.responsesModeForceChatCompletions')
-      }
-    ])
-    const openAITextEndpointCapabilityLabel = computed(() => {
-      if (openAIResponsesMode.value === 'force_responses') {
-        return t('admin.accounts.openai.capabilityResponses')
-      }
-      if (openAIResponsesMode.value === 'force_chat_completions') {
-        return t('admin.accounts.openai.capabilityChatCompletions')
-      }
-      return t('admin.accounts.openai.capabilityTextAuto')
-    })
-    const openAIEndpointCapabilityOptions = computed<
-      Array<{ value: OpenAIEndpointCapability; label: string }>
-    >(() => [
-      { value: 'chat_completions', label: openAITextEndpointCapabilityLabel.value },
-      { value: 'embeddings', label: t('admin.accounts.openai.capabilityEmbeddings') },
-      { value: 'seedance', label: 'Seedance (Ark)' }
-    ])
-    const openAITextGenerationCapabilityEnabled = computed(() =>
-      openAIEndpointCapabilities.value.includes('chat_completions')
-    )
-    const openAIResponsesModeApplicable = computed(
-      () => !enableOpenAIEndpointCapabilities.value || openAITextGenerationCapabilityEnabled.value
-    )
-
-    const normalizeOpenAIEndpointCapabilities = (values: OpenAIEndpointCapability[]) => {
-      const allowed: OpenAIEndpointCapability[] = ['chat_completions', 'embeddings', 'seedance']
-      const selected = allowed.filter((value) => values.includes(value))
-      return selected.length > 0 ? selected : ['chat_completions', 'embeddings'] as OpenAIEndpointCapability[]
     }
 
-    const toggleOpenAIEndpointCapability = (
-      capability: OpenAIEndpointCapability,
-      event?: Event
-    ) => {
-      if (openAIEndpointCapabilities.value.includes(capability)) {
-        if (openAIEndpointCapabilities.value.length <= 1) {
-          const input = event?.target as HTMLInputElement | null
-          if (input) input.checked = true
-          return
-        }
-        openAIEndpointCapabilities.value = openAIEndpointCapabilities.value.filter(
-          (value) => value !== capability
-        )
-        if (!openAITextGenerationCapabilityEnabled.value) {
-          openAIResponsesMode.value = 'auto'
-        }
+    return Array.from(dedupedPresets.values())
+  })()
+
+  const resolvedConcurrency = resolvePositiveIntInput(form.concurrency, 1)
+
+  const codexFingerprintModeOptions: Array<{ value: CodexFingerprintMode; label: string }> = [
+    { value: 'off', label: t('admin.accounts.openai.codexFingerprintOff') },
+    { value: 'device', label: t('admin.accounts.openai.codexFingerprintDevice') },
+    { value: 'session', label: t('admin.accounts.openai.codexFingerprintSession') },
+    { value: 'full', label: t('admin.accounts.openai.codexFingerprintFull') },
+  ]
+  const umqModeOptions = [
+    { value: '', label: t('admin.accounts.quotaControl.rpmLimit.umqModeOff') },
+    { value: 'throttle', label: t('admin.accounts.quotaControl.rpmLimit.umqModeThrottle') },
+    { value: 'serialize', label: t('admin.accounts.quotaControl.rpmLimit.umqModeSerialize') },
+  ]
+  const statusOptions = [
+    { value: 'active', label: t('common.active') },
+    { value: 'inactive', label: t('common.inactive') }
+  ]
+  const isOpenAIModelRestrictionDisabled =
+    allOpenAIPassthroughCapable &&
+    form.enableOpenAIPassthrough &&
+    form.openaiPassthroughEnabled &&
+    form.enableOpenAIPassthroughModelFilter &&
+    !form.openaiPassthroughModelFilterEnabled
+  const openAIWSModeOptions = [
+    { value: OPENAI_WS_MODE_OFF, label: t('admin.accounts.openai.wsModeOff') },
+    { value: OPENAI_WS_MODE_CTX_POOL, label: t('admin.accounts.openai.wsModeCtxPool') },
+    { value: OPENAI_WS_MODE_PASSTHROUGH, label: t('admin.accounts.openai.wsModePassthrough') },
+    { value: OPENAI_WS_MODE_HTTP_BRIDGE, label: t('admin.accounts.openai.wsModeHttpBridge') }
+  ]
+  const openAICompactModeOptions = [
+    { value: 'auto', label: t('admin.accounts.openai.compactModeAuto') },
+    { value: 'force_on', label: t('admin.accounts.openai.compactModeForceOn') },
+    { value: 'force_off', label: t('admin.accounts.openai.compactModeForceOff') }
+  ]
+  const openAIResponsesModeOptions = [
+    { value: 'auto', label: t('admin.accounts.openai.responsesModeAuto') },
+    { value: 'force_responses', label: t('admin.accounts.openai.responsesModeForceResponses') },
+    {
+      value: 'force_chat_completions',
+      label: t('admin.accounts.openai.responsesModeForceChatCompletions')
+    }
+  ]
+  const openAITextEndpointCapabilityLabel = (() => {
+    if (form.openAIResponsesMode === 'force_responses') {
+      return t('admin.accounts.openai.capabilityResponses')
+    }
+    if (form.openAIResponsesMode === 'force_chat_completions') {
+      return t('admin.accounts.openai.capabilityChatCompletions')
+    }
+    return t('admin.accounts.openai.capabilityTextAuto')
+  })()
+  const openAIEndpointCapabilityOptions: Array<{ value: OpenAIEndpointCapability; label: string }> = [
+    { value: 'chat_completions', label: openAITextEndpointCapabilityLabel },
+    { value: 'embeddings', label: t('admin.accounts.openai.capabilityEmbeddings') },
+    { value: 'seedance', label: 'Seedance (Ark)' }
+  ]
+  const openAITextGenerationCapabilityEnabled = form.openAIEndpointCapabilities.includes('chat_completions')
+  const openAIResponsesModeApplicable = !form.enableOpenAIEndpointCapabilities || openAITextGenerationCapabilityEnabled
+  const openAIWSModeHintKey = resolveOpenAIWSModeHintKey(form.openaiOAuthResponsesWebSocketV2Mode)
+  const openAIAPIKeyWSModeHintKey = resolveOpenAIWSModeHintKey(form.openaiAPIKeyResponsesWebSocketV2Mode)
+
+  const toggleOpenAIEndpointCapability = (
+    capability: OpenAIEndpointCapability,
+    event?: { target: EventTarget | null }
+  ) => {
+    const current = formRef.current.openAIEndpointCapabilities
+    if (current.includes(capability)) {
+      if (current.length <= 1) {
+        const input = event?.target as HTMLInputElement | null
+        if (input) input.checked = true
         return
       }
-      openAIEndpointCapabilities.value = normalizeOpenAIEndpointCapabilities([
-        ...openAIEndpointCapabilities.value,
+      const next = current.filter((value) => value !== capability)
+      update({
+        openAIEndpointCapabilities: next,
+        ...(next.includes('chat_completions') ? {} : { openAIResponsesMode: 'auto' as OpenAIResponsesMode })
+      })
+      return
+    }
+    update({
+      openAIEndpointCapabilities: normalizeOpenAIEndpointCapabilities([
+        ...current,
         capability
       ])
-    }
-    const openAIWSModeHintKey = computed(() =>
-      resolveOpenAIWSModeHintKey(openaiOAuthResponsesWebSocketV2Mode.value)
-    )
-    const openAIAPIKeyWSModeHintKey = computed(() =>
-      resolveOpenAIWSModeHintKey(openaiAPIKeyResponsesWebSocketV2Mode.value)
-    )
+    })
+  }
 
-    // Model mapping helpers
-    const addModelMapping = () => {
-      modelMappings.value.push({ from: '', to: '' })
-    }
+  // Model mapping helpers
+  const addModelMapping = () => {
+    update({ modelMappings: [...formRef.current.modelMappings, { from: '', to: '' }] })
+  }
 
-    const removeModelMapping = (index: number) => {
-      modelMappings.value.splice(index, 1)
-    }
+  const removeModelMapping = (index: number) => {
+    update({ modelMappings: formRef.current.modelMappings.filter((_, i) => i !== index) })
+  }
 
-    const addOpenAICompactModelMapping = () => {
-      openAICompactModelMappings.value.push({ from: '', to: '' })
-    }
+  const updateModelMapping = (index: number, patch: Partial<ModelMapping>) => {
+    update({
+      modelMappings: formRef.current.modelMappings.map((row, i) => i === index ? { ...row, ...patch } : row)
+    })
+  }
 
-    const removeOpenAICompactModelMapping = (index: number) => {
-      openAICompactModelMappings.value.splice(index, 1)
-    }
+  const addOpenAICompactModelMapping = () => {
+    update({ openAICompactModelMappings: [...formRef.current.openAICompactModelMappings, { from: '', to: '' }] })
+  }
 
-    const addPresetMapping = (from: string, to: string) => {
-      const exists = modelMappings.value.some((m) => m.from === from)
-      if (exists) {
-        appStore.showInfo(t('admin.accounts.mappingExists', { model: from }))
-        return
-      }
-      modelMappings.value.push({ from, to })
-    }
+  const removeOpenAICompactModelMapping = (index: number) => {
+    update({ openAICompactModelMappings: formRef.current.openAICompactModelMappings.filter((_, i) => i !== index) })
+  }
 
-    // Error code helpers
-    const toggleErrorCode = (code: number) => {
-      const index = selectedErrorCodes.value.indexOf(code)
-      if (index === -1) {
-        // Adding code - check for 429/529 warning
-        if (code === 429) {
-          if (!confirm(t('admin.accounts.customErrorCodes429Warning'))) {
-            return
-          }
-        } else if (code === 529) {
-          if (!confirm(t('admin.accounts.customErrorCodes529Warning'))) {
-            return
-          }
-        }
-        selectedErrorCodes.value.push(code)
-      } else {
-        selectedErrorCodes.value.splice(index, 1)
-      }
-    }
+  const updateOpenAICompactModelMapping = (index: number, patch: Partial<ModelMapping>) => {
+    update({
+      openAICompactModelMappings: formRef.current.openAICompactModelMappings.map((row, i) => i === index ? { ...row, ...patch } : row)
+    })
+  }
 
-    const addCustomErrorCode = () => {
-      const code = customErrorCodeInput.value
-      if (code === null || code < 100 || code > 599) {
-        appStore.showError(t('admin.accounts.invalidErrorCode'))
-        return
-      }
-      if (selectedErrorCodes.value.includes(code)) {
-        appStore.showInfo(t('admin.accounts.errorCodeExists'))
-        return
-      }
-      // Check for 429/529 warning
+  const addPresetMapping = (from: string, to: string) => {
+    const exists = formRef.current.modelMappings.some((m) => m.from === from)
+    if (exists) {
+      useAppStore.getState().showInfo(t('admin.accounts.mappingExists', { model: from }))
+      return
+    }
+    update({ modelMappings: [...formRef.current.modelMappings, { from, to }] })
+  }
+
+  // Error code helpers
+  const toggleErrorCode = (code: number) => {
+    const current = formRef.current.selectedErrorCodes
+    const index = current.indexOf(code)
+    if (index === -1) {
+      // Adding code - check for 429/529 warning
       if (code === 429) {
         if (!confirm(t('admin.accounts.customErrorCodes429Warning'))) {
           return
@@ -441,547 +469,507 @@ export default function BulkEditAccountModal(props: Props) {
           return
         }
       }
-      selectedErrorCodes.value.push(code)
-      customErrorCodeInput.value = null
+      update({ selectedErrorCodes: [...current, code] })
+    } else {
+      update({ selectedErrorCodes: current.filter((_, i) => i !== index) })
+    }
+  }
+
+  const addCustomErrorCode = () => {
+    const { customErrorCodeInput: code, selectedErrorCodes } = formRef.current
+    if (code === null || code < 100 || code > 599) {
+      useAppStore.getState().showError(t('admin.accounts.invalidErrorCode'))
+      return
+    }
+    if (selectedErrorCodes.includes(code)) {
+      useAppStore.getState().showInfo(t('admin.accounts.errorCodeExists'))
+      return
+    }
+    // Check for 429/529 warning
+    if (code === 429) {
+      if (!confirm(t('admin.accounts.customErrorCodes429Warning'))) {
+        return
+      }
+    } else if (code === 529) {
+      if (!confirm(t('admin.accounts.customErrorCodes529Warning'))) {
+        return
+      }
+    }
+    update({ selectedErrorCodes: [...selectedErrorCodes, code], customErrorCodeInput: null })
+  }
+
+  const removeErrorCode = (code: number) => {
+    update({ selectedErrorCodes: formRef.current.selectedErrorCodes.filter((item) => item !== code) })
+  }
+
+  const buildModelMappingObject = (): Record<string, string> | null => {
+    const f = formRef.current
+    return buildModelMappingPayload(
+      f.modelRestrictionMode,
+      f.allowedModels,
+      f.modelMappings
+    )
+  }
+
+  const buildOpenAICompactModelMapping = (): Record<string, string> | null => {
+    return buildModelMappingPayload('mapping', [], formRef.current.openAICompactModelMappings)
+  }
+
+  const buildUpdatePayload = (): Record<string, unknown> | null => {
+    const f = formRef.current
+    const updates: Record<string, unknown> = {}
+    const credentials: Record<string, unknown> = {}
+    let credentialsChanged = false
+    const applyOpenAILongContextBilling =
+      f.enableOpenAILongContextBilling && allOpenAIPassthroughCapable
+    const applyOpenAIIgnoreDefaultServiceTierDowngrade =
+      f.enableOpenAIIgnoreDefaultServiceTierDowngrade && allOpenAIAPIKey
+    const applyOpenAIEndpointCapabilities =
+      f.enableOpenAIEndpointCapabilities && allOpenAIAPIKey
+    const applyOpenAIResponsesMode = f.enableOpenAIResponsesMode && allOpenAIAPIKey
+    const ensureExtra = (): Record<string, unknown> => {
+      if (!updates.extra) {
+        updates.extra = {}
+      }
+      return updates.extra as Record<string, unknown>
     }
 
-    const removeErrorCode = (code: number) => {
-      const index = selectedErrorCodes.value.indexOf(code)
-      if (index !== -1) {
-        selectedErrorCodes.value.splice(index, 1)
+    if (f.enableProxy) {
+      // 后端期望 proxy_id: 0 表示清除代理，而不是 null
+      updates.proxy_id = f.proxyId === null ? 0 : f.proxyId
+    }
+
+    if (f.enableConcurrency) {
+      updates.concurrency = resolvePositiveIntInput(f.concurrency, 1)
+    }
+
+    if (f.enableLoadFactor) {
+      // 空值/NaN/0 时发送 0（后端约定 <= 0 表示清除）
+      updates.load_factor = resolveOptionalPositiveIntInput(f.loadFactor) ?? 0
+    }
+
+    if (f.enablePriority) {
+      updates.priority = resolvePositiveIntInput(f.priority, 1)
+    }
+
+    if (f.enableRateMultiplier) {
+      updates.rate_multiplier = resolveNonNegativeNumberInput(f.rateMultiplier, 1)
+    }
+
+    if (f.enableStatus) {
+      updates.status = f.status
+    }
+
+    if (f.enableGroups) {
+      updates.group_ids = f.groupIds
+    }
+
+    if (f.enableBaseUrl) {
+      const baseUrlValue = f.baseUrl.trim()
+      if (baseUrlValue) {
+        credentials.base_url = baseUrlValue
+        if (props.selectedPlatforms.length > 0 && props.selectedPlatforms.every((p) => p === 'ollama_cloud')) {
+          const anthropicBase = baseUrlValue.replace(/\/v1\/?$/, '') || baseUrlValue
+          credentials.api_base_urls = {
+            chat_completions: baseUrlValue,
+            responses: baseUrlValue,
+            anthropic: anthropicBase
+          }
+        }
+        credentialsChanged = true
       }
     }
 
-    const buildModelMappingObject = (): Record<string, string> | null => {
-      return buildModelMappingPayload(
-        modelRestrictionMode.value,
-        allowedModels.value,
-        modelMappings.value
+    if (f.enableOpenAIPassthrough) {
+      const extra = ensureExtra()
+      extra.openai_passthrough = f.openaiPassthroughEnabled
+      if (!f.openaiPassthroughEnabled) {
+        extra.openai_oauth_passthrough = false
+      }
+    }
+
+    // extra 按键合并；未勾选修改时省略该键，保留各账号原有的筛选设置。
+    if (f.enableOpenAIPassthroughModelFilter && allOpenAIPassthroughCapable) {
+      ensureExtra().openai_passthrough_model_filter = f.openaiPassthroughModelFilterEnabled
+    }
+
+    // 同时校验可见性：勾选后又改了目标筛选条件时，不应把该键写到非 OAuth 账号上
+    if (f.enableOpenAIFlattenNamespaces && allOpenAIOAuthOnly) {
+      const extra = ensureExtra()
+      extra.openai_responses_flatten_namespaces = f.openaiFlattenNamespacesEnabled
+    }
+
+    if (applyOpenAILongContextBilling) {
+      const extra = ensureExtra()
+      extra.openai_long_context_billing_enabled = f.openAILongContextBillingEnabled
+    }
+
+    if (applyOpenAIIgnoreDefaultServiceTierDowngrade) {
+      const extra = ensureExtra()
+      extra[OPENAI_IGNORE_DEFAULT_SERVICE_TIER_DOWNGRADE_EXTRA_KEY] =
+        f.openAIIgnoreDefaultServiceTierDowngradeEnabled
+    }
+
+    if (f.enableOpenAIImageSizeTiers && allOpenAIPassthroughCapable) {
+      // extra 按 JSONB 合并写入，不限档位用空列表覆盖旧值。
+      ensureExtra()[OPENAI_IMAGE_SIZE_TIERS_EXTRA_KEY] = openAIImageSizeTiersPayload(f.openAIImageSizeTiers) ?? []
+    }
+
+    if (applyOpenAIEndpointCapabilities) {
+      credentials.openai_capabilities =
+        f.openAIEndpointCapabilities.length === 2 && !f.openAIEndpointCapabilities.includes('seedance')
+          ? null
+          : [...f.openAIEndpointCapabilities]
+      credentialsChanged = true
+    }
+
+    if (
+      applyOpenAIResponsesMode ||
+      (applyOpenAIEndpointCapabilities && !f.openAIEndpointCapabilities.includes('chat_completions'))
+    ) {
+      const extra = ensureExtra()
+      extra.openai_responses_mode =
+        !openAIResponsesModeApplicable || f.openAIResponsesMode === 'auto'
+          ? null
+          : f.openAIResponsesMode
+    }
+
+    if (f.enableModelRestriction && !isOpenAIModelRestrictionDisabled) {
+      // 统一使用 model_mapping 字段
+      if (f.modelRestrictionMode === 'whitelist') {
+        // 白名单模式：将模型转换为 model_mapping 格式（key=value）
+        // 空白名单表示“支持所有模型”，需显式发送空对象以覆盖已有限制。
+        const mapping: Record<string, string> = {}
+        for (const m of f.allowedModels) {
+          mapping[m] = m
+        }
+        credentials.model_mapping = mapping
+        credentialsChanged = true
+      } else {
+        // 映射模式下空配置同样表示“支持所有模型”。
+        const modelMapping = buildModelMappingObject()
+        credentials.model_mapping = modelMapping ?? {}
+        credentialsChanged = true
+      }
+      if (props.selectedPlatforms.includes('ollama_cloud') || props.selectedPlatforms.includes('typesafe')) {
+        ensureExtra().allowed_models = null
+      }
+    }
+
+    if (f.enableCustomErrorCodes) {
+      credentials.custom_error_codes_enabled = true
+      credentials.custom_error_codes = [...f.selectedErrorCodes]
+      credentialsChanged = true
+    }
+
+    if (f.enableInterceptWarmup) {
+      credentials.intercept_warmup_requests = f.interceptWarmupRequests
+      credentialsChanged = true
+    }
+
+    if (f.enableHeaderOverride) {
+      // 后端使用 JSONB || merge 语义：关闭时显式写入 false + 空对象以清除旧配置
+      credentials[HEADER_OVERRIDE_ENABLED_CREDENTIAL_KEY] = f.headerOverrideEnabled
+      credentials[HEADER_OVERRIDES_CREDENTIAL_KEY] = f.headerOverrideEnabled
+        ? buildHeaderOverridesObject(f.headerOverrideRows)
+        : {}
+      credentialsChanged = true
+    }
+
+    if (f.enableOpenAIWSMode) {
+      const extra = ensureExtra()
+      extra.openai_oauth_responses_websockets_v2_mode = f.openaiOAuthResponsesWebSocketV2Mode
+      extra.openai_oauth_responses_websockets_v2_enabled = isOpenAIWSModeEnabled(
+        f.openaiOAuthResponsesWebSocketV2Mode
       )
     }
 
-    const buildOpenAICompactModelMapping = (): Record<string, string> | null => {
-      return buildModelMappingPayload('mapping', [], openAICompactModelMappings.value)
+    if (f.enableOpenAIAPIKeyWSMode) {
+      const extra = ensureExtra()
+      extra.openai_apikey_responses_websockets_v2_mode = f.openaiAPIKeyResponsesWebSocketV2Mode
+      extra.openai_apikey_responses_websockets_v2_enabled = isOpenAIWSModeEnabled(
+        f.openaiAPIKeyResponsesWebSocketV2Mode
+      )
     }
 
-    const buildUpdatePayload = (): Record<string, unknown> | null => {
-      const updates: Record<string, unknown> = {}
-      const credentials: Record<string, unknown> = {}
-      let credentialsChanged = false
-      const applyOpenAILongContextBilling =
-        enableOpenAILongContextBilling.value && allOpenAIPassthroughCapable.value
-      const applyOpenAIIgnoreDefaultServiceTierDowngrade =
-        enableOpenAIIgnoreDefaultServiceTierDowngrade.value && allOpenAIAPIKey.value
-      const applyOpenAIEndpointCapabilities =
-        enableOpenAIEndpointCapabilities.value && allOpenAIAPIKey.value
-      const applyOpenAIResponsesMode = enableOpenAIResponsesMode.value && allOpenAIAPIKey.value
-      const ensureExtra = (): Record<string, unknown> => {
-        if (!updates.extra) {
-          updates.extra = {}
-        }
-        return updates.extra as Record<string, unknown>
-      }
-
-      if (enableProxy.value) {
-        // 后端期望 proxy_id: 0 表示清除代理，而不是 null
-        updates.proxy_id = proxyId.value === null ? 0 : proxyId.value
-      }
-
-      if (enableConcurrency.value) {
-        updates.concurrency = resolvePositiveIntInput(concurrency.value, 1)
-      }
-
-      if (enableLoadFactor.value) {
-        // 空值/NaN/0 时发送 0（后端约定 <= 0 表示清除）
-        updates.load_factor = resolveOptionalPositiveIntInput(loadFactor.value) ?? 0
-      }
-
-      if (enablePriority.value) {
-        updates.priority = resolvePositiveIntInput(priority.value, 1)
-      }
-
-      if (enableRateMultiplier.value) {
-        updates.rate_multiplier = resolveNonNegativeNumberInput(rateMultiplier.value, 1)
-      }
-
-      if (enableStatus.value) {
-        updates.status = status.value
-      }
-
-      if (enableGroups.value) {
-        updates.group_ids = groupIds.value
-      }
-
-      if (enableBaseUrl.value) {
-        const baseUrlValue = baseUrl.value.trim()
-        if (baseUrlValue) {
-          credentials.base_url = baseUrlValue
-          if (props.selectedPlatforms.length > 0 && props.selectedPlatforms.every((p) => p === 'ollama_cloud')) {
-            const anthropicBase = baseUrlValue.replace(/\/v1\/?$/, '') || baseUrlValue
-            credentials.api_base_urls = {
-              chat_completions: baseUrlValue,
-              responses: baseUrlValue,
-              anthropic: anthropicBase
-            }
-          }
-          credentialsChanged = true
-        }
-      }
-
-      if (enableOpenAIPassthrough.value) {
-        const extra = ensureExtra()
-        extra.openai_passthrough = openaiPassthroughEnabled.value
-        if (!openaiPassthroughEnabled.value) {
-          extra.openai_oauth_passthrough = false
-        }
-      }
-
-      // extra 按键合并；未勾选修改时省略该键，保留各账号原有的筛选设置。
-      if (enableOpenAIPassthroughModelFilter.value && allOpenAIPassthroughCapable.value) {
-        ensureExtra().openai_passthrough_model_filter = openaiPassthroughModelFilterEnabled.value
-      }
-
-      // 同时校验可见性：勾选后又改了目标筛选条件时，不应把该键写到非 OAuth 账号上
-      if (enableOpenAIFlattenNamespaces.value && allOpenAIOAuthOnly.value) {
-        const extra = ensureExtra()
-        extra.openai_responses_flatten_namespaces = openaiFlattenNamespacesEnabled.value
-      }
-
-      if (applyOpenAILongContextBilling) {
-        const extra = ensureExtra()
-        extra.openai_long_context_billing_enabled = openAILongContextBillingEnabled.value
-      }
-
-      if (applyOpenAIIgnoreDefaultServiceTierDowngrade) {
-        const extra = ensureExtra()
-        extra[OPENAI_IGNORE_DEFAULT_SERVICE_TIER_DOWNGRADE_EXTRA_KEY] =
-          openAIIgnoreDefaultServiceTierDowngradeEnabled.value
-      }
-
-      if (enableOpenAIImageSizeTiers.value && allOpenAIPassthroughCapable.value) {
-        // extra 按 JSONB 合并写入，不限档位用空列表覆盖旧值。
-        ensureExtra()[OPENAI_IMAGE_SIZE_TIERS_EXTRA_KEY] = openAIImageSizeTiersPayload(openAIImageSizeTiers.value) ?? []
-      }
-
-      if (applyOpenAIEndpointCapabilities) {
-        credentials.openai_capabilities =
-          openAIEndpointCapabilities.value.length === 2 && !openAIEndpointCapabilities.value.includes('seedance')
-            ? null
-            : [...openAIEndpointCapabilities.value]
-        credentialsChanged = true
-      }
-
-      if (
-        applyOpenAIResponsesMode ||
-        (applyOpenAIEndpointCapabilities && !openAITextGenerationCapabilityEnabled.value)
-      ) {
-        const extra = ensureExtra()
-        extra.openai_responses_mode =
-          !openAIResponsesModeApplicable.value || openAIResponsesMode.value === 'auto'
-            ? null
-            : openAIResponsesMode.value
-      }
-
-      if (enableModelRestriction.value && !isOpenAIModelRestrictionDisabled.value) {
-        // 统一使用 model_mapping 字段
-        if (modelRestrictionMode.value === 'whitelist') {
-          // 白名单模式：将模型转换为 model_mapping 格式（key=value）
-          // 空白名单表示“支持所有模型”，需显式发送空对象以覆盖已有限制。
-          const mapping: Record<string, string> = {}
-          for (const m of allowedModels.value) {
-            mapping[m] = m
-          }
-          credentials.model_mapping = mapping
-          credentialsChanged = true
-        } else {
-          // 映射模式下空配置同样表示“支持所有模型”。
-          const modelMapping = buildModelMappingObject()
-          credentials.model_mapping = modelMapping ?? {}
-          credentialsChanged = true
-        }
-        if (props.selectedPlatforms.includes('ollama_cloud') || props.selectedPlatforms.includes('typesafe')) {
-          ensureExtra().allowed_models = null
-        }
-      }
-
-      if (enableCustomErrorCodes.value) {
-        credentials.custom_error_codes_enabled = true
-        credentials.custom_error_codes = [...selectedErrorCodes.value]
-        credentialsChanged = true
-      }
-
-      if (enableInterceptWarmup.value) {
-        credentials.intercept_warmup_requests = interceptWarmupRequests.value
-        credentialsChanged = true
-      }
-
-      if (enableHeaderOverride.value) {
-        // 后端使用 JSONB || merge 语义：关闭时显式写入 false + 空对象以清除旧配置
-        credentials[HEADER_OVERRIDE_ENABLED_CREDENTIAL_KEY] = headerOverrideEnabled.value
-        credentials[HEADER_OVERRIDES_CREDENTIAL_KEY] = headerOverrideEnabled.value
-          ? buildHeaderOverridesObject(headerOverrideRows.value)
-          : {}
-        credentialsChanged = true
-      }
-
-      if (enableOpenAIWSMode.value) {
-        const extra = ensureExtra()
-        extra.openai_oauth_responses_websockets_v2_mode = openaiOAuthResponsesWebSocketV2Mode.value
-        extra.openai_oauth_responses_websockets_v2_enabled = isOpenAIWSModeEnabled(
-          openaiOAuthResponsesWebSocketV2Mode.value
-        )
-      }
-
-      if (enableOpenAIAPIKeyWSMode.value) {
-        const extra = ensureExtra()
-        extra.openai_apikey_responses_websockets_v2_mode = openaiAPIKeyResponsesWebSocketV2Mode.value
-        extra.openai_apikey_responses_websockets_v2_enabled = isOpenAIWSModeEnabled(
-          openaiAPIKeyResponsesWebSocketV2Mode.value
-        )
-      }
-
-      if (enableCodexCLIOnly.value) {
-        const extra = ensureExtra()
-        extra.codex_cli_only = codexCLIOnlyEnabled.value
-      }
-
-      if (enableCodexFingerprintMode.value) {
-        const extra = ensureExtra()
-        // off 必须显式落键，不能靠删本地键表达。批量更新走 JSONB 顶层合并
-        // （extra = COALESCE(extra,'{}') || payload），删掉 payload 里的键只表示
-        // "本次不更新该键"，清不掉账号上已有的 device/session/full；而且只删不写会让
-        // 整个 payload 退化成 {extra:{}}，被后端 len(req.Extra) > 0 判为空更新直接 400
-        // "No updates provided"（#6327）。
-        //
-        // Create/Edit 那两个表单可以删键，是因为它们提交完整 extra 对象、后端整体
-        // SetExtra 覆盖；批量接口只合并增量键，两种持久化语义不能共用同一套写法。
-        //
-        // 显式 off 与不设置在读取侧完全等价：codexFingerprintModeFromExtra 对空值/
-        // 非法值走 default 回落 off，对 "off" 命中同一分支，所以 #5610 定下的
-        // "不显式 opt-in 就保持旧客户端身份" 不受影响；ShouldEnsureCodexFingerprintSeed-
-        // ForExtraUpdates 同样只在 device/session/full 时要种子，off 不会触发。
-        //
-        // 与本函数里其它"关闭/清除"字段的写法一致：codex_cli_only 直接落 false，
-        // load_factor 落 0，proxy_id 落 0 —— 批量路径一律用显式哨兵值，不用省略。
-        extra.codex_fingerprint_mode = codexFingerprintMode.value
-      }
-
-      if (enableOpenAICompactMode.value) {
-        const extra = ensureExtra()
-        extra.openai_compact_mode = openAICompactMode.value
-      }
-
-      if (enableOpenAICompactModelMapping.value) {
-        credentials.compact_model_mapping = buildOpenAICompactModelMapping() ?? {}
-        credentialsChanged = true
-      }
-
-      // RPM limit settings (写入 extra 字段)
-      if (enableRpmLimit.value) {
-        const extra = ensureExtra()
-        if (rpmLimitEnabled.value && bulkBaseRpm.value != null && bulkBaseRpm.value > 0) {
-          extra.base_rpm = bulkBaseRpm.value
-          extra.rpm_strategy = bulkRpmStrategy.value
-          if (bulkRpmStickyBuffer.value != null && bulkRpmStickyBuffer.value > 0) {
-            extra.rpm_sticky_buffer = bulkRpmStickyBuffer.value
-          }
-        } else {
-          // 关闭 RPM 限制 - 设置 base_rpm 为 0，并用空值覆盖关联字段
-          // 后端使用 JSONB || merge 语义，不会删除已有 key，
-          // 所以必须显式发送空值来重置（后端读取时会 fallback 到默认值）
-          extra.base_rpm = 0
-          extra.rpm_strategy = ''
-          extra.rpm_sticky_buffer = 0
-        }
-        updates.extra = extra
-      }
-
-      // UMQ mode（独立于 RPM 保存）
-      if (userMsgQueueMode.value !== null) {
-        const umqExtra = ensureExtra()
-        umqExtra.user_msg_queue_mode = userMsgQueueMode.value  // '' = 清除账号级覆盖
-        umqExtra.user_msg_queue_enabled = false  // 清理旧字段（JSONB merge）
-      }
-
-      if (credentialsChanged) {
-        updates.credentials = credentials
-      }
-
-      return Object.keys(updates).length > 0 ? updates : null
+    if (f.enableCodexCLIOnly) {
+      const extra = ensureExtra()
+      extra.codex_cli_only = f.codexCLIOnlyEnabled
     }
 
-    const mixedChannelConfirmed = ref(false)
-
-    // 是否需要预检查：改了分组 + 全是单一的 antigravity 或 anthropic 平台
-    // 多平台混合的情况由 submitBulkUpdate 的 409 catch 兜底
-    const canPreCheck = () =>
-      enableGroups.value &&
-      groupIds.value.length > 0 &&
-      targetSelectedPlatforms.value.length === 1 &&
-      (targetSelectedPlatforms.value[0] === 'antigravity' || targetSelectedPlatforms.value[0] === 'anthropic')
-
-    const handleClose = () => {
-      showMixedChannelWarning.value = false
-      mixedChannelWarningMessage.value = ''
-      pendingUpdatesForConfirm.value = null
-      mixedChannelConfirmed.value = false
-      emit('close')
+    if (f.enableCodexFingerprintMode) {
+      const extra = ensureExtra()
+      // off 必须显式落键，不能靠删本地键表达。批量更新走 JSONB 顶层合并
+      // （extra = COALESCE(extra,'{}') || payload），删掉 payload 里的键只表示
+      // "本次不更新该键"，清不掉账号上已有的 device/session/full；而且只删不写会让
+      // 整个 payload 退化成 {extra:{}}，被后端 len(req.Extra) > 0 判为空更新直接 400
+      // "No updates provided"（#6327）。
+      //
+      // Create/Edit 那两个表单可以删键，是因为它们提交完整 extra 对象、后端整体
+      // SetExtra 覆盖；批量接口只合并增量键，两种持久化语义不能共用同一套写法。
+      //
+      // 显式 off 与不设置在读取侧完全等价：codexFingerprintModeFromExtra 对空值/
+      // 非法值走 default 回落 off，对 "off" 命中同一分支，所以 #5610 定下的
+      // "不显式 opt-in 就保持旧客户端身份" 不受影响；ShouldEnsureCodexFingerprintSeed-
+      // ForExtraUpdates 同样只在 device/session/full 时要种子，off 不会触发。
+      //
+      // 与本函数里其它"关闭/清除"字段的写法一致：codex_cli_only 直接落 false，
+      // load_factor 落 0，proxy_id 落 0 —— 批量路径一律用显式哨兵值，不用省略。
+      extra.codex_fingerprint_mode = f.codexFingerprintMode
     }
 
-    // 预检查：提交前调接口检测，有风险就弹窗阻止，返回 false 表示需要用户确认
-    const preCheckMixedChannelRisk = async (built: Record<string, unknown>): Promise<boolean> => {
-      if (!canPreCheck()) return true
-      if (mixedChannelConfirmed.value) return true
+    if (f.enableOpenAICompactMode) {
+      const extra = ensureExtra()
+      extra.openai_compact_mode = f.openAICompactMode
+    }
 
-      try {
-        const result = await adminAPI.accounts.checkMixedChannelRisk({
-          platform: targetSelectedPlatforms.value[0],
-          group_ids: groupIds.value
+    if (f.enableOpenAICompactModelMapping) {
+      credentials.compact_model_mapping = buildOpenAICompactModelMapping() ?? {}
+      credentialsChanged = true
+    }
+
+    // RPM limit settings (写入 extra 字段)
+    if (f.enableRpmLimit) {
+      const extra = ensureExtra()
+      if (f.rpmLimitEnabled && f.bulkBaseRpm != null && f.bulkBaseRpm > 0) {
+        extra.base_rpm = f.bulkBaseRpm
+        extra.rpm_strategy = f.bulkRpmStrategy
+        if (f.bulkRpmStickyBuffer != null && f.bulkRpmStickyBuffer > 0) {
+          extra.rpm_sticky_buffer = f.bulkRpmStickyBuffer
+        }
+      } else {
+        // 关闭 RPM 限制 - 设置 base_rpm 为 0，并用空值覆盖关联字段
+        // 后端使用 JSONB || merge 语义，不会删除已有 key，
+        // 所以必须显式发送空值来重置（后端读取时会 fallback 到默认值）
+        extra.base_rpm = 0
+        extra.rpm_strategy = ''
+        extra.rpm_sticky_buffer = 0
+      }
+      updates.extra = extra
+    }
+
+    // UMQ mode（独立于 RPM 保存）
+    if (f.userMsgQueueMode !== null) {
+      const umqExtra = ensureExtra()
+      umqExtra.user_msg_queue_mode = f.userMsgQueueMode  // '' = 清除账号级覆盖
+      umqExtra.user_msg_queue_enabled = false  // 清理旧字段（JSONB merge）
+    }
+
+    if (credentialsChanged) {
+      updates.credentials = credentials
+    }
+
+    return Object.keys(updates).length > 0 ? updates : null
+  }
+
+  // 是否需要预检查：改了分组 + 全是单一的 antigravity 或 anthropic 平台
+  // 多平台混合的情况由 submitBulkUpdate 的 409 catch 兜底
+  const canPreCheck = (f: FormState) =>
+    f.enableGroups &&
+    f.groupIds.length > 0 &&
+    targetSelectedPlatforms.length === 1 &&
+    (targetSelectedPlatforms[0] === 'antigravity' || targetSelectedPlatforms[0] === 'anthropic')
+
+  const handleClose = () => {
+    update({
+      showMixedChannelWarning: false,
+      mixedChannelWarningMessage: '',
+      pendingUpdatesForConfirm: null,
+      mixedChannelConfirmed: false
+    })
+    emit('close')
+  }
+
+  // 预检查：提交前调接口检测，有风险就弹窗阻止，返回 false 表示需要用户确认
+  const preCheckMixedChannelRisk = async (built: Record<string, unknown>): Promise<boolean> => {
+    const f = formRef.current
+    if (!canPreCheck(f)) return true
+    if (f.mixedChannelConfirmed) return true
+
+    try {
+      const result = await adminAPI.accounts.checkMixedChannelRisk({
+        platform: targetSelectedPlatforms[0]!,
+        group_ids: f.groupIds
+      })
+      if (!result.has_risk) return true
+
+      update({
+        pendingUpdatesForConfirm: built,
+        mixedChannelWarningMessage: result.message || t('admin.accounts.bulkEdit.failed'),
+        showMixedChannelWarning: true
+      })
+      return false
+    } catch (error: any) {
+      useAppStore.getState().showError(error.message || t('admin.accounts.bulkEdit.failed'))
+      return false
+    }
+  }
+
+  const handleSubmit = async () => {
+    const f = formRef.current
+    if (targetMode === 'selected' && props.accountIds.length === 0) {
+      useAppStore.getState().showError(t('admin.accounts.bulkEdit.noSelection'))
+      return
+    }
+
+    const hasAnyFieldEnabled =
+      f.enableBaseUrl ||
+      f.enableOpenAIPassthrough ||
+      (f.enableOpenAIPassthroughModelFilter && allOpenAIPassthroughCapable) ||
+      f.enableOpenAIFlattenNamespaces ||
+      (f.enableOpenAILongContextBilling && allOpenAIPassthroughCapable) ||
+      (f.enableOpenAIIgnoreDefaultServiceTierDowngrade && allOpenAIAPIKey) ||
+      (f.enableOpenAIImageSizeTiers && allOpenAIPassthroughCapable) ||
+      (f.enableOpenAIEndpointCapabilities && allOpenAIAPIKey) ||
+      (f.enableOpenAIResponsesMode && allOpenAIAPIKey) ||
+      f.enableModelRestriction ||
+      f.enableCustomErrorCodes ||
+      f.enableInterceptWarmup ||
+      f.enableHeaderOverride ||
+      f.enableProxy ||
+      f.enableConcurrency ||
+      f.enableLoadFactor ||
+      f.enablePriority ||
+      f.enableRateMultiplier ||
+      f.enableStatus ||
+      f.enableGroups ||
+      f.enableOpenAIWSMode ||
+      f.enableOpenAIAPIKeyWSMode ||
+      f.enableCodexCLIOnly ||
+      f.enableCodexFingerprintMode ||
+      f.enableOpenAICompactMode ||
+      f.enableOpenAICompactModelMapping ||
+      f.enableRpmLimit ||
+      f.userMsgQueueMode !== null
+
+    if (!hasAnyFieldEnabled) {
+      useAppStore.getState().showError(t('admin.accounts.bulkEdit.noFieldsSelected'))
+      return
+    }
+
+    // base_url 现在也会作用于 Grok OAuth 订阅账号的转发端点；坏值会让请求期
+    // 校验失败、账号请求全挂，因此保存前强制格式校验（与单账号编辑一致）。
+    if (f.enableBaseUrl) {
+      const trimmedBaseUrl = f.baseUrl.trim()
+      if (trimmedBaseUrl && !/^https?:\/\//i.test(trimmedBaseUrl)) {
+        useAppStore.getState().showError(t('admin.accounts.grokCustomBaseUrl.invalid'))
+        return
+      }
+    }
+
+    if (f.enableHeaderOverride && f.headerOverrideEnabled) {
+      // 批量保存对 header_overrides 是整键替换：开启但没有任何有效行会把所选账号的
+      // 既有覆写配置静默清空，必须显式拦截（清空请走关闭开关的路径，有专门提示）
+      if (!f.headerOverrideRows.some((row) => row.name.trim())) {
+        useAppStore.getState().showError(t('admin.accounts.headerOverride.bulkEmptyRows'))
+        return
+      }
+      const headerError = validateHeaderOverrideRows(f.headerOverrideRows)
+      if (headerError) {
+        useAppStore.getState().showError(t(`admin.accounts.headerOverride.${headerError}`))
+        return
+      }
+    }
+
+    const built = buildUpdatePayload()
+    if (!built) {
+      useAppStore.getState().showError(t('admin.accounts.bulkEdit.noFieldsSelected'))
+      return
+    }
+
+    const canContinue = await preCheckMixedChannelRisk(built)
+    if (!canContinue) return
+
+    await submitBulkUpdate(built)
+  }
+
+  const submitBulkUpdate = async (baseUpdates: Record<string, unknown>) => {
+    // 无论是预检查确认还是 409 兜底确认，只要 mixedChannelConfirmed 为 true 就带上 flag
+    const updates = formRef.current.mixedChannelConfirmed
+      ? { ...baseUpdates, confirm_mixed_channel_risk: true }
+      : baseUpdates
+
+    update({ submitting: true })
+
+    try {
+      const res = targetMode === 'filtered' && props.target?.filters
+        ? await adminAPI.accounts.bulkUpdate({
+          filters: props.target.filters,
+          ...updates
         })
-        if (!result.has_risk) return true
+        : await adminAPI.accounts.bulkUpdate(props.accountIds, updates)
+      const success = res.success || 0
+      const failed = res.failed || 0
+      const inherited = res.long_context_inherited_count || 0
 
-        pendingUpdatesForConfirm.value = built
-        mixedChannelWarningMessage.value = result.message || t('admin.accounts.bulkEdit.failed')
-        showMixedChannelWarning.value = true
-        return false
-      } catch (error: any) {
-        appStore.showError(error.message || t('admin.accounts.bulkEdit.failed'))
-        return false
-      }
-    }
-
-    const handleSubmit = async () => {
-      if (targetMode.value === 'selected' && props.accountIds.length === 0) {
-        appStore.showError(t('admin.accounts.bulkEdit.noSelection'))
-        return
-      }
-
-      const hasAnyFieldEnabled =
-        enableBaseUrl.value ||
-        enableOpenAIPassthrough.value ||
-        (enableOpenAIPassthroughModelFilter.value && allOpenAIPassthroughCapable.value) ||
-        enableOpenAIFlattenNamespaces.value ||
-        (enableOpenAILongContextBilling.value && allOpenAIPassthroughCapable.value) ||
-        (enableOpenAIIgnoreDefaultServiceTierDowngrade.value && allOpenAIAPIKey.value) ||
-        (enableOpenAIImageSizeTiers.value && allOpenAIPassthroughCapable.value) ||
-        (enableOpenAIEndpointCapabilities.value && allOpenAIAPIKey.value) ||
-        (enableOpenAIResponsesMode.value && allOpenAIAPIKey.value) ||
-        enableModelRestriction.value ||
-        enableCustomErrorCodes.value ||
-        enableInterceptWarmup.value ||
-        enableHeaderOverride.value ||
-        enableProxy.value ||
-        enableConcurrency.value ||
-        enableLoadFactor.value ||
-        enablePriority.value ||
-        enableRateMultiplier.value ||
-        enableStatus.value ||
-        enableGroups.value ||
-        enableOpenAIWSMode.value ||
-        enableOpenAIAPIKeyWSMode.value ||
-        enableCodexCLIOnly.value ||
-        enableCodexFingerprintMode.value ||
-        enableOpenAICompactMode.value ||
-        enableOpenAICompactModelMapping.value ||
-        enableRpmLimit.value ||
-        userMsgQueueMode.value !== null
-
-      if (!hasAnyFieldEnabled) {
-        appStore.showError(t('admin.accounts.bulkEdit.noFieldsSelected'))
-        return
-      }
-
-      // base_url 现在也会作用于 Grok OAuth 订阅账号的转发端点；坏值会让请求期
-      // 校验失败、账号请求全挂，因此保存前强制格式校验（与单账号编辑一致）。
-      if (enableBaseUrl.value) {
-        const trimmedBaseUrl = baseUrl.value.trim()
-        if (trimmedBaseUrl && !/^https?:\/\//i.test(trimmedBaseUrl)) {
-          appStore.showError(t('admin.accounts.grokCustomBaseUrl.invalid'))
-          return
-        }
-      }
-
-      if (enableHeaderOverride.value && headerOverrideEnabled.value) {
-        // 批量保存对 header_overrides 是整键替换：开启但没有任何有效行会把所选账号的
-        // 既有覆写配置静默清空，必须显式拦截（清空请走关闭开关的路径，有专门提示）
-        if (!headerOverrideRows.value.some((row) => row.name.trim())) {
-          appStore.showError(t('admin.accounts.headerOverride.bulkEmptyRows'))
-          return
-        }
-        const headerError = validateHeaderOverrideRows(headerOverrideRows.value)
-        if (headerError) {
-          appStore.showError(t(`admin.accounts.headerOverride.${headerError}`))
-          return
-        }
-      }
-
-      const built = buildUpdatePayload()
-      if (!built) {
-        appStore.showError(t('admin.accounts.bulkEdit.noFieldsSelected'))
-        return
-      }
-
-      const canContinue = await preCheckMixedChannelRisk(built)
-      if (!canContinue) return
-
-      await submitBulkUpdate(built)
-    }
-
-    const submitBulkUpdate = async (baseUpdates: Record<string, unknown>) => {
-      // 无论是预检查确认还是 409 兜底确认，只要 mixedChannelConfirmed 为 true 就带上 flag
-      const updates = mixedChannelConfirmed.value
-        ? { ...baseUpdates, confirm_mixed_channel_risk: true }
-        : baseUpdates
-
-      submitting.value = true
-
-      try {
-        const res = targetMode.value === 'filtered' && props.target?.filters
-          ? await adminAPI.accounts.bulkUpdate({
-            filters: props.target.filters,
-            ...updates
-          })
-          : await adminAPI.accounts.bulkUpdate(props.accountIds, updates)
-        const success = res.success || 0
-        const failed = res.failed || 0
-        const inherited = res.long_context_inherited_count || 0
-
-        if (success > 0 && failed === 0) {
-          if (inherited > 0) {
-            appStore.showSuccess(t('admin.accounts.bulkEdit.successWithInherited', {
-              count: success,
-              inherited
-            }))
-          } else {
-            appStore.showSuccess(t('admin.accounts.bulkEdit.success', { count: success }))
-          }
-        } else if (success > 0) {
-          const key = inherited > 0
-            ? 'admin.accounts.bulkEdit.partialSuccessWithInherited'
-            : 'admin.accounts.bulkEdit.partialSuccess'
-          appStore.showError(t(key, { success, failed, inherited }))
+      if (success > 0 && failed === 0) {
+        if (inherited > 0) {
+          useAppStore.getState().showSuccess(t('admin.accounts.bulkEdit.successWithInherited', {
+            count: success,
+            inherited
+          }))
         } else {
-          appStore.showError(t('admin.accounts.bulkEdit.failed'))
+          useAppStore.getState().showSuccess(t('admin.accounts.bulkEdit.success', { count: success }))
         }
-
-        if (success > 0) {
-          pendingUpdatesForConfirm.value = null
-          emit('updated')
-          handleClose()
-        }
-      } catch (error: any) {
-        // 兜底：多平台混合场景下，预检查跳过，由后端 409 触发确认框
-        if (error.status === 409 && error.error === 'mixed_channel_warning') {
-          pendingUpdatesForConfirm.value = baseUpdates
-          mixedChannelWarningMessage.value = error.message
-          showMixedChannelWarning.value = true
-        } else if (error.reason === 'OPENAI_LONG_CONTEXT_PARENT_REQUIRED') {
-          appStore.showError(t('admin.accounts.bulkEdit.longContextParentRequired'))
-        } else {
-          appStore.showError(error.message || t('admin.accounts.bulkEdit.failed'))
-          console.error('Error bulk updating accounts:', error)
-        }
-      } finally {
-        submitting.value = false
+      } else if (success > 0) {
+        const key = inherited > 0
+          ? 'admin.accounts.bulkEdit.partialSuccessWithInherited'
+          : 'admin.accounts.bulkEdit.partialSuccess'
+        useAppStore.getState().showError(t(key, { success, failed, inherited }))
+      } else {
+        useAppStore.getState().showError(t('admin.accounts.bulkEdit.failed'))
       }
-    }
 
-    const handleMixedChannelConfirm = async () => {
-      showMixedChannelWarning.value = false
-      mixedChannelConfirmed.value = true
-      if (pendingUpdatesForConfirm.value) {
-        await submitBulkUpdate(pendingUpdatesForConfirm.value)
+      if (success > 0) {
+        update({ pendingUpdatesForConfirm: null })
+        emit('updated')
+        handleClose()
       }
-    }
-
-    const handleMixedChannelCancel = () => {
-      showMixedChannelWarning.value = false
-      pendingUpdatesForConfirm.value = null
-    }
-
-    // Reset form when modal closes
-    watch(
-      () => props.show,
-      (newShow) => {
-        if (!newShow) {
-          // Reset all enable flags
-          enableBaseUrl.value = false
-          enableModelRestriction.value = false
-          enableCustomErrorCodes.value = false
-          enableInterceptWarmup.value = false
-          enableHeaderOverride.value = false
-          enableProxy.value = false
-          enableConcurrency.value = false
-          enableLoadFactor.value = false
-          enablePriority.value = false
-          enableRateMultiplier.value = false
-          enableStatus.value = false
-          enableGroups.value = false
-          enableOpenAIPassthrough.value = false
-          enableOpenAIPassthroughModelFilter.value = false
-          enableOpenAIFlattenNamespaces.value = false
-          enableOpenAILongContextBilling.value = false
-          enableOpenAIIgnoreDefaultServiceTierDowngrade.value = false
-          enableOpenAIImageSizeTiers.value = false
-          enableOpenAIEndpointCapabilities.value = false
-          enableOpenAIResponsesMode.value = false
-          enableOpenAIWSMode.value = false
-          enableOpenAIAPIKeyWSMode.value = false
-          enableCodexCLIOnly.value = false
-          enableCodexFingerprintMode.value = false
-          codexFingerprintMode.value = 'device'
-          enableOpenAICompactMode.value = false
-          enableOpenAICompactModelMapping.value = false
-          enableRpmLimit.value = false
-
-          // Reset all values
-          baseUrl.value = ''
-          openaiPassthroughEnabled.value = false
-          openaiPassthroughModelFilterEnabled.value = false
-          openaiFlattenNamespacesEnabled.value = false
-          openAILongContextBillingEnabled.value = false
-          openAIIgnoreDefaultServiceTierDowngradeEnabled.value = false
-          openAIImageSizeTiers.value = [...OPENAI_IMAGE_SIZE_TIERS]
-          openAIEndpointCapabilities.value = ['chat_completions', 'embeddings']
-          openAIResponsesMode.value = 'auto'
-          modelRestrictionMode.value = 'whitelist'
-          allowedModels.value = []
-          modelMappings.value = []
-          selectedErrorCodes.value = []
-          customErrorCodeInput.value = null
-          interceptWarmupRequests.value = false
-          headerOverrideEnabled.value = false
-          headerOverrideRows.value = []
-          proxyId.value = null
-          concurrency.value = null
-          loadFactor.value = null
-          priority.value = null
-          rateMultiplier.value = null
-          status.value = 'active'
-          groupIds.value = []
-          openaiOAuthResponsesWebSocketV2Mode.value = OPENAI_WS_MODE_OFF
-          openaiAPIKeyResponsesWebSocketV2Mode.value = OPENAI_WS_MODE_OFF
-          codexCLIOnlyEnabled.value = false
-          openAICompactMode.value = 'auto'
-          openAICompactModelMappings.value = []
-          rpmLimitEnabled.value = false
-          bulkBaseRpm.value = null
-          bulkRpmStrategy.value = 'tiered'
-          bulkRpmStickyBuffer.value = null
-          userMsgQueueMode.value = null
-
-          // Reset mixed channel warning state
-          showMixedChannelWarning.value = false
-          mixedChannelWarningMessage.value = ''
-          pendingUpdatesForConfirm.value = null
-          mixedChannelConfirmed.value = false
-        }
+    } catch (error: any) {
+      // 兜底：多平台混合场景下，预检查跳过，由后端 409 触发确认框
+      if (error.status === 409 && error.error === 'mixed_channel_warning') {
+        update({
+          pendingUpdatesForConfirm: baseUpdates,
+          mixedChannelWarningMessage: error.message,
+          showMixedChannelWarning: true
+        })
+      } else if (error.reason === 'OPENAI_LONG_CONTEXT_PARENT_REQUIRED') {
+        useAppStore.getState().showError(t('admin.accounts.bulkEdit.longContextParentRequired'))
+      } else {
+        useAppStore.getState().showError(error.message || t('admin.accounts.bulkEdit.failed'))
+        console.error('Error bulk updating accounts:', error)
       }
-    )
+    } finally {
+      update({ submitting: false })
+    }
+  }
 
-    return { t, handleClose, handleSubmit, removeModelMapping, addModelMapping, addPresetMapping, commonErrorCodes, toggleErrorCode, addCustomErrorCode, removeErrorCode, toggleOpenAIEndpointCapability, removeOpenAICompactModelMapping, addOpenAICompactModelMapping, handleMixedChannelConfirm, handleMixedChannelCancel, submitting, targetMode, targetPreviewCount, targetSelectedPlatforms, isMixedPlatform, enableOpenAIPassthrough, openaiPassthroughEnabled, allOpenAIPassthroughCapable, enableOpenAIPassthroughModelFilter, openaiPassthroughModelFilterEnabled, enableOpenAIFlattenNamespaces, openaiFlattenNamespacesEnabled, allOpenAIOAuthOnly, enableOpenAILongContextBilling, openAILongContextBillingEnabled, enableOpenAIIgnoreDefaultServiceTierDowngrade, openAIIgnoreDefaultServiceTierDowngradeEnabled, allOpenAIAPIKey, enableOpenAIImageSizeTiers, openAIImageSizeTiers, enableBaseUrl, baseUrl, allTargetsGrok, enableModelRestriction, isOpenAIModelRestrictionDisabled, modelRestrictionMode, modelMappings, allowedModels, filteredPresets, enableCustomErrorCodes, selectedErrorCodes, customErrorCodeInput, enableInterceptWarmup, interceptWarmupRequests, enableHeaderOverride, headerOverrideEnabled, headerOverrideRows, allHeaderOverrideCapable, enableProxy, proxyId, enableConcurrency, concurrency, resolvedConcurrency, enableLoadFactor, loadFactor, enablePriority, priority, enableRateMultiplier, rateMultiplier, enableStatus, statusOptions, status, enableOpenAIWSMode, openAIWSModeHintKey, openAIWSModeOptions, openaiOAuthResponsesWebSocketV2Mode, allOpenAIOAuth, enableCodexCLIOnly, codexCLIOnlyEnabled, enableCodexFingerprintMode, codexFingerprintModeOptions, codexFingerprintMode, enableOpenAIEndpointCapabilities, openAIEndpointCapabilityOptions, openAIEndpointCapabilities, enableOpenAIResponsesMode, openAIResponsesModeApplicable, openAIResponsesModeOptions, openAIResponsesMode, openAITextGenerationCapabilityEnabled, enableOpenAIAPIKeyWSMode, openAIAPIKeyWSModeHintKey, openaiAPIKeyResponsesWebSocketV2Mode, enableOpenAICompactMode, openAICompactModeOptions, openAICompactMode, enableOpenAICompactModelMapping, openAICompactModelMappings, enableRpmLimit, rpmLimitEnabled, bulkBaseRpm, bulkRpmStrategy, bulkRpmStickyBuffer, umqModeOptions, userMsgQueueMode, allAnthropicOAuthOrSetupToken, enableGroups, groupIds, showMixedChannelWarning, mixedChannelWarningMessage }
-  }, props)
-  const { t, handleClose, handleSubmit, removeModelMapping, addModelMapping, addPresetMapping, commonErrorCodes, toggleErrorCode, addCustomErrorCode, removeErrorCode, toggleOpenAIEndpointCapability, removeOpenAICompactModelMapping, addOpenAICompactModelMapping, handleMixedChannelConfirm, handleMixedChannelCancel, submitting, targetMode, targetPreviewCount, targetSelectedPlatforms, isMixedPlatform, enableOpenAIPassthrough, openaiPassthroughEnabled, allOpenAIPassthroughCapable, enableOpenAIPassthroughModelFilter, openaiPassthroughModelFilterEnabled, enableOpenAIFlattenNamespaces, openaiFlattenNamespacesEnabled, allOpenAIOAuthOnly, enableOpenAILongContextBilling, openAILongContextBillingEnabled, enableOpenAIIgnoreDefaultServiceTierDowngrade, openAIIgnoreDefaultServiceTierDowngradeEnabled, allOpenAIAPIKey, enableOpenAIImageSizeTiers, openAIImageSizeTiers, enableBaseUrl, baseUrl, allTargetsGrok, enableModelRestriction, isOpenAIModelRestrictionDisabled, modelRestrictionMode, modelMappings, allowedModels, filteredPresets, enableCustomErrorCodes, selectedErrorCodes, customErrorCodeInput, enableInterceptWarmup, interceptWarmupRequests, enableHeaderOverride, headerOverrideEnabled, headerOverrideRows, allHeaderOverrideCapable, enableProxy, proxyId, enableConcurrency, concurrency, resolvedConcurrency, enableLoadFactor, loadFactor, enablePriority, priority, enableRateMultiplier, rateMultiplier, enableStatus, statusOptions, status, enableOpenAIWSMode, openAIWSModeHintKey, openAIWSModeOptions, openaiOAuthResponsesWebSocketV2Mode, allOpenAIOAuth, enableCodexCLIOnly, codexCLIOnlyEnabled, enableCodexFingerprintMode, codexFingerprintModeOptions, codexFingerprintMode, enableOpenAIEndpointCapabilities, openAIEndpointCapabilityOptions, openAIEndpointCapabilities, enableOpenAIResponsesMode, openAIResponsesModeApplicable, openAIResponsesModeOptions, openAIResponsesMode, openAITextGenerationCapabilityEnabled, enableOpenAIAPIKeyWSMode, openAIAPIKeyWSModeHintKey, openaiAPIKeyResponsesWebSocketV2Mode, enableOpenAICompactMode, openAICompactModeOptions, openAICompactMode, enableOpenAICompactModelMapping, openAICompactModelMappings, enableRpmLimit, rpmLimitEnabled, bulkBaseRpm, bulkRpmStrategy, bulkRpmStickyBuffer, umqModeOptions, userMsgQueueMode, allAnthropicOAuthOrSetupToken, enableGroups, groupIds, showMixedChannelWarning, mixedChannelWarningMessage } = $s
+  const handleMixedChannelConfirm = async () => {
+    const pending = formRef.current.pendingUpdatesForConfirm
+    update({ showMixedChannelWarning: false, mixedChannelConfirmed: true })
+    if (pending) {
+      await submitBulkUpdate(pending)
+    }
+  }
+
+  const handleMixedChannelCancel = () => {
+    update({ showMixedChannelWarning: false, pendingUpdatesForConfirm: null })
+  }
+
+  // Reset form when modal closes
+  const previousShow = useRef(props.show)
+  useEffect(() => {
+    const prev = previousShow.current
+    previousShow.current = props.show
+    if (prev === props.show) return
+    if (!props.show) {
+      const next = createInitialForm()
+      next.submitting = formRef.current.submitting
+      formRef.current = next
+      setForm(next)
+    }
+  }, [props.show])
+
   return (
     <>
       <BaseDialog open={props.show}
@@ -990,14 +978,14 @@ export default function BulkEditAccountModal(props: Props) {
               onClose={handleClose}
               footer={<Fragment><div className="flex justify-end gap-3">
                   <button className="btn btn-secondary" type="button" onClick={handleClose}>{t('common.cancel')}</button>
-                  <button className="btn btn-primary" type="submit" form="bulk-edit-account-form" disabled={submitting.value}>
-                    {submitting.value ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                  <button className="btn btn-primary" type="submit" form="bulk-edit-account-form" disabled={form.submitting}>
+                    {form.submitting ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                         <path className="opacity-75"
                           fill="currentColor"
                           d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                       </svg> : null}
-                    {submitting.value ? t('admin.accounts.bulkEdit.updating') : t('admin.accounts.bulkEdit.submit')}
+                    {form.submitting ? t('admin.accounts.bulkEdit.updating') : t('admin.accounts.bulkEdit.submit')}
                   </button>
                 </div></Fragment>}>
               <form className="space-y-5"
@@ -1012,10 +1000,10 @@ export default function BulkEditAccountModal(props: Props) {
                         d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                     </svg>
                     {" "}
-                    {t('admin.accounts.bulkEdit.selectionInfo', { count: targetMode.value === 'filtered' ? targetPreviewCount.value : props.accountIds.length })}
+                    {t('admin.accounts.bulkEdit.selectionInfo', { count: targetMode === 'filtered' ? targetPreviewCount : props.accountIds.length })}
                   </p>
                 </div>
-                {isMixedPlatform.value ? <div className="rounded-lg bg-amber-50/[0.15] p-4 dark:bg-amber-900/20">
+                {isMixedPlatform ? <div className="rounded-lg bg-amber-50/[0.15] p-4 dark:bg-amber-900/20">
                     <p className="text-sm text-amber-700 dark:text-amber-400">
                       <svg className="mr-1.5 inline h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round"
@@ -1024,10 +1012,10 @@ export default function BulkEditAccountModal(props: Props) {
                           d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
                       </svg>
                       {" "}
-                      {t('admin.accounts.bulkEdit.mixedPlatformWarning', { platforms: targetSelectedPlatforms.value.join(', ') })}
+                      {t('admin.accounts.bulkEdit.mixedPlatformWarning', { platforms: targetSelectedPlatforms.join(', ') })}
                     </p>
                   </div> : null}
-                {allOpenAIPassthroughCapable.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIPassthroughCapable ? <div className="border-t border-[var(--surface-edge)] pt-4">
                     <div className="mb-3 flex items-center justify-between">
                       <div className="flex-1 pr-4">
                         <label className="input-label mb-0" id="bulk-edit-openai-passthrough-label" htmlFor="bulk-edit-openai-passthrough-enabled">{t('admin.accounts.openai.oauthPassthrough')}</label>
@@ -1037,19 +1025,19 @@ export default function BulkEditAccountModal(props: Props) {
                         id="bulk-edit-openai-passthrough-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-openai-passthrough-body"
-                        checked={chkChecked(enableOpenAIPassthrough.value, undefined, undefined)}
-                        onChange={($event: any) => { enableOpenAIPassthrough.value = chkNext(enableOpenAIPassthrough.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        checked={form.enableOpenAIPassthrough}
+                        onChange={($event: any) => update({ enableOpenAIPassthrough: $event.target.checked })} />
                     </div>
-                    <div className={cls(!enableOpenAIPassthrough.value && 'pointer-events-none opacity-50')}
+                    <div className={cls(!form.enableOpenAIPassthrough && 'pointer-events-none opacity-50')}
                       id="bulk-edit-openai-passthrough-body"
                       role="group"
                       aria-labelledby="bulk-edit-openai-passthrough-label">
                       <Toggle id="bulk-edit-openai-passthrough-toggle"
-                        modelValue={openaiPassthroughEnabled.value}
-                        onChange={(v: any) => { openaiPassthroughEnabled.value = v }} />
+                        modelValue={form.openaiPassthroughEnabled}
+                        onChange={(v: any) => update({ openaiPassthroughEnabled: v })} />
                     </div>
                   </div> : null}
-                {allOpenAIPassthroughCapable.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIPassthroughCapable ? <div className="border-t border-[var(--surface-edge)] pt-4">
                     <div className="mb-3 flex items-center justify-between">
                       <div className="flex-1 pr-4">
                         <label className="input-label mb-0"
@@ -1061,10 +1049,10 @@ export default function BulkEditAccountModal(props: Props) {
                         id="bulk-edit-openai-passthrough-model-filter-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-openai-passthrough-model-filter-body"
-                        checked={chkChecked(enableOpenAIPassthroughModelFilter.value, undefined, undefined)}
-                        onChange={($event: any) => { enableOpenAIPassthroughModelFilter.value = chkNext(enableOpenAIPassthroughModelFilter.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        checked={form.enableOpenAIPassthroughModelFilter}
+                        onChange={($event: any) => update({ enableOpenAIPassthroughModelFilter: $event.target.checked })} />
                     </div>
-                    <div className={cls(!enableOpenAIPassthroughModelFilter.value && 'pointer-events-none opacity-50')}
+                    <div className={cls(!form.enableOpenAIPassthroughModelFilter && 'pointer-events-none opacity-50')}
                       id="bulk-edit-openai-passthrough-model-filter-body"
                       role="group"
                       aria-labelledby="bulk-edit-openai-passthrough-model-filter-label">
@@ -1072,15 +1060,15 @@ export default function BulkEditAccountModal(props: Props) {
                         <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                           type="checkbox"
                           data-testid="bulk-openai-passthrough-model-filter"
-                          disabled={!enableOpenAIPassthroughModelFilter.value}
-                          checked={chkChecked(openaiPassthroughModelFilterEnabled.value, undefined, undefined)}
-                          onChange={($event: any) => { openaiPassthroughModelFilterEnabled.value = chkNext(openaiPassthroughModelFilterEnabled.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                          disabled={!form.enableOpenAIPassthroughModelFilter}
+                          checked={form.openaiPassthroughModelFilterEnabled}
+                          onChange={($event: any) => update({ openaiPassthroughModelFilterEnabled: $event.target.checked })} />
                         {" "}
                         {t('common.enabled')}
                       </label>
                     </div>
                   </div> : null}
-                {allOpenAIOAuthOnly.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIOAuthOnly ? <div className="border-t border-[var(--surface-edge)] pt-4">
                     <div className="mb-3 flex items-center justify-between">
                       <div className="flex-1 pr-4">
                         <label className="input-label mb-0"
@@ -1092,19 +1080,19 @@ export default function BulkEditAccountModal(props: Props) {
                         id="bulk-edit-openai-flatten-namespaces-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-openai-flatten-namespaces-body"
-                        checked={chkChecked(enableOpenAIFlattenNamespaces.value, undefined, undefined)}
-                        onChange={($event: any) => { enableOpenAIFlattenNamespaces.value = chkNext(enableOpenAIFlattenNamespaces.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        checked={form.enableOpenAIFlattenNamespaces}
+                        onChange={($event: any) => update({ enableOpenAIFlattenNamespaces: $event.target.checked })} />
                     </div>
-                    <div className={cls(!enableOpenAIFlattenNamespaces.value && 'pointer-events-none opacity-50')}
+                    <div className={cls(!form.enableOpenAIFlattenNamespaces && 'pointer-events-none opacity-50')}
                       id="bulk-edit-openai-flatten-namespaces-body"
                       role="group"
                       aria-labelledby="bulk-edit-openai-flatten-namespaces-label">
                       <Toggle id="bulk-edit-openai-flatten-namespaces-toggle"
-                        modelValue={openaiFlattenNamespacesEnabled.value}
-                        onChange={(v: any) => { openaiFlattenNamespacesEnabled.value = v }} />
+                        modelValue={form.openaiFlattenNamespacesEnabled}
+                        onChange={(v: any) => update({ openaiFlattenNamespacesEnabled: v })} />
                     </div>
                   </div> : null}
-                {allOpenAIPassthroughCapable.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIPassthroughCapable ? <div className="border-t border-[var(--surface-edge)] pt-4">
                     <div className="mb-3 flex items-center justify-between gap-4">
                       <div className="flex-1">
                         <label className="input-label mb-0"
@@ -1116,22 +1104,22 @@ export default function BulkEditAccountModal(props: Props) {
                         id="bulk-edit-openai-long-context-billing-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-openai-long-context-billing-body"
-                        checked={chkChecked(enableOpenAILongContextBilling.value, undefined, undefined)}
-                        onChange={($event: any) => { enableOpenAILongContextBilling.value = chkNext(enableOpenAILongContextBilling.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        checked={form.enableOpenAILongContextBilling}
+                        onChange={($event: any) => update({ enableOpenAILongContextBilling: $event.target.checked })} />
                     </div>
-                    <div className={cls(!enableOpenAILongContextBilling.value && 'pointer-events-none opacity-50')}
+                    <div className={cls(!form.enableOpenAILongContextBilling && 'pointer-events-none opacity-50')}
                       id="bulk-edit-openai-long-context-billing-body"
                       role="group"
                       aria-labelledby="bulk-edit-openai-long-context-billing-label">
                       <Toggle data-testid="bulk-edit-openai-long-context-billing-toggle"
-                        disabled={!enableOpenAILongContextBilling.value}
-                        modelValue={openAILongContextBillingEnabled.value}
-                        onChange={(v: any) => { openAILongContextBillingEnabled.value = v }} />
+                        disabled={!form.enableOpenAILongContextBilling}
+                        modelValue={form.openAILongContextBillingEnabled}
+                        onChange={(v: any) => update({ openAILongContextBillingEnabled: v })} />
                     </div>
                     <p className="mt-3 rounded-lg bg-amber-50/[0.15] px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
                       data-testid="bulk-edit-openai-long-context-shadow-hint">{t('admin.accounts.bulkEdit.longContextShadowHint')}</p>
                   </div> : null}
-                {allOpenAIAPIKey.value ? <div className="border-t border-gray-200 pt-4 dark:border-dark-600">
+                {allOpenAIAPIKey ? <div className="border-t border-gray-200 pt-4 dark:border-dark-600">
                     <div className="mb-3 flex items-center justify-between gap-4">
                       <div className="flex-1">
                         <label className="input-label mb-0"
@@ -1144,32 +1132,32 @@ export default function BulkEditAccountModal(props: Props) {
                         data-testid="bulk-edit-openai-ignore-default-service-tier-downgrade-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-openai-ignore-default-service-tier-downgrade-body"
-                        checked={chkChecked(enableOpenAIIgnoreDefaultServiceTierDowngrade.value, undefined, undefined)}
-                        onChange={($event: any) => { enableOpenAIIgnoreDefaultServiceTierDowngrade.value = chkNext(enableOpenAIIgnoreDefaultServiceTierDowngrade.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        checked={form.enableOpenAIIgnoreDefaultServiceTierDowngrade}
+                        onChange={($event: any) => update({ enableOpenAIIgnoreDefaultServiceTierDowngrade: $event.target.checked })} />
                     </div>
-                    <div className={cls(!enableOpenAIIgnoreDefaultServiceTierDowngrade.value && 'pointer-events-none opacity-50')}
+                    <div className={cls(!form.enableOpenAIIgnoreDefaultServiceTierDowngrade && 'pointer-events-none opacity-50')}
                       id="bulk-edit-openai-ignore-default-service-tier-downgrade-body"
                       role="group"
                       aria-labelledby="bulk-edit-openai-ignore-default-service-tier-downgrade-label">
                       <button className={cls([
                     'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                    openAIIgnoreDefaultServiceTierDowngradeEnabled.value ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+                    form.openAIIgnoreDefaultServiceTierDowngradeEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
                   ])}
                         type="button"
                         data-testid="bulk-edit-openai-ignore-default-service-tier-downgrade-toggle"
                         role="switch"
                         aria-labelledby="bulk-edit-openai-ignore-default-service-tier-downgrade-label"
-                        disabled={!enableOpenAIIgnoreDefaultServiceTierDowngrade.value}
-                        aria-checked={openAIIgnoreDefaultServiceTierDowngradeEnabled.value}
-                        onClick={() => openAIIgnoreDefaultServiceTierDowngradeEnabled.value = !openAIIgnoreDefaultServiceTierDowngradeEnabled.value}>
+                        disabled={!form.enableOpenAIIgnoreDefaultServiceTierDowngrade}
+                        aria-checked={form.openAIIgnoreDefaultServiceTierDowngradeEnabled}
+                        onClick={() => update({ openAIIgnoreDefaultServiceTierDowngradeEnabled: !formRef.current.openAIIgnoreDefaultServiceTierDowngradeEnabled })}>
                         <span className={cls([
                       'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                      openAIIgnoreDefaultServiceTierDowngradeEnabled.value ? 'translate-x-5' : 'translate-x-0'
+                      form.openAIIgnoreDefaultServiceTierDowngradeEnabled ? 'translate-x-5' : 'translate-x-0'
                     ])}></span>
                       </button>
                     </div>
                   </div> : null}
-                {allOpenAIPassthroughCapable.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIPassthroughCapable ? <div className="border-t border-[var(--surface-edge)] pt-4">
                     <div className="mb-3 flex items-center justify-between gap-4">
                       <label className="input-label mb-0"
                         id="bulk-edit-openai-image-size-tiers-label"
@@ -1179,18 +1167,18 @@ export default function BulkEditAccountModal(props: Props) {
                         data-testid="bulk-edit-openai-image-size-tiers-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-openai-image-size-tiers-body"
-                        checked={chkChecked(enableOpenAIImageSizeTiers.value, undefined, undefined)}
-                        onChange={($event: any) => { enableOpenAIImageSizeTiers.value = chkNext(enableOpenAIImageSizeTiers.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        checked={form.enableOpenAIImageSizeTiers}
+                        onChange={($event: any) => update({ enableOpenAIImageSizeTiers: $event.target.checked })} />
                     </div>
-                    <div className={cls(!enableOpenAIImageSizeTiers.value && 'pointer-events-none opacity-50')}
+                    <div className={cls(!form.enableOpenAIImageSizeTiers && 'pointer-events-none opacity-50')}
                       id="bulk-edit-openai-image-size-tiers-body"
                       role="group"
                       aria-labelledby="bulk-edit-openai-image-size-tiers-label">
-                      <OpenAIImageSizeTiersField disabled={!enableOpenAIImageSizeTiers.value}
+                      <OpenAIImageSizeTiersField disabled={!form.enableOpenAIImageSizeTiers}
                         hideLabel
                         testIdPrefix="bulk-edit-openai-image-size-tier"
-                        modelValue={openAIImageSizeTiers.value}
-                        onUpdateModelValue={(v: any) => { openAIImageSizeTiers.value = v }} />
+                        modelValue={form.openAIImageSizeTiers}
+                        onUpdateModelValue={(v: any) => update({ openAIImageSizeTiers: v })} />
                     </div>
                   </div> : null}
                 <div className="border-t border-[var(--surface-edge)] pt-4">
@@ -1200,18 +1188,18 @@ export default function BulkEditAccountModal(props: Props) {
                       id="bulk-edit-base-url-enabled"
                       type="checkbox"
                       aria-controls="bulk-edit-base-url"
-                      checked={chkChecked(enableBaseUrl.value, undefined, undefined)}
-                      onChange={($event: any) => { enableBaseUrl.value = chkNext(enableBaseUrl.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                      checked={form.enableBaseUrl}
+                      onChange={($event: any) => update({ enableBaseUrl: $event.target.checked })} />
                   </div>
-                  <input className={cls("input", !enableBaseUrl.value && 'cursor-not-allowed opacity-50')}
+                  <input className={cls("input", !form.enableBaseUrl && 'cursor-not-allowed opacity-50')}
                     id="bulk-edit-base-url"
                     type="text"
-                    disabled={!enableBaseUrl.value}
+                    disabled={!form.enableBaseUrl}
                     placeholder={t('admin.accounts.bulkEdit.baseUrlPlaceholder')}
                     aria-labelledby="bulk-edit-base-url-label"
-                    value={baseUrl.value ?? ''}
-                    onChange={($event: any) => { baseUrl.value = $event.target.value }} />
-                  {allTargetsGrok.value ? <GrokBaseUrlPresets className="mt-2" onSelect={($event: any) => { baseUrl.value = $event; enableBaseUrl.value = true }} /> : null}
+                    value={form.baseUrl ?? ''}
+                    onChange={($event: any) => update({ baseUrl: $event.target.value })} />
+                  {allTargetsGrok ? <GrokBaseUrlPresets className="mt-2" onSelect={($event: any) => update({ baseUrl: $event, enableBaseUrl: true })} /> : null}
                   <p className="input-hint">{t('admin.accounts.bulkEdit.baseUrlNotice')}</p>
                 </div>
                 <div className="border-t border-[var(--surface-edge)] pt-4">
@@ -1221,24 +1209,24 @@ export default function BulkEditAccountModal(props: Props) {
                       id="bulk-edit-model-restriction-enabled"
                       type="checkbox"
                       aria-controls="bulk-edit-model-restriction-body"
-                      checked={chkChecked(enableModelRestriction.value, undefined, undefined)}
-                      onChange={($event: any) => { enableModelRestriction.value = chkNext(enableModelRestriction.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                      checked={form.enableModelRestriction}
+                      onChange={($event: any) => update({ enableModelRestriction: $event.target.checked })} />
                   </div>
-                  <div className={cls(!enableModelRestriction.value && 'pointer-events-none opacity-50')}
+                  <div className={cls(!form.enableModelRestriction && 'pointer-events-none opacity-50')}
                     id="bulk-edit-model-restriction-body"
                     role="group"
                     aria-labelledby="bulk-edit-model-restriction-label">
-                    {isOpenAIModelRestrictionDisabled.value ? <div className="rounded-lg bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
+                    {isOpenAIModelRestrictionDisabled ? <div className="rounded-lg bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
                         <p className="text-xs text-amber-700 dark:text-amber-400">{t('admin.accounts.openai.modelRestrictionDisabledByPassthrough')}</p>
                       </div> : <Fragment><div className="mb-4 flex gap-2">
                           <button className={cls([
                         'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                        modelRestrictionMode.value === 'whitelist'
+                        form.modelRestrictionMode === 'whitelist'
                           ? 'bg-primary-100/[0.15] text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
                           : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                       ])}
                             type="button"
-                            onClick={() => modelRestrictionMode.value = 'whitelist'}>
+                            onClick={() => update({ modelRestrictionMode: 'whitelist' })}>
                             <svg className="mr-1.5 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                             </svg>
@@ -1247,19 +1235,19 @@ export default function BulkEditAccountModal(props: Props) {
                           </button>
                           <button className={cls([
                         'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                        modelRestrictionMode.value === 'mapping'
+                        form.modelRestrictionMode === 'mapping'
                           ? 'bg-purple-100/[0.15] text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
                           : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                       ])}
                             type="button"
-                            onClick={() => modelRestrictionMode.value = 'mapping'}>
+                            onClick={() => update({ modelRestrictionMode: 'mapping' })}>
                             <svg className="mr-1.5 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path>
                             </svg>
                             {" "}
                             {t('admin.accounts.modelMapping')}
                           </button>
-                        </div>{modelRestrictionMode.value === 'whitelist' ? <div>
+                        </div>{form.modelRestrictionMode === 'whitelist' ? <div>
                             <div className="mb-3 rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
                               <p className="text-xs text-blue-700 dark:text-blue-400">
                                 <svg className="mr-1 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1272,14 +1260,14 @@ export default function BulkEditAccountModal(props: Props) {
                                 {t('admin.accounts.selectAllowedModels')}
                               </p>
                             </div>
-                            <ModelWhitelistSelector modelMappings={modelMappings.value}
-                              platforms={targetSelectedPlatforms.value}
-                              modelValue={allowedModels.value}
-                              onUpdateModelValue={(v: any) => { allowedModels.value = v }} />
+                            <ModelWhitelistSelector modelMappings={form.modelMappings}
+                              platforms={targetSelectedPlatforms}
+                              modelValue={form.allowedModels}
+                              onUpdateModelValue={(v: any) => update({ allowedModels: v })} />
                             <p className="text-xs surface-muted">
-                              {t('admin.accounts.selectedModels', { count: allowedModels.value.length })}
+                              {t('admin.accounts.selectedModels', { count: form.allowedModels.length })}
                               {" "}
-                              {allowedModels.value.length === 0 ? <span>{t('admin.accounts.supportsAllModels')}</span> : null}
+                              {form.allowedModels.length === 0 ? <span>{t('admin.accounts.supportsAllModels')}</span> : null}
                             </p>
                           </div> : <div>
                             <div className="mb-3 rounded-lg bg-purple-50/[0.15] p-3 dark:bg-purple-900/20">
@@ -1294,13 +1282,13 @@ export default function BulkEditAccountModal(props: Props) {
                                 {t('admin.accounts.mapRequestModels')}
                               </p>
                             </div>
-                            {modelMappings.value.length > 0 ? <div className="mb-3 space-y-2">
-                                {vFor(modelMappings.value, (mapping, index) => (<div className="flex items-center gap-2" key={index}>
+                            {form.modelMappings.length > 0 ? <div className="mb-3 space-y-2">
+                                {form.modelMappings.map((mapping, index) => (<div className="flex items-center gap-2" key={index}>
                                     <input className="input flex-1"
                                       type="text"
                                       placeholder={t('admin.accounts.requestModel')}
                                       value={mapping.from ?? ''}
-                                      onChange={($event: any) => { mapping.from = $event.target.value }} />
+                                      onChange={($event: any) => updateModelMapping(index, { from: $event.target.value })} />
                                     <svg className="h-4 w-4 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
                                     </svg>
@@ -1308,7 +1296,7 @@ export default function BulkEditAccountModal(props: Props) {
                                       type="text"
                                       placeholder={t('admin.accounts.actualModel')}
                                       value={mapping.to ?? ''}
-                                      onChange={($event: any) => { mapping.to = $event.target.value }} />
+                                      onChange={($event: any) => updateModelMapping(index, { to: $event.target.value })} />
                                     <button className="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 surface-control"
                                       type="button"
                                       onClick={() => removeModelMapping(index)}>
@@ -1331,7 +1319,7 @@ export default function BulkEditAccountModal(props: Props) {
                               {t('admin.accounts.addMapping')}
                             </button>
                             <div className="flex flex-wrap gap-2">
-                              {vFor(filteredPresets.value, (preset) => (<button className={cls(['rounded-lg px-3 py-1 text-xs transition-colors', preset.color])}
+                              {filteredPresets.map((preset) => (<button className={cls(['rounded-lg px-3 py-1 text-xs transition-colors', preset.color])}
                                   type="button"
                                   onClick={() => addPresetMapping(preset.from, preset.to)}
                                   key={preset.label}>{" + "}{preset.label}</button>))}
@@ -1349,10 +1337,10 @@ export default function BulkEditAccountModal(props: Props) {
                       id="bulk-edit-custom-error-codes-enabled"
                       type="checkbox"
                       aria-controls="bulk-edit-custom-error-codes-body"
-                      checked={chkChecked(enableCustomErrorCodes.value, undefined, undefined)}
-                      onChange={($event: any) => { enableCustomErrorCodes.value = chkNext(enableCustomErrorCodes.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                      checked={form.enableCustomErrorCodes}
+                      onChange={($event: any) => update({ enableCustomErrorCodes: $event.target.checked })} />
                   </div>
-                  {enableCustomErrorCodes.value ? <div className="space-y-3" id="bulk-edit-custom-error-codes-body">
+                  {form.enableCustomErrorCodes ? <div className="space-y-3" id="bulk-edit-custom-error-codes-body">
                       <div className="rounded-lg bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
                         <p className="text-xs text-amber-700 dark:text-amber-400">
                           <Icon className="mr-1 inline" name="exclamationTriangle" size="sm" strokeWidth={2} />
@@ -1361,9 +1349,9 @@ export default function BulkEditAccountModal(props: Props) {
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-2">
-                        {vFor(commonErrorCodes, (code) => (<button className={cls([
+                        {commonErrorCodes.map((code) => (<button className={cls([
                       'rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
-                      selectedErrorCodes.value.includes(code.value)
+                      form.selectedErrorCodes.includes(code.value)
                         ? 'bg-red-100/[0.15] text-red-700 ring-1 ring-red-500 dark:bg-red-900/30 dark:text-red-400'
                         : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                     ])}
@@ -1380,8 +1368,8 @@ export default function BulkEditAccountModal(props: Props) {
                           placeholder={t('admin.accounts.enterErrorCode')}
                           aria-labelledby="bulk-edit-custom-error-codes-label"
                           onKeyUp={($event: any) => { if ($event.key !== "Enter") return; addCustomErrorCode() }}
-                          value={customErrorCodeInput.value ?? ''}
-                          onChange={($event: any) => { customErrorCodeInput.value = toNumber($event.target.value) }} />
+                          value={form.customErrorCodeInput ?? ''}
+                          onChange={($event: any) => update({ customErrorCodeInput: Number($event.target.value) })} />
                         <button className="btn btn-secondary px-3" type="button" onClick={addCustomErrorCode}>
                           <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4"></path>
@@ -1389,7 +1377,7 @@ export default function BulkEditAccountModal(props: Props) {
                         </button>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        {vFor(selectedErrorCodes.value.sort((a, b) => a - b), (code) => (<span className="inline-flex items-center gap-1 rounded-md bg-red-100/[0.15] px-2.5 py-0.5 text-sm font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400"
+                        {[...form.selectedErrorCodes].sort((a, b) => a - b).map((code) => (<span className="inline-flex items-center gap-1 rounded-md bg-red-100/[0.15] px-2.5 py-0.5 text-sm font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400"
                             key={code}>
                             {code}
                             {" "}
@@ -1397,7 +1385,7 @@ export default function BulkEditAccountModal(props: Props) {
                               type="button"
                               onClick={() => removeErrorCode(code)}><Icon className="h-3.5 w-3.5" name="x" size="xs" strokeWidth={2} /></button>
                           </span>))}
-                        {selectedErrorCodes.value.length === 0 ? <span className="text-xs surface-muted">{t('admin.accounts.noneSelectedUsesDefault')}</span> : null}
+                        {form.selectedErrorCodes.length === 0 ? <span className="text-xs surface-muted">{t('admin.accounts.noneSelectedUsesDefault')}</span> : null}
                       </div>
                     </div> : null}
                 </div>
@@ -1411,14 +1399,14 @@ export default function BulkEditAccountModal(props: Props) {
                       id="bulk-edit-intercept-warmup-enabled"
                       type="checkbox"
                       aria-controls="bulk-edit-intercept-warmup-body"
-                      checked={chkChecked(enableInterceptWarmup.value, undefined, undefined)}
-                      onChange={($event: any) => { enableInterceptWarmup.value = chkNext(enableInterceptWarmup.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                      checked={form.enableInterceptWarmup}
+                      onChange={($event: any) => update({ enableInterceptWarmup: $event.target.checked })} />
                   </div>
-                  {enableInterceptWarmup.value ? <div className="mt-3" id="bulk-edit-intercept-warmup-body">
-                      <Toggle modelValue={interceptWarmupRequests.value} onChange={(v: any) => { interceptWarmupRequests.value = v }} />
+                  {form.enableInterceptWarmup ? <div className="mt-3" id="bulk-edit-intercept-warmup-body">
+                      <Toggle modelValue={form.interceptWarmupRequests} onChange={(v: any) => update({ interceptWarmupRequests: v })} />
                     </div> : null}
                 </div>
-                {allHeaderOverrideCapable.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allHeaderOverrideCapable ? <div className="border-t border-[var(--surface-edge)] pt-4">
                     <div className="flex items-center justify-between">
                       <div className="flex-1 pr-4">
                         <label className="input-label mb-0" id="bulk-edit-header-override-label" htmlFor="bulk-edit-header-override-enabled">{t('admin.accounts.headerOverride.title')}</label>
@@ -1428,12 +1416,12 @@ export default function BulkEditAccountModal(props: Props) {
                         id="bulk-edit-header-override-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-header-override-body"
-                        checked={chkChecked(enableHeaderOverride.value, undefined, undefined)}
-                        onChange={($event: any) => { enableHeaderOverride.value = chkNext(enableHeaderOverride.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        checked={form.enableHeaderOverride}
+                        onChange={($event: any) => update({ enableHeaderOverride: $event.target.checked })} />
                     </div>
-                    {enableHeaderOverride.value ? <div className="mt-3 space-y-3" id="bulk-edit-header-override-body">
-                        <Toggle modelValue={headerOverrideEnabled.value} onChange={(v: any) => { headerOverrideEnabled.value = v }} />
-                        {headerOverrideEnabled.value ? <div className="space-y-3">
+                    {form.enableHeaderOverride ? <div className="mt-3 space-y-3" id="bulk-edit-header-override-body">
+                        <Toggle modelValue={form.headerOverrideEnabled} onChange={(v: any) => update({ headerOverrideEnabled: v })} />
+                        {form.headerOverrideEnabled ? <div className="space-y-3">
                             <div className="rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
                               <p className="text-xs text-blue-700 dark:text-blue-400">
                                 <Icon className="mr-1 inline" name="exclamationCircle" size="sm" strokeWidth={2} />
@@ -1442,7 +1430,7 @@ export default function BulkEditAccountModal(props: Props) {
                               </p>
                             </div>
                             <p className="text-xs text-amber-600 dark:text-amber-400">{t('admin.accounts.headerOverride.bulkReplaceHint')}</p>
-                            <HeaderOverrideEditor rows={headerOverrideRows.value} onUpdateRows={($event: any) => headerOverrideRows.value = $event} />
+                            <HeaderOverrideEditor rows={form.headerOverrideRows} onUpdateRows={($event: any) => update({ headerOverrideRows: $event })} />
                           </div> : <p className="text-xs surface-muted">{t('admin.accounts.headerOverride.bulkDisableHint')}</p>}
                       </div> : null}
                   </div> : null}
@@ -1453,14 +1441,14 @@ export default function BulkEditAccountModal(props: Props) {
                       id="bulk-edit-proxy-enabled"
                       type="checkbox"
                       aria-controls="bulk-edit-proxy-body"
-                      checked={chkChecked(enableProxy.value, undefined, undefined)}
-                      onChange={($event: any) => { enableProxy.value = chkNext(enableProxy.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                      checked={form.enableProxy}
+                      onChange={($event: any) => update({ enableProxy: $event.target.checked })} />
                   </div>
-                  <div className={cls(!enableProxy.value && 'pointer-events-none opacity-50')} id="bulk-edit-proxy-body">
+                  <div className={cls(!form.enableProxy && 'pointer-events-none opacity-50')} id="bulk-edit-proxy-body">
                     <ProxySelector proxies={props.proxies}
                       aria-labelledby="bulk-edit-proxy-label"
-                      modelValue={proxyId.value}
-                      onUpdateModelValue={(v: any) => { proxyId.value = v }} />
+                      modelValue={form.proxyId}
+                      onUpdateModelValue={(v: any) => update({ proxyId: v })} />
                   </div>
                 </div>
                 <div className="grid grid-cols-1 gap-4 border-t border-[var(--surface-edge)] pt-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -1471,21 +1459,21 @@ export default function BulkEditAccountModal(props: Props) {
                         id="bulk-edit-concurrency-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-concurrency"
-                        checked={chkChecked(enableConcurrency.value, undefined, undefined)}
-                        onChange={($event: any) => { enableConcurrency.value = chkNext(enableConcurrency.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        checked={form.enableConcurrency}
+                        onChange={($event: any) => update({ enableConcurrency: $event.target.checked })} />
                     </div>
-                    <input className={cls("input", !enableConcurrency.value && 'cursor-not-allowed opacity-50')}
+                    <input className={cls("input", !form.enableConcurrency && 'cursor-not-allowed opacity-50')}
                       id="bulk-edit-concurrency"
                       type="number"
                       inputMode="numeric"
                       min="1"
                       step="1"
                       placeholder="1"
-                      disabled={!enableConcurrency.value}
+                      disabled={!form.enableConcurrency}
                       aria-labelledby="bulk-edit-concurrency-label"
-                      value={concurrency.value ?? ''}
-                      onBlur={($event: any) => { concurrency.value = normalizePositiveIntOnBlur($event.target.value) }}
-                      onChange={($event: any) => { concurrency.value = $event.target.value === '' ? '' : Number($event.target.value) }} />
+                      value={form.concurrency ?? ''}
+                      onBlur={($event: any) => update({ concurrency: normalizePositiveIntOnBlur($event.target.value) })}
+                      onChange={($event: any) => update({ concurrency: $event.target.value === '' ? '' : Number($event.target.value) })} />
                   </div>
                   <div>
                     <div className="mb-2 flex items-center justify-between gap-2">
@@ -1494,21 +1482,21 @@ export default function BulkEditAccountModal(props: Props) {
                         id="bulk-edit-load-factor-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-load-factor"
-                        checked={chkChecked(enableLoadFactor.value, undefined, undefined)}
-                        onChange={($event: any) => { enableLoadFactor.value = chkNext(enableLoadFactor.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        checked={form.enableLoadFactor}
+                        onChange={($event: any) => update({ enableLoadFactor: $event.target.checked })} />
                     </div>
-                    <input className={cls("input", !enableLoadFactor.value && 'cursor-not-allowed opacity-50')}
+                    <input className={cls("input", !form.enableLoadFactor && 'cursor-not-allowed opacity-50')}
                       id="bulk-edit-load-factor"
                       type="number"
                       inputMode="numeric"
                       min="1"
                       step="1"
-                      placeholder={String(resolvedConcurrency.value)}
-                      disabled={!enableLoadFactor.value}
+                      placeholder={String(resolvedConcurrency)}
+                      disabled={!form.enableLoadFactor}
                       aria-labelledby="bulk-edit-load-factor-label"
-                      value={loadFactor.value ?? ''}
-                      onBlur={($event: any) => { loadFactor.value = resolveOptionalPositiveIntInput($event.target.value) }}
-                      onChange={($event: any) => { loadFactor.value = $event.target.value === '' ? '' : Number($event.target.value) }} />
+                      value={form.loadFactor ?? ''}
+                      onBlur={($event: any) => update({ loadFactor: resolveOptionalPositiveIntInput($event.target.value) })}
+                      onChange={($event: any) => update({ loadFactor: $event.target.value === '' ? '' : Number($event.target.value) })} />
                     <p className="input-hint">{t('admin.accounts.loadFactorHint')}</p>
                   </div>
                   <div>
@@ -1518,21 +1506,21 @@ export default function BulkEditAccountModal(props: Props) {
                         id="bulk-edit-priority-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-priority"
-                        checked={chkChecked(enablePriority.value, undefined, undefined)}
-                        onChange={($event: any) => { enablePriority.value = chkNext(enablePriority.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        checked={form.enablePriority}
+                        onChange={($event: any) => update({ enablePriority: $event.target.checked })} />
                     </div>
-                    <input className={cls("input", !enablePriority.value && 'cursor-not-allowed opacity-50')}
+                    <input className={cls("input", !form.enablePriority && 'cursor-not-allowed opacity-50')}
                       id="bulk-edit-priority"
                       type="number"
                       inputMode="numeric"
                       min="1"
                       step="1"
                       placeholder="1"
-                      disabled={!enablePriority.value}
+                      disabled={!form.enablePriority}
                       aria-labelledby="bulk-edit-priority-label"
-                      value={priority.value ?? ''}
-                      onBlur={($event: any) => { priority.value = normalizePositiveIntOnBlur($event.target.value) }}
-                      onChange={($event: any) => { priority.value = $event.target.value === '' ? '' : Number($event.target.value) }} />
+                      value={form.priority ?? ''}
+                      onBlur={($event: any) => update({ priority: normalizePositiveIntOnBlur($event.target.value) })}
+                      onChange={($event: any) => update({ priority: $event.target.value === '' ? '' : Number($event.target.value) })} />
                   </div>
                   <div>
                     <div className="mb-2 flex items-center justify-between gap-2">
@@ -1541,21 +1529,21 @@ export default function BulkEditAccountModal(props: Props) {
                         id="bulk-edit-rate-multiplier-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-rate-multiplier"
-                        checked={chkChecked(enableRateMultiplier.value, undefined, undefined)}
-                        onChange={($event: any) => { enableRateMultiplier.value = chkNext(enableRateMultiplier.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        checked={form.enableRateMultiplier}
+                        onChange={($event: any) => update({ enableRateMultiplier: $event.target.checked })} />
                     </div>
-                    <input className={cls("input", !enableRateMultiplier.value && 'cursor-not-allowed opacity-50')}
+                    <input className={cls("input", !form.enableRateMultiplier && 'cursor-not-allowed opacity-50')}
                       id="bulk-edit-rate-multiplier"
                       type="number"
                       inputMode="decimal"
                       min="0"
                       step="0.01"
                       placeholder="1"
-                      disabled={!enableRateMultiplier.value}
+                      disabled={!form.enableRateMultiplier}
                       aria-labelledby="bulk-edit-rate-multiplier-label"
-                      value={rateMultiplier.value ?? ''}
-                      onBlur={($event: any) => { rateMultiplier.value = normalizeNonNegativeNumberOnBlur($event.target.value) }}
-                      onChange={($event: any) => { rateMultiplier.value = $event.target.value === '' ? '' : Number($event.target.value) }} />
+                      value={form.rateMultiplier ?? ''}
+                      onBlur={($event: any) => update({ rateMultiplier: normalizeNonNegativeNumberOnBlur($event.target.value) })}
+                      onChange={($event: any) => update({ rateMultiplier: $event.target.value === '' ? '' : Number($event.target.value) })} />
                     <p className="input-hint">{t('admin.accounts.billingRateMultiplierHint')}</p>
                   </div>
                 </div>
@@ -1566,37 +1554,37 @@ export default function BulkEditAccountModal(props: Props) {
                       id="bulk-edit-status-enabled"
                       type="checkbox"
                       aria-controls="bulk-edit-status"
-                      checked={chkChecked(enableStatus.value, undefined, undefined)}
-                      onChange={($event: any) => { enableStatus.value = chkNext(enableStatus.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                      checked={form.enableStatus}
+                      onChange={($event: any) => update({ enableStatus: $event.target.checked })} />
                   </div>
-                  <div className={cls(!enableStatus.value && 'pointer-events-none opacity-50')} id="bulk-edit-status">
-                    <Select options={statusOptions.value}
+                  <div className={cls(!form.enableStatus && 'pointer-events-none opacity-50')} id="bulk-edit-status">
+                    <Select options={statusOptions}
                       aria-labelledby="bulk-edit-status-label"
-                      value={status.value}
-                      onChange={(v: any) => { status.value = v }} />
+                      value={form.status}
+                      onChange={(v: any) => update({ status: v })} />
                   </div>
                 </div>
-                {allOpenAIOAuth.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIOAuth ? <div className="border-t border-[var(--surface-edge)] pt-4">
                     <div className="mb-3 flex items-center justify-between">
                       <label className="input-label mb-0" id="bulk-edit-openai-ws-mode-label" htmlFor="bulk-edit-openai-ws-mode-enabled">{t('admin.accounts.openai.wsMode')}</label>
                       <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                         id="bulk-edit-openai-ws-mode-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-openai-ws-mode"
-                        checked={chkChecked(enableOpenAIWSMode.value, undefined, undefined)}
-                        onChange={($event: any) => { enableOpenAIWSMode.value = chkNext(enableOpenAIWSMode.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        checked={form.enableOpenAIWSMode}
+                        onChange={($event: any) => update({ enableOpenAIWSMode: $event.target.checked })} />
                     </div>
-                    <div className={cls(!enableOpenAIWSMode.value && 'pointer-events-none opacity-50')} id="bulk-edit-openai-ws-mode">
+                    <div className={cls(!form.enableOpenAIWSMode && 'pointer-events-none opacity-50')} id="bulk-edit-openai-ws-mode">
                       <p className="mb-3 text-xs surface-muted">{t('admin.accounts.openai.wsModeDesc')}</p>
-                      {openAIWSModeHintKey.value ? <p className="mb-3 text-xs surface-muted">{t(openAIWSModeHintKey.value)}</p> : null}
+                      {openAIWSModeHintKey ? <p className="mb-3 text-xs surface-muted">{t(openAIWSModeHintKey)}</p> : null}
                       <Select data-testid="bulk-edit-openai-ws-mode-select"
-                        options={openAIWSModeOptions.value}
+                        options={openAIWSModeOptions}
                         aria-labelledby="bulk-edit-openai-ws-mode-label"
-                        value={openaiOAuthResponsesWebSocketV2Mode.value}
-                        onChange={(v: any) => { openaiOAuthResponsesWebSocketV2Mode.value = v }} />
+                        value={form.openaiOAuthResponsesWebSocketV2Mode}
+                        onChange={(v: any) => update({ openaiOAuthResponsesWebSocketV2Mode: v })} />
                     </div>
                   </div> : null}
-                {allOpenAIOAuth.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIOAuth ? <div className="border-t border-[var(--surface-edge)] pt-4">
                     <div className="mb-3 flex items-center justify-between">
                       <label className="input-label mb-0"
                         id="bulk-edit-openai-codex-cli-only-label"
@@ -1605,35 +1593,35 @@ export default function BulkEditAccountModal(props: Props) {
                         id="bulk-edit-openai-codex-cli-only-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-openai-codex-cli-only"
-                        checked={chkChecked(enableCodexCLIOnly.value, undefined, undefined)}
-                        onChange={($event: any) => { enableCodexCLIOnly.value = chkNext(enableCodexCLIOnly.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        checked={form.enableCodexCLIOnly}
+                        onChange={($event: any) => update({ enableCodexCLIOnly: $event.target.checked })} />
                     </div>
-                    <div className={cls(!enableCodexCLIOnly.value && 'pointer-events-none opacity-50')} id="bulk-edit-openai-codex-cli-only">
+                    <div className={cls(!form.enableCodexCLIOnly && 'pointer-events-none opacity-50')} id="bulk-edit-openai-codex-cli-only">
                       <p className="mb-3 text-xs surface-muted">{t('admin.accounts.openai.codexCLIOnlyDesc')}</p>
                       <Toggle id="bulk-edit-openai-codex-cli-only-toggle"
-                        modelValue={codexCLIOnlyEnabled.value}
-                        onChange={(v: any) => { codexCLIOnlyEnabled.value = v }} />
+                        modelValue={form.codexCLIOnlyEnabled}
+                        onChange={(v: any) => update({ codexCLIOnlyEnabled: v })} />
                     </div>
                   </div> : null}
-                {allOpenAIOAuthOnly.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIOAuthOnly ? <div className="border-t border-[var(--surface-edge)] pt-4">
                     <div className="mb-3 flex items-center justify-between">
                       <label className="input-label mb-0">{t('admin.accounts.openai.codexFingerprintMode')}</label>
                       <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                         id="bulk-edit-openai-codex-fingerprint-mode-enabled"
                         data-testid="bulk-codex-fingerprint-mode-enabled"
                         type="checkbox"
-                        checked={chkChecked(enableCodexFingerprintMode.value, undefined, undefined)}
-                        onChange={($event: any) => { enableCodexFingerprintMode.value = chkNext(enableCodexFingerprintMode.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        checked={form.enableCodexFingerprintMode}
+                        onChange={($event: any) => update({ enableCodexFingerprintMode: $event.target.checked })} />
                     </div>
-                    <div className={cls(!enableCodexFingerprintMode.value && 'pointer-events-none opacity-50')}>
+                    <div className={cls(!form.enableCodexFingerprintMode && 'pointer-events-none opacity-50')}>
                       <p className="mb-2 text-xs surface-muted">{t('admin.accounts.openai.codexFingerprintModeDesc')}</p>
                       <Select data-testid="bulk-codex-fingerprint-mode-select"
-                        options={codexFingerprintModeOptions.value}
-                        value={codexFingerprintMode.value}
-                        onChange={(v: any) => { codexFingerprintMode.value = v }} />
+                        options={codexFingerprintModeOptions}
+                        value={form.codexFingerprintMode}
+                        onChange={(v: any) => update({ codexFingerprintMode: v })} />
                     </div>
                   </div> : null}
-                {allOpenAIAPIKey.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIAPIKey ? <div className="border-t border-[var(--surface-edge)] pt-4">
                     <div className="mb-3 flex items-center justify-between gap-4">
                       <div className="flex-1">
                         <label className="input-label mb-0"
@@ -1645,28 +1633,28 @@ export default function BulkEditAccountModal(props: Props) {
                         id="bulk-edit-openai-endpoint-capabilities-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-openai-endpoint-capabilities-body"
-                        checked={chkChecked(enableOpenAIEndpointCapabilities.value, undefined, undefined)}
-                        onChange={($event: any) => { enableOpenAIEndpointCapabilities.value = chkNext(enableOpenAIEndpointCapabilities.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        checked={form.enableOpenAIEndpointCapabilities}
+                        onChange={($event: any) => update({ enableOpenAIEndpointCapabilities: $event.target.checked })} />
                     </div>
-                    <div className={cls(!enableOpenAIEndpointCapabilities.value && 'pointer-events-none opacity-50')}
+                    <div className={cls(!form.enableOpenAIEndpointCapabilities && 'pointer-events-none opacity-50')}
                       id="bulk-edit-openai-endpoint-capabilities-body"
                       role="group"
                       aria-labelledby="bulk-edit-openai-endpoint-capabilities-label">
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        {vFor(openAIEndpointCapabilityOptions.value, (option) => (<label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--surface-edge)] px-3 py-2 text-sm"
+                        {openAIEndpointCapabilityOptions.map((option) => (<label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--surface-edge)] px-3 py-2 text-sm"
                             key={option.value}>
                             <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                               type="checkbox"
-                              disabled={!enableOpenAIEndpointCapabilities.value}
+                              disabled={!form.enableOpenAIEndpointCapabilities}
                               data-testid={`bulk-edit-openai-endpoint-capability-${option.value}`}
-                              checked={openAIEndpointCapabilities.value.includes(option.value)}
+                              checked={form.openAIEndpointCapabilities.includes(option.value)}
                               onChange={($event: any) => toggleOpenAIEndpointCapability(option.value, $event)} />
                             <span className="surface-muted">{option.label}</span>
                           </label>))}
                       </div>
                     </div>
                   </div> : null}
-                {allOpenAIAPIKey.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIAPIKey ? <div className="border-t border-[var(--surface-edge)] pt-4">
                     <div className="mb-3 flex items-center justify-between gap-4">
                       <div className="flex-1">
                         <label className="input-label mb-0"
@@ -1678,24 +1666,24 @@ export default function BulkEditAccountModal(props: Props) {
                         id="bulk-edit-openai-responses-mode-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-openai-responses-mode-body"
-                        checked={chkChecked(enableOpenAIResponsesMode.value, undefined, undefined)}
-                        onChange={($event: any) => { enableOpenAIResponsesMode.value = chkNext(enableOpenAIResponsesMode.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        checked={form.enableOpenAIResponsesMode}
+                        onChange={($event: any) => update({ enableOpenAIResponsesMode: $event.target.checked })} />
                     </div>
-                    <div className={cls(!enableOpenAIResponsesMode.value && 'pointer-events-none opacity-50')}
+                    <div className={cls(!form.enableOpenAIResponsesMode && 'pointer-events-none opacity-50')}
                       id="bulk-edit-openai-responses-mode-body"
                       role="group"
                       aria-labelledby="bulk-edit-openai-responses-mode-label">
-                      <Select disabled={!enableOpenAIResponsesMode.value || !openAIResponsesModeApplicable.value}
+                      <Select disabled={!form.enableOpenAIResponsesMode || !openAIResponsesModeApplicable}
                         data-testid="bulk-edit-openai-responses-mode-select"
-                        options={openAIResponsesModeOptions.value}
+                        options={openAIResponsesModeOptions}
                         aria-labelledby="bulk-edit-openai-responses-mode-label"
-                        value={openAIResponsesMode.value}
-                        onChange={(v: any) => { openAIResponsesMode.value = v }} />
-                      {enableOpenAIEndpointCapabilities.value && !openAITextGenerationCapabilityEnabled.value ? <p className="mt-2 rounded-lg bg-amber-50/[0.15] px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
+                        value={form.openAIResponsesMode}
+                        onChange={(v: any) => update({ openAIResponsesMode: v })} />
+                      {form.enableOpenAIEndpointCapabilities && !openAITextGenerationCapabilityEnabled ? <p className="mt-2 rounded-lg bg-amber-50/[0.15] px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
                           data-testid="bulk-edit-openai-responses-mode-not-applicable">{t('admin.accounts.openai.responsesModeTextDisabledHint')}</p> : null}
                     </div>
                   </div> : null}
-                {allOpenAIAPIKey.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIAPIKey ? <div className="border-t border-[var(--surface-edge)] pt-4">
                     <div className="mb-3 flex items-center justify-between">
                       <label className="input-label mb-0"
                         id="bulk-edit-openai-apikey-ws-mode-label"
@@ -1704,21 +1692,21 @@ export default function BulkEditAccountModal(props: Props) {
                         id="bulk-edit-openai-apikey-ws-mode-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-openai-apikey-ws-mode"
-                        checked={chkChecked(enableOpenAIAPIKeyWSMode.value, undefined, undefined)}
-                        onChange={($event: any) => { enableOpenAIAPIKeyWSMode.value = chkNext(enableOpenAIAPIKeyWSMode.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        checked={form.enableOpenAIAPIKeyWSMode}
+                        onChange={($event: any) => update({ enableOpenAIAPIKeyWSMode: $event.target.checked })} />
                     </div>
-                    <div className={cls(!enableOpenAIAPIKeyWSMode.value && 'pointer-events-none opacity-50')}
+                    <div className={cls(!form.enableOpenAIAPIKeyWSMode && 'pointer-events-none opacity-50')}
                       id="bulk-edit-openai-apikey-ws-mode">
                       <p className="mb-3 text-xs surface-muted">{t('admin.accounts.openai.wsModeDesc')}</p>
-                      {openAIAPIKeyWSModeHintKey.value ? <p className="mb-3 text-xs surface-muted">{t(openAIAPIKeyWSModeHintKey.value)}</p> : null}
+                      {openAIAPIKeyWSModeHintKey ? <p className="mb-3 text-xs surface-muted">{t(openAIAPIKeyWSModeHintKey)}</p> : null}
                       <Select data-testid="bulk-edit-openai-apikey-ws-mode-select"
-                        options={openAIWSModeOptions.value}
+                        options={openAIWSModeOptions}
                         aria-labelledby="bulk-edit-openai-apikey-ws-mode-label"
-                        value={openaiAPIKeyResponsesWebSocketV2Mode.value}
-                        onChange={(v: any) => { openaiAPIKeyResponsesWebSocketV2Mode.value = v }} />
+                        value={form.openaiAPIKeyResponsesWebSocketV2Mode}
+                        onChange={(v: any) => update({ openaiAPIKeyResponsesWebSocketV2Mode: v })} />
                     </div>
                   </div> : null}
-                {allOpenAIPassthroughCapable.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIPassthroughCapable ? <div className="border-t border-[var(--surface-edge)] pt-4">
                     <div className="mb-3 flex items-center justify-between">
                       <div className="flex-1 pr-4">
                         <label className="input-label mb-0" id="bulk-edit-openai-compact-mode-label" htmlFor="bulk-edit-openai-compact-mode-enabled">{t('admin.accounts.openai.compactMode')}</label>
@@ -1728,18 +1716,18 @@ export default function BulkEditAccountModal(props: Props) {
                         id="bulk-edit-openai-compact-mode-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-openai-compact-mode"
-                        checked={chkChecked(enableOpenAICompactMode.value, undefined, undefined)}
-                        onChange={($event: any) => { enableOpenAICompactMode.value = chkNext(enableOpenAICompactMode.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        checked={form.enableOpenAICompactMode}
+                        onChange={($event: any) => update({ enableOpenAICompactMode: $event.target.checked })} />
                     </div>
-                    <div className={cls(!enableOpenAICompactMode.value && 'pointer-events-none opacity-50')} id="bulk-edit-openai-compact-mode">
+                    <div className={cls(!form.enableOpenAICompactMode && 'pointer-events-none opacity-50')} id="bulk-edit-openai-compact-mode">
                       <Select data-testid="bulk-edit-openai-compact-mode-select"
-                        options={openAICompactModeOptions.value}
+                        options={openAICompactModeOptions}
                         aria-labelledby="bulk-edit-openai-compact-mode-label"
-                        value={openAICompactMode.value}
-                        onChange={(v: any) => { openAICompactMode.value = v }} />
+                        value={form.openAICompactMode}
+                        onChange={(v: any) => update({ openAICompactMode: v })} />
                     </div>
                   </div> : null}
-                {allOpenAIPassthroughCapable.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIPassthroughCapable ? <div className="border-t border-[var(--surface-edge)] pt-4">
                     <div className="mb-3 flex items-center justify-between">
                       <div className="flex-1 pr-4">
                         <label className="input-label mb-0"
@@ -1751,26 +1739,26 @@ export default function BulkEditAccountModal(props: Props) {
                         id="bulk-edit-openai-compact-model-mapping-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-openai-compact-model-mapping"
-                        checked={chkChecked(enableOpenAICompactModelMapping.value, undefined, undefined)}
-                        onChange={($event: any) => { enableOpenAICompactModelMapping.value = chkNext(enableOpenAICompactModelMapping.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        checked={form.enableOpenAICompactModelMapping}
+                        onChange={($event: any) => update({ enableOpenAICompactModelMapping: $event.target.checked })} />
                     </div>
-                    <div className={cls(!enableOpenAICompactModelMapping.value && 'pointer-events-none opacity-50')}
+                    <div className={cls(!form.enableOpenAICompactModelMapping && 'pointer-events-none opacity-50')}
                       id="bulk-edit-openai-compact-model-mapping">
-                      {openAICompactModelMappings.value.length > 0 ? <div className="mb-3 space-y-2">
-                          {vFor(openAICompactModelMappings.value, (mapping, index) => (<div className="flex items-center gap-2" key={index}>
+                      {form.openAICompactModelMappings.length > 0 ? <div className="mb-3 space-y-2">
+                          {form.openAICompactModelMappings.map((mapping, index) => (<div className="flex items-center gap-2" key={index}>
                               <input className="input flex-1"
                                 type="text"
                                 placeholder={t('admin.accounts.fromModel')}
                                 data-testid="bulk-edit-openai-compact-model-mapping-input"
                                 value={mapping.from ?? ''}
-                                onChange={($event: any) => { mapping.from = $event.target.value }} />
+                                onChange={($event: any) => updateOpenAICompactModelMapping(index, { from: $event.target.value })} />
                               <span className="surface-muted">→</span>
                               <input className="input flex-1"
                                 type="text"
                                 placeholder={t('admin.accounts.toModel')}
                                 data-testid="bulk-edit-openai-compact-model-mapping-input"
                                 value={mapping.to ?? ''}
-                                onChange={($event: any) => { mapping.to = $event.target.value }} />
+                                onChange={($event: any) => updateOpenAICompactModelMapping(index, { to: $event.target.value })} />
                               <button className="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 surface-control"
                                 type="button"
                                 onClick={() => removeOpenAICompactModelMapping(index)}><Icon name="trash" size="sm" /></button>
@@ -1782,25 +1770,25 @@ export default function BulkEditAccountModal(props: Props) {
                         onClick={addOpenAICompactModelMapping}>{" + "}{t('admin.accounts.addMapping')}</button>
                     </div>
                   </div> : null}
-                {allAnthropicOAuthOrSetupToken.value ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allAnthropicOAuthOrSetupToken ? <div className="border-t border-[var(--surface-edge)] pt-4">
                     <div className="mb-3 flex items-center justify-between">
                       <label className="input-label mb-0" id="bulk-edit-rpm-limit-label" htmlFor="bulk-edit-rpm-limit-enabled">{t('admin.accounts.quotaControl.rpmLimit.label')}</label>
                       <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                         id="bulk-edit-rpm-limit-enabled"
                         type="checkbox"
                         aria-controls="bulk-edit-rpm-limit-body"
-                        checked={chkChecked(enableRpmLimit.value, undefined, undefined)}
-                        onChange={($event: any) => { enableRpmLimit.value = chkNext(enableRpmLimit.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                        checked={form.enableRpmLimit}
+                        onChange={($event: any) => update({ enableRpmLimit: $event.target.checked })} />
                     </div>
-                    <div className={cls(!enableRpmLimit.value && 'pointer-events-none opacity-50')}
+                    <div className={cls(!form.enableRpmLimit && 'pointer-events-none opacity-50')}
                       id="bulk-edit-rpm-limit-body"
                       role="group"
                       aria-labelledby="bulk-edit-rpm-limit-label">
                       <div className="mb-3 flex items-center justify-between">
                         <span className="text-sm surface-muted">{t('admin.accounts.quotaControl.rpmLimit.hint')}</span>
-                        <Toggle modelValue={rpmLimitEnabled.value} onChange={(v: any) => { rpmLimitEnabled.value = v }} />
+                        <Toggle modelValue={form.rpmLimitEnabled} onChange={(v: any) => update({ rpmLimitEnabled: v })} />
                       </div>
-                      {rpmLimitEnabled.value ? <div className="space-y-3">
+                      {form.rpmLimitEnabled ? <div className="space-y-3">
                           <div>
                             <label className="input-label text-xs">{t('admin.accounts.quotaControl.rpmLimit.baseRpm')}</label>
                             <input className="input"
@@ -1809,8 +1797,8 @@ export default function BulkEditAccountModal(props: Props) {
                               max="1000"
                               step="1"
                               placeholder={t('admin.accounts.quotaControl.rpmLimit.baseRpmPlaceholder')}
-                              value={bulkBaseRpm.value ?? ''}
-                              onChange={($event: any) => { bulkBaseRpm.value = toNumber($event.target.value) }} />
+                              value={form.bulkBaseRpm ?? ''}
+                              onChange={($event: any) => update({ bulkBaseRpm: Number($event.target.value) })} />
                             <p className="input-hint">{t('admin.accounts.quotaControl.rpmLimit.baseRpmHint')}</p>
                           </div>
                           <div>
@@ -1818,31 +1806,31 @@ export default function BulkEditAccountModal(props: Props) {
                             <div className="flex gap-2">
                               <button className={cls([
                           'flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-all',
-                          bulkRpmStrategy.value === 'tiered'
+                          form.bulkRpmStrategy === 'tiered'
                             ? 'bg-primary-100/[0.15] text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
                             : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                         ])}
                                 type="button"
-                                onClick={() => bulkRpmStrategy.value = 'tiered'}>{t('admin.accounts.quotaControl.rpmLimit.strategyTiered')}</button>
+                                onClick={() => update({ bulkRpmStrategy: 'tiered' })}>{t('admin.accounts.quotaControl.rpmLimit.strategyTiered')}</button>
                               <button className={cls([
                           'flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-all',
-                          bulkRpmStrategy.value === 'sticky_exempt'
+                          form.bulkRpmStrategy === 'sticky_exempt'
                             ? 'bg-primary-100/[0.15] text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
                             : 'surface-inset text-gray-600 hover:surface-hover dark:text-gray-400 dark:hover:bg-dark-500'
                         ])}
                                 type="button"
-                                onClick={() => bulkRpmStrategy.value = 'sticky_exempt'}>{t('admin.accounts.quotaControl.rpmLimit.strategyStickyExempt')}</button>
+                                onClick={() => update({ bulkRpmStrategy: 'sticky_exempt' })}>{t('admin.accounts.quotaControl.rpmLimit.strategyStickyExempt')}</button>
                             </div>
                           </div>
-                          {bulkRpmStrategy.value === 'tiered' ? <div>
+                          {form.bulkRpmStrategy === 'tiered' ? <div>
                               <label className="input-label text-xs">{t('admin.accounts.quotaControl.rpmLimit.stickyBuffer')}</label>
                               <input className="input"
                                 type="number"
                                 min="1"
                                 step="1"
                                 placeholder={t('admin.accounts.quotaControl.rpmLimit.stickyBufferPlaceholder')}
-                                value={bulkRpmStickyBuffer.value ?? ''}
-                                onChange={($event: any) => { bulkRpmStickyBuffer.value = toNumber($event.target.value) }} />
+                                value={form.bulkRpmStickyBuffer ?? ''}
+                                onChange={($event: any) => update({ bulkRpmStickyBuffer: Number($event.target.value) })} />
                               <p className="input-hint">{t('admin.accounts.quotaControl.rpmLimit.stickyBufferHint')}</p>
                             </div> : null}
                         </div> : null}
@@ -1851,14 +1839,14 @@ export default function BulkEditAccountModal(props: Props) {
                       <label className="input-label">{t('admin.accounts.quotaControl.rpmLimit.userMsgQueue')}</label>
                       <p className="mt-1 text-xs mb-2 surface-muted">{t('admin.accounts.quotaControl.rpmLimit.userMsgQueueHint')}</p>
                       <div className="flex space-x-2">
-                        {vFor(umqModeOptions.value, (opt) => (<button className={cls([
+                        {umqModeOptions.map((opt) => (<button className={cls([
                       'px-3 py-1.5 text-sm rounded-md border transition-colors',
-                      userMsgQueueMode.value === opt.value
+                      form.userMsgQueueMode === opt.value
                         ? 'bg-primary-600 text-white border-primary-600'
                         : 'surface-inset surface-muted border-[var(--surface-edge)] hover:surface-hover dark:hover:surface-hover'
                     ])}
                             type="button"
-                            onClick={() => userMsgQueueMode.value = userMsgQueueMode.value === opt.value ? null : opt.value}
+                            onClick={() => update({ userMsgQueueMode: formRef.current.userMsgQueueMode === opt.value ? null : opt.value })}
                             key={opt.value}>{opt.label}</button>))}
                       </div>
                     </div>
@@ -1870,21 +1858,21 @@ export default function BulkEditAccountModal(props: Props) {
                       id="bulk-edit-groups-enabled"
                       type="checkbox"
                       aria-controls="bulk-edit-groups"
-                      checked={chkChecked(enableGroups.value, undefined, undefined)}
-                      onChange={($event: any) => { enableGroups.value = chkNext(enableGroups.value, undefined, $event.target.checked, undefined, undefined) as any }} />
+                      checked={form.enableGroups}
+                      onChange={($event: any) => update({ enableGroups: $event.target.checked })} />
                   </div>
-                  <div className={cls(!enableGroups.value && 'pointer-events-none opacity-50')} id="bulk-edit-groups">
+                  <div className={cls(!form.enableGroups && 'pointer-events-none opacity-50')} id="bulk-edit-groups">
                     <GroupSelector groups={props.groups}
                       aria-labelledby="bulk-edit-groups-label"
-                      value={groupIds.value}
-                      onChange={(v: any) => { groupIds.value = v }} />
+                      value={form.groupIds}
+                      onChange={(v: any) => update({ groupIds: v })} />
                   </div>
                 </div>
               </form>
             </BaseDialog>
-      <ConfirmDialog open={showMixedChannelWarning.value}
+      <ConfirmDialog open={form.showMixedChannelWarning}
               title={t('admin.accounts.mixedChannelWarningTitle')}
-              message={mixedChannelWarningMessage.value}
+              message={form.mixedChannelWarningMessage}
               confirmText={t('common.confirm')}
               cancelText={t('common.cancel')}
               danger={true}
