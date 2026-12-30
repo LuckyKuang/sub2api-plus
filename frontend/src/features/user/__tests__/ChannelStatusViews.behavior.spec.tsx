@@ -3,11 +3,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ChannelStatusV1View from '../channelStatus/ChannelStatusV1View'
 import ChannelStatusV2View from '../channelStatus/ChannelStatusV2View'
 import ChannelStatusV3View from '../channelStatus/ChannelStatusV3View'
-import { __setCompatLocation } from '@/lib/compatServices'
 import { useAppStore } from '@/stores/app'
 import { renderUser } from './helpers'
 
 const flags = vi.hoisted(() => ({ throughputHidden: false, rankingHidden: false, quotaVisible: false }))
+const locationState = vi.hoisted(() => ({ search: '', navigate: null as unknown as ReturnType<typeof vi.fn> }))
+vi.mock('react-router-dom', async importOriginal => {
+  const actual = await importOriginal<typeof import('react-router-dom')>()
+  return {
+    ...actual,
+    useLocation: () => ({ pathname: '/', search: locationState.search, hash: '', state: null, key: 'default' }),
+    useNavigate: () => locationState.navigate,
+  }
+})
 vi.mock('@/utils/featureFlags', () => ({
   isChannelMonitorThroughputHidden: () => flags.throughputHidden,
   isChannelMonitorUserRankingHidden: () => flags.rankingHidden,
@@ -48,7 +56,8 @@ let nav: ReturnType<typeof vi.fn>
 
 function setLocation(search = '') {
   nav = vi.fn()
-  __setCompatLocation({ pathname: '/', search, hash: '' }, nav)
+  locationState.search = search
+  locationState.navigate = nav
 }
 
 beforeEach(() => {

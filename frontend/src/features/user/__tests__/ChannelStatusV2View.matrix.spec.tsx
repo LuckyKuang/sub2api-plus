@@ -1,11 +1,19 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ChannelStatusV2View from '../channelStatus/ChannelStatusV2View'
-import { __setCompatLocation } from '@/lib/compatServices'
 import { useAppStore } from '@/stores/app'
 import { deferred, renderUser } from './helpers'
 
 const matrixProps = vi.hoisted(() => ({ current: null as null | Record<string, any> }))
+const locationState = vi.hoisted(() => ({ search: '', navigate: null as unknown as ReturnType<typeof vi.fn> }))
+vi.mock('react-router-dom', async importOriginal => {
+  const actual = await importOriginal<typeof import('react-router-dom')>()
+  return {
+    ...actual,
+    useLocation: () => ({ pathname: '/', search: locationState.search, hash: '', state: null, key: 'default' }),
+    useNavigate: () => locationState.navigate,
+  }
+})
 vi.mock('@/features/channel-monitor-v2/RelayPulseMatrix', () => ({
   default: (props: Record<string, any>) => {
     matrixProps.current = props
@@ -39,7 +47,8 @@ beforeEach(() => {
   Object.values(mocks).forEach(mock => mock.mockReset())
   localStorage.clear()
   nav = vi.fn()
-  __setCompatLocation({ pathname: '/', search: '?range=24h&group_by=platform', hash: '' }, nav)
+  locationState.search = '?range=24h&group_by=platform'
+  locationState.navigate = nav
   mocks.list.mockResolvedValue({ items: [] })
   mocks.detail.mockResolvedValue({ id: 1, models: [] })
   mocks.dimensions.mockResolvedValue({ platforms: [], groups: [], models: [] })
@@ -50,7 +59,7 @@ beforeEach(() => {
   mocks.users.mockResolvedValue({ items: [] })
   mocks.status.mockResolvedValue({})
 })
-afterEach(() => { vi.restoreAllMocks(); __setCompatLocation({ pathname: '/', search: '', hash: '' }, vi.fn()) })
+afterEach(() => { vi.restoreAllMocks(); locationState.search = ''; locationState.navigate = vi.fn() })
 
 describe('ChannelStatusV2 isolated activity layout', () => {
   // Acceptance: pinned controls and scrollable records occupy separate sibling

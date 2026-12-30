@@ -2,22 +2,18 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18next from 'i18next'
 import ChannelStatusV2View from '../channelStatus/ChannelStatusV2View'
-import { __setCompatLocation } from '@/lib/compatServices'
 import { deferred, renderUser } from './helpers'
 
 const flags = vi.hoisted(() => ({ throughputHidden: false, rankingHidden: false }))
 const matrixProps = vi.hoisted(() => ({ current: null as null | Record<string, any> }))
 const trendProps = vi.hoisted(() => ({ current: null as null | Record<string, any> }))
-const setups = vi.hoisted(() => [] as Record<string, any>[])
-vi.mock('@/lib/compatRuntime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
+const locationState = vi.hoisted(() => ({ search: '', navigate: null as unknown as ReturnType<typeof vi.fn> }))
+vi.mock('react-router-dom', async importOriginal => {
+  const actual = await importOriginal<typeof import('react-router-dom')>()
   return {
     ...actual,
-    useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
-      const state = actual.useSetup(setup, props)
-      setups.push(state)
-      return state
-    },
+    useLocation: () => ({ pathname: '/', search: locationState.search, hash: '', state: null, key: 'default' }),
+    useNavigate: () => locationState.navigate,
   }
 })
 vi.mock('@/utils/featureFlags', () => ({
@@ -75,19 +71,19 @@ const dims = {
 }
 
 function setLocation(search = '') {
-  __setCompatLocation({ pathname: '/', search, hash: '' }, vi.fn())
+  locationState.search = search
+  locationState.navigate = vi.fn()
 }
 function bodyText() {
   return document.body.textContent || ''
 }
-function state() {
-  return setups.filter(candidate => typeof candidate.statusDot === 'function').at(-1)!
+function statCard(label: string) {
+  return Array.from(document.querySelectorAll('.stat-card')).find(card => card.textContent?.includes(label))!
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
   Object.values(mocks).forEach(mock => mock.mockReset())
-  setups.length = 0
   flags.throughputHidden = false
   flags.rankingHidden = false
   localStorage.clear()
@@ -131,80 +127,121 @@ describe('ChannelStatusV2 behavior branches', () => {
       snapshotPending.resolve(v2Snapshot())
       matrixPending.resolve({ coverage, group_by: 'platform', items: [platformRow] })
     })
+    await waitFor(() => expect(screen.getByTestId('matrix')).toBeInTheDocument())
     await waitFor(() => expect(bodyText()).toContain('Loading...'))
     await act(async () => { modelsPending.resolve({ coverage, items: [] }) })
     await waitFor(() => expect(bodyText()).toContain('No data to display'))
     expect(bodyText()).toContain('Try changing the time range or filters')
-
-    const s = state()
-    await act(async () => { s.activeTab.value = 'users'; await Promise.resolve() })
     expect(mocks.users).not.toHaveBeenCalled()
-    expect(s.userRows.value).toEqual([])
+    expect(matrixProps.current?.rows).toEqual([platformRow])
 
-    mocks.models.mockResolvedValueOnce({ coverage, items: [] })
-    await act(async () => { s.activeTab.value = 'models'; await Promise.resolve() })
-    await waitFor(() => expect(s.activeTab.value).toBe('models'))
-    await act(async () => {
-      s.snapshot.value = v2Snapshot({ coverage: { ...coverage, coverage_complete: false, bootstrap: { active: true, progress_percent: 10 } } })
-      await Promise.resolve()
-    })
+    const modelRows = [
+      { platform: 'openai', model: 'no-health', metrics: metric },
+      { platform: 'openai', model: 'healthy-string', metrics: metric, health: 'healthy' },
+      { platform: 'openai', model: 'scored', metrics: metric, health },
+      { platform: 'openai', model: 'critical', metrics: metric, health: { overall: 'critical', minimum_sample: 1 } },
+    ]
+    mocks.snapshot.mockResolvedValueOnce(v2Snapshot({
+      coverage: { ...coverage, coverage_complete: false, bootstrap: { active: true, progress_percent: 10 } },
+    }))
+    mocks.matrix.mockResolvedValueOnce({ coverage, group_by: 'platform_group', items: [platformRow] })
+    mocks.models.mockResolvedValueOnce({ coverage, items: modelRows })
+    fireEvent.click(screen.getByTitle('Refresh'))
     await waitFor(() => expect(bodyText()).toContain('Building historical monitor data'))
     expect(bodyText()).toContain('passive aggregation silently fills')
+    await waitFor(() => expect(document.querySelectorAll('tbody .status-dot')).toHaveLength(4))
+    const dots = Array.from(document.querySelectorAll('tbody .status-dot')).map(dot => dot.getAttribute('class'))
+    expect(dots).toContain('status-dot health-unknown')
+    expect(dots).toContain('status-dot health-healthy')
+    expect(dots.some(className => className?.includes('health-score'))).toBe(true)
+    expect(dots).toContain('status-dot health-critical')
+    expect(screen.getByText(/^Updated to .+/)).toBeInTheDocument()
+    const ttftCard = statCard('First token P50')
+    expect(ttftCard.getAttribute('title')).toContain('AVG 150ms')
+    expect(ttftCard.getAttribute('title')).toContain('P90 200ms')
+    expect(ttftCard.textContent).toContain('AVG 150ms')
+    expect(ttftCard.textContent).toContain('P90 200ms')
+    expect(intervals.at(-1)!.ms).toBe(10000)
 
     fireEvent.click(screen.getByRole('button', { name: 'Line chart' }))
     expect(screen.getByTestId('trend-chart')).toBeInTheDocument()
     expect(trendProps.current?.loading).toBe(false)
-    await act(async () => { s.trendView.value = 'pulse'; await Promise.resolve() })
+    fireEvent.click(screen.getByRole('button', { name: 'Pulse matrix' }))
+    expect(screen.getByTestId('matrix')).toBeInTheDocument()
 
-    expect(s.statusDot(undefined)).toBe('status-dot health-unknown')
-    expect(s.statusDot('healthy')).toBe('status-dot health-healthy')
-    expect(s.statusDot(health)).toContain('health-score')
-    expect(s.statusDot({ overall: 'critical', minimum_sample: 1 })).toBe('status-dot health-critical')
-    expect(s.errorLabel('content_policy')).toBe('Content policy')
-    const existsSpy = vi.spyOn(i18next, 'exists').mockReturnValueOnce(false)
-    expect(s.errorLabel('content_policy')).not.toBe('')
+    mocks.errors.mockResolvedValueOnce({ coverage, items: [
+      { category: 'content_policy', count: 5, rate: 0.5, ignored: false },
+      { category: 'custom_unknown', count: 2, rate: 0.2, ignored: true },
+    ] })
+    fireEvent.click(screen.getByRole('tab', { name: 'Error reasons' }))
+    expect(await screen.findByText('Content policy')).toBeInTheDocument()
+    expect(screen.getByText('custom_unknown')).toBeInTheDocument()
+    expect(screen.getByText('Ignored')).toBeInTheDocument()
+    const unknownRow = screen.getByRole('button', { name: /custom_unknown/ })
+    fireEvent.click(unknownRow)
+    expect(await screen.findByText('Category rates only (sample messages are admin-only)')).toBeInTheDocument()
+    fireEvent.click(unknownRow)
+    expect(screen.queryByText('Category rates only (sample messages are admin-only)')).not.toBeInTheDocument()
+
+    const originalExists = i18next.exists.bind(i18next)
+    const existsSpy = vi.spyOn(i18next, 'exists').mockImplementation(((key: string | string[], options?: any) => {
+      const first = Array.isArray(key) ? key[0] : key
+      return first === 'channelMonitorV2.errorCategories.content_policy' ? false : originalExists(key as string, options)
+    }) as typeof i18next.exists)
+    mocks.errors.mockResolvedValueOnce({ coverage, items: [{ category: 'content_policy', count: 5, rate: 0.5, ignored: false }] })
+    fireEvent.click(screen.getByTitle('Refresh'))
+    expect(await screen.findByText('content_policy')).toBeInTheDocument()
     existsSpy.mockRestore()
-    s.toggleError('x')
-    expect(s.expandedErrors.value.has('x')).toBe(true)
-    s.toggleError('x')
-    expect(s.expandedErrors.value.has('x')).toBe(false)
-    expect(s.exactRate(1.234)).toBe('1.23')
-    expect(s.exactTps(600)).toBe('10')
-    expect(s.formatMs(null)).toBe('-')
-    expect(s.formatTime('2026-12-18T00:00:00Z')).not.toBe('')
-    expect(s.ttftCellState('healthy', metric.ttft)).toBeDefined()
-    expect(s.latencyDetail(metric.ttft)).toBeDefined()
-    expect(s.latencyKpiSecondary(metric.ttft)).toBeDefined()
 
-    expect(s.matrixRows.value.map((row: any) => row.platform)).toEqual(['openai'])
-    await act(async () => {
-      s.matrix.value = { coverage, group_by: 'platform_group', items: [platformRow, groupRow, { ...groupRow, group_id: 0 }] }
-      await Promise.resolve()
-    })
-    expect(s.matrixRows.value.map((row: any) => row.group_id)).toEqual([7])
-    await act(async () => {
-      s.matrix.value = { coverage, group_by: 'platform_group_model', items: [platformRow, groupRow] }
-      await Promise.resolve()
-    })
-    expect(s.matrixRows.value.map((row: any) => row.group_id)).toEqual([7])
+    mocks.snapshot.mockResolvedValueOnce(v2Snapshot({
+      metrics: { ...metric, rpm: 1.234, tpm: 600, ttft: { sample_count: 0, p50_ms: null, p90_ms: null, p95_ms: null, avg_ms: null } },
+    }))
+    mocks.matrix.mockResolvedValueOnce({ coverage, group_by: 'platform_group', items: [platformRow] })
+    mocks.errors.mockResolvedValueOnce({ coverage, items: [] })
+    fireEvent.click(screen.getByTitle('Refresh'))
+    await waitFor(() => expect(document.querySelector('.stat-card[title="10"]')).not.toBeNull())
+    expect(document.querySelector('.stat-card[title="1.23"]')).not.toBeNull()
+    const missingTtft = statCard('First token P50')
+    expect(missingTtft.getAttribute('title')).toBe('-')
+    expect(missingTtft.querySelector('strong')?.textContent).toBe('-')
+    expect(missingTtft.querySelector('strong')?.className).toContain('surface-muted')
 
     mocks.snapshot.mockResolvedValue(v2Snapshot())
     mocks.matrix.mockResolvedValue({ coverage, group_by: 'platform', items: [platformRow] })
-    mocks.models.mockResolvedValue({ coverage, items: [] })
-    s.scheduleAutoRefresh()
-    expect(intervals.at(-1)!.ms).toBe(10000)
+    mocks.errors.mockResolvedValue({ coverage, items: [] })
+    fireEvent.click(screen.getByRole('combobox', { name: 'Group by' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Platform' }))
+    await waitFor(() => expect(matrixProps.current?.rows).toEqual([platformRow]))
+    mocks.matrix.mockResolvedValueOnce({ coverage, group_by: 'platform_group', items: [platformRow, groupRow, { ...groupRow, group_id: 0 }] })
+    fireEvent.click(screen.getByRole('combobox', { name: 'Group by' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Platform / Group' }))
+    await waitFor(() => expect(matrixProps.current?.rows.map((row: any) => row.group_id)).toEqual([7]))
+    mocks.matrix.mockResolvedValueOnce({ coverage, group_by: 'platform_group_model', items: [platformRow, groupRow] })
+    fireEvent.click(screen.getByRole('combobox', { name: 'Group by' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Platform / Group / Model' }))
+    await waitFor(() => expect(matrixProps.current?.rows.map((row: any) => row.group_id)).toEqual([7]))
+    await waitFor(() => expect(bodyText()).not.toContain('Updating data'))
+
     const calls = mocks.snapshot.mock.calls.length
     await act(async () => {
       intervals.at(-1)!.cb()
       for (let i = 0; i < 6; i += 1) await Promise.resolve()
     })
     await waitFor(() => expect(mocks.snapshot.mock.calls.length).toBe(calls + 1))
-    s.loading.value = true
+    await waitFor(() => expect(bodyText()).not.toContain('Updating data'))
+
+    const pendingRefresh = deferred<any>()
+    mocks.snapshot.mockReturnValueOnce(pendingRefresh.promise)
+    fireEvent.click(screen.getByTitle('Refresh'))
+    await waitFor(() => expect(mocks.snapshot.mock.calls.length).toBe(calls + 2))
     await act(async () => {
       intervals.at(-1)!.cb()
       await Promise.resolve()
     })
-    expect(mocks.snapshot.mock.calls.length).toBe(calls + 1)
+    expect(mocks.snapshot.mock.calls.length).toBe(calls + 2)
+    await act(async () => { pendingRefresh.resolve(v2Snapshot()) })
+    await waitFor(() => expect(bodyText()).not.toContain('Updating data'))
+    expect(mocks.snapshot.mock.calls.length).toBe(calls + 2)
     setIntervalSpy.mockRestore()
     clearIntervalSpy.mockRestore()
     view.unmount()

@@ -14,7 +14,6 @@
   "features/admin/UsersView.tsx",
   "features/user/BatchImageGuideView.tsx",
   "features/user/KeysPage.tsx",
-  "features/user/channelStatus/ChannelStatusV2View.tsx",
   "hooks/useSwipeSelect.ts",
   "lib/localeRefreshCompat.ts",
   "lib/quotaNotifyState.ts",
