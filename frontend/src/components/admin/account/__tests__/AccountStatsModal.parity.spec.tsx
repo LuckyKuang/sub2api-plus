@@ -18,10 +18,7 @@ vi.mock('@/lib/chartShim', async () => {
 })
 vi.mock('@/components/charts/ModelDistributionChart', () => ({ ModelDistributionChart: () => <div data-testid="model-chart" /> }))
 vi.mock('@/components/charts/EndpointDistributionChart', () => ({ EndpointDistributionChart: () => <div data-testid="endpoint-chart" /> }))
-vi.mock('@/lib/compatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
-  useDocumentDarkMode: () => dark.state,
-}))
+vi.mock('@/hooks/useDocumentDarkMode', () => ({ useDocumentDarkMode: () => dark.state.value }))
 vi.mock('@/lib/compatRuntime', async importOriginal => ({
   ...(await importOriginal<typeof import('@/lib/compatRuntime')>()),
   useI18n: () => ({ t: (key: string) => key }),

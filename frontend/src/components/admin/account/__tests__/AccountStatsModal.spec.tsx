@@ -29,10 +29,7 @@ vi.mock('@/components/charts/ModelDistributionChart', () => ({
 vi.mock('@/components/charts/EndpointDistributionChart', () => ({
   EndpointDistributionChart: (props: Record<string, unknown>) => { charts.endpoints.push(props); return <div data-testid="endpoint-chart" /> },
 }))
-vi.mock('@/lib/compatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
-  useDocumentDarkMode: () => dark.state,
-}))
+vi.mock('@/hooks/useDocumentDarkMode', () => ({ useDocumentDarkMode: () => dark.state.value }))
 vi.mock('@/lib/compatRuntime', async importOriginal => ({
   ...(await importOriginal<typeof import('@/lib/compatRuntime')>()),
   useI18n: () => ({ t: (key: string) => key }),
