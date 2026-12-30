@@ -46,6 +46,7 @@ export default function GroupRPMOverridesModal(props: Props) {
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const [clearing, setClearing] = useState(false)
+  const [rpmInputs, setRpmInputs] = useState<Record<number, string>>({})
 
   const searchTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const loadVersion = useRef(0)
@@ -99,6 +100,7 @@ export default function GroupRPMOverridesModal(props: Props) {
     setServerEntries([])
     localEntriesRef.current = []
     setLocalEntries([])
+    setRpmInputs({})
     try {
       const entries = await adminAPI.groups.getGroupRPMOverrides(group.id)
       if (version !== loadVersion.current) return
@@ -221,6 +223,7 @@ export default function GroupRPMOverridesModal(props: Props) {
       serverEntriesRef.current = []
       setLocalEntries([])
       setServerEntries([])
+      setRpmInputs({})
       useAppStore.getState().showSuccess(t('admin.groups.rpmSaved'))
     } catch (error) {
       useAppStore.getState().showError(t('admin.groups.failedToSave'))
@@ -234,6 +237,7 @@ export default function GroupRPMOverridesModal(props: Props) {
     const next = cloneEntries(serverEntriesRef.current)
     localEntriesRef.current = next
     setLocalEntries(next)
+    setRpmInputs({})
     adjustPageFor(next, currentPageRef.current, pageSizeRef.current)
   }
 
@@ -364,7 +368,7 @@ export default function GroupRPMOverridesModal(props: Props) {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--surface-edge)]">
-                      {paginatedLocalEntries.map((entry) => (<tr className="hover:surface-hover" key={`${entry.user_id}-${entry.rpm_override}`}>
+                      {paginatedLocalEntries.map((entry) => (<tr className="hover:surface-hover" key={entry.user_id}>
                         <td className="px-3 py-2 surface-muted">{entry.user_email}</td>
                         <td className="whitespace-nowrap px-3 py-2 surface-muted">{entry.user_id}</td>
                         <td className="whitespace-nowrap px-3 py-2 text-gray-900 dark:text-white">{entry.user_name || '-'}</td>
@@ -383,8 +387,18 @@ export default function GroupRPMOverridesModal(props: Props) {
                             step="1"
                             min="0"
                             autoComplete="off"
-                            defaultValue={entry.rpm_override}
-                            onBlur={($event: any) => updateLocalRpm(entry.user_id, ($event.target as HTMLInputElement).value)} />
+                            value={rpmInputs[entry.user_id] ?? String(entry.rpm_override)}
+                            onChange={($event: any) => { const value = $event.target.value; setRpmInputs(prev => ({ ...prev, [entry.user_id]: value })) }}
+                            onBlur={($event: any) => {
+                              const value = ($event.target as HTMLInputElement).value
+                              setRpmInputs(prev => {
+                                if (!(entry.user_id in prev)) return prev
+                                const next = { ...prev }
+                                delete next[entry.user_id]
+                                return next
+                              })
+                              updateLocalRpm(entry.user_id, value)
+                            }} />
                         </td>
                         <td className="px-2 py-2">
                           <button className="rounded p-1 transition-colors hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400 surface-control surface-muted"
