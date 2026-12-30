@@ -2,8 +2,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import PlatformUsageBreakdown from '../PlatformUsageBreakdown'
 
-vi.mock('i18next', () => ({
-  default: { t: (key: string) => key, resolvedLanguage: 'en', language: 'en', on: vi.fn(), off: vi.fn() },
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
 }))
 
 describe('PlatformUsageBreakdown touch controls', () => {

@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-import { useSetup, computed, sty, vFor, withDefaults } from '@/lib/compatRuntime'
 import type { Provider } from '@/api/admin/channelMonitor'
 
 interface IconData {
@@ -16,13 +14,8 @@ interface Props {
 }
 
 export default function ProviderIcon(rawProps: Props) {
-  const props = withDefaults(rawProps, {
-  size: 20,
-})
-  const $s = useSetup(function useSetupState(props: Props) {
-
-
-    // Provider SVG paths extracted from the shared model icon set (which
+  const size = rawProps.size ?? 20
+  // Provider SVG paths extracted from the shared model icon set (which
     // in turn pulls from @lobehub/icons Mono.js). Keep in sync if upstream changes.
     // SVG uses fill="currentColor" so the wrapper controls the icon tint.
     const PROVIDER_ICONS: Record<Provider, IconData> = {
@@ -87,30 +80,14 @@ export default function ProviderIcon(rawProps: Props) {
       },
     }
 
-    const iconInfo = computed<IconData | null>(() => {
-      const key = props.provider as Provider
-      return PROVIDER_ICONS[key] ?? null
-    })
-
-    const fallbackText = computed(() =>
-      (props.provider || '?').charAt(0).toUpperCase()
-    )
-
-    return { iconInfo, fallbackText }
-  }, props)
-  const { iconInfo, fallbackText } = $s
-  const info = iconInfo.value
-  const size = props.size ?? 20
-  return (
-    <>
-      {info ? <svg width={size}
-                height={size}
-                viewBox="0 0 24 24"
-                xmlns="http://www.w3.org/2000/svg"
-                fill="currentColor"
-                fillRule="evenodd"
-                aria-hidden="true">{vFor(info.paths, (p, idx) => (<path d={p} key={idx}></path>))}</svg> : <span className="inline-flex items-center justify-center font-bold surface-muted"
-                style={sty({ width: `${size}px`, height: `${size}px`, fontSize: `${Math.round(size * 0.5)}px` })}>{fallbackText.value}</span>}
-    </>
-  )
+    const info = PROVIDER_ICONS[rawProps.provider as Provider] ?? null
+    const fallbackText = (rawProps.provider || '?').charAt(0).toUpperCase()
+    return info ? <svg width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      xmlns="http://www.w3.org/2000/svg"
+      fill="currentColor"
+      fillRule="evenodd"
+      aria-hidden="true">{info.paths.map((p, idx) => <path d={p} key={idx}></path>)}</svg> : <span className="inline-flex items-center justify-center font-bold surface-muted"
+      style={{ width: `${size}px`, height: `${size}px`, fontSize: `${Math.round(size * 0.5)}px` }}>{fallbackText}</span>
 }
