@@ -12,7 +12,7 @@ vi.mock('@/lib/compatServices', () => ({ useClipboard: () => ({ copied: { value:
 vi.mock('i18next', () => ({
   default: { t: (key: string, params?: Record<string, unknown>) => translate(key, params), resolvedLanguage: 'en', language: 'en', on: vi.fn(), off: vi.fn() },
 }))
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, params?: Record<string, unknown>) => translate(key, params), i18n: { language: 'en' } }) }))
 
 const base = {
   billing_mode: 'token' as const, input_price: 2e-6, output_price: 10e-6, per_request_price: null,

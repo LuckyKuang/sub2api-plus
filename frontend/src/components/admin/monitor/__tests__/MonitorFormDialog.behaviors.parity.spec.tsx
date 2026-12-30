@@ -258,15 +258,15 @@ describe('MonitorFormDialog templates and advanced request config', () => {
     expect(state().form.body_override).toEqual({ model: 'm' })
     expect(state().form.stream_probe).toBe(true)
 
-    const modelInput = childState('removeModel')
+    const modelInput = screen.getByPlaceholderText('admin.channelMonitor.form.extraModelsPlaceholder')
     await act(async () => {
-      modelInput.inputValue.value = 'm1'
-      modelInput.addModel()
+      fireEvent.change(modelInput, { target: { value: 'm1' } })
+      fireEvent.keyDown(modelInput, { key: 'Enter' })
       await Promise.resolve()
     })
     await act(async () => {
-      modelInput.inputValue.value = 'm2'
-      modelInput.addModel()
+      fireEvent.change(modelInput, { target: { value: 'm2' } })
+      fireEvent.keyDown(modelInput, { key: 'Enter' })
       await Promise.resolve()
     })
     expect(state().form.extra_models).toEqual(['m1', 'm2'])
