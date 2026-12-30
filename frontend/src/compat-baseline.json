@@ -1,7 +1,6 @@
 [
   "components/account/CreateAccountModal.tsx",
   "components/account/EditAccountModal.tsx",
-  "components/account/OAuthAuthorizationFlow.tsx",
   "components/account/ZhipuLinkPanel.tsx",
   "components/admin/account/ReAuthAccountModal.tsx",
   "components/keys/UseKeyModal.tsx",

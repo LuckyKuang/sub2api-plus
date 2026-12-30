@@ -1,7 +1,8 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-import { useSetup, ref, computed, watch, useI18n, cls, looseEq, withDefaults } from '@/lib/compatRuntime'
-import { useImperativeHandle } from 'react'
-import { useClipboard } from '@/lib/compatServices'
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { cls } from '@/utils/classNames'
+import { useClipboard } from '@/hooks/useClipboard'
 import type { AddMethod, AuthInputMethod } from '@/lib/useAccountOAuth'
 import type { AccountPlatform } from '@/types'
 import { adminAPI } from '@/api/admin'
@@ -50,451 +51,502 @@ interface Props {
   [key: `on${string}`]: ((...args: any[]) => void) | undefined
 }
 
+interface FlowState {
+  inputMethod: AuthInputMethod
+  authCodeInput: string
+  sessionKeyInput: string
+  refreshTokenInput: string
+  sessionTokenInput: string
+  codexSessionInput: string
+  codexPATInput: string
+  ssoCookieInput: string
+  emailPasswordInput: string
+  showHelpDialog: boolean
+  oauthState: string
+  projectId: string
+  passwordAuthEnabled: boolean
+}
+
+function createInitialState(initialInputMethod: AuthInputMethod, initialEmailPassword: string): FlowState {
+  return {
+    inputMethod: initialInputMethod ?? 'manual',
+    authCodeInput: '',
+    sessionKeyInput: '',
+    refreshTokenInput: '',
+    sessionTokenInput: '',
+    codexSessionInput: '',
+    codexPATInput: '',
+    ssoCookieInput: '',
+    emailPasswordInput: initialEmailPassword || '',
+    showHelpDialog: false,
+    oauthState: '',
+    projectId: '',
+    passwordAuthEnabled: false
+  }
+}
+
 export default function OAuthAuthorizationFlow(rawProps: Props) {
-  const props = withDefaults(rawProps, {
-  authUrl: '',
-  sessionId: '',
-  loading: false,
-  error: '',
-  showHelp: true,
-  showProxyWarning: true,
-  allowMultiple: false,
-  methodLabel: 'Authorization Method',
-  showCookieOption: true,
-  showRefreshTokenOption: false,
-  showMobileRefreshTokenOption: false,
-  showSessionTokenOption: false,
-  showAccessTokenOption: false,
-  showCodexSessionImportOption: false,
-  showAgentIdentityOption: false,
-  showCodexPatOption: false,
-  showSsoOption: false,
-  showEmailPasswordOption: false,
-  showManualOption: true,
-  showDeviceCodeOption: false,
-  deviceUserCode: '',
-  deviceVerificationUrl: '',
-  deviceCodePolling: false,
-  initialInputMethod: 'manual',
-  initialEmailPassword: '',
-  platform: 'anthropic',
-  showProjectId: true
-})
-  const $s = useSetup(function useSetupState(props: Props) {
+  const {
+    authUrl = '',
+    loading = false,
+    error = '',
+    showHelp = true,
+    showProxyWarning = true,
+    allowMultiple = false,
+    methodLabel = 'Authorization Method',
+    showCookieOption = true,
+    showRefreshTokenOption = false,
+    showMobileRefreshTokenOption = false,
+    showSessionTokenOption = false,
+    showAccessTokenOption = false,
+    showCodexSessionImportOption = false,
+    showAgentIdentityOption = false,
+    showCodexPatOption = false,
+    showSsoOption = false,
+    showEmailPasswordOption = false,
+    showManualOption = true,
+    showDeviceCodeOption = false,
+    deviceUserCode = '',
+    deviceVerificationUrl = '',
+    deviceCodePolling = false,
+    initialInputMethod = 'manual',
+    initialEmailPassword = '',
+    platform = 'anthropic',
+    showProjectId = true
+  } = rawProps
 
+  const { t } = useTranslation()
+  const [state, setState] = useState<FlowState>(() => createInitialState(initialInputMethod, initialEmailPassword))
+  const valuesRef = useRef(state)
+  valuesRef.current = state
+  const propsRef = useRef(rawProps)
+  propsRef.current = rawProps
+  const update = (patch: Partial<FlowState>) => {
+    const next = { ...valuesRef.current, ...patch }
+    valuesRef.current = next
+    setState(next)
+  }
+  const emit = (event: string, ...args: any[]) => {
+    const handler = (propsRef.current as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]
+    if (typeof handler === 'function') handler(...args)
+  }
 
-    const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
+  const emailPasswordOptionEnabled =
+    showEmailPasswordOption && platform === 'grok' && state.passwordAuthEnabled
 
-    const { t } = useI18n()
-    const passwordAuthEnabled = ref(false)
-    const emailPasswordOptionEnabled = computed(
-      () => props.showEmailPasswordOption && props.platform === 'grok' && passwordAuthEnabled.value
-    )
+  const showLocalCallbackNotice = platform === 'openai' || platform === 'grok'
 
-    const showLocalCallbackNotice = computed(() => props.platform === 'openai' || props.platform === 'grok')
+  // Get translation key based on platform
+  const getOAuthKey = (key: string) => {
+    if (platform === 'openai') return `admin.accounts.oauth.openai.${key}`
+    if (platform === 'gemini') return `admin.accounts.oauth.gemini.${key}`
+    if (platform === 'antigravity') return `admin.accounts.oauth.antigravity.${key}`
+    if (platform === 'grok') return `admin.accounts.oauth.grok.${key}`
+    return `admin.accounts.oauth.${key}`
+  }
 
-    // Get translation key based on platform
-    const getOAuthKey = (key: string) => {
-      if (props.platform === 'openai') return `admin.accounts.oauth.openai.${key}`
-      if (props.platform === 'gemini') return `admin.accounts.oauth.gemini.${key}`
-      if (props.platform === 'antigravity') return `admin.accounts.oauth.antigravity.${key}`
-      if (props.platform === 'grok') return `admin.accounts.oauth.grok.${key}`
-      return `admin.accounts.oauth.${key}`
+  // Computed translations for current platform
+  const oauthTitle = t(getOAuthKey('title'))
+  const oauthFollowSteps = t(getOAuthKey('followSteps'))
+  const oauthStep1GenerateUrl = t(getOAuthKey('step1GenerateUrl'))
+  const oauthGenerateAuthUrl = t(getOAuthKey('generateAuthUrl'))
+  const oauthStep2OpenUrl = t(getOAuthKey('step2OpenUrl'))
+  const oauthOpenUrlDesc = t(getOAuthKey('openUrlDesc'))
+  const oauthStep3EnterCode = t(getOAuthKey('step3EnterCode'))
+  const oauthAuthCodeDesc = t(getOAuthKey('authCodeDesc'))
+  const oauthAuthCode = t(getOAuthKey('authCode'))
+  const oauthAuthCodePlaceholder = t(getOAuthKey('authCodePlaceholder'))
+  const oauthAuthCodeHint = t(getOAuthKey('authCodeHint'))
+  const oauthImportantNotice = (() => {
+    if (platform === 'openai') return t('admin.accounts.oauth.openai.importantNotice')
+    if (platform === 'antigravity') return t('admin.accounts.oauth.antigravity.importantNotice')
+    if (platform === 'grok') return t('admin.accounts.oauth.grok.importantNotice')
+    return ''
+  })()
+
+  const isAgentIdentityInput = state.inputMethod === 'agent_identity'
+
+  // Clipboard
+  const { copied, copyToClipboard } = useClipboard()
+
+  // Computed
+  const parsedKeyCount = state.sessionKeyInput
+    .split('\n')
+    .map((k) => k.trim())
+    .filter((k) => k).length
+
+  const parsedRefreshTokenCount = state.refreshTokenInput
+    .split('\n')
+    .map((rt) => rt.trim())
+    .filter((rt) => rt).length
+
+  const parsedCodexSessionCount = (() => {
+    const trimmed = state.codexSessionInput.trim()
+    if (!trimmed) return 0
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) return 1
+    return trimmed
+      .split('\n')
+      .map((item) => item.trim())
+      .filter((item) => item).length
+  })()
+
+  const parsedSSOCount = state.ssoCookieInput
+    .split('\n')
+    .map((item) => item.trim())
+    .filter((item) => item).length
+
+  const parsedEmailPasswordCount = state.emailPasswordInput
+    .split('\n')
+    .map((item) => item.trim())
+    .filter((item) => item && item.includes('----')).length
+
+  // Computed: show method selection only when there is something to choose.
+  const methodOptionCount = [
+    showManualOption,
+    showDeviceCodeOption,
+    showCookieOption,
+    showRefreshTokenOption,
+    showMobileRefreshTokenOption,
+    showSessionTokenOption,
+    showAccessTokenOption,
+    showCodexSessionImportOption,
+    showAgentIdentityOption,
+    showCodexPatOption,
+    showSsoOption,
+    emailPasswordOptionEnabled
+  ].filter(Boolean).length
+  const showMethodSelection = methodOptionCount > 1
+
+  useEffect(() => {
+    propsRef.current.onInputMethodChange?.(state.inputMethod)
+  }, [state.inputMethod])
+
+  const previousInputMethod = useRef(state.inputMethod)
+  useEffect(() => {
+    const prev = previousInputMethod.current
+    previousInputMethod.current = state.inputMethod
+    if (prev === state.inputMethod) return
+    emit('update:inputMethod', state.inputMethod)
+  }, [state.inputMethod])
+
+  useEffect(() => {
+    update({ passwordAuthEnabled: false })
+    if (platform !== 'grok' || !showEmailPasswordOption) return
+    let cancelled = false
+    adminAPI.grok.getCapabilities().then(capabilities => {
+      if (!cancelled) update({ passwordAuthEnabled: capabilities.password_auth_enabled })
+    }).catch(() => {
+      // Fail closed; the backend enforces the same capability.
+    })
+    return () => { cancelled = true }
+  }, [platform, showEmailPasswordOption])
+
+  const previousEmailPasswordOption = useRef(emailPasswordOptionEnabled)
+  useEffect(() => {
+    const prev = previousEmailPasswordOption.current
+    previousEmailPasswordOption.current = emailPasswordOptionEnabled
+    if (prev === emailPasswordOptionEnabled) return
+    if (!emailPasswordOptionEnabled && valuesRef.current.inputMethod === 'email_password') {
+      update({ inputMethod: 'manual' })
     }
+  }, [emailPasswordOptionEnabled])
 
-    // Computed translations for current platform
-    const oauthTitle = computed(() => t(getOAuthKey('title')))
-    const oauthFollowSteps = computed(() => t(getOAuthKey('followSteps')))
-    const oauthStep1GenerateUrl = computed(() => t(getOAuthKey('step1GenerateUrl')))
-    const oauthGenerateAuthUrl = computed(() => t(getOAuthKey('generateAuthUrl')))
-    const oauthStep2OpenUrl = computed(() => t(getOAuthKey('step2OpenUrl')))
-    const oauthOpenUrlDesc = computed(() => t(getOAuthKey('openUrlDesc')))
-    const oauthStep3EnterCode = computed(() => t(getOAuthKey('step3EnterCode')))
-    const oauthAuthCodeDesc = computed(() => t(getOAuthKey('authCodeDesc')))
-    const oauthAuthCode = computed(() => t(getOAuthKey('authCode')))
-    const oauthAuthCodePlaceholder = computed(() => t(getOAuthKey('authCodePlaceholder')))
-    const oauthAuthCodeHint = computed(() => t(getOAuthKey('authCodeHint')))
-    const oauthImportantNotice = computed(() => {
-      if (props.platform === 'openai') return t('admin.accounts.oauth.openai.importantNotice')
-      if (props.platform === 'antigravity') return t('admin.accounts.oauth.antigravity.importantNotice')
-      if (props.platform === 'grok') return t('admin.accounts.oauth.grok.importantNotice')
-      return ''
-    })
+  const previousInitialInputMethod = useRef(initialInputMethod)
+  useEffect(() => {
+    const prev = previousInitialInputMethod.current
+    previousInitialInputMethod.current = initialInputMethod
+    if (prev === initialInputMethod) return
+    update({ inputMethod: initialInputMethod })
+  }, [initialInputMethod])
 
-    // Local state
-    const inputMethod = ref<AuthInputMethod>(props.initialInputMethod ?? 'manual')
-    watch(inputMethod, (method) => { props.onInputMethodChange?.(method) }, { immediate: true })
-    const isAgentIdentityInput = computed(() => inputMethod.value === 'agent_identity')
-    const authCodeInput = ref('')
-    const sessionKeyInput = ref('')
-    const refreshTokenInput = ref('')
-    const sessionTokenInput = ref('')
-    const codexSessionInput = ref('')
-    const codexPATInput = ref('')
-    const ssoCookieInput = ref('')
-    const emailPasswordInput = ref(props.initialEmailPassword || '')
-    const showHelpDialog = ref(false)
-    const oauthState = ref('')
-    const projectId = ref('')
+  const previousInitialEmailPassword = useRef(initialEmailPassword)
+  useEffect(() => {
+    const prev = previousInitialEmailPassword.current
+    previousInitialEmailPassword.current = initialEmailPassword
+    if (prev === initialEmailPassword) return
+    // Only prefill when the field is empty so we never overwrite operator input.
+    if (initialEmailPassword && !valuesRef.current.emailPasswordInput.trim()) {
+      update({ emailPasswordInput: initialEmailPassword })
+    }
+  }, [initialEmailPassword])
 
-    watch(
-      () => [props.platform, props.showEmailPasswordOption] as const,
-      async ([platform, requested]) => {
-        passwordAuthEnabled.value = false
-        if (platform !== 'grok' || !requested) return
-        try {
-          const capabilities = await adminAPI.grok.getCapabilities()
-          passwordAuthEnabled.value = capabilities.password_auth_enabled
-        } catch {
-          // Fail closed; the backend enforces the same capability.
-        }
-      },
-      { immediate: true }
-    )
+  // Auto-extract code from callback URL (OpenAI/Gemini/Antigravity/Grok)
+  // e.g., http://localhost:8085/callback?code=xxx...&state=...
+  const previousAuthCode = useRef(state.authCodeInput)
+  useEffect(() => {
+    const newVal = state.authCodeInput
+    const prev = previousAuthCode.current
+    previousAuthCode.current = newVal
+    if (prev === newVal) return
+    propsRef.current.onAuthCodeChange?.(newVal)
+    if (platform !== 'openai' && platform !== 'gemini' && platform !== 'antigravity' && platform !== 'grok') return
 
-    watch(emailPasswordOptionEnabled, (enabled) => {
-      if (!enabled && inputMethod.value === 'email_password') inputMethod.value = 'manual'
-    })
+    const trimmed = newVal.trim()
+    // Check if it looks like a URL with code parameter
+    if (!trimmed.includes('code=')) return
+    let nextCode: string | null = null
+    let nextState: string | null = null
+    try {
+      // Try to parse as URL
+      const url = trimmed.includes('?') ? new URL(trimmed) : new URL(`http://localhost/callback?${trimmed.replace(/^\?/, '')}`)
+      const code = url.searchParams.get('code')
+      const stateParam = url.searchParams.get('state')
+      if (stateParam) nextState = stateParam
+      if (code && code !== trimmed) nextCode = code
+    } catch {
+      // If URL parsing fails, try regex extraction
+      const match = trimmed.match(/[?&]code=([^&]+)/)
+      const stateMatch = trimmed.match(/[?&]state=([^&]+)/)
+      if (stateMatch && stateMatch[1]) nextState = stateMatch[1]
+      if (match && match[1] && match[1] !== trimmed) nextCode = match[1]
+    }
+    if (nextCode || nextState) {
+      const patch: Partial<FlowState> = {}
+      if (nextState) patch.oauthState = nextState
+      if (nextCode) patch.authCodeInput = nextCode
+      update(patch)
+    }
+  }, [state.authCodeInput])
 
-    // Computed: show method selection only when there is something to choose.
-    const methodOptionCount = computed(() => [
-      props.showManualOption,
-      props.showDeviceCodeOption,
-      props.showCookieOption,
-      props.showRefreshTokenOption,
-      props.showMobileRefreshTokenOption,
-      props.showSessionTokenOption,
-      props.showAccessTokenOption,
-      props.showCodexSessionImportOption,
-      props.showAgentIdentityOption,
-      props.showCodexPatOption,
-      props.showSsoOption,
-      emailPasswordOptionEnabled.value
-    ].filter(Boolean).length)
-    const showMethodSelection = computed(() => methodOptionCount.value > 1)
+  const handleAuthorizePassword = () => {
+    const value = valuesRef.current.emailPasswordInput
+    if (value.trim()) {
+      emit('authorize-password', value)
+    }
+  }
 
-    // Clipboard
-    const { copied, copyToClipboard } = useClipboard()
+  const handleGenerateUrl = () => {
+    emit('generate-url')
+  }
 
-    // Computed
-    const parsedKeyCount = computed(() => {
-      return sessionKeyInput.value
-        .split('\n')
-        .map((k) => k.trim())
-        .filter((k) => k).length
-    })
+  const handleStartDeviceCode = () => {
+    emit('start-device-code')
+  }
 
-    // Computed: count of refresh tokens entered
-    const parsedRefreshTokenCount = computed(() => {
-      return refreshTokenInput.value
-        .split('\n')
-        .map((rt) => rt.trim())
-        .filter((rt) => rt).length
-    })
+  const handleCopyUrl = () => {
+    if (authUrl) {
+      copyToClipboard(authUrl, 'URL copied to clipboard')
+    }
+  }
 
-    const parsedCodexSessionCount = computed(() => {
-      const trimmed = codexSessionInput.value.trim()
-      if (!trimmed) return 0
-      if (trimmed.startsWith('{') || trimmed.startsWith('[')) return 1
-      return trimmed
-        .split('\n')
-        .map((item) => item.trim())
-        .filter((item) => item).length
-    })
+  const handleRegenerate = () => {
+    update({ authCodeInput: '' })
+    emit('generate-url')
+  }
 
-    const parsedSSOCount = computed(() => {
-      return ssoCookieInput.value
-        .split('\n')
-        .map((item) => item.trim())
-        .filter((item) => item).length
-    })
+  const handleCookieAuth = () => {
+    const value = valuesRef.current.sessionKeyInput
+    if (value.trim()) {
+      emit('cookie-auth', value)
+    }
+  }
 
-    const parsedEmailPasswordCount = computed(() => {
-      return emailPasswordInput.value
-        .split('\n')
-        .map((item) => item.trim())
-        .filter((item) => item && item.includes('----')).length
-    })
-
-    const handleAuthorizePassword = () => {
-      if (emailPasswordInput.value.trim()) {
-        emit('authorize-password', emailPasswordInput.value)
+  const handleValidateRefreshToken = () => {
+    const value = valuesRef.current.refreshTokenInput
+    if (value.trim()) {
+      if (valuesRef.current.inputMethod === 'mobile_refresh_token') {
+        emit('validate-mobile-refresh-token', value.trim())
+      } else {
+        emit('validate-refresh-token', value.trim())
       }
     }
+  }
 
-    // Watchers
-    watch(() => props.initialInputMethod, (newVal) => {
-      inputMethod.value = newVal
-    })
-
-    watch(
-      () => props.initialEmailPassword,
-      (newVal) => {
-        // Only prefill when the field is empty so we never overwrite operator input.
-        if (newVal && !emailPasswordInput.value.trim()) {
-          emailPasswordInput.value = newVal
-        }
-      }
-    )
-
-    watch(inputMethod, (newVal) => {
-      emit('update:inputMethod', newVal)
-    })
-
-    // Auto-extract code from callback URL (OpenAI/Gemini/Antigravity/Grok)
-    // e.g., http://localhost:8085/callback?code=xxx...&state=...
-    watch(authCodeInput, (newVal) => {
-      props.onAuthCodeChange?.(newVal)
-      if (props.platform !== 'openai' && props.platform !== 'gemini' && props.platform !== 'antigravity' && props.platform !== 'grok') return
-
-      const trimmed = newVal.trim()
-      // Check if it looks like a URL with code parameter
-      if (trimmed.includes('code=')) {
-        try {
-          // Try to parse as URL
-          const url = trimmed.includes('?') ? new URL(trimmed) : new URL(`http://localhost/callback?${trimmed.replace(/^\?/, '')}`)
-          const code = url.searchParams.get('code')
-          const stateParam = url.searchParams.get('state')
-          if ((props.platform === 'openai' || props.platform === 'gemini' || props.platform === 'antigravity' || props.platform === 'grok') && stateParam) {
-            oauthState.value = stateParam
-          }
-          if (code && code !== trimmed) {
-            // Replace the input with just the code
-            authCodeInput.value = code
-          }
-        } catch {
-          // If URL parsing fails, try regex extraction
-          const match = trimmed.match(/[?&]code=([^&]+)/)
-          const stateMatch = trimmed.match(/[?&]state=([^&]+)/)
-          if ((props.platform === 'openai' || props.platform === 'gemini' || props.platform === 'antigravity' || props.platform === 'grok') && stateMatch && stateMatch[1]) {
-            oauthState.value = stateMatch[1]
-          }
-          if (match && match[1] && match[1] !== trimmed) {
-            authCodeInput.value = match[1]
-          }
-        }
-      }
-    })
-
-    // Methods
-    const handleGenerateUrl = () => {
-      emit('generate-url')
+  const handleImportCodexSession = () => {
+    const value = valuesRef.current.codexSessionInput
+    if (value.trim()) {
+      emit('import-codex-session', value.trim())
     }
+  }
 
-    const handleStartDeviceCode = () => {
-      emit('start-device-code')
+  const handleImportCodexPAT = () => {
+    const value = valuesRef.current.codexPATInput
+    if (value.trim()) {
+      emit('import-codex-pat', value.trim())
     }
+  }
 
-    const handleCopyUrl = () => {
-      if (props.authUrl) {
-        copyToClipboard(props.authUrl, 'URL copied to clipboard')
-      }
+  const handleImportSSO = () => {
+    const value = valuesRef.current.ssoCookieInput
+    if (value.trim()) {
+      emit('import-sso', value.trim())
     }
+  }
 
-    const handleRegenerate = () => {
-      authCodeInput.value = ''
-      emit('generate-url')
+  useImperativeHandle(rawProps.ref, () => ({
+    get authCode() { return valuesRef.current.authCodeInput },
+    get oauthState() { return valuesRef.current.oauthState },
+    get projectId() { return valuesRef.current.projectId },
+    get sessionKey() { return valuesRef.current.sessionKeyInput },
+    get refreshToken() { return valuesRef.current.refreshTokenInput },
+    get sessionToken() { return valuesRef.current.sessionTokenInput },
+    get codexSession() { return valuesRef.current.codexSessionInput },
+    get codexPAT() { return valuesRef.current.codexPATInput },
+    get ssoCookie() { return valuesRef.current.ssoCookieInput },
+    get emailPassword() { return valuesRef.current.emailPasswordInput },
+    get inputMethod() { return valuesRef.current.inputMethod },
+    reset: () => {
+      update({
+        authCodeInput: '',
+        oauthState: '',
+        projectId: '',
+        sessionKeyInput: '',
+        refreshTokenInput: '',
+        sessionTokenInput: '',
+        codexSessionInput: '',
+        codexPATInput: '',
+        ssoCookieInput: '',
+        emailPasswordInput: '',
+        inputMethod: propsRef.current.initialInputMethod ?? 'manual',
+        showHelpDialog: false
+      })
     }
+  }))
 
-    const handleCookieAuth = () => {
-      if (sessionKeyInput.value.trim()) {
-        emit('cookie-auth', sessionKeyInput.value)
-      }
-    }
-
-    const handleValidateRefreshToken = () => {
-      if (refreshTokenInput.value.trim()) {
-        if (inputMethod.value === 'mobile_refresh_token') {
-          emit('validate-mobile-refresh-token', refreshTokenInput.value.trim())
-        } else {
-          emit('validate-refresh-token', refreshTokenInput.value.trim())
-        }
-      }
-    }
-
-    const handleImportCodexSession = () => {
-      if (codexSessionInput.value.trim()) {
-        emit('import-codex-session', codexSessionInput.value.trim())
-      }
-    }
-
-    const handleImportCodexPAT = () => {
-      if (codexPATInput.value.trim()) {
-        emit('import-codex-pat', codexPATInput.value.trim())
-      }
-    }
-
-    const handleImportSSO = () => {
-      if (ssoCookieInput.value.trim()) {
-        emit('import-sso', ssoCookieInput.value.trim())
-      }
-    }
-
-    // Expose methods and state
-
-
-    const $expose = { get authCode() { return authCodeInput.value }, get oauthState() { return oauthState.value }, get projectId() { return projectId.value }, get sessionKey() { return sessionKeyInput.value }, get refreshToken() { return refreshTokenInput.value }, get sessionToken() { return sessionTokenInput.value }, get codexSession() { return codexSessionInput.value }, get codexPAT() { return codexPATInput.value }, get ssoCookie() { return ssoCookieInput.value }, get emailPassword() { return emailPasswordInput.value }, get inputMethod() { return inputMethod.value }, reset: () => {
-    authCodeInput.value = ''
-    oauthState.value = ''
-    projectId.value = ''
-    sessionKeyInput.value = ''
-    refreshTokenInput.value = ''
-    sessionTokenInput.value = ''
-    codexSessionInput.value = ''
-    codexPATInput.value = ''
-    ssoCookieInput.value = ''
-    emailPasswordInput.value = ''
-    inputMethod.value = props.initialInputMethod ?? 'manual'
-    showHelpDialog.value = false
-  } }
-    return { t, getOAuthKey, handleValidateRefreshToken, handleImportSSO, handleAuthorizePassword, handleImportCodexSession, handleImportCodexPAT, handleCookieAuth, handleStartDeviceCode, copyToClipboard, copied, handleGenerateUrl, handleCopyUrl, handleRegenerate, oauthTitle, inputMethod, emailPasswordOptionEnabled, showMethodSelection, parsedRefreshTokenCount, refreshTokenInput, parsedSSOCount, ssoCookieInput, parsedEmailPasswordCount, emailPasswordInput, isAgentIdentityInput, parsedCodexSessionCount, codexSessionInput, codexPATInput, parsedKeyCount, showHelpDialog, sessionKeyInput, oauthFollowSteps, oauthStep1GenerateUrl, projectId, oauthGenerateAuthUrl, oauthStep2OpenUrl, oauthOpenUrlDesc, oauthImportantNotice, showLocalCallbackNotice, oauthStep3EnterCode, oauthAuthCodeDesc, oauthAuthCode, oauthAuthCodePlaceholder, authCodeInput, oauthAuthCodeHint, $expose }
-  }, props)
-  const { t, getOAuthKey, handleValidateRefreshToken, handleImportSSO, handleAuthorizePassword, handleImportCodexSession, handleImportCodexPAT, handleCookieAuth, handleStartDeviceCode, copyToClipboard, copied, handleGenerateUrl, handleCopyUrl, handleRegenerate, oauthTitle, inputMethod, emailPasswordOptionEnabled, showMethodSelection, parsedRefreshTokenCount, refreshTokenInput, parsedSSOCount, ssoCookieInput, parsedEmailPasswordCount, emailPasswordInput, isAgentIdentityInput, parsedCodexSessionCount, codexSessionInput, codexPATInput, parsedKeyCount, showHelpDialog, sessionKeyInput, oauthFollowSteps, oauthStep1GenerateUrl, projectId, oauthGenerateAuthUrl, oauthStep2OpenUrl, oauthOpenUrlDesc, oauthImportantNotice, showLocalCallbackNotice, oauthStep3EnterCode, oauthAuthCodeDesc, oauthAuthCode, oauthAuthCodePlaceholder, authCodeInput, oauthAuthCodeHint } = $s
-  useImperativeHandle((props as any).ref, () => $s.$expose, [$s.$expose])
   return (
     <>
-      <div className={cls("rounded-lg border border-blue-200 bg-blue-50/[0.15] p-4 dark:border-blue-700 dark:bg-blue-900/30", props.className)}>
+      <div className={cls("rounded-lg border border-blue-200 bg-blue-50/[0.15] p-4 dark:border-blue-700 dark:bg-blue-900/30", rawProps.className)}>
               <div className="flex items-start gap-4">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-500"><Icon className="text-white" name="link" size="md" /></div>
                 <div className="flex-1">
-                  <h4 className="mb-3 font-semibold text-blue-900 dark:text-blue-200">{oauthTitle.value}</h4>
-                  {showMethodSelection.value ? <div className="mb-4">
-                      <label className="mb-2 block text-sm font-medium text-blue-800 dark:text-blue-300">{props.methodLabel}</label>
+                  <h4 className="mb-3 font-semibold text-blue-900 dark:text-blue-200">{oauthTitle}</h4>
+                  {showMethodSelection ? <div className="mb-4">
+                      <label className="mb-2 block text-sm font-medium text-blue-800 dark:text-blue-300">{methodLabel}</label>
                       <div className="flex flex-wrap gap-4">
-                        {props.showManualOption ? <label className="flex cursor-pointer items-center gap-2">
+                        {showManualOption ? <label className="flex cursor-pointer items-center gap-2">
                             <input className="text-blue-600 focus:ring-blue-500"
                               type="radio"
                               value="manual"
-                              checked={looseEq(inputMethod.value, "manual")}
-                              onChange={() => { inputMethod.value = "manual" }} />
+                              checked={state.inputMethod === "manual"}
+                              onChange={() => { update({ inputMethod: 'manual' }) }} />
                             <span className="text-sm text-blue-900 dark:text-blue-200">{t('admin.accounts.oauth.manualAuth')}</span>
                           </label> : null}
-                        {props.showDeviceCodeOption ? <label className="flex cursor-pointer items-center gap-2">
+                        {showDeviceCodeOption ? <label className="flex cursor-pointer items-center gap-2">
                             <input className="text-blue-600 focus:ring-blue-500"
                               type="radio"
                               value="device_code"
-                              checked={looseEq(inputMethod.value, "device_code")}
-                              onChange={() => { inputMethod.value = "device_code" }} />
+                              checked={state.inputMethod === "device_code"}
+                              onChange={() => { update({ inputMethod: 'device_code' }) }} />
                             <span className="text-sm text-blue-900 dark:text-blue-200">{t('admin.accounts.oauth.openai.deviceCodeAuth')}</span>
                           </label> : null}
-                        {props.showCookieOption ? <label className="flex cursor-pointer items-center gap-2">
+                        {showCookieOption ? <label className="flex cursor-pointer items-center gap-2">
                             <input className="text-blue-600 focus:ring-blue-500"
                               type="radio"
                               value="cookie"
-                              checked={looseEq(inputMethod.value, "cookie")}
-                              onChange={() => { inputMethod.value = "cookie" }} />
+                              checked={state.inputMethod === "cookie"}
+                              onChange={() => { update({ inputMethod: 'cookie' }) }} />
                             <span className="text-sm text-blue-900 dark:text-blue-200">{t('admin.accounts.oauth.cookieAutoAuth')}</span>
                           </label> : null}
-                        {props.showRefreshTokenOption ? <label className="flex cursor-pointer items-center gap-2">
+                        {showRefreshTokenOption ? <label className="flex cursor-pointer items-center gap-2">
                             <input className="text-blue-600 focus:ring-blue-500"
                               type="radio"
                               value="refresh_token"
-                              checked={looseEq(inputMethod.value, "refresh_token")}
-                              onChange={() => { inputMethod.value = "refresh_token" }} />
+                              checked={state.inputMethod === "refresh_token"}
+                              onChange={() => { update({ inputMethod: 'refresh_token' }) }} />
                             <span className="text-sm text-blue-900 dark:text-blue-200">{t(getOAuthKey('refreshTokenAuth'))}</span>
                           </label> : null}
-                        {props.showSsoOption ? <label className="flex cursor-pointer items-center gap-2">
+                        {showSsoOption ? <label className="flex cursor-pointer items-center gap-2">
                             <input className="text-blue-600 focus:ring-blue-500"
                               type="radio"
                               value="sso_cookie"
-                              checked={looseEq(inputMethod.value, "sso_cookie")}
-                              onChange={() => { inputMethod.value = "sso_cookie" }} />
+                              checked={state.inputMethod === "sso_cookie"}
+                              onChange={() => { update({ inputMethod: 'sso_cookie' }) }} />
                             <span className="text-sm text-blue-900 dark:text-blue-200">{t(getOAuthKey('ssoCookieAuth'))}</span>
                           </label> : null}
-                        {emailPasswordOptionEnabled.value ? <label className="flex cursor-pointer items-center gap-2">
+                        {emailPasswordOptionEnabled ? <label className="flex cursor-pointer items-center gap-2">
                             <input className="text-blue-600 focus:ring-blue-500"
                               type="radio"
                               value="email_password"
-                              checked={looseEq(inputMethod.value, "email_password")}
-                              onChange={() => { inputMethod.value = "email_password" }} />
+                              checked={state.inputMethod === "email_password"}
+                              onChange={() => { update({ inputMethod: 'email_password' }) }} />
                             <span className="text-sm text-blue-900 dark:text-blue-200">{t(getOAuthKey('emailPasswordAuth'))}</span>
                           </label> : null}
-                        {props.showMobileRefreshTokenOption ? <label className="flex cursor-pointer items-center gap-2">
+                        {showMobileRefreshTokenOption ? <label className="flex cursor-pointer items-center gap-2">
                             <input className="text-blue-600 focus:ring-blue-500"
                               type="radio"
                               value="mobile_refresh_token"
-                              checked={looseEq(inputMethod.value, "mobile_refresh_token")}
-                              onChange={() => { inputMethod.value = "mobile_refresh_token" }} />
+                              checked={state.inputMethod === "mobile_refresh_token"}
+                              onChange={() => { update({ inputMethod: 'mobile_refresh_token' }) }} />
                             <span className="text-sm text-blue-900 dark:text-blue-200">{t('admin.accounts.oauth.openai.mobileRefreshTokenAuth')}</span>
                           </label> : null}
-                        {props.showSessionTokenOption ? <label className="flex cursor-pointer items-center gap-2">
+                        {showSessionTokenOption ? <label className="flex cursor-pointer items-center gap-2">
                             <input className="text-blue-600 focus:ring-blue-500"
                               type="radio"
                               value="session_token"
-                              checked={looseEq(inputMethod.value, "session_token")}
-                              onChange={() => { inputMethod.value = "session_token" }} />
+                              checked={state.inputMethod === "session_token"}
+                              onChange={() => { update({ inputMethod: 'session_token' }) }} />
                             <span className="text-sm text-blue-900 dark:text-blue-200">{t(getOAuthKey('sessionTokenAuth'))}</span>
                           </label> : null}
-                        {props.showAccessTokenOption ? <label className="flex cursor-pointer items-center gap-2">
+                        {showAccessTokenOption ? <label className="flex cursor-pointer items-center gap-2">
                             <input className="text-blue-600 focus:ring-blue-500"
                               type="radio"
                               value="access_token"
-                              checked={looseEq(inputMethod.value, "access_token")}
-                              onChange={() => { inputMethod.value = "access_token" }} />
+                              checked={state.inputMethod === "access_token"}
+                              onChange={() => { update({ inputMethod: 'access_token' }) }} />
                             <span className="text-sm text-blue-900 dark:text-blue-200">{t('admin.accounts.oauth.openai.accessTokenAuth')}</span>
                           </label> : null}
-                        {props.showCodexSessionImportOption ? <label className="flex cursor-pointer items-center gap-2">
+                        {showCodexSessionImportOption ? <label className="flex cursor-pointer items-center gap-2">
                             <input className="text-blue-600 focus:ring-blue-500"
                               type="radio"
                               value="codex_session"
-                              checked={looseEq(inputMethod.value, "codex_session")}
-                              onChange={() => { inputMethod.value = "codex_session" }} />
+                              checked={state.inputMethod === "codex_session"}
+                              onChange={() => { update({ inputMethod: 'codex_session' }) }} />
                             <span className="text-sm text-blue-900 dark:text-blue-200">{t('admin.accounts.oauth.openai.codexSessionAuth')}</span>
                           </label> : null}
-                        {props.showAgentIdentityOption ? <label className="flex cursor-pointer items-center gap-2">
+                        {showAgentIdentityOption ? <label className="flex cursor-pointer items-center gap-2">
                             <input className="text-blue-600 focus:ring-blue-500"
                               type="radio"
                               value="agent_identity"
-                              checked={looseEq(inputMethod.value, "agent_identity")}
-                              onChange={() => { inputMethod.value = "agent_identity" }} />
+                              checked={state.inputMethod === "agent_identity"}
+                              onChange={() => { update({ inputMethod: 'agent_identity' }) }} />
                             <span className="text-sm text-blue-900 dark:text-blue-200">{t('admin.accounts.oauth.openai.agentIdentityAuth')}</span>
                           </label> : null}
-                        {props.showCodexPatOption ? <label className="flex cursor-pointer items-center gap-2">
+                        {showCodexPatOption ? <label className="flex cursor-pointer items-center gap-2">
                             <input className="text-blue-600 focus:ring-blue-500"
                               type="radio"
                               value="codex_pat"
-                              checked={looseEq(inputMethod.value, "codex_pat")}
-                              onChange={() => { inputMethod.value = "codex_pat" }} />
+                              checked={state.inputMethod === "codex_pat"}
+                              onChange={() => { update({ inputMethod: 'codex_pat' }) }} />
                             <span className="text-sm text-blue-900 dark:text-blue-200">{t('admin.accounts.oauth.openai.codexPatAuth')}</span>
                           </label> : null}
                       </div>
                     </div> : null}
-                  {inputMethod.value === 'refresh_token' || inputMethod.value === 'mobile_refresh_token' ? <div className="space-y-4">
+                  {state.inputMethod === 'refresh_token' || state.inputMethod === 'mobile_refresh_token' ? <div className="space-y-4">
                       <div className="rounded-lg border border-blue-300 surface-inset p-4 dark:border-blue-600">
                         <p className="mb-3 text-sm text-blue-700 dark:text-blue-300">{t(getOAuthKey('refreshTokenDesc'))}</p>
                         <div className="mb-4">
                           <label className="mb-2 flex items-center gap-2 text-sm font-semibold surface-muted">
                             <Icon className="text-blue-500" name="key" size="sm" />
                             {" Refresh Token "}
-                            {parsedRefreshTokenCount.value > 1 ? <span className="rounded-md bg-blue-500 px-2 py-0.5 text-xs text-white">{t('admin.accounts.oauth.keysCount', { count: parsedRefreshTokenCount.value })}</span> : null}
+                            {parsedRefreshTokenCount > 1 ? <span className="rounded-md bg-blue-500 px-2 py-0.5 text-xs text-white">{t('admin.accounts.oauth.keysCount', { count: parsedRefreshTokenCount })}</span> : null}
                           </label>
                           <textarea className="input w-full resize-y font-mono text-sm"
                             rows={3}
                             placeholder={t(getOAuthKey('refreshTokenPlaceholder'))}
-                            value={refreshTokenInput.value ?? ''}
-                            onInput={($event: any) => { refreshTokenInput.value = $event.target.value }}></textarea>
-                          {parsedRefreshTokenCount.value > 1 ? <p className="mt-1 text-xs text-blue-600 dark:text-blue-400">{t('admin.accounts.oauth.batchCreateAccounts', { count: parsedRefreshTokenCount.value })}</p> : null}
+                            value={state.refreshTokenInput ?? ''}
+                            onInput={($event: any) => { update({ refreshTokenInput: $event.target.value }) }}></textarea>
+                          {parsedRefreshTokenCount > 1 ? <p className="mt-1 text-xs text-blue-600 dark:text-blue-400">{t('admin.accounts.oauth.batchCreateAccounts', { count: parsedRefreshTokenCount })}</p> : null}
                         </div>
-                        {props.error ? <div className="mb-4 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
-                            <p className="whitespace-pre-line text-sm text-red-600 dark:text-red-400">{props.error}</p>
+                        {error ? <div className="mb-4 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
+                            <p className="whitespace-pre-line text-sm text-red-600 dark:text-red-400">{error}</p>
                           </div> : null}
                         <button className="btn btn-primary w-full"
                           type="button"
-                          disabled={props.loading || !refreshTokenInput.value.trim()}
+                          disabled={loading || !state.refreshTokenInput.trim()}
                           onClick={handleValidateRefreshToken}>
-                          {props.loading ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                          {loading ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                               <path className="opacity-75"
                                 fill="currentColor"
                                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                             </svg> : <Icon className="mr-2" name="sparkles" size="sm" />}
-                          {props.loading
+                          {loading
                         ? t(getOAuthKey('validating'))
                         : t(getOAuthKey('validateAndCreate'))}
                         </button>
                       </div>
                     </div> : null}
-                  {inputMethod.value === 'sso_cookie' ? <div className="space-y-4">
+                  {state.inputMethod === 'sso_cookie' ? <div className="space-y-4">
                       <div className="rounded-lg border border-blue-300 surface-inset p-4 dark:border-blue-600">
                         <p className="mb-3 text-sm text-blue-700 dark:text-blue-300">{t(getOAuthKey('ssoCookieDesc'))}</p>
                         <div className="mb-4">
@@ -503,34 +555,34 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                             {" "}
                             {t(getOAuthKey('ssoCookieLabel'))}
                             {" "}
-                            {parsedSSOCount.value > 1 ? <span className="rounded-md bg-blue-500 px-2 py-0.5 text-xs text-white">{t('admin.accounts.oauth.keysCount', { count: parsedSSOCount.value })}</span> : null}
+                            {parsedSSOCount > 1 ? <span className="rounded-md bg-blue-500 px-2 py-0.5 text-xs text-white">{t('admin.accounts.oauth.keysCount', { count: parsedSSOCount })}</span> : null}
                           </label>
                           <textarea className="input w-full resize-y font-mono text-sm"
                             rows={5}
                             placeholder={t(getOAuthKey('ssoCookiePlaceholder'))}
                             spellCheck="false"
-                            value={ssoCookieInput.value ?? ''}
-                            onInput={($event: any) => { ssoCookieInput.value = $event.target.value }}></textarea>
+                            value={state.ssoCookieInput ?? ''}
+                            onInput={($event: any) => { update({ ssoCookieInput: $event.target.value }) }}></textarea>
                           <p className="mt-1 text-xs text-blue-600 dark:text-blue-400">{t(getOAuthKey('ssoCookieHint'))}</p>
                         </div>
-                        {props.error ? <div className="mb-4 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
-                            <p className="whitespace-pre-line text-sm text-red-600 dark:text-red-400">{props.error}</p>
+                        {error ? <div className="mb-4 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
+                            <p className="whitespace-pre-line text-sm text-red-600 dark:text-red-400">{error}</p>
                           </div> : null}
                         <button className="btn btn-primary w-full"
                           type="button"
-                          disabled={props.loading || !ssoCookieInput.value.trim()}
+                          disabled={loading || !state.ssoCookieInput.trim()}
                           onClick={handleImportSSO}>
-                          {props.loading ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                          {loading ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                               <path className="opacity-75"
                                 fill="currentColor"
                                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                             </svg> : <Icon className="mr-2" name="sparkles" size="sm" />}
-                          {props.loading ? t(getOAuthKey('convertingSSO')) : t(getOAuthKey('convertSSOAndCreate'))}
+                          {loading ? t(getOAuthKey('convertingSSO')) : t(getOAuthKey('convertSSOAndCreate'))}
                         </button>
                       </div>
                     </div> : null}
-                  {inputMethod.value === 'email_password' ? <div className="space-y-4">
+                  {state.inputMethod === 'email_password' ? <div className="space-y-4">
                       <div className="rounded-lg border border-blue-300 surface-inset p-4 dark:border-blue-600">
                         <p className="mb-3 text-sm text-blue-700 dark:text-blue-300">{t(getOAuthKey('emailPasswordDesc'))}</p>
                         <div className="mb-4">
@@ -539,77 +591,77 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                             {" "}
                             {t(getOAuthKey('emailPasswordInputLabel'))}
                             {" "}
-                            {parsedEmailPasswordCount.value > 1 ? <span className="rounded-md bg-blue-500 px-2 py-0.5 text-xs text-white">{t('admin.accounts.oauth.keysCount', { count: parsedEmailPasswordCount.value })}</span> : null}
+                            {parsedEmailPasswordCount > 1 ? <span className="rounded-md bg-blue-500 px-2 py-0.5 text-xs text-white">{t('admin.accounts.oauth.keysCount', { count: parsedEmailPasswordCount })}</span> : null}
                           </label>
                           <textarea className="input w-full resize-y font-mono text-sm"
                             rows={4}
                             placeholder={t(getOAuthKey('emailPasswordPlaceholder'))}
                             spellCheck="false"
                             autoComplete="off"
-                            value={emailPasswordInput.value ?? ''}
-                            onChange={($event: any) => { emailPasswordInput.value = $event.target.value }}></textarea>
+                            value={state.emailPasswordInput ?? ''}
+                            onChange={($event: any) => { update({ emailPasswordInput: $event.target.value }) }}></textarea>
                           <p className="mt-1 text-xs text-blue-600 dark:text-blue-400">{t(getOAuthKey('emailPasswordHint'))}</p>
                         </div>
-                        {props.error ? <div className="mb-4 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
-                            <p className="whitespace-pre-line text-sm text-red-600 dark:text-red-400">{props.error}</p>
+                        {error ? <div className="mb-4 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
+                            <p className="whitespace-pre-line text-sm text-red-600 dark:text-red-400">{error}</p>
                           </div> : null}
                         <button className="btn btn-primary w-full"
                           type="button"
-                          disabled={props.loading || !emailPasswordInput.value.trim()}
+                          disabled={loading || !state.emailPasswordInput.trim()}
                           onClick={handleAuthorizePassword}>
-                          {props.loading ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                          {loading ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                               <path className="opacity-75"
                                 fill="currentColor"
                                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                             </svg> : <Icon className="mr-2" name="sparkles" size="sm" />}
-                          {props.loading ? t(getOAuthKey('validating')) : t(getOAuthKey('validateAndCreate'))}
+                          {loading ? t(getOAuthKey('validating')) : t(getOAuthKey('validateAndCreate'))}
                         </button>
                       </div>
                     </div> : null}
-                  {inputMethod.value === 'codex_session' || inputMethod.value === 'agent_identity' ? <div className="space-y-4">
+                  {state.inputMethod === 'codex_session' || state.inputMethod === 'agent_identity' ? <div className="space-y-4">
                       <div className="rounded-lg border border-blue-300 surface-inset p-4 dark:border-blue-600">
                         <p className="mb-3 text-sm text-blue-700 dark:text-blue-300">
-                          {t(isAgentIdentityInput.value ? 'admin.accounts.oauth.openai.agentIdentityDesc' : 'admin.accounts.oauth.openai.codexSessionDesc')}
+                          {t(isAgentIdentityInput ? 'admin.accounts.oauth.openai.agentIdentityDesc' : 'admin.accounts.oauth.openai.codexSessionDesc')}
                         </p>
                         <div className="mb-4">
                           <label className="mb-2 flex items-center gap-2 text-sm font-semibold surface-muted">
                             <Icon className="text-blue-500" name="key" size="sm" />
                             {" "}
-                            {t(isAgentIdentityInput.value ? 'admin.accounts.oauth.openai.agentIdentityInputLabel' : 'admin.accounts.oauth.openai.codexSessionInputLabel')}
+                            {t(isAgentIdentityInput ? 'admin.accounts.oauth.openai.agentIdentityInputLabel' : 'admin.accounts.oauth.openai.codexSessionInputLabel')}
                             {" "}
-                            {parsedCodexSessionCount.value > 1 ? <span className="rounded-md bg-blue-500 px-2 py-0.5 text-xs text-white">{t('admin.accounts.oauth.keysCount', { count: parsedCodexSessionCount.value })}</span> : null}
+                            {parsedCodexSessionCount > 1 ? <span className="rounded-md bg-blue-500 px-2 py-0.5 text-xs text-white">{t('admin.accounts.oauth.keysCount', { count: parsedCodexSessionCount })}</span> : null}
                           </label>
                           <textarea className="input w-full resize-y font-mono text-sm"
                             rows={8}
-                            placeholder={t(isAgentIdentityInput.value ? 'admin.accounts.oauth.openai.agentIdentityPlaceholder' : 'admin.accounts.oauth.openai.codexSessionPlaceholder')}
+                            placeholder={t(isAgentIdentityInput ? 'admin.accounts.oauth.openai.agentIdentityPlaceholder' : 'admin.accounts.oauth.openai.codexSessionPlaceholder')}
                             spellCheck="false"
-                            value={codexSessionInput.value ?? ''}
-                            onChange={($event: any) => { codexSessionInput.value = $event.target.value }}></textarea>
+                            value={state.codexSessionInput ?? ''}
+                            onChange={($event: any) => { update({ codexSessionInput: $event.target.value }) }}></textarea>
                           <p className="mt-1 text-xs text-blue-600 dark:text-blue-400">
-                            {t(isAgentIdentityInput.value ? 'admin.accounts.oauth.openai.agentIdentityHint' : 'admin.accounts.oauth.openai.codexSessionHint')}
+                            {t(isAgentIdentityInput ? 'admin.accounts.oauth.openai.agentIdentityHint' : 'admin.accounts.oauth.openai.codexSessionHint')}
                           </p>
                         </div>
-                        {props.error ? <div className="mb-4 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
-                            <p className="whitespace-pre-line text-sm text-red-600 dark:text-red-400">{props.error}</p>
+                        {error ? <div className="mb-4 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
+                            <p className="whitespace-pre-line text-sm text-red-600 dark:text-red-400">{error}</p>
                           </div> : null}
                         <button className="btn btn-primary w-full"
                           type="button"
-                          disabled={props.loading || !codexSessionInput.value.trim()}
+                          disabled={loading || !state.codexSessionInput.trim()}
                           onClick={handleImportCodexSession}>
-                          {props.loading ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                          {loading ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                               <path className="opacity-75"
                                 fill="currentColor"
                                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                             </svg> : <Icon className="mr-2" name="sparkles" size="sm" />}
-                          {props.loading
+                          {loading
                         ? t('admin.accounts.oauth.openai.validating')
                         : t('admin.accounts.oauth.openai.codexSessionImportAndCreate')}
                         </button>
                       </div>
                     </div> : null}
-                  {inputMethod.value === 'codex_pat' ? <div className="space-y-4">
+                  {state.inputMethod === 'codex_pat' ? <div className="space-y-4">
                       <div className="rounded-lg border border-blue-300 surface-inset p-4 dark:border-blue-600">
                         <p className="mb-3 text-sm text-blue-700 dark:text-blue-300">{t('admin.accounts.oauth.openai.codexPatDesc')}</p>
                         <div className="mb-4">
@@ -622,30 +674,30 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                             rows={3}
                             placeholder={t('admin.accounts.oauth.openai.codexPatPlaceholder')}
                             spellCheck="false"
-                            value={codexPATInput.value ?? ''}
-                            onChange={($event: any) => { codexPATInput.value = $event.target.value }}></textarea>
+                            value={state.codexPATInput ?? ''}
+                            onChange={($event: any) => { update({ codexPATInput: $event.target.value }) }}></textarea>
                           <p className="mt-1 text-xs text-blue-600 dark:text-blue-400">{t('admin.accounts.oauth.openai.codexPatHint')}</p>
                         </div>
-                        {props.error ? <div className="mb-4 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
-                            <p className="whitespace-pre-line text-sm text-red-600 dark:text-red-400">{props.error}</p>
+                        {error ? <div className="mb-4 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
+                            <p className="whitespace-pre-line text-sm text-red-600 dark:text-red-400">{error}</p>
                           </div> : null}
                         <button className="btn btn-primary w-full"
                           type="button"
-                          disabled={props.loading || !codexPATInput.value.trim()}
+                          disabled={loading || !state.codexPATInput.trim()}
                           onClick={handleImportCodexPAT}>
-                          {props.loading ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                          {loading ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                               <path className="opacity-75"
                                 fill="currentColor"
                                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                             </svg> : <Icon className="mr-2" name="sparkles" size="sm" />}
-                          {props.loading
+                          {loading
                         ? t('admin.accounts.oauth.openai.validating')
                         : t('admin.accounts.oauth.openai.codexPatImportAndCreate')}
                         </button>
                       </div>
                     </div> : null}
-                  {inputMethod.value === 'cookie' ? <div className="space-y-4">
+                  {state.inputMethod === 'cookie' ? <div className="space-y-4">
                       <div className="rounded-lg border border-blue-300 surface-inset p-4 dark:border-blue-600">
                         <p className="mb-3 text-sm text-blue-700 dark:text-blue-300">{t('admin.accounts.oauth.cookieAutoAuthDesc')}</p>
                         <div className="mb-4">
@@ -654,10 +706,10 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                             {" "}
                             {t('admin.accounts.oauth.sessionKey')}
                             {" "}
-                            {parsedKeyCount.value > 1 && props.allowMultiple ? <span className="rounded-md bg-blue-500 px-2 py-0.5 text-xs text-white">{t('admin.accounts.oauth.keysCount', { count: parsedKeyCount.value })}</span> : null}
-                            {props.showHelp ? <button className="text-blue-500 hover:text-blue-600 surface-control"
+                            {parsedKeyCount > 1 && allowMultiple ? <span className="rounded-md bg-blue-500 px-2 py-0.5 text-xs text-white">{t('admin.accounts.oauth.keysCount', { count: parsedKeyCount })}</span> : null}
+                            {showHelp ? <button className="text-blue-500 hover:text-blue-600 surface-control"
                                 type="button"
-                                onClick={() => showHelpDialog.value = !showHelpDialog.value}>
+                                onClick={() => update({ showHelpDialog: !valuesRef.current.showHelpDialog })}>
                                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
                                   <path strokeLinecap="round"
                                     strokeLinejoin="round"
@@ -667,14 +719,14 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                           </label>
                           <textarea className="input w-full resize-y font-mono text-sm"
                             rows={3}
-                            placeholder={props.allowMultiple
+                            placeholder={allowMultiple
                           ? t('admin.accounts.oauth.sessionKeyPlaceholder')
                           : t('admin.accounts.oauth.sessionKeyPlaceholderSingle')}
-                            value={sessionKeyInput.value ?? ''}
-                            onChange={($event: any) => { sessionKeyInput.value = $event.target.value }}></textarea>
-                          {parsedKeyCount.value > 1 && props.allowMultiple ? <p className="mt-1 text-xs text-blue-600 dark:text-blue-400">{t('admin.accounts.oauth.batchCreateAccounts', { count: parsedKeyCount.value })}</p> : null}
+                            value={state.sessionKeyInput ?? ''}
+                            onChange={($event: any) => { update({ sessionKeyInput: $event.target.value }) }}></textarea>
+                          {parsedKeyCount > 1 && allowMultiple ? <p className="mt-1 text-xs text-blue-600 dark:text-blue-400">{t('admin.accounts.oauth.batchCreateAccounts', { count: parsedKeyCount })}</p> : null}
                         </div>
-                        {showHelpDialog.value && props.showHelp ? <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50/[0.15] p-3 dark:border-amber-700 dark:bg-amber-900/30">
+                        {state.showHelpDialog && showHelp ? <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50/[0.15] p-3 dark:border-amber-700 dark:bg-amber-900/30">
                             <h5 className="mb-2 font-semibold text-amber-800 dark:text-amber-200">{t('admin.accounts.oauth.howToGetSessionKey')}</h5>
                             <ol className="list-inside list-decimal space-y-1 text-xs text-amber-700 dark:text-amber-300">
                               <li>{t('admin.accounts.oauth.step1')}</li>
@@ -686,67 +738,67 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                             </ol>
                             <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">{t('admin.accounts.oauth.sessionKeyFormat')}</p>
                           </div> : null}
-                        {props.error ? <div className="mb-4 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
-                            <p className="whitespace-pre-line text-sm text-red-600 dark:text-red-400">{props.error}</p>
+                        {error ? <div className="mb-4 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
+                            <p className="whitespace-pre-line text-sm text-red-600 dark:text-red-400">{error}</p>
                           </div> : null}
                         <button className="btn btn-primary w-full"
                           type="button"
-                          disabled={props.loading || !sessionKeyInput.value.trim()}
+                          disabled={loading || !state.sessionKeyInput.trim()}
                           onClick={handleCookieAuth}>
-                          {props.loading ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                          {loading ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                               <path className="opacity-75"
                                 fill="currentColor"
                                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                             </svg> : <Icon className="mr-2" name="sparkles" size="sm" />}
-                          {props.loading
+                          {loading
                         ? t('admin.accounts.oauth.authorizing')
                         : t('admin.accounts.oauth.startAutoAuth')}
                         </button>
                       </div>
                     </div> : null}
-                  {inputMethod.value === 'device_code' ? <div className="space-y-4">
+                  {state.inputMethod === 'device_code' ? <div className="space-y-4">
                       <p className="mb-4 text-sm text-blue-800 dark:text-blue-300">{t('admin.accounts.oauth.openai.deviceCodeHint')}</p>
                       <div className="rounded-lg border border-blue-300 surface-inset p-4 dark:border-blue-600">
-                        {!props.deviceUserCode ? <button className="btn btn-primary text-sm" type="button" disabled={props.loading} onClick={handleStartDeviceCode}>
-                            {props.loading ? t('admin.accounts.oauth.generating') : t('admin.accounts.oauth.openai.startDeviceCode')}
+                        {!deviceUserCode ? <button className="btn btn-primary text-sm" type="button" disabled={loading} onClick={handleStartDeviceCode}>
+                            {loading ? t('admin.accounts.oauth.generating') : t('admin.accounts.oauth.openai.startDeviceCode')}
                           </button> : <div className="space-y-3">
                             <div>
                               <p className="mb-1 text-xs font-medium text-blue-800 dark:text-blue-300">{t('admin.accounts.oauth.openai.deviceCodeVerificationUrl')}</p>
                               <a className="break-all text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400"
-                                href={props.deviceVerificationUrl}
+                                href={deviceVerificationUrl}
                                 target="_blank"
-                                rel="noopener noreferrer">{props.deviceVerificationUrl}</a>
+                                rel="noopener noreferrer">{deviceVerificationUrl}</a>
                             </div>
                             <div>
                               <p className="mb-1 text-xs font-medium text-blue-800 dark:text-blue-300">{t('admin.accounts.oauth.openai.deviceCodeUserCode')}</p>
                               <div className="flex items-center gap-2">
                                 <input className="input flex-1 surface-inset font-mono text-lg tracking-widest"
-                                  value={props.deviceUserCode}
+                                  value={deviceUserCode}
                                   readOnly
                                   type="text" />
                                 <button className="btn btn-secondary p-2"
                                   type="button"
-                                onClick={() => copyToClipboard(props.deviceUserCode, t('admin.accounts.oauth.openai.deviceCodeUserCode'))}>
+                                onClick={() => copyToClipboard(deviceUserCode, t('admin.accounts.oauth.openai.deviceCodeUserCode'))}>
                                   {copied ? <Icon className="text-green-500" name="check" size="sm" strokeWidth={2} /> : <Icon name="link" size="sm" />}
                                 </button>
                               </div>
                             </div>
-                            {props.deviceCodePolling ? <p className="text-sm text-blue-700 dark:text-blue-300">{t('admin.accounts.oauth.openai.deviceCodePolling')}</p> : null}
+                            {deviceCodePolling ? <p className="text-sm text-blue-700 dark:text-blue-300">{t('admin.accounts.oauth.openai.deviceCodePolling')}</p> : null}
                             <button className="text-xs text-blue-600 hover:text-blue-700 dark:text-blue-400 surface-control"
                               type="button"
                               onClick={handleStartDeviceCode}>{t('admin.accounts.oauth.openai.deviceCodeRestart')}</button>
                           </div>}
                       </div>
                     </div> : null}
-                  {inputMethod.value === 'manual' ? <div className="space-y-4">
-                      <p className="mb-4 text-sm text-blue-800 dark:text-blue-300">{oauthFollowSteps.value}</p>
+                  {state.inputMethod === 'manual' ? <div className="space-y-4">
+                      <p className="mb-4 text-sm text-blue-800 dark:text-blue-300">{oauthFollowSteps}</p>
                       <div className="rounded-lg border border-blue-300 surface-inset p-4 dark:border-blue-600">
                         <div className="flex items-start gap-3">
                           <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">{" 1 "}</div>
                           <div className="flex-1">
-                            <p className="mb-2 font-medium text-blue-900 dark:text-blue-200">{oauthStep1GenerateUrl.value}</p>
-                            {props.showProjectId && props.platform === 'gemini' ? <div className="mb-3">
+                            <p className="mb-2 font-medium text-blue-900 dark:text-blue-200">{oauthStep1GenerateUrl}</p>
+                            {showProjectId && platform === 'gemini' ? <div className="mb-3">
                                 <label className="input-label flex items-center gap-2">
                                   {t('admin.accounts.oauth.gemini.projectIdLabel')}
                                   {" "}
@@ -766,21 +818,21 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                                 <input className="input w-full font-mono text-sm"
                                   type="text"
                                   placeholder={t('admin.accounts.oauth.gemini.projectIdPlaceholder')}
-                                  value={projectId.value ?? ''}
-                                  onChange={($event: any) => { projectId.value = $event.target.value }} />
+                                  value={state.projectId ?? ''}
+                                  onChange={($event: any) => { update({ projectId: $event.target.value }) }} />
                                 <p className="mt-1 text-xs surface-muted">{t('admin.accounts.oauth.gemini.projectIdHint')}</p>
                               </div> : null}
-                            {!props.authUrl ? <button className="btn btn-primary text-sm" type="button" disabled={props.loading} onClick={handleGenerateUrl}>
-                                {props.loading ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                            {!authUrl ? <button className="btn btn-primary text-sm" type="button" disabled={loading} onClick={handleGenerateUrl}>
+                                {loading ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                                     <path className="opacity-75"
                                       fill="currentColor"
                                       d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                                   </svg> : <Icon className="mr-2" name="link" size="sm" />}
-                                {props.loading ? t('admin.accounts.oauth.generating') : oauthGenerateAuthUrl.value}
+                                {loading ? t('admin.accounts.oauth.generating') : oauthGenerateAuthUrl}
                               </button> : <div className="space-y-3">
                                 <div className="flex items-center gap-2">
-                                  <input className="input flex-1 surface-inset font-mono text-xs" value={props.authUrl} readOnly type="text" />
+                                  <input className="input flex-1 surface-inset font-mono text-xs" value={authUrl} readOnly type="text" />
                                   <button className="btn btn-secondary p-2" type="button" title="Copy URL" onClick={handleCopyUrl}>
                                     {!copied ? <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
                                         <path strokeLinecap="round"
@@ -804,9 +856,9 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                         <div className="flex items-start gap-3">
                           <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">{" 2 "}</div>
                           <div className="flex-1">
-                            <p className="mb-2 font-medium text-blue-900 dark:text-blue-200">{oauthStep2OpenUrl.value}</p>
-                            <p className="text-sm text-blue-700 dark:text-blue-300">{oauthOpenUrlDesc.value}</p>
-                            {showLocalCallbackNotice.value ? <div className="mt-2 rounded border border-amber-300 bg-amber-50/[0.15] p-3 dark:border-amber-700 dark:bg-amber-900/30"><p className="text-xs text-amber-800 dark:text-amber-300">{oauthImportantNotice.value}</p></div> : props.showProxyWarning ? <div className="mt-2 rounded border border-yellow-300 bg-yellow-50/[0.15] p-3 dark:border-yellow-700 dark:bg-yellow-900/30">
+                            <p className="mb-2 font-medium text-blue-900 dark:text-blue-200">{oauthStep2OpenUrl}</p>
+                            <p className="text-sm text-blue-700 dark:text-blue-300">{oauthOpenUrlDesc}</p>
+                            {showLocalCallbackNotice ? <div className="mt-2 rounded border border-amber-300 bg-amber-50/[0.15] p-3 dark:border-amber-700 dark:bg-amber-900/30"><p className="text-xs text-amber-800 dark:text-amber-300">{oauthImportantNotice}</p></div> : showProxyWarning ? <div className="mt-2 rounded border border-yellow-300 bg-yellow-50/[0.15] p-3 dark:border-yellow-700 dark:bg-yellow-900/30">
                                 <p className="text-xs text-yellow-800 dark:text-yellow-300">{t('admin.accounts.oauth.proxyWarning')}</p>
                               </div> : null}
                           </div>
@@ -816,21 +868,21 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                         <div className="flex items-start gap-3">
                           <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">{" 3 "}</div>
                           <div className="flex-1">
-                            <p className="mb-2 font-medium text-blue-900 dark:text-blue-200">{oauthStep3EnterCode.value}</p>
-                            <p className="mb-3 text-sm text-blue-700 dark:text-blue-300">{oauthAuthCodeDesc.value}</p>
+                            <p className="mb-2 font-medium text-blue-900 dark:text-blue-200">{oauthStep3EnterCode}</p>
+                            <p className="mb-3 text-sm text-blue-700 dark:text-blue-300">{oauthAuthCodeDesc}</p>
                             <div>
                               <label className="input-label">
                                 <Icon className="mr-1 inline text-blue-500" name="key" size="sm" />
                                 {" "}
-                                {oauthAuthCode.value}
+                                {oauthAuthCode}
                               </label>
                               <textarea className="input w-full resize-none font-mono text-sm"
                                 rows={3}
-                                placeholder={oauthAuthCodePlaceholder.value}
-                                value={authCodeInput.value ?? ''}
-                                onChange={($event: any) => { authCodeInput.value = $event.target.value }}></textarea>
-                              <p className="mt-2 text-xs surface-muted"><Icon className="mr-1 inline" name="infoCircle" size="xs" />{" "}{oauthAuthCodeHint.value}</p>
-                              {props.platform === 'gemini' ? <div className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50/[0.15] p-3 dark:border-amber-600 dark:bg-amber-900/30">
+                                placeholder={oauthAuthCodePlaceholder}
+                                value={state.authCodeInput ?? ''}
+                                onChange={($event: any) => { update({ authCodeInput: $event.target.value }) }}></textarea>
+                              <p className="mt-2 text-xs surface-muted"><Icon className="mr-1 inline" name="infoCircle" size="xs" />{" "}{oauthAuthCodeHint}</p>
+                              {platform === 'gemini' ? <div className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50/[0.15] p-3 dark:border-amber-600 dark:bg-amber-900/30">
                                   <div className="flex items-start gap-2">
                                     <Icon className="shrink-0 text-amber-600 dark:text-amber-400" name="exclamationTriangle" size="md" strokeWidth={2} />
                                     <div className="text-sm text-amber-800 dark:text-amber-300">
@@ -840,8 +892,8 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                                   </div>
                                 </div> : null}
                             </div>
-                            {props.error ? <div className="mt-3 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
-                                <p className="whitespace-pre-line text-sm text-red-600 dark:text-red-400">{props.error}</p>
+                            {error ? <div className="mt-3 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
+                                <p className="whitespace-pre-line text-sm text-red-600 dark:text-red-400">{error}</p>
                               </div> : null}
                           </div>
                         </div>

@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/api/admin', () => ({
   adminAPI: { grok: { getCapabilities: mocks.capabilities } },
 }))
-vi.mock('@/lib/compatServices', () => ({
+vi.mock('@/hooks/useClipboard', () => ({
   useClipboard: () => ({ copied: mocks.copied, copyToClipboard: mocks.copy }),
 }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
