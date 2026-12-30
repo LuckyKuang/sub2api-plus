@@ -137,7 +137,7 @@ describe('ChannelsView pricing sync and platform requirements', () => {
     await waitFor(() => expect(channelsAPI.list).toHaveBeenCalled())
     let resolveOlder!: (value: unknown) => void
     channelsAPI.list.mockReturnValueOnce(new Promise(resolve => { resolveOlder = resolve })).mockResolvedValueOnce({ items: [{ ...makeChannel({}), id: 2, name: 'newest channel' }], total: 1 })
-    fireEvent.click(screen.getByTitle('Refresh'))
+    fireEvent.click(screen.getByTitle('common.refresh'))
     await waitFor(() => expect(channelsAPI.list).toHaveBeenCalledTimes(2))
     const search = screen.getByPlaceholderText('admin.channels.searchChannels')
     fireEvent.input(search, { target: { value: 'newest' } })
@@ -146,7 +146,7 @@ describe('ChannelsView pricing sync and platform requirements', () => {
     await act(async () => { resolveOlder({ items: [{ ...makeChannel({}), id: 1, name: 'obsolete channel' }], total: 1 }); await Promise.resolve() })
     expect(screen.getByText('newest channel')).toBeInTheDocument()
     expect(screen.queryByText('obsolete channel')).not.toBeInTheDocument()
-    expect(screen.getByTitle('Refresh')).toBeEnabled()
+    expect(screen.getByTitle('common.refresh')).toBeEnabled()
   })
 
   // Boundary: search debounces and pagination resets on page-size, page and sort changes.
@@ -165,7 +165,7 @@ describe('ChannelsView pricing sync and platform requirements', () => {
     fireEvent.click(await screen.findByRole('option', { name: '50' }))
     await waitFor(() => expect(channelsAPI.list.mock.calls.at(-1)?.[0]).toBe(1))
     expect(channelsAPI.list.mock.calls.at(-1)?.[1]).toBe(50)
-    fireEvent.click(within(document.querySelector('thead')!).getByRole('button', { name: 'Name' }))
+    fireEvent.click(within(document.querySelector('thead')!).getByRole('button', { name: 'admin.channels.columns.name' }))
     await waitFor(() => expect(channelsAPI.list.mock.calls.at(-1)?.[2]).toMatchObject({ sort_by: 'name', sort_order: 'asc' }))
   })
 })
