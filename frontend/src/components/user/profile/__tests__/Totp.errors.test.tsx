@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   totpAPI: { getVerificationMethod: vi.fn(), sendVerifyCode: vi.fn(), initiateSetup: vi.fn(), enable: vi.fn(), disable: vi.fn() },
 }))
 vi.mock('@/api', () => ({ totpAPI: mocks.totpAPI }))
-vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showError: mocks.showError, showSuccess: mocks.showSuccess }) }))
+vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: object) => unknown) => selector({ showError: mocks.showError, showSuccess: mocks.showSuccess }), { getState: () => ({ showError: mocks.showError, showSuccess: mocks.showSuccess }), subscribe: () => () => {} }) }))
 vi.mock('i18next', () => ({
   default: { t: (key: string) => key, resolvedLanguage: 'en', language: 'en', on: vi.fn(), off: vi.fn() },
 }))
