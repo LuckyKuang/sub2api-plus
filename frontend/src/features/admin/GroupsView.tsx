@@ -1,11 +1,12 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-import { useSetup, ref, reactive, computed, watch, onMounted, onUnmounted, useI18n, cls, vFor, toNumber, chkChecked, chkNext } from '@/lib/compatRuntime'
-import { Fragment } from 'react'
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
+import { Fragment, useEffect, useRef, useState } from 'react'
 import type { ComponentRef } from 'react'
-import { useRoute } from '@/lib/compatServices';
-import { useAppStore } from '@/lib/compatServices';
-import { useAuthStore } from '@/lib/compatServices';
-import { useOnboardingStore } from '@/lib/compatServices';
+import { useTranslation } from 'react-i18next'
+import { useInRouterContext, useLocation } from 'react-router-dom'
+import { cls } from '@/utils/classNames'
+import { useAppStore } from '@/stores/app'
+import { useAuthStore } from '@/stores/auth'
+import { useOnboardingStore } from '@/stores/onboarding'
 import { adminAPI } from "@/api/admin";
 import type {
   Account,
@@ -47,7 +48,6 @@ import {
   createDefaultMessagesDispatchFormState,
   messagesDispatchConfigToFormState,
   messagesDispatchFormStateToConfig,
-  resetMessagesDispatchFormState,
   supportsMessagesDispatchPlatform,
   type MessagesDispatchMappingRow,
 } from "./groupsMessagesDispatch";
@@ -63,6 +63,7 @@ import {
   moveModelAllowlistItem,
   selectAllModelAllowlistItems,
   setModelAllowlistCandidates,
+  type ModelAllowlistState,
 } from "./groupModelAllowlist";
 import { createModelAllowlistCandidatesTracker } from "./modelAllowlistCandidates";
 import { normalizeSupportedModelScopesForPlatform } from "./groupsSupportedModelScopes";
@@ -160,7 +161,7 @@ interface SimpleAccount {
 
 interface ModelRoutingRule {
   pattern: string;
-  accounts: SimpleAccount[]; // 选中的账号对象数组
+  accounts: SimpleAccount[];
 }
 
 type ImagePricingFormState = {
@@ -194,288 +195,916 @@ type VideoPricingFormState = {
   video_price_1080p: number | string | null;
 };
 
-const __refCache = new WeakMap<object, (el: any) => void>()
-function __refSetter(refObj: any) { let fn = __refCache.get(refObj); if (!fn) { fn = (el: any) => { if (refObj && typeof refObj === 'object' && '_v' in refObj) refObj._v = el; else refObj.value = el }; __refCache.set(refObj, fn) } return fn }
+const ALWAYS_VISIBLE_COLUMNS = new Set(["name", "actions"]);
+const DEFAULT_HIDDEN_COLUMNS = ["id"];
+const HIDDEN_COLUMNS_KEY = "group-hidden-columns";
+const COLUMN_SETTINGS_VERSION_KEY = "group-column-settings-version";
+const COLUMN_SETTINGS_VERSION = 2;
+const VERSION_NEW_HIDDEN_COLUMNS: Record<number, string[]> = {
+  2: ["id"],
+};
+
+const supportsLivePlatform = (platform: string): boolean =>
+  platform === "openai" || platform === "composite";
+
+const emptyGroupPricing = (): PricingFormEntry => ({
+  models: [],
+  billing_mode: "token",
+  input_price: null,
+  output_price: null,
+  cache_write_price: null,
+  cache_write_1h_price: null,
+  cache_write_12h_price: null,
+  cache_read_price: null,
+  reasoning_effort_multipliers: null,
+  image_input_price: null,
+  image_output_price: null,
+  per_request_price: null,
+  intervals: [],
+  time_pricing: createDefaultTimePricingForm(),
+});
+
+
+const groupPricingFromAPI = (
+  pricing: ChannelModelPricing[] | undefined,
+): PricingFormEntry[] =>
+  (pricing || []).map((entry) => ({
+    platform: entry.platform,
+    models: entry.models || [],
+    billing_mode: entry.billing_mode || "token",
+    input_price: perTokenToMTok(entry.input_price),
+    output_price: perTokenToMTok(entry.output_price),
+    cache_write_price: perTokenToMTok(entry.cache_write_price),
+    cache_write_1h_price: perTokenToMTok(entry.cache_write_1h_price),
+    cache_write_12h_price: perTokenToMTok(entry.cache_write_12h_price),
+    cache_read_price: perTokenToMTok(entry.cache_read_price),
+    fast_multiplier: entry.fast_multiplier,
+    flex_multiplier: entry.flex_multiplier,
+    reasoning_effort_multipliers: entry.reasoning_effort_multipliers
+      ? { ...entry.reasoning_effort_multipliers }
+      : null,
+    image_input_price: perTokenToMTok(entry.image_input_price),
+    image_output_price: perTokenToMTok(entry.image_output_price),
+    per_request_price: entry.per_request_price,
+    intervals: apiIntervalsToForm(entry.intervals || []),
+    time_pricing: createDefaultTimePricingForm(),
+  }));
+
+const groupPricingToAPI = (
+  pricing: PricingFormEntry[],
+  platform: string,
+): ChannelModelPricing[] =>
+  pricing
+    .filter((entry) => entry.models.length > 0 && hasGroupPriceOverride(entry))
+    .map((entry) => ({
+      platform: platform === "composite" ? (entry.platform || platform) : platform,
+      models: entry.models,
+      billing_mode: entry.billing_mode,
+      input_price: mTokToPerToken(entry.input_price),
+      output_price: mTokToPerToken(entry.output_price),
+      cache_write_price: mTokToPerToken(entry.cache_write_price),
+      cache_write_1h_price: mTokToPerToken(entry.cache_write_1h_price),
+      cache_write_12h_price: mTokToPerToken(entry.cache_write_12h_price),
+      cache_read_price: mTokToPerToken(entry.cache_read_price),
+      fast_multiplier: toNullableNumber(entry.fast_multiplier),
+      flex_multiplier: toNullableNumber(entry.flex_multiplier),
+      reasoning_effort_multipliers: formReasoningEffortMultipliersToAPI(
+        entry.reasoning_effort_multipliers,
+      ),
+      image_input_price: mTokToPerToken(entry.image_input_price),
+      image_output_price: mTokToPerToken(entry.image_output_price),
+      per_request_price: toNullableNumber(entry.per_request_price),
+      intervals:
+        entry.billing_mode === "token"
+          ? []
+          : formIntervalsToAPI(entry.intervals || []),
+      time_pricing: null,
+    }));
+
+const applyAddGroupPricing = (form: { model_pricing: PricingFormEntry[] }) => ({
+  model_pricing: [...form.model_pricing, emptyGroupPricing()],
+});
+
+const applyRemoveGroupPricing = (
+  form: { model_pricing: PricingFormEntry[]; billing_rate_policy: BillingRatePolicy; platform: string },
+  index: number,
+) => {
+  const entry = form.model_pricing[index];
+  if (!entry) return null;
+  return {
+    billing_rate_policy: removeModelCardRates(form.billing_rate_policy, entry, form.platform),
+    model_pricing: form.model_pricing.filter((_, i) => i !== index),
+  };
+};
+
+const applyUpdateGroupPricing = (
+  form: { model_pricing: PricingFormEntry[]; billing_rate_policy: BillingRatePolicy; platform: string },
+  index: number,
+  next: PricingFormEntry,
+) => {
+  const previous = form.model_pricing[index];
+  let billing_rate_policy = form.billing_rate_policy;
+  if (previous) {
+    const remaining = new Set(next.models.map((model) => model.toLowerCase()));
+    const removed = { ...previous, models: previous.models.filter((model) => !remaining.has(model.toLowerCase())) };
+    billing_rate_policy = removeModelCardRates(billing_rate_policy, removed, form.platform);
+  }
+  const model_pricing = [...form.model_pricing];
+  model_pricing[index] = next;
+  return { billing_rate_policy, model_pricing };
+};
+
+const createCodexManifestDefaults = (): CodexModelsManifestConfig => ({
+  enabled: false,
+  account_ids: [],
+  fallback_to_scheduler: false,
+});
+
+const createDefaultCompositeRouteForm = (): CompositeRouteFormState => ({
+  public_model: "",
+  match_type: "exact",
+  target_platform: "openai",
+  upstream_model: "",
+  endpoint: "any",
+  priority: 100,
+  enabled: true,
+  notes: "",
+});
+
+const messagesDispatchResetPatch = () => {
+  const defaults = createDefaultMessagesDispatchFormState();
+  return {
+    allow_messages_dispatch: defaults.allow_messages_dispatch,
+    opus_mapped_model: defaults.opus_mapped_model,
+    sonnet_mapped_model: defaults.sonnet_mapped_model,
+    haiku_mapped_model: defaults.haiku_mapped_model,
+    exact_model_mappings: [] as MessagesDispatchMappingRow[],
+  };
+};
+
+const cloneModelAllowlist = (current: ModelAllowlistState): ModelAllowlistState => ({
+  ...current,
+  savedModels: [...current.savedModels],
+  items: current.items.map((item) => ({ ...item })),
+});
+
+type ImagePricingFormSlice = Pick<
+  ImagePricingFormState,
+  "platform" | "subscription_type" | "image_count_billing" | "allow_image_generation" | "allow_batch_image_generation" | "batch_image_discount_multiplier" | "batch_image_hold_multiplier"
+>;
+
+const resetDisabledBatchImagePricingPatch = (form: ImagePricingFormSlice): Record<string, any> => {
+  const patch: Record<string, any> = {};
+  if (form.platform !== "gemini" || form.subscription_type === "subscription" || !form.allow_image_generation) {
+    patch.allow_batch_image_generation = false;
+  }
+  const allowBatch = "allow_batch_image_generation" in patch
+    ? patch.allow_batch_image_generation
+    : form.allow_batch_image_generation;
+  if (!allowBatch) {
+    patch.batch_image_discount_multiplier = 0.5;
+    patch.batch_image_hold_multiplier = 0.6;
+  }
+  if (
+    !form.allow_image_generation ||
+    (form.platform !== "composite" && form.platform !== "openai")
+  ) {
+    patch.image_count_billing = false;
+  }
+  return patch;
+};
+
+const resetDisabledBatchImagePricing = (form: ImagePricingFormSlice) => {
+  Object.assign(form, resetDisabledBatchImagePricingPatch(form));
+};
+
+
+function createDefaultCreateForm() {
+  const createMessagesDispatchDefaults = createDefaultMessagesDispatchFormState();
+  return {
+    name: "",
+    description: "",
+    i18n: {} as GroupI18n,
+    platform: "anthropic" as GroupPlatform,
+    rate_multiplier: 1.0,
+    billing_rate_policy: cloneBillingRatePolicy(),
+    is_exclusive: false,
+    subscription_type: "standard" as SubscriptionType,
+    daily_limit_usd: null as number | null,
+    weekly_limit_usd: null as number | null,
+    monthly_limit_usd: null as number | null,
+    five_hour_limit_usd: null as number | null,
+    quota_reset_source_account_id: null as number | null,
+    quota_reset_include_monthly: false,
+    long_context_pricing_enabled: true,
+    force_openai_fast: false,
+    force_openai_ultrafast: false,
+    free_openai_fast: false,
+    model_pricing: [] as PricingFormEntry[],
+    allow_image_generation: false,
+    allow_batch_image_generation: false,
+    image_count_billing: false,
+    image_rate_independent: false,
+    image_rate_multiplier: 1,
+    batch_image_discount_multiplier: 0.5,
+    batch_image_hold_multiplier: 0.6,
+    image_price_1k: null as number | null,
+    image_price_2k: null as number | null,
+    image_price_4k: null as number | null,
+    image_price_8k: null as number | null,
+    video_rate_independent: false,
+    video_rate_multiplier: 1,
+    video_price_480p: null as number | null,
+    video_price_720p: null as number | null,
+    video_price_1080p: null as number | null,
+    video_model_prices: createVideoModelPricesForm(),
+    web_search_price_per_call: null as number | null,
+    search_price_per_1k: null as number | null,
+    audio_realtime_price_per_min: null as number | null,
+    audio_tts_price_per_million_chars: null as number | null,
+    audio_stt_price_per_hour: null as number | null,
+    peak_rate_enabled: false,
+    peak_start: "",
+    peak_end: "",
+    peak_rate_multiplier: 1.0,
+    profit_control_enabled: false,
+    profit_min_margin_percent: 0,
+    profit_safety_buffer_percent: 0,
+    claude_code_only: false,
+    fallback_group_id: null as number | null,
+    fallback_group_id_on_invalid_request: null as number | null,
+    allow_messages_dispatch: false,
+    allow_live: false,
+    opus_mapped_model: createMessagesDispatchDefaults.opus_mapped_model,
+    sonnet_mapped_model: createMessagesDispatchDefaults.sonnet_mapped_model,
+    haiku_mapped_model: createMessagesDispatchDefaults.haiku_mapped_model,
+    exact_model_mappings: [] as MessagesDispatchMappingRow[],
+    require_oauth_only: false,
+    require_privacy_set: false,
+    model_routing_enabled: false,
+    supported_model_scopes: ["claude", "gemini_text", "gemini_image"] as string[],
+    mcp_xml_inject: true,
+    copy_accounts_from_group_ids: [] as number[],
+    rpm_limit: 0 as number,
+    max_reasoning_effort: "",
+    max_reasoning_effort_over_limit: reasoningEffortOverLimitDowngrade as string,
+    reasoning_effort_mappings: [] as ReasoningEffortMappingRow[],
+  };
+}
+
+function createDefaultEditForm() {
+  const editMessagesDispatchDefaults = createDefaultMessagesDispatchFormState();
+  return {
+    name: "",
+    description: "",
+    i18n: {} as GroupI18n,
+    platform: "anthropic" as GroupPlatform,
+    rate_multiplier: 1.0,
+    billing_rate_policy: cloneBillingRatePolicy(),
+    expected_billing_policy_version: undefined as number | undefined,
+    is_exclusive: false,
+    status: "active" as "active" | "inactive",
+    subscription_type: "standard" as SubscriptionType,
+    daily_limit_usd: null as number | null,
+    weekly_limit_usd: null as number | null,
+    monthly_limit_usd: null as number | null,
+    five_hour_limit_usd: null as number | null,
+    quota_reset_source_account_id: null as number | null,
+    quota_reset_include_monthly: false,
+    long_context_pricing_enabled: true,
+    force_openai_fast: false,
+    force_openai_ultrafast: false,
+    free_openai_fast: false,
+    model_pricing: [] as PricingFormEntry[],
+    allow_image_generation: false,
+    allow_batch_image_generation: false,
+    image_count_billing: false,
+    image_rate_independent: false,
+    image_rate_multiplier: 1,
+    batch_image_discount_multiplier: 0.5,
+    batch_image_hold_multiplier: 0.6,
+    image_price_1k: null as number | null,
+    image_price_2k: null as number | null,
+    image_price_4k: null as number | null,
+    image_price_8k: null as number | null,
+    video_rate_independent: false,
+    video_rate_multiplier: 1,
+    video_price_480p: null as number | null,
+    video_price_720p: null as number | null,
+    video_price_1080p: null as number | null,
+    video_model_prices: createVideoModelPricesForm(),
+    web_search_price_per_call: null as number | null,
+    search_price_per_1k: null as number | null,
+    audio_realtime_price_per_min: null as number | null,
+    audio_tts_price_per_million_chars: null as number | null,
+    audio_stt_price_per_hour: null as number | null,
+    peak_rate_enabled: false,
+    peak_start: "",
+    peak_end: "",
+    peak_rate_multiplier: 1.0,
+    profit_control_enabled: false,
+    profit_min_margin_percent: 0,
+    profit_safety_buffer_percent: 0,
+    claude_code_only: false,
+    fallback_group_id: null as number | null,
+    fallback_group_id_on_invalid_request: null as number | null,
+    allow_messages_dispatch: false,
+    allow_live: false,
+    default_mapped_model: "",
+    opus_mapped_model: editMessagesDispatchDefaults.opus_mapped_model,
+    sonnet_mapped_model: editMessagesDispatchDefaults.sonnet_mapped_model,
+    haiku_mapped_model: editMessagesDispatchDefaults.haiku_mapped_model,
+    exact_model_mappings: [] as MessagesDispatchMappingRow[],
+    require_oauth_only: false,
+    require_privacy_set: false,
+    model_routing_enabled: false,
+    supported_model_scopes: ["claude", "gemini_text", "gemini_image"] as string[],
+    mcp_xml_inject: true,
+    copy_accounts_from_group_ids: [] as number[],
+    rpm_limit: 0 as number,
+    max_reasoning_effort: "",
+    max_reasoning_effort_over_limit: reasoningEffortOverLimitDowngrade as string,
+    reasoning_effort_mappings: [] as ReasoningEffortMappingRow[],
+  };
+}
+
+function createInitialState() {
+  return {
+    groups: [] as AdminGroup[],
+    loading: false,
+    quotaResetSourceAccounts: [] as Account[],
+    quotaResetSourcesLoading: false,
+    usageMap: new Map<number, GroupUsageSummary>(),
+    usageLoading: false,
+    capacityMap: new Map<number, {
+      concurrencyUsed: number;
+      concurrencyMax: number;
+      sessionsUsed: number;
+      sessionsMax: number;
+      rpmUsed: number;
+      rpmMax: number;
+    }>(),
+    searchQuery: "",
+    filters: { platform: "", status: "", is_exclusive: "" },
+    pagination: { page: 1, page_size: getPersistedPageSize(), total: 0, pages: 0 },
+    sortState: { sort_by: "sort_order", sort_order: "asc" as "asc" | "desc" },
+    showCreateModal: false,
+    showEditModal: false,
+    showDeleteDialog: false,
+    pendingLiveForm: null as "create" | "edit" | null,
+    liveCapability: null as { supported: boolean; reason?: string } | null,
+    showSortModal: false,
+    submitting: false,
+    sortSubmitting: false,
+    editingGroup: null as AdminGroup | null,
+    deletingGroup: null as AdminGroup | null,
+    duplicatingGroupIds: new Set<number>(),
+    showRateMultipliersModal: false,
+    rateMultipliersGroup: null as AdminGroup | null,
+    showRPMOverridesModal: false,
+    rpmOverridesGroup: null as AdminGroup | null,
+    sortableGroups: [] as AdminGroup[],
+    showCompositeRoutesModal: false,
+    compositeRoutesGroup: null as AdminGroup | null,
+    compositeRoutes: [] as CompositeModelRoute[],
+    compositeRoutesLoading: false,
+    compositeRouteSaving: false,
+    compositeRouteEditingId: null as number | null,
+    compositePreviewModel: "",
+    compositePreviewEndpoint: "any" as CompositeRouteEndpoint,
+    compositePreviewLoading: false,
+    compositePreviewDecision: null as CompositeRouteDecision | null,
+    compositeRouteForm: createDefaultCompositeRouteForm(),
+    createModelAllowlistState: createInitialModelAllowlistState(),
+    editModelAllowlistState: createInitialModelAllowlistState(),
+    createModelAllowlistLoading: false,
+    editModelAllowlistLoading: false,
+    editCodexManifestConfig: createCodexManifestDefaults(),
+    editCodexManifestAccountNames: {} as Record<number, string>,
+    createAllowlistCustomEntry: "",
+    editAllowlistCustomEntry: "",
+    createAllowlistCustomErrorKey: null as string | null,
+    editAllowlistCustomErrorKey: null as string | null,
+    createForm: createDefaultCreateForm(),
+    editForm: createDefaultEditForm(),
+    createModelRoutingRules: [] as ModelRoutingRule[],
+    editModelRoutingRules: [] as ModelRoutingRule[],
+    accountSearchKeyword: {} as Record<string, string>,
+    accountSearchResults: {} as Record<string, SimpleAccount[]>,
+    showAccountDropdown: {} as Record<string, boolean>,
+    hiddenColumns: new Set<string>(),
+    showColumnDropdown: false,
+  };
+}
+
+type GroupsState = ReturnType<typeof createInitialState>;
 
 export default function GroupsView() {
-  const $s = useSetup(function useSetupState() {
+  const inRouter = useInRouterContext();
+  return inRouter ? <GroupsViewRoute /> : <GroupsViewContent search="" />;
+}
 
+function GroupsViewRoute() {
+  const location = useLocation();
+  return <GroupsViewContent search={location.search} />;
+}
 
-    const supportsLivePlatform = (platform: string): boolean =>
-      platform === "openai" || platform === "composite";
+function GroupsViewContent({ search }: { search: string }) {
+  const { t } = useTranslation();
+  const isSimpleMode = useAuthStore.getState().isSimpleMode;
+  const [state, setState] = useState(createInitialState);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const update = (patch: Partial<GroupsState>) => {
+    const next = { ...stateRef.current, ...patch };
+    stateRef.current = next;
+    setState(next);
+  };
+  const updateCreateForm = (patch: any) => update({ createForm: { ...stateRef.current.createForm, ...patch } });
+  const updateEditForm = (patch: any) => update({ editForm: { ...stateRef.current.editForm, ...patch } });
+  const updateFilters = (patch: any) => update({ filters: { ...stateRef.current.filters, ...patch } });
+  const updatePagination = (patch: any) => update({ pagination: { ...stateRef.current.pagination, ...patch } });
+  const updateSortState = (patch: any) => update({ sortState: { ...stateRef.current.sortState, ...patch } });
+  const updateCompositeRouteForm = (patch: any) => update({ compositeRouteForm: { ...stateRef.current.compositeRouteForm, ...patch } });
 
-    const emptyGroupPricing = (): PricingFormEntry => ({
-      models: [],
-      billing_mode: "token",
-      input_price: null,
-      output_price: null,
-      cache_write_price: null,
-      cache_write_1h_price: null,
-      cache_write_12h_price: null,
-      cache_read_price: null,
-      reasoning_effort_multipliers: null,
-      image_input_price: null,
-      image_output_price: null,
-      per_request_price: null,
-      intervals: [],
-      time_pricing: createDefaultTimePricingForm(),
-    });
+  const {
+    groups, loading, quotaResetSourceAccounts, quotaResetSourcesLoading, usageMap, usageLoading, capacityMap,
+    searchQuery, filters, pagination, showCreateModal, showEditModal, showDeleteDialog, pendingLiveForm,
+    showSortModal, submitting, sortSubmitting, editingGroup, deletingGroup, duplicatingGroupIds,
+    showRateMultipliersModal, rateMultipliersGroup, showRPMOverridesModal, rpmOverridesGroup, sortableGroups,
+    showCompositeRoutesModal, compositeRoutesGroup, compositeRoutes, compositeRoutesLoading, compositeRouteSaving,
+    compositeRouteEditingId, compositePreviewModel, compositePreviewEndpoint, compositePreviewLoading,
+    compositePreviewDecision, compositeRouteForm, createModelAllowlistState, editModelAllowlistState,
+    createModelAllowlistLoading, editModelAllowlistLoading, editCodexManifestConfig, editCodexManifestAccountNames,
+    createAllowlistCustomEntry, editAllowlistCustomEntry, createAllowlistCustomErrorKey, editAllowlistCustomErrorKey,
+    createForm, editForm, createModelRoutingRules, editModelRoutingRules, accountSearchKeyword, accountSearchResults,
+    showAccountDropdown, hiddenColumns, showColumnDropdown,
+  } = state;
 
-    const addGroupPricing = (entries: PricingFormEntry[]) =>
-      entries.push(emptyGroupPricing());
+  const columnDropdownRef = useRef<HTMLDivElement | null>(null);
+  const createReasoningEffortPolicyRef = useRef<ReasoningEffortPolicyFieldsExpose | null>(null);
+  const editReasoningEffortPolicyRef = useRef<ReasoningEffortPolicyFieldsExpose | null>(null);
+  const editCodexManifestRef = useRef<CodexManifestAccountsFieldExpose | null>(null);
+  const createLongContextRef = useRef<ComponentRef<typeof LongContextPolicyFields> | null>(null);
+  const createBillingRatePolicyRef = useRef<ComponentRef<typeof BillingRatePolicyFields> | null>(null);
+  const editLongContextRef = useRef<ComponentRef<typeof LongContextPolicyFields> | null>(null);
+  const editBillingRatePolicyRef = useRef<ComponentRef<typeof BillingRatePolicyFields> | null>(null);
+  const createModelBillingRatePolicyRef = useRef<ComponentRef<typeof BillingRatePolicyFields> | null>(null);
+  const editModelBillingRatePolicyRef = useRef<ComponentRef<typeof BillingRatePolicyFields> | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const quotaResetSourcesRequestIDRef = useRef(0);
+  const editLoadSequenceRef = useRef(0);
+  const liveCapabilityRequestRef = useRef<Promise<{ supported: boolean; reason?: string }> | null>(null);
+  const sortSnapshotRef = useRef<AdminGroup[]>([]);
 
-    function removeGroupPricing(form: { model_pricing: PricingFormEntry[]; billing_rate_policy: BillingRatePolicy; platform: string }, index: number) {
-      const entry = form.model_pricing[index];
-      if (!entry) return;
-      form.billing_rate_policy = removeModelCardRates(form.billing_rate_policy, entry, form.platform);
-      form.model_pricing.splice(index, 1);
+  const modelAllowlistCandidatesTrackerRef = useRef<ReturnType<typeof createModelAllowlistCandidatesTracker> | null>(null);
+  if (!modelAllowlistCandidatesTrackerRef.current) {
+    modelAllowlistCandidatesTrackerRef.current = createModelAllowlistCandidatesTracker();
+  }
+  const modelAllowlistCandidatesTracker = modelAllowlistCandidatesTrackerRef.current;
+
+  const resolveCreateRuleKeyRef = useRef<((item: ModelRoutingRule) => string) | null>(null);
+  if (!resolveCreateRuleKeyRef.current) resolveCreateRuleKeyRef.current = createStableObjectKeyResolver<ModelRoutingRule>("create-rule");
+  const resolveCreateRuleKey = resolveCreateRuleKeyRef.current!;
+  const resolveEditRuleKeyRef = useRef<((item: ModelRoutingRule) => string) | null>(null);
+  if (!resolveEditRuleKeyRef.current) resolveEditRuleKeyRef.current = createStableObjectKeyResolver<ModelRoutingRule>("edit-rule");
+  const resolveEditRuleKey = resolveEditRuleKeyRef.current!;
+  const resolveCreateMessagesDispatchRowKeyRef = useRef<((item: MessagesDispatchMappingRow) => string) | null>(null);
+  if (!resolveCreateMessagesDispatchRowKeyRef.current) {
+    resolveCreateMessagesDispatchRowKeyRef.current = createStableObjectKeyResolver<MessagesDispatchMappingRow>("create-messages-dispatch-row");
+  }
+  const resolveCreateMessagesDispatchRowKey = resolveCreateMessagesDispatchRowKeyRef.current!;
+  const resolveEditMessagesDispatchRowKeyRef = useRef<((item: MessagesDispatchMappingRow) => string) | null>(null);
+  if (!resolveEditMessagesDispatchRowKeyRef.current) {
+    resolveEditMessagesDispatchRowKeyRef.current = createStableObjectKeyResolver<MessagesDispatchMappingRow>("edit-messages-dispatch-row");
+  }
+  const resolveEditMessagesDispatchRowKey = resolveEditMessagesDispatchRowKeyRef.current!;
+
+  const accountSearchRunnerRef = useRef<ReturnType<typeof createKeyedDebouncedSearch<SimpleAccount[]>> | null>(null);
+  if (!accountSearchRunnerRef.current) {
+    accountSearchRunnerRef.current = createKeyedDebouncedSearch<SimpleAccount[]>(() => ({
+      delay: 300,
+      search: async (keyword, { signal }) => {
+        const res = await adminAPI.accounts.list(
+          1,
+          20,
+          { search: keyword, platform: "anthropic" },
+          { signal },
+        );
+        return res.items.map((account) => ({ id: account.id, name: account.name }));
+      },
+      onSuccess: (key, result) => {
+        update({ accountSearchResults: { ...stateRef.current.accountSearchResults, [key]: result } });
+      },
+      onError: (key) => {
+        update({ accountSearchResults: { ...stateRef.current.accountSearchResults, [key]: [] } });
+      },
+    }));
+  }
+  const accountSearchRunner = accountSearchRunnerRef.current;
+
+  const updateCreateAllowlist = (updater: (current: ModelAllowlistState) => void) => {
+    const next = cloneModelAllowlist(stateRef.current.createModelAllowlistState);
+    updater(next);
+    update({ createModelAllowlistState: next });
+  };
+  const updateEditAllowlist = (updater: (current: ModelAllowlistState) => void) => {
+    const next = cloneModelAllowlist(stateRef.current.editModelAllowlistState);
+    updater(next);
+    update({ editModelAllowlistState: next });
+  };
+  const resetCreateAllowlistState = (config?: Parameters<typeof createInitialModelAllowlistState>[0]) => {
+    update({ createModelAllowlistState: createInitialModelAllowlistState(config) });
+  };
+  const resetEditAllowlistState = (config?: Parameters<typeof createInitialModelAllowlistState>[0]) => {
+    update({ editModelAllowlistState: createInitialModelAllowlistState(config) });
+  };
+  const submitCreateAllowlistCustomEntry = () => {
+    const next = cloneModelAllowlist(stateRef.current.createModelAllowlistState);
+    const error = addCustomModelAllowlistItem(next, stateRef.current.createAllowlistCustomEntry);
+    if (error === null) {
+      update({ createModelAllowlistState: next, createAllowlistCustomEntry: "", createAllowlistCustomErrorKey: null });
+    } else {
+      update({ createAllowlistCustomErrorKey: `admin.groups.modelAllowlist.errors.${error}` });
     }
+  };
+  const submitEditAllowlistCustomEntry = () => {
+    const next = cloneModelAllowlist(stateRef.current.editModelAllowlistState);
+    const error = addCustomModelAllowlistItem(next, stateRef.current.editAllowlistCustomEntry);
+    if (error === null) {
+      update({ editModelAllowlistState: next, editAllowlistCustomEntry: "", editAllowlistCustomErrorKey: null });
+    } else {
+      update({ editAllowlistCustomErrorKey: `admin.groups.modelAllowlist.errors.${error}` });
+    }
+  };
+  const setAllowlistItemSelected = (mode: "create" | "edit", index: number, selected: boolean) => {
+    const updater = mode === "create" ? updateCreateAllowlist : updateEditAllowlist;
+    updater((current) => {
+      if (current.items[index]) current.items[index].selected = selected;
+    });
+  };
+  const moveCreateModelAllowlistItem = (fromIndex: number, toIndex: number) => {
+    updateCreateAllowlist((current) => moveModelAllowlistItem(current, fromIndex, toIndex));
+  };
+  const moveEditModelAllowlistItem = (fromIndex: number, toIndex: number) => {
+    updateEditAllowlist((current) => moveModelAllowlistItem(current, fromIndex, toIndex));
+  };
 
-    function updateGroupPricing(form: { model_pricing: PricingFormEntry[]; billing_rate_policy: BillingRatePolicy; platform: string }, index: number, next: PricingFormEntry) {
-      const previous = form.model_pricing[index];
-      if (previous) {
-        const remaining = new Set(next.models.map(model => model.toLowerCase()));
-        const removed = { ...previous, models: previous.models.filter(model => !remaining.has(model.toLowerCase())) };
-        form.billing_rate_policy = removeModelCardRates(form.billing_rate_policy, removed, form.platform);
+  const loadModelAllowlistCandidates = async (mode: "create" | "edit", groupID: number, platform: GroupPlatform) => {
+    if (isSimpleMode) return;
+    const request = { mode, groupID, platform };
+    const requestID = modelAllowlistCandidatesTracker.next(request);
+    if (mode === "create") update({ createModelAllowlistLoading: true });
+    else update({ editModelAllowlistLoading: true });
+    try {
+      const models = await adminAPI.groups.getModelAllowlistCandidates(groupID, platform);
+      if (!modelAllowlistCandidatesTracker.isCurrent(requestID, request)) {
+        return;
       }
-      form.model_pricing[index] = next;
+      const source = stateRef.current[mode === "create" ? "createModelAllowlistState" : "editModelAllowlistState"];
+      const next = cloneModelAllowlist(source);
+      setModelAllowlistCandidates(next, models);
+      update(mode === "create" ? { createModelAllowlistState: next } : { editModelAllowlistState: next });
+    } catch (error) {
+      if (!modelAllowlistCandidatesTracker.isCurrent(requestID, request)) {
+        return;
+      }
+      console.error("Error loading group models list candidates:", error);
+    } finally {
+      if (modelAllowlistCandidatesTracker.isCurrent(requestID, request)) {
+        if (mode === "create") update({ createModelAllowlistLoading: false });
+        else update({ editModelAllowlistLoading: false });
+      }
     }
+  };
 
-    const groupPricingFromAPI = (
-      pricing: ChannelModelPricing[] | undefined,
-    ): PricingFormEntry[] =>
-      (pricing || []).map((entry) => ({
-        platform: entry.platform,
-        models: entry.models || [],
-        billing_mode: entry.billing_mode || "token",
-        input_price: perTokenToMTok(entry.input_price),
-        output_price: perTokenToMTok(entry.output_price),
-        cache_write_price: perTokenToMTok(entry.cache_write_price),
-        cache_write_1h_price: perTokenToMTok(entry.cache_write_1h_price),
-        cache_write_12h_price: perTokenToMTok(entry.cache_write_12h_price),
-        cache_read_price: perTokenToMTok(entry.cache_read_price),
-        fast_multiplier: entry.fast_multiplier,
-        flex_multiplier: entry.flex_multiplier,
-        reasoning_effort_multipliers: entry.reasoning_effort_multipliers
-          ? { ...entry.reasoning_effort_multipliers }
-          : null,
-        image_input_price: perTokenToMTok(entry.image_input_price),
-        image_output_price: perTokenToMTok(entry.image_output_price),
-        per_request_price: entry.per_request_price,
-        intervals: apiIntervalsToForm(entry.intervals || []),
-        time_pricing: createDefaultTimePricingForm(),
-      }));
+  const clearAccountSearchStateByKey = (key: string) => {
+    const current = stateRef.current;
+    const accountSearchKeyword = { ...current.accountSearchKeyword };
+    const accountSearchResults = { ...current.accountSearchResults };
+    const showAccountDropdown = { ...current.showAccountDropdown };
+    delete accountSearchKeyword[key];
+    delete accountSearchResults[key];
+    delete showAccountDropdown[key];
+    update({ accountSearchKeyword, accountSearchResults, showAccountDropdown });
+  };
 
-    const groupPricingToAPI = (
-      pricing: PricingFormEntry[],
-      platform: string,
-    ): ChannelModelPricing[] =>
-      pricing
-        .filter((entry) => entry.models.length > 0 && hasGroupPriceOverride(entry))
-        .map((entry) => ({
-          platform: platform === "composite" ? (entry.platform || platform) : platform,
-          models: entry.models,
-          billing_mode: entry.billing_mode,
-          input_price: mTokToPerToken(entry.input_price),
-          output_price: mTokToPerToken(entry.output_price),
-          cache_write_price: mTokToPerToken(entry.cache_write_price),
-          cache_write_1h_price: mTokToPerToken(entry.cache_write_1h_price),
-          cache_write_12h_price: mTokToPerToken(entry.cache_write_12h_price),
-          cache_read_price: mTokToPerToken(entry.cache_read_price),
-          fast_multiplier: toNullableNumber(entry.fast_multiplier),
-          flex_multiplier: toNullableNumber(entry.flex_multiplier),
-          reasoning_effort_multipliers: formReasoningEffortMultipliersToAPI(
-            entry.reasoning_effort_multipliers,
-          ),
-          image_input_price: mTokToPerToken(entry.image_input_price),
-          image_output_price: mTokToPerToken(entry.image_output_price),
-          per_request_price: toNullableNumber(entry.per_request_price),
-          intervals:
-            entry.billing_mode === "token"
-              ? []
-              : formIntervalsToAPI(entry.intervals || []),
-          time_pricing: null,
-        }));
+  const clearAllAccountSearchState = () => {
+    update({ accountSearchKeyword: {}, accountSearchResults: {}, showAccountDropdown: {} });
+  };
 
-    const { t } = useI18n();
-    const appStore = useAppStore();
-    const authStore = useAuthStore();
-    const onboardingStore = useOnboardingStore();
+  const searchAccounts = (key: string, keyword?: string) => {
+    accountSearchRunner.trigger(key, keyword ?? stateRef.current.accountSearchKeyword[key] ?? "");
+  };
 
-    const ALWAYS_VISIBLE_COLUMNS = new Set(["name", "actions"]);
-    // Default hidden columns (hidden on first load / after schema bumps).
-    const DEFAULT_HIDDEN_COLUMNS = ["id"];
-    const HIDDEN_COLUMNS_KEY = "group-hidden-columns";
-    // Bump when adding new default-hidden columns so existing admins pick them up once.
-    const COLUMN_SETTINGS_VERSION_KEY = "group-column-settings-version";
-    const COLUMN_SETTINGS_VERSION = 2;
-    const VERSION_NEW_HIDDEN_COLUMNS: Record<number, string[]> = {
-      2: ["id"],
-    };
+  const searchAccountsByRule = (
+    rule: ModelRoutingRule,
+    isEdit: boolean = false,
+    keyword?: string,
+  ) => {
+    searchAccounts(getRuleSearchKey(rule, isEdit), keyword);
+  };
 
-    const allColumns = computed<Column<AdminGroup>[]>(() => {
-      const basic: Column<AdminGroup>[] = [
-        { key: "name", label: t("admin.groups.columns.name"), sortable: true },
-        { key: "id", label: t("admin.groups.columns.id"), sortable: true },
-        { key: "platform", label: t("admin.groups.columns.platform"), sortable: true },
-        { key: "account_count", label: t("admin.groups.columns.accounts"), sortable: true },
-        { key: "status", label: t("admin.groups.columns.status"), sortable: true },
-        { key: "actions", label: t("admin.groups.columns.actions"), sortable: false },
-      ];
-      if (authStore.isSimpleMode) return basic;
-      return [
-        ...basic.slice(0, 3),
-        { key: "billing_type", label: t("admin.groups.columns.billingType"), sortable: true },
-        { key: "rate_multiplier", label: t("admin.groups.columns.rateMultiplier"), sortable: true },
-        { key: "is_exclusive", label: t("admin.groups.columns.type"), sortable: true },
-        basic[3],
-        { key: "capacity", label: t("admin.groups.columns.capacity"), sortable: false },
-        { key: "usage", label: t("admin.groups.columns.usage"), sortable: false },
-        ...basic.slice(4),
-      ];
+  const selectAccount = (
+    rule: ModelRoutingRule,
+    account: SimpleAccount,
+    isEdit: boolean = false,
+  ) => {
+    if (!rule) return;
+    if (!rule.accounts.some((a) => a.id === account.id)) {
+      rule.accounts.push(account);
+    }
+    const key = getRuleSearchKey(rule, isEdit);
+    const current = stateRef.current;
+    update({
+      accountSearchKeyword: { ...current.accountSearchKeyword, [key]: "" },
+      showAccountDropdown: { ...current.showAccountDropdown, [key]: false },
+      ...(isEdit
+        ? { editModelRoutingRules: [...current.editModelRoutingRules] }
+        : { createModelRoutingRules: [...current.createModelRoutingRules] }),
     });
+  };
 
-    const toggleableColumns = computed(() =>
-      allColumns.value.filter((col) => !ALWAYS_VISIBLE_COLUMNS.has(col.key)),
-    );
-    const hiddenColumns = reactive<Set<string>>(new Set());
-    const showColumnDropdown = ref(false);
-    const columnDropdownRef = ref<HTMLElement | null>(null);
+  const removeSelectedAccount = (
+    rule: ModelRoutingRule,
+    accountId: number,
+    isEdit: boolean = false,
+  ) => {
+    if (!rule) return;
+    rule.accounts = rule.accounts.filter((a) => a.id !== accountId);
+    const current = stateRef.current;
+    update(isEdit
+      ? { editModelRoutingRules: [...current.editModelRoutingRules] }
+      : { createModelRoutingRules: [...current.createModelRoutingRules] });
+  };
 
-    const getValidHiddenColumnKeys = () =>
-      new Set(toggleableColumns.value.map((col) => col.key));
+  const toggleCreateScope = (scope: string) => {
+    const current = stateRef.current.createForm.supported_model_scopes;
+    updateCreateForm({
+      supported_model_scopes: current.includes(scope)
+        ? current.filter((item) => item !== scope)
+        : [...current, scope],
+    });
+  };
 
-    const loadSavedColumns = () => {
-      hiddenColumns.clear();
-      try {
-        const saved = localStorage.getItem(HIDDEN_COLUMNS_KEY);
-        const validKeys = getValidHiddenColumnKeys();
+  const toggleEditScope = (scope: string) => {
+    const current = stateRef.current.editForm.supported_model_scopes;
+    updateEditForm({
+      supported_model_scopes: current.includes(scope)
+        ? current.filter((item) => item !== scope)
+        : [...current, scope],
+    });
+  };
 
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) {
-            parsed
-              .filter(
-                (key): key is string =>
-                  typeof key === "string" && validKeys.has(key),
-              )
-              .forEach((key) => hiddenColumns.add(key));
-          }
+  const onAccountSearchFocus = (
+    rule: ModelRoutingRule,
+    isEdit: boolean = false,
+  ) => {
+    const key = getRuleSearchKey(rule, isEdit);
+    update({ showAccountDropdown: { ...stateRef.current.showAccountDropdown, [key]: true } });
+    if (!stateRef.current.accountSearchResults[key]?.length) {
+      searchAccounts(key);
+    }
+  };
 
-          // Existing admins: auto-hide columns newly added as default-hidden.
-          const storedVersion = Number(
-            localStorage.getItem(COLUMN_SETTINGS_VERSION_KEY) ?? "1",
-          );
-          if (storedVersion < COLUMN_SETTINGS_VERSION) {
-            let mutated = false;
-            for (let v = storedVersion + 1; v <= COLUMN_SETTINGS_VERSION; v++) {
-              for (const key of VERSION_NEW_HIDDEN_COLUMNS[v] ?? []) {
-                if (validKeys.has(key) && !hiddenColumns.has(key)) {
-                  hiddenColumns.add(key);
-                  mutated = true;
-                }
+  const addCreateRoutingRule = () => {
+    update({ createModelRoutingRules: [...stateRef.current.createModelRoutingRules, { pattern: "", accounts: [] }] });
+  };
+
+  const removeCreateRoutingRule = (rule: ModelRoutingRule) => {
+    const current = stateRef.current;
+    const index = current.createModelRoutingRules.indexOf(rule);
+    if (index === -1) return;
+    const key = getCreateRuleSearchKey(rule);
+    accountSearchRunner.clearKey(key);
+    clearAccountSearchStateByKey(key);
+    update({ createModelRoutingRules: stateRef.current.createModelRoutingRules.filter((item) => item !== rule) });
+  };
+
+  const addEditRoutingRule = () => {
+    update({ editModelRoutingRules: [...stateRef.current.editModelRoutingRules, { pattern: "", accounts: [] }] });
+  };
+
+  const removeEditRoutingRule = (rule: ModelRoutingRule) => {
+    const current = stateRef.current;
+    const index = current.editModelRoutingRules.indexOf(rule);
+    if (index === -1) return;
+    const key = getEditRuleSearchKey(rule);
+    accountSearchRunner.clearKey(key);
+    clearAccountSearchStateByKey(key);
+    update({ editModelRoutingRules: stateRef.current.editModelRoutingRules.filter((item) => item !== rule) });
+  };
+
+  const updateRoutingRule = (mode: "create" | "edit", rule: ModelRoutingRule, patch: Partial<ModelRoutingRule>) => {
+    Object.assign(rule, patch);
+    const current = stateRef.current;
+    update(mode === "create"
+      ? { createModelRoutingRules: [...current.createModelRoutingRules] }
+      : { editModelRoutingRules: [...current.editModelRoutingRules] });
+  };
+
+  const updateDispatchRow = (mode: "create" | "edit", row: MessagesDispatchMappingRow, patch: Partial<MessagesDispatchMappingRow>) => {
+    Object.assign(row, patch);
+    if (mode === "create") updateCreateForm({ exact_model_mappings: [...stateRef.current.createForm.exact_model_mappings] });
+    else updateEditForm({ exact_model_mappings: [...stateRef.current.editForm.exact_model_mappings] });
+  };
+
+  const addCreateMessagesDispatchMapping = () => {
+    updateCreateForm({ exact_model_mappings: [...stateRef.current.createForm.exact_model_mappings, { claude_model: "", target_model: "" }] });
+  };
+
+  const removeCreateMessagesDispatchMapping = (row: MessagesDispatchMappingRow) => {
+    const index = stateRef.current.createForm.exact_model_mappings.indexOf(row);
+    if (index !== -1) {
+      updateCreateForm({ exact_model_mappings: stateRef.current.createForm.exact_model_mappings.filter((_, i) => i !== index) });
+    }
+  };
+
+  const addEditMessagesDispatchMapping = () => {
+    updateEditForm({ exact_model_mappings: [...stateRef.current.editForm.exact_model_mappings, { claude_model: "", target_model: "" }] });
+  };
+
+  const removeEditMessagesDispatchMapping = (row: MessagesDispatchMappingRow) => {
+    const index = stateRef.current.editForm.exact_model_mappings.indexOf(row);
+    if (index !== -1) {
+      updateEditForm({ exact_model_mappings: stateRef.current.editForm.exact_model_mappings.filter((_, i) => i !== index) });
+    }
+  };
+
+  const addGroupPricingTo = (mode: "create" | "edit") => {
+    if (mode === "create") updateCreateForm(applyAddGroupPricing(stateRef.current.createForm));
+    else updateEditForm(applyAddGroupPricing(stateRef.current.editForm));
+  };
+
+  const updateGroupPricingIn = (mode: "create" | "edit", index: number, next: PricingFormEntry) => {
+    if (mode === "create") updateCreateForm(applyUpdateGroupPricing(stateRef.current.createForm, index, next));
+    else updateEditForm(applyUpdateGroupPricing(stateRef.current.editForm, index, next));
+  };
+
+  const removeGroupPricingFrom = (mode: "create" | "edit", index: number) => {
+    const form = mode === "create" ? stateRef.current.createForm : stateRef.current.editForm;
+    const patch = applyRemoveGroupPricing(form, index);
+    if (!patch) return;
+    if (mode === "create") updateCreateForm(patch);
+    else updateEditForm(patch);
+  };
+
+  const removeGroupPricingRateOnly = (mode: "create" | "edit", index: number) => {
+    if (mode === "create") updateCreateForm({ model_pricing: stateRef.current.createForm.model_pricing.filter((_, i) => i !== index) });
+    else updateEditForm({ model_pricing: stateRef.current.editForm.model_pricing.filter((_, i) => i !== index) });
+  };
+
+  const updateVideoModelPrice = (mode: "create" | "edit", familyKey: string, resolutionKey: string, value: number | null) => {
+    const form = mode === "create" ? stateRef.current.createForm : stateRef.current.editForm;
+    const video_model_prices = {
+      ...form.video_model_prices,
+      [familyKey]: { ...form.video_model_prices[familyKey], [resolutionKey]: value },
+    };
+    if (mode === "create") updateCreateForm({ video_model_prices });
+    else updateEditForm({ video_model_prices });
+  };
+
+  const allColumns: Column<AdminGroup>[] = (() => {
+    const basic: Column<AdminGroup>[] = [
+      { key: "name", label: t("admin.groups.columns.name"), sortable: true },
+      { key: "id", label: t("admin.groups.columns.id"), sortable: true },
+      { key: "platform", label: t("admin.groups.columns.platform"), sortable: true },
+      { key: "account_count", label: t("admin.groups.columns.accounts"), sortable: true },
+      { key: "status", label: t("admin.groups.columns.status"), sortable: true },
+      { key: "actions", label: t("admin.groups.columns.actions"), sortable: false },
+    ];
+    if (isSimpleMode) return basic;
+    return [
+      ...basic.slice(0, 3),
+      { key: "billing_type", label: t("admin.groups.columns.billingType"), sortable: true },
+      { key: "rate_multiplier", label: t("admin.groups.columns.rateMultiplier"), sortable: true },
+      { key: "is_exclusive", label: t("admin.groups.columns.type"), sortable: true },
+      basic[3],
+      { key: "capacity", label: t("admin.groups.columns.capacity"), sortable: false },
+      { key: "usage", label: t("admin.groups.columns.usage"), sortable: false },
+      ...basic.slice(4),
+    ];
+  })();
+  const toggleableColumns = allColumns.filter((col) => !ALWAYS_VISIBLE_COLUMNS.has(col.key));
+  const showUnsupportedLiveConfirm = pendingLiveForm !== null;
+
+  const getValidHiddenColumnKeys = () =>
+    new Set(toggleableColumns.map((col) => col.key));
+
+  const saveColumnsToStorage = (source?: Set<string>) => {
+    try {
+      const validKeys = getValidHiddenColumnKeys();
+      const keys = [...(source ?? stateRef.current.hiddenColumns)].filter((key) => validKeys.has(key));
+      localStorage.setItem(HIDDEN_COLUMNS_KEY, JSON.stringify(keys));
+      localStorage.setItem(COLUMN_SETTINGS_VERSION_KEY, String(COLUMN_SETTINGS_VERSION));
+    } catch (error) {
+      console.error("Failed to save group column settings:", error);
+    }
+  };
+
+  const loadSavedColumns = () => {
+    const next = new Set<string>();
+    try {
+      const saved = localStorage.getItem(HIDDEN_COLUMNS_KEY);
+      const validKeys = getValidHiddenColumnKeys();
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          parsed
+            .filter((key): key is string => typeof key === "string" && validKeys.has(key))
+            .forEach((key) => next.add(key));
+        }
+        const storedVersion = Number(localStorage.getItem(COLUMN_SETTINGS_VERSION_KEY) ?? "1");
+        if (storedVersion < COLUMN_SETTINGS_VERSION) {
+          let mutated = false;
+          for (let v = storedVersion + 1; v <= COLUMN_SETTINGS_VERSION; v++) {
+            for (const key of VERSION_NEW_HIDDEN_COLUMNS[v] ?? []) {
+              if (validKeys.has(key) && !next.has(key)) {
+                next.add(key);
+                mutated = true;
               }
             }
-            if (mutated) {
-              saveColumnsToStorage();
-            } else {
-              localStorage.setItem(
-                COLUMN_SETTINGS_VERSION_KEY,
-                String(COLUMN_SETTINGS_VERSION),
-              );
-            }
+          }
+          update({ hiddenColumns: next });
+          if (mutated) {
+            saveColumnsToStorage(next);
+          } else {
+            localStorage.setItem(COLUMN_SETTINGS_VERSION_KEY, String(COLUMN_SETTINGS_VERSION));
           }
         } else {
-          DEFAULT_HIDDEN_COLUMNS.forEach((key) => {
-            if (validKeys.has(key)) hiddenColumns.add(key);
-          });
-          saveColumnsToStorage();
+          update({ hiddenColumns: next });
         }
-      } catch (error) {
-        console.error("Failed to load group column settings:", error);
-        DEFAULT_HIDDEN_COLUMNS.forEach((key) => hiddenColumns.add(key));
-      }
-    };
-
-    const saveColumnsToStorage = () => {
-      try {
-        const validKeys = getValidHiddenColumnKeys();
-        const keys = [...hiddenColumns].filter((key) => validKeys.has(key));
-        localStorage.setItem(HIDDEN_COLUMNS_KEY, JSON.stringify(keys));
-        localStorage.setItem(
-          COLUMN_SETTINGS_VERSION_KEY,
-          String(COLUMN_SETTINGS_VERSION),
-        );
-      } catch (error) {
-        console.error("Failed to save group column settings:", error);
-      }
-    };
-
-    const isColumnVisible = (key: string) => !hiddenColumns.has(key);
-    const hasVisibleUsageSummaryConsumer = computed(
-      () => !authStore.isSimpleMode && (isColumnVisible("usage") || isColumnVisible("billing_type")),
-    );
-    const hasVisibleCapacityColumn = computed(() => !authStore.isSimpleMode && isColumnVisible("capacity"));
-
-    const toggleColumn = (key: string) => {
-      const validKeys = getValidHiddenColumnKeys();
-      if (!validKeys.has(key)) return;
-
-      const wasHidden = hiddenColumns.has(key);
-      if (wasHidden) {
-        hiddenColumns.delete(key);
       } else {
-        hiddenColumns.add(key);
+        DEFAULT_HIDDEN_COLUMNS.forEach((key) => {
+          if (validKeys.has(key)) next.add(key);
+        });
+        update({ hiddenColumns: next });
+        saveColumnsToStorage(next);
       }
-      saveColumnsToStorage();
-
-      if (wasHidden && (key === "usage" || key === "billing_type")) {
-        loadUsageSummary();
-      }
-      if (wasHidden && key === "capacity") {
-        loadCapacitySummary();
-      }
-    };
-
-    const columns = computed<Column<AdminGroup>[]>(() =>
-      allColumns.value.filter(
-        (col) => ALWAYS_VISIBLE_COLUMNS.has(col.key) || !hiddenColumns.has(col.key),
-      ),
-    );
-
-    if (typeof window !== "undefined") {
-      loadSavedColumns();
+    } catch (error) {
+      console.error("Failed to load group column settings:", error);
+      DEFAULT_HIDDEN_COLUMNS.forEach((key) => next.add(key));
+      update({ hiddenColumns: next });
     }
+  };
 
-    // Filter options
-    const statusOptions = computed(() => [
+  const isColumnVisible = (key: string) => !hiddenColumns.has(key);
+  const isColumnVisibleNow = (key: string) => !stateRef.current.hiddenColumns.has(key);
+  const hasVisibleUsageSummaryConsumerNow = () => !isSimpleMode && (isColumnVisibleNow("usage") || isColumnVisibleNow("billing_type"));
+  const hasVisibleCapacityColumnNow = () => !isSimpleMode && isColumnVisibleNow("capacity");
+
+  const toggleColumn = (key: string) => {
+    const validKeys = getValidHiddenColumnKeys();
+    if (!validKeys.has(key)) return;
+    const wasHidden = stateRef.current.hiddenColumns.has(key);
+    const next = new Set(stateRef.current.hiddenColumns);
+    if (wasHidden) next.delete(key);
+    else next.add(key);
+    update({ hiddenColumns: next });
+    saveColumnsToStorage(next);
+    if (wasHidden && (key === "usage" || key === "billing_type")) {
+      loadUsageSummary();
+    }
+    if (wasHidden && key === "capacity") {
+      loadCapacitySummary();
+    }
+  };
+
+  const columns = allColumns.filter(
+    (col) => ALWAYS_VISIBLE_COLUMNS.has(col.key) || !hiddenColumns.has(col.key),
+  );
+
+  useEffect(() => {
+    if (typeof window !== "undefined") loadSavedColumns();
+  }, []);
+    const statusOptions = (() => [
       { value: "", label: t("admin.groups.allStatus") },
       { value: "active", label: t("admin.accounts.status.active") },
       { value: "inactive", label: t("admin.accounts.status.inactive") },
-    ]);
+    ])();
 
-    const exclusiveOptions = computed(() => [
+    const exclusiveOptions = (() => [
       { value: "", label: t("admin.groups.allGroups") },
       { value: "true", label: t("admin.groups.exclusive") },
       { value: "false", label: t("admin.groups.nonExclusive") },
-    ]);
+    ])();
 
-    const platformOptions = computed(() =>
+    const platformOptions = (() =>
       GROUP_PLATFORM_OPTIONS.filter(
-        (option) => !authStore.isSimpleMode || option.value !== "composite",
-      ),
-    );
+        (option) => !isSimpleMode || option.value !== "composite",
+      ))();
 
-    const platformFilterOptions = computed(() => [
+    const platformFilterOptions = (() => [
       { value: "", label: t("admin.groups.allPlatforms") },
       ...GROUP_PLATFORM_OPTIONS,
-    ]);
+    ])();
 
-    const compositeRoutePlatformOptions = computed(() => [
+    const compositeRoutePlatformOptions = (() => [
       ...CONCRETE_PLATFORM_OPTIONS,
-    ]);
+    ])();
 
-    const compositeRouteEndpointOptions = computed(() => [
+    const compositeRouteEndpointOptions = (() => [
       { value: "any", label: t("admin.groups.compositeRoutes.endpoints.any") },
       {
         value: "messages",
@@ -499,29 +1128,29 @@ export default function GroupsView() {
       },
       { value: "images", label: t("admin.groups.compositeRoutes.endpoints.images") },
       { value: "gemini", label: t("admin.groups.compositeRoutes.endpoints.gemini") },
-    ]);
+    ])();
 
-    const compositeRouteMatchOptions = computed(() => [
+    const compositeRouteMatchOptions = (() => [
       { value: "exact", label: t("admin.groups.compositeRoutes.match.exact") },
       { value: "prefix", label: t("admin.groups.compositeRoutes.match.prefix") },
-    ]);
+    ])();
 
-    const editStatusOptions = computed(() => [
+    const editStatusOptions = (() => [
       { value: "active", label: t("admin.accounts.status.active") },
       { value: "inactive", label: t("admin.accounts.status.inactive") },
-    ]);
+    ])();
 
-    const subscriptionTypeOptions = computed(() => [
+    const subscriptionTypeOptions = (() => [
       { value: "standard", label: t("admin.groups.subscription.standard") },
       { value: "subscription", label: t("admin.groups.subscription.subscription") },
-    ]);
+    ])();
 
     // 降级分组选项（创建时）- 仅包含 anthropic 平台且未启用 claude_code_only 的分组
-    const fallbackGroupOptions = computed(() => {
+    const fallbackGroupOptions = (() => {
       const options: { value: number | null; label: string }[] = [
         { value: null, label: t("admin.groups.claudeCode.noFallback") },
       ];
-      const eligibleGroups = groups.value.filter(
+      const eligibleGroups = groups.filter(
         (g) =>
           g.platform === "anthropic" &&
           !g.claude_code_only &&
@@ -531,15 +1160,15 @@ export default function GroupsView() {
         options.push({ value: g.id, label: g.name });
       });
       return options;
-    });
+    })();
 
     // 降级分组选项（编辑时）- 排除自身
-    const fallbackGroupOptionsForEdit = computed(() => {
+    const fallbackGroupOptionsForEdit = (() => {
       const options: { value: number | null; label: string }[] = [
         { value: null, label: t("admin.groups.claudeCode.noFallback") },
       ];
-      const currentId = editingGroup.value?.id;
-      const eligibleGroups = groups.value.filter(
+      const currentId = editingGroup?.id;
+      const eligibleGroups = groups.filter(
         (g) =>
           g.platform === "anthropic" &&
           !g.claude_code_only &&
@@ -550,14 +1179,14 @@ export default function GroupsView() {
         options.push({ value: g.id, label: g.name });
       });
       return options;
-    });
+    })();
 
     // 无效请求兜底分组选项（创建时）- 仅包含 anthropic 平台、非订阅且未配置兜底的分组
-    const invalidRequestFallbackOptions = computed(() => {
+    const invalidRequestFallbackOptions = (() => {
       const options: { value: number | null; label: string }[] = [
         { value: null, label: t("admin.groups.invalidRequestFallback.noFallback") },
       ];
-      const eligibleGroups = groups.value.filter(
+      const eligibleGroups = groups.filter(
         (g) =>
           g.platform === "anthropic" &&
           g.status === "active" &&
@@ -568,15 +1197,15 @@ export default function GroupsView() {
         options.push({ value: g.id, label: g.name });
       });
       return options;
-    });
+    })();
 
     // 无效请求兜底分组选项（编辑时）- 排除自身
-    const invalidRequestFallbackOptionsForEdit = computed(() => {
+    const invalidRequestFallbackOptionsForEdit = (() => {
       const options: { value: number | null; label: string }[] = [
         { value: null, label: t("admin.groups.invalidRequestFallback.noFallback") },
       ];
-      const currentId = editingGroup.value?.id;
-      const eligibleGroups = groups.value.filter(
+      const currentId = editingGroup?.id;
+      const eligibleGroups = groups.filter(
         (g) =>
           g.platform === "anthropic" &&
           g.status === "active" &&
@@ -588,7 +1217,7 @@ export default function GroupsView() {
         options.push({ value: g.id, label: g.name });
       });
       return options;
-    });
+    })();
 
     const canCopyAccountsFromGroup = (targetPlatform: GroupPlatform, sourcePlatform: GroupPlatform) =>
       targetPlatform === "composite" || sourcePlatform === targetPlatform;
@@ -600,8 +1229,8 @@ export default function GroupsView() {
     };
 
     // 复制账号的源分组选项（创建时）- 相同平台；composite 分组可汇总各平台账号
-    const copyAccountsGroupOptions = computed(() => {
-      const eligibleGroups = groups.value.filter(
+    const copyAccountsGroupOptions = (() => {
+      const eligibleGroups = groups.filter(
         (g) =>
           canCopyAccountsFromGroup(createForm.platform, g.platform) &&
           (g.account_count || 0) > 0,
@@ -610,12 +1239,12 @@ export default function GroupsView() {
         value: g.id,
         label: copyAccountsGroupLabel(g),
       }));
-    });
+    })();
 
     // 复制账号的源分组选项（编辑时）- 相同平台；composite 分组可汇总各平台账号，排除自身
-    const copyAccountsGroupOptionsForEdit = computed(() => {
-      const currentId = editingGroup.value?.id;
-      const eligibleGroups = groups.value.filter(
+    const copyAccountsGroupOptionsForEdit = (() => {
+      const currentId = editingGroup?.id;
+      const eligibleGroups = groups.filter(
         (g) =>
           canCopyAccountsFromGroup(editForm.platform, g.platform) &&
           (g.account_count || 0) > 0 &&
@@ -625,262 +1254,11 @@ export default function GroupsView() {
         value: g.id,
         label: copyAccountsGroupLabel(g),
       }));
-    });
-
-    const groups = ref<AdminGroup[]>([]);
-    const loading = ref(false);
-    const quotaResetSourceAccounts = ref<Account[]>([]);
-    const quotaResetSourcesLoading = ref(false);
-    let quotaResetSourcesRequestID = 0;
-
-    const usageMap = ref<Map<number, GroupUsageSummary>>(new Map());
-    const usageLoading = ref(false);
-    const capacityMap = ref<
-      Map<
-        number,
-        {
-          concurrencyUsed: number;
-          concurrencyMax: number;
-          sessionsUsed: number;
-          sessionsMax: number;
-          rpmUsed: number;
-          rpmMax: number;
-        }
-      >
-    >(new Map());
-    const searchQuery = ref("");
-    const filters = reactive({
-      platform: "",
-      status: "",
-      is_exclusive: "",
-    });
-    const pagination = reactive({
-      page: 1,
-      page_size: getPersistedPageSize(),
-      total: 0,
-      pages: 0,
-    });
-    const sortState = reactive({
-      sort_by: "sort_order",
-      sort_order: "asc" as "asc" | "desc",
-    });
-
-    let abortController: AbortController | null = null;
-
-    const showCreateModal = ref(false);
-    const showEditModal = ref(false);
-    const showDeleteDialog = ref(false);
-    const pendingLiveForm = ref<"create" | "edit" | null>(null);
-    const showUnsupportedLiveConfirm = computed(
-      () => pendingLiveForm.value !== null,
-    );
-    const liveCapability = ref<{ supported: boolean; reason?: string } | null>(null);
-    let liveCapabilityRequest: Promise<{
-      supported: boolean;
-      reason?: string;
-    }> | null = null;
-    const showSortModal = ref(false);
-    let sortSnapshot: AdminGroup[] = [];
-    const submitting = ref(false);
-    const sortSubmitting = ref(false);
-    const editingGroup = ref<AdminGroup | null>(null);
-    const deletingGroup = ref<AdminGroup | null>(null);
-    const duplicatingGroupIds = reactive(new Set<number>());
-    const showRateMultipliersModal = ref(false);
-    const rateMultipliersGroup = ref<AdminGroup | null>(null);
-    const showRPMOverridesModal = ref(false);
-    const rpmOverridesGroup = ref<AdminGroup | null>(null);
-    const sortableGroups = ref<AdminGroup[]>([]);
-
-    const showCompositeRoutesModal = ref(false);
-    const compositeRoutesGroup = ref<AdminGroup | null>(null);
-    const compositeRoutes = ref<CompositeModelRoute[]>([]);
-    const compositeRoutesLoading = ref(false);
-    const compositeRouteSaving = ref(false);
-    const compositeRouteEditingId = ref<number | null>(null);
-    const compositePreviewModel = ref("");
-    const compositePreviewEndpoint = ref<CompositeRouteEndpoint>("any");
-    const compositePreviewLoading = ref(false);
-    const compositePreviewDecision = ref<CompositeRouteDecision | null>(null);
-    const compositeRouteForm = reactive<CompositeRouteFormState>({
-      public_model: "",
-      match_type: "exact",
-      target_platform: "openai",
-      upstream_model: "",
-      endpoint: "any",
-      priority: 100,
-      enabled: true,
-      notes: "",
-    });
-    const createMessagesDispatchDefaults = createDefaultMessagesDispatchFormState();
-    const editMessagesDispatchDefaults = createDefaultMessagesDispatchFormState();
-    const createModelAllowlistState = reactive(createInitialModelAllowlistState());
-    const editModelAllowlistState = reactive(createInitialModelAllowlistState());
-    const createModelAllowlistLoading = ref(false);
-    const editModelAllowlistLoading = ref(false);
-
-    const createReasoningEffortPolicyRef = ref<ReasoningEffortPolicyFieldsExpose | null>(null);
-    const editReasoningEffortPolicyRef = ref<ReasoningEffortPolicyFieldsExpose | null>(null);
-
-    // 固定账号获取 Codex Model Manifest（仅 openai 分组编辑对话框）
-
-    const editCodexManifestRef = ref<CodexManifestAccountsFieldExpose | null>(null);
-    const createCodexManifestDefaults = (): CodexModelsManifestConfig => ({
-      enabled: false,
-      account_ids: [],
-      fallback_to_scheduler: false,
-    });
-    const editCodexManifestConfig = ref<CodexModelsManifestConfig>(createCodexManifestDefaults());
-    const editCodexManifestAccountNames = ref<Record<number, string>>({});
-    const modelAllowlistCandidatesTracker = createModelAllowlistCandidatesTracker();
-    const createModelAllowlistSelectedCount = computed(
-      () => createModelAllowlistState.items.filter((item) => item.selected).length,
-    );
-    const editModelAllowlistSelectedCount = computed(
-      () => editModelAllowlistState.items.filter((item) => item.selected).length,
-    );
-    const createAllowlistCustomEntry = ref("");
-    const editAllowlistCustomEntry = ref("");
-    const createAllowlistCustomErrorKey = ref<string | null>(null);
-    const editAllowlistCustomErrorKey = ref<string | null>(null);
-    const submitCreateAllowlistCustomEntry = () => {
-      const error = addCustomModelAllowlistItem(
-        createModelAllowlistState,
-        createAllowlistCustomEntry.value,
-      );
-      if (error === null) {
-        createAllowlistCustomEntry.value = "";
-        createAllowlistCustomErrorKey.value = null;
-      } else {
-        createAllowlistCustomErrorKey.value = `admin.groups.modelAllowlist.errors.${error}`;
-      }
-    };
-    const submitEditAllowlistCustomEntry = () => {
-      const error = addCustomModelAllowlistItem(
-        editModelAllowlistState,
-        editAllowlistCustomEntry.value,
-      );
-      if (error === null) {
-        editAllowlistCustomEntry.value = "";
-        editAllowlistCustomErrorKey.value = null;
-      } else {
-        editAllowlistCustomErrorKey.value = `admin.groups.modelAllowlist.errors.${error}`;
-      }
-    };
-
-    const createLongContextRef = ref<ComponentRef<typeof LongContextPolicyFields> | null>(null);
-    const createBillingRatePolicyRef = ref<ComponentRef<typeof BillingRatePolicyFields> | null>(null);
-    const editLongContextRef = ref<ComponentRef<typeof LongContextPolicyFields> | null>(null);
-    const editBillingRatePolicyRef = ref<ComponentRef<typeof BillingRatePolicyFields> | null>(null);
-    const createModelBillingRatePolicyRef = ref<ComponentRef<typeof BillingRatePolicyFields> | null>(null);
-    const editModelBillingRatePolicyRef = ref<ComponentRef<typeof BillingRatePolicyFields> | null>(null);
-    const createForm = reactive({
-      name: "",
-      description: "",
-      i18n: {} as GroupI18n,
-      platform: "anthropic" as GroupPlatform,
-      rate_multiplier: 1.0,
-      billing_rate_policy: cloneBillingRatePolicy(),
-      is_exclusive: false,
-      subscription_type: "standard" as SubscriptionType,
-      daily_limit_usd: null as number | null,
-      weekly_limit_usd: null as number | null,
-      monthly_limit_usd: null as number | null,
-      five_hour_limit_usd: null as number | null,
-      quota_reset_source_account_id: null as number | null,
-      quota_reset_include_monthly: false,
-      long_context_pricing_enabled: true,
-      force_openai_fast: false,
-      force_openai_ultrafast: false,
-      free_openai_fast: false,
-      model_pricing: [] as PricingFormEntry[],
-      // 图片生成计费配置
-      allow_image_generation: false,
-      allow_batch_image_generation: false,
-      image_count_billing: false,
-      image_rate_independent: false,
-      image_rate_multiplier: 1,
-      batch_image_discount_multiplier: 0.5,
-      batch_image_hold_multiplier: 0.6,
-      image_price_1k: null as number | null,
-      image_price_2k: null as number | null,
-      image_price_4k: null as number | null,
-      image_price_8k: null as number | null,
-      // 视频生成计费配置（仅 Grok 平台）
-      video_rate_independent: false,
-      video_rate_multiplier: 1,
-      video_price_480p: null as number | null,
-      video_price_720p: null as number | null,
-      video_price_1080p: null as number | null,
-      video_model_prices: createVideoModelPricesForm(),
-      // Codex 网页搜索按次计费（仅 openai 平台使用）；null = 使用默认价 0.01
-      web_search_price_per_call: null as number | null,
-      search_price_per_1k: null as number | null,
-      audio_realtime_price_per_min: null as number | null,
-      audio_tts_price_per_million_chars: null as number | null,
-      audio_stt_price_per_hour: null as number | null,
-      // 高峰时段倍率配置
-      peak_rate_enabled: false,
-      peak_start: "",
-      peak_end: "",
-      peak_rate_multiplier: 1.0,
-      // 分组利润控制（五个 token 平台）；界面按百分比输入，提交时转小数
-      profit_control_enabled: false,
-      profit_min_margin_percent: 0,
-      profit_safety_buffer_percent: 0,
-      // Claude Code 客户端限制（仅 anthropic 平台使用）
-      claude_code_only: false,
-      fallback_group_id: null as number | null,
-      fallback_group_id_on_invalid_request: null as number | null,
-      // OpenAI Messages 调度配置（仅 openai 平台使用）
-      allow_messages_dispatch: false,
-      allow_live: false,
-      opus_mapped_model: createMessagesDispatchDefaults.opus_mapped_model,
-      sonnet_mapped_model: createMessagesDispatchDefaults.sonnet_mapped_model,
-      haiku_mapped_model: createMessagesDispatchDefaults.haiku_mapped_model,
-      exact_model_mappings: [] as MessagesDispatchMappingRow[],
-      // 账号过滤控制（OpenAI/Antigravity 平台）
-      require_oauth_only: false,
-      require_privacy_set: false,
-      // 模型路由开关
-      model_routing_enabled: false,
-      // 支持的模型系列（仅 antigravity 平台）
-      supported_model_scopes: ["claude", "gemini_text", "gemini_image"] as string[],
-      // MCP XML 协议注入开关（仅 antigravity 平台）
-      mcp_xml_inject: true,
-      // 从分组复制账号
-      copy_accounts_from_group_ids: [] as number[],
-      // 分组级 RPM 限制（每用户每分钟最大请求数；0 = 不限制）
-      rpm_limit: 0 as number,
-      max_reasoning_effort: "",
-      max_reasoning_effort_over_limit: reasoningEffortOverLimitDowngrade,
-      reasoning_effort_mappings: [] as ReasoningEffortMappingRow[],
-    });
-
-    // 简单账号类型（用于模型路由选择）
-
-    // 模型路由规则类型
-
-    // 创建表单的模型路由规则
-    const createModelRoutingRules = ref<ModelRoutingRule[]>([]);
-
-    // 编辑表单的模型路由规则
-    const editModelRoutingRules = ref<ModelRoutingRule[]>([]);
-
-    // 规则对象稳定 key（避免使用 index 导致状态错位）
-    const resolveCreateRuleKey =
-      createStableObjectKeyResolver<ModelRoutingRule>("create-rule");
-    const resolveEditRuleKey =
-      createStableObjectKeyResolver<ModelRoutingRule>("edit-rule");
-    const resolveCreateMessagesDispatchRowKey =
-      createStableObjectKeyResolver<MessagesDispatchMappingRow>(
-        "create-messages-dispatch-row",
-      );
-    const resolveEditMessagesDispatchRowKey =
-      createStableObjectKeyResolver<MessagesDispatchMappingRow>(
-        "edit-messages-dispatch-row",
-      );
-
+    })();
+    const createModelAllowlistSelectedCount = (
+      () => createModelAllowlistState.items.filter((item) => item.selected).length)();
+    const editModelAllowlistSelectedCount = (
+      () => editModelAllowlistState.items.filter((item) => item.selected).length)();
     const getCreateRuleRenderKey = (rule: ModelRoutingRule) =>
       resolveCreateRuleKey(rule);
     const getEditRuleRenderKey = (rule: ModelRoutingRule) =>
@@ -899,201 +1277,6 @@ export default function GroupsView() {
       return isEdit ? getEditRuleSearchKey(rule) : getCreateRuleSearchKey(rule);
     };
 
-    // 账号搜索相关状态
-    const accountSearchKeyword = ref<Record<string, string>>({});
-    const accountSearchResults = ref<Record<string, SimpleAccount[]>>({});
-    const showAccountDropdown = ref<Record<string, boolean>>({});
-
-    const clearAccountSearchStateByKey = (key: string) => {
-      delete accountSearchKeyword.value[key];
-      delete accountSearchResults.value[key];
-      delete showAccountDropdown.value[key];
-    };
-
-    const clearAllAccountSearchState = () => {
-      accountSearchKeyword.value = {};
-      accountSearchResults.value = {};
-      showAccountDropdown.value = {};
-    };
-
-    const accountSearchRunner = createKeyedDebouncedSearch<SimpleAccount[]>(() => ({
-      delay: 300,
-      search: async (keyword, { signal }) => {
-        const res = await adminAPI.accounts.list(
-          1,
-          20,
-          {
-            search: keyword,
-            platform: "anthropic",
-          },
-          { signal },
-        );
-        return res.items.map((account) => ({ id: account.id, name: account.name }));
-      },
-      onSuccess: (key, result) => {
-        accountSearchResults.value[key] = result;
-      },
-      onError: (key) => {
-        accountSearchResults.value[key] = [];
-      },
-    }));
-
-    // 搜索账号（仅限 anthropic 平台）
-    const searchAccounts = (key: string, keyword?: string) => {
-      accountSearchRunner.trigger(key, keyword ?? accountSearchKeyword.value[key] ?? "");
-    };
-
-    const searchAccountsByRule = (
-      rule: ModelRoutingRule,
-      isEdit: boolean = false,
-      keyword?: string,
-    ) => {
-      searchAccounts(getRuleSearchKey(rule, isEdit), keyword);
-    };
-
-    // 选择账号
-    const selectAccount = (
-      rule: ModelRoutingRule,
-      account: SimpleAccount,
-      isEdit: boolean = false,
-    ) => {
-      if (!rule) return;
-
-      // 检查是否已选择
-      if (!rule.accounts.some((a) => a.id === account.id)) {
-        rule.accounts.push(account);
-      }
-
-      // 清空搜索
-      const key = getRuleSearchKey(rule, isEdit);
-      accountSearchKeyword.value[key] = "";
-      showAccountDropdown.value[key] = false;
-    };
-
-    // 移除已选账号
-    const removeSelectedAccount = (
-      rule: ModelRoutingRule,
-      accountId: number,
-      _isEdit: boolean = false,
-    ) => {
-      if (!rule) return;
-
-      rule.accounts = rule.accounts.filter((a) => a.id !== accountId);
-    };
-
-    // 切换创建表单的模型系列选择
-    const toggleCreateScope = (scope: string) => {
-      const idx = createForm.supported_model_scopes.indexOf(scope);
-      if (idx === -1) {
-        createForm.supported_model_scopes.push(scope);
-      } else {
-        createForm.supported_model_scopes.splice(idx, 1);
-      }
-    };
-
-    // 切换编辑表单的模型系列选择
-    const toggleEditScope = (scope: string) => {
-      const idx = editForm.supported_model_scopes.indexOf(scope);
-      if (idx === -1) {
-        editForm.supported_model_scopes.push(scope);
-      } else {
-        editForm.supported_model_scopes.splice(idx, 1);
-      }
-    };
-
-    // 处理账号搜索输入框聚焦
-    const onAccountSearchFocus = (
-      rule: ModelRoutingRule,
-      isEdit: boolean = false,
-    ) => {
-      const key = getRuleSearchKey(rule, isEdit);
-      showAccountDropdown.value[key] = true;
-      // 如果没有搜索结果，触发一次搜索
-      if (!accountSearchResults.value[key]?.length) {
-        searchAccounts(key);
-      }
-    };
-
-    // 添加创建表单的路由规则
-    const addCreateRoutingRule = () => {
-      createModelRoutingRules.value.push({ pattern: "", accounts: [] });
-    };
-
-    // 删除创建表单的路由规则
-    const removeCreateRoutingRule = (rule: ModelRoutingRule) => {
-      const index = createModelRoutingRules.value.indexOf(rule);
-      if (index === -1) return;
-
-      const key = getCreateRuleSearchKey(rule);
-      accountSearchRunner.clearKey(key);
-      clearAccountSearchStateByKey(key);
-      createModelRoutingRules.value.splice(index, 1);
-    };
-
-    // 添加编辑表单的路由规则
-    const addEditRoutingRule = () => {
-      editModelRoutingRules.value.push({ pattern: "", accounts: [] });
-    };
-
-    // 删除编辑表单的路由规则
-    const removeEditRoutingRule = (rule: ModelRoutingRule) => {
-      const index = editModelRoutingRules.value.indexOf(rule);
-      if (index === -1) return;
-
-      const key = getEditRuleSearchKey(rule);
-      accountSearchRunner.clearKey(key);
-      clearAccountSearchStateByKey(key);
-      editModelRoutingRules.value.splice(index, 1);
-    };
-
-    const resetModelAllowlistState = (
-      state: typeof createModelAllowlistState,
-      config?: Parameters<typeof createInitialModelAllowlistState>[0],
-    ) => {
-      const fresh = createInitialModelAllowlistState(config);
-      state.enabled = fresh.enabled;
-      state.savedModels = fresh.savedModels;
-      state.items = fresh.items;
-    };
-
-    const loadModelAllowlistCandidates = async (
-      mode: "create" | "edit",
-      groupID: number,
-      platform: GroupPlatform,
-    ) => {
-      if (authStore.isSimpleMode) return;
-      const request = { mode, groupID, platform };
-      const requestID = modelAllowlistCandidatesTracker.next(request);
-      const state = mode === "create" ? createModelAllowlistState : editModelAllowlistState;
-      const loadingRef = mode === "create" ? createModelAllowlistLoading : editModelAllowlistLoading;
-      loadingRef.value = true;
-      try {
-        const models = await adminAPI.groups.getModelAllowlistCandidates(groupID, platform);
-        if (!modelAllowlistCandidatesTracker.isCurrent(requestID, request)) {
-          return;
-        }
-        setModelAllowlistCandidates(state, models);
-      } catch (error) {
-        if (!modelAllowlistCandidatesTracker.isCurrent(requestID, request)) {
-          return;
-        }
-        console.error("Error loading group models list candidates:", error);
-      } finally {
-        if (modelAllowlistCandidatesTracker.isCurrent(requestID, request)) {
-          loadingRef.value = false;
-        }
-      }
-    };
-
-    const moveCreateModelAllowlistItem = (fromIndex: number, toIndex: number) => {
-      moveModelAllowlistItem(createModelAllowlistState, fromIndex, toIndex);
-    };
-
-    const moveEditModelAllowlistItem = (fromIndex: number, toIndex: number) => {
-      moveModelAllowlistItem(editModelAllowlistState, fromIndex, toIndex);
-    };
-
-    // 将 UI 格式的路由规则转换为 API 格式
     const convertRoutingRulesToApiFormat = (
       rules: ModelRoutingRule[],
     ): Record<string, number[]> | null => {
@@ -1138,197 +1321,111 @@ export default function GroupsView() {
       }
       return rules;
     };
-
-    const editForm = reactive({
-      name: "",
-      description: "",
-      i18n: {} as GroupI18n,
-      platform: "anthropic" as GroupPlatform,
-      rate_multiplier: 1.0,
-      billing_rate_policy: cloneBillingRatePolicy(),
-      expected_billing_policy_version: undefined as number | undefined,
-      is_exclusive: false,
-      status: "active" as "active" | "inactive",
-      subscription_type: "standard" as SubscriptionType,
-      daily_limit_usd: null as number | null,
-      weekly_limit_usd: null as number | null,
-      monthly_limit_usd: null as number | null,
-      five_hour_limit_usd: null as number | null,
-      quota_reset_source_account_id: null as number | null,
-      quota_reset_include_monthly: false,
-      long_context_pricing_enabled: true,
-      force_openai_fast: false,
-      force_openai_ultrafast: false,
-      free_openai_fast: false,
-      model_pricing: [] as PricingFormEntry[],
-      // 图片生成计费配置
-      allow_image_generation: false,
-      allow_batch_image_generation: false,
-      image_count_billing: false,
-      image_rate_independent: false,
-      image_rate_multiplier: 1,
-      batch_image_discount_multiplier: 0.5,
-      batch_image_hold_multiplier: 0.6,
-      image_price_1k: null as number | null,
-      image_price_2k: null as number | null,
-      image_price_4k: null as number | null,
-      image_price_8k: null as number | null,
-      // 视频生成计费配置（仅 Grok 平台）
-      video_rate_independent: false,
-      video_rate_multiplier: 1,
-      video_price_480p: null as number | null,
-      video_price_720p: null as number | null,
-      video_price_1080p: null as number | null,
-      video_model_prices: createVideoModelPricesForm(),
-      // Codex 网页搜索按次计费（仅 openai 平台使用）；null = 使用默认价 0.01
-      web_search_price_per_call: null as number | null,
-      search_price_per_1k: null as number | null,
-      audio_realtime_price_per_min: null as number | null,
-      audio_tts_price_per_million_chars: null as number | null,
-      audio_stt_price_per_hour: null as number | null,
-      // 高峰时段倍率配置
-      peak_rate_enabled: false,
-      peak_start: "",
-      peak_end: "",
-      peak_rate_multiplier: 1.0,
-      // 分组利润控制（五个 token 平台）；界面按百分比输入，提交时转小数
-      profit_control_enabled: false,
-      profit_min_margin_percent: 0,
-      profit_safety_buffer_percent: 0,
-      // Claude Code 客户端限制（仅 anthropic 平台使用）
-      claude_code_only: false,
-      fallback_group_id: null as number | null,
-      fallback_group_id_on_invalid_request: null as number | null,
-      // OpenAI Messages 调度配置（仅 openai 平台使用）
-      allow_messages_dispatch: false,
-      allow_live: false,
-      default_mapped_model: '',
-      opus_mapped_model: editMessagesDispatchDefaults.opus_mapped_model,
-      sonnet_mapped_model: editMessagesDispatchDefaults.sonnet_mapped_model,
-      haiku_mapped_model: editMessagesDispatchDefaults.haiku_mapped_model,
-      exact_model_mappings: [] as MessagesDispatchMappingRow[],
-      // 账号过滤控制（OpenAI/Antigravity 平台）
-      require_oauth_only: false,
-      require_privacy_set: false,
-      // 模型路由开关
-      model_routing_enabled: false,
-      // 支持的模型系列（仅 antigravity 平台）
-      supported_model_scopes: ["claude", "gemini_text", "gemini_image"] as string[],
-      // MCP XML 协议注入开关（仅 antigravity 平台）
-      mcp_xml_inject: true,
-      // 从分组复制账号
-      copy_accounts_from_group_ids: [] as number[],
-      // 分组级 RPM 限制（每用户每分钟最大请求数；0 = 不限制）
-      rpm_limit: 0 as number,
-      max_reasoning_effort: "",
-      max_reasoning_effort_over_limit: reasoningEffortOverLimitDowngrade,
-      reasoning_effort_mappings: [] as ReasoningEffortMappingRow[],
-    });
-
-    const quotaResetSourceOptions = computed(() => [
+    const quotaResetSourceOptions = (() => [
       {
         value: null,
         label: t("admin.groups.subscription.quotaFollowReset.disabled"),
       },
-      ...quotaResetSourceAccounts.value.map((account) => ({
+      ...quotaResetSourceAccounts.map((account) => ({
         value: account.id,
         label: `${account.name} (#${account.id})`,
       })),
-    ]);
+    ])();
 
-    const createQuotaResetSourceOptions = computed(
-      () => quotaResetSourceOptions.value,
-    );
+    const createQuotaResetSourceOptions = (
+      () => quotaResetSourceOptions)();
 
-    const editQuotaResetSourceOptions = computed(() => {
-      const options = [...quotaResetSourceOptions.value];
-      const sourceID = editingGroup.value?.quota_reset_source_account_id;
+    const editQuotaResetSourceOptions = (() => {
+      const options = [...quotaResetSourceOptions];
+      const sourceID = editingGroup?.quota_reset_source_account_id;
       if (
         sourceID &&
         editForm.copy_accounts_from_group_ids.length === 0 &&
-        !quotaResetSourceAccounts.value.some((account) => account.id === sourceID)
+        !quotaResetSourceAccounts.some((account) => account.id === sourceID)
       ) {
         options.push({
           value: sourceID,
           label: t("admin.groups.subscription.quotaFollowReset.invalidSourceOption", {
             name:
-              editingGroup.value?.quota_reset_source_account_name || `#${sourceID}`,
+              editingGroup?.quota_reset_source_account_name || `#${sourceID}`,
             id: sourceID,
           }),
         });
       }
       return options;
-    });
+    })();
 
-    const oauthResetSourceFromAccount = (account: Account): boolean =>
-      account.platform === "openai" &&
-      account.type === "oauth" &&
-      !account.parent_account_id;
+  const oauthResetSourceFromAccount = (account: Account): boolean =>
+    account.platform === "openai" &&
+    account.type === "oauth" &&
+    !account.parent_account_id;
 
-    const acceptQuotaResetSourceAccounts = (accounts: Account[]) => {
-      quotaResetSourceAccounts.value = accounts;
-      const ids = new Set(accounts.map((account) => account.id));
-      if (
-        showCreateModal.value &&
-        createForm.quota_reset_source_account_id &&
-        !ids.has(createForm.quota_reset_source_account_id)
-      ) {
-        createForm.quota_reset_source_account_id = null;
-      }
-      if (
-        showEditModal.value &&
-        editForm.quota_reset_source_account_id &&
-        !ids.has(editForm.quota_reset_source_account_id) &&
-        (editForm.quota_reset_source_account_id !== editingGroup.value?.quota_reset_source_account_id ||
-          editForm.copy_accounts_from_group_ids.length > 0)
-      ) {
-        editForm.quota_reset_source_account_id = null;
-      }
-    };
+  const acceptQuotaResetSourceAccounts = (accounts: Account[]) => {
+    const ids = new Set(accounts.map((account) => account.id));
+    const current = stateRef.current;
+    const patch: Partial<GroupsState> = { quotaResetSourceAccounts: accounts };
+    if (
+      current.showCreateModal &&
+      current.createForm.quota_reset_source_account_id &&
+      !ids.has(current.createForm.quota_reset_source_account_id)
+    ) {
+      patch.createForm = { ...current.createForm, quota_reset_source_account_id: null };
+    }
+    if (
+      current.showEditModal &&
+      current.editForm.quota_reset_source_account_id &&
+      !ids.has(current.editForm.quota_reset_source_account_id) &&
+      (current.editForm.quota_reset_source_account_id !== current.editingGroup?.quota_reset_source_account_id ||
+        current.editForm.copy_accounts_from_group_ids.length > 0)
+    ) {
+      patch.editForm = { ...(patch.editForm ?? current.editForm), quota_reset_source_account_id: null };
+    }
+    update(patch);
+  };
 
-    const loadQuotaResetSourceAccountsForGroups = async (groupIDs: number[]) => {
-      const requestID = ++quotaResetSourcesRequestID;
-      const uniqueGroupIDs = [...new Set(groupIDs.filter((id) => id > 0))];
-      if (uniqueGroupIDs.length === 0) {
-        acceptQuotaResetSourceAccounts([]);
-        quotaResetSourcesLoading.value = false;
-        return;
-      }
-      quotaResetSourcesLoading.value = true;
-      try {
-        const accountsByID = new Map<number, Account>();
-        for (const groupID of uniqueGroupIDs) {
-          const pageSize = 100;
-          let page = 1;
-          let total = 0;
-          do {
-            const response = await adminAPI.accounts.list(page, pageSize, {
-              platform: "openai",
-              type: "oauth",
-              group: String(groupID),
-            });
-            if (requestID !== quotaResetSourcesRequestID) return;
-            for (const account of response.items) {
-              if (oauthResetSourceFromAccount(account)) {
-                accountsByID.set(account.id, account);
-              }
+  const loadQuotaResetSourceAccountsForGroups = async (groupIDs: number[]) => {
+    const requestID = ++quotaResetSourcesRequestIDRef.current;
+    const uniqueGroupIDs = [...new Set(groupIDs.filter((id) => id > 0))];
+    if (uniqueGroupIDs.length === 0) {
+      acceptQuotaResetSourceAccounts([]);
+      update({ quotaResetSourcesLoading: false });
+      return;
+    }
+    update({ quotaResetSourcesLoading: true });
+    try {
+      const accountsByID = new Map<number, Account>();
+      for (const groupID of uniqueGroupIDs) {
+        const pageSize = 100;
+        let page = 1;
+        let total = 0;
+        do {
+          const response = await adminAPI.accounts.list(page, pageSize, {
+            platform: "openai",
+            type: "oauth",
+            group: String(groupID),
+          });
+          if (requestID !== quotaResetSourcesRequestIDRef.current) return;
+          for (const account of response.items) {
+            if (oauthResetSourceFromAccount(account)) {
+              accountsByID.set(account.id, account);
             }
-            total = response.total;
-            page += 1;
-            if (response.items.length === 0) break;
-          } while ((page - 1) * pageSize < total);
-        }
-        acceptQuotaResetSourceAccounts([...accountsByID.values()]);
-      } catch (error) {
-        if (requestID !== quotaResetSourcesRequestID) return;
-        quotaResetSourceAccounts.value = [];
-        console.error("Error loading OpenAI OAuth quota reset sources:", error);
-      } finally {
-        if (requestID === quotaResetSourcesRequestID) {
-          quotaResetSourcesLoading.value = false;
-        }
+          }
+          total = response.total;
+          page += 1;
+          if (response.items.length === 0) break;
+        } while ((page - 1) * pageSize < total);
       }
-    };
+      acceptQuotaResetSourceAccounts([...accountsByID.values()]);
+    } catch (error) {
+      if (requestID !== quotaResetSourcesRequestIDRef.current) return;
+      update({ quotaResetSourceAccounts: [] });
+      console.error("Error loading OpenAI OAuth quota reset sources:", error);
+    } finally {
+      if (requestID === quotaResetSourcesRequestIDRef.current) {
+        update({ quotaResetSourcesLoading: false });
+      }
+    }
+  };
 
     const canIncludeMonthlyReset = (form: {
       quota_reset_source_account_id: number | null;
@@ -1444,18 +1541,14 @@ export default function GroupsView() {
       });
     };
 
-    const createImageBasePricePreview = computed(() =>
-      buildImageBasePricePreview(createForm),
-    );
-    const editImageBasePricePreview = computed(() =>
-      buildImageBasePricePreview(editForm),
-    );
-    const createVideoBasePricePreview = computed(() =>
-      buildVideoBasePricePreview(createForm),
-    );
-    const editVideoBasePricePreview = computed(() =>
-      buildVideoBasePricePreview(editForm),
-    );
+    const createImageBasePricePreview = (() =>
+      buildImageBasePricePreview(createForm))();
+    const editImageBasePricePreview = (() =>
+      buildImageBasePricePreview(editForm))();
+    const createVideoBasePricePreview = (() =>
+      buildVideoBasePricePreview(createForm))();
+    const editVideoBasePricePreview = (() =>
+      buildVideoBasePricePreview(editForm))();
 
     // Codex 网页搜索单次默认价（与后端 defaultWebSearchPricePerCall 一致，官方 $10/1000 次）
     const DEFAULT_WEB_SEARCH_PRICE_PER_CALL = 0.01;
@@ -1471,138 +1564,121 @@ export default function GroupsView() {
       return formatImagePricePreview(basePrice * multiplier);
     };
 
-    const createWebSearchBasePricePreview = computed(() =>
-      buildWebSearchBasePricePreview(createForm),
-    );
-    const editWebSearchBasePricePreview = computed(() =>
-      buildWebSearchBasePricePreview(editForm),
-    );
-
-    const resetDisabledBatchImagePricing = (
-      form: Pick<
-        ImagePricingFormState,
-        "platform" | "subscription_type" | "image_count_billing" | "allow_image_generation" | "allow_batch_image_generation" | "batch_image_discount_multiplier" | "batch_image_hold_multiplier"
-
-      >,
-    ) => {
-      if (form.platform !== "gemini" || form.subscription_type === "subscription" || !form.allow_image_generation) {
-        form.allow_batch_image_generation = false;
-      }
-      if (!form.allow_batch_image_generation) {
-        form.batch_image_discount_multiplier = 0.5;
-        form.batch_image_hold_multiplier = 0.6;
-      }
-      if (
-        !form.allow_image_generation ||
-        (form.platform !== "composite" && form.platform !== "openai")
-      ) {
-        form.image_count_billing = false;
-      }
-    };
-
-    // 根据分组类型返回不同的删除确认消息
-    const deleteConfirmMessage = computed(() => {
-      if (!deletingGroup.value) {
+    const createWebSearchBasePricePreview = (() =>
+      buildWebSearchBasePricePreview(createForm))();
+    const editWebSearchBasePricePreview = (() =>
+      buildWebSearchBasePricePreview(editForm))();
+    const deleteConfirmMessage = (() => {
+      if (!deletingGroup) {
         return "";
       }
-      if (deletingGroup.value.subscription_type === "subscription") {
+      if (deletingGroup.subscription_type === "subscription") {
         return t("admin.groups.deleteConfirmSubscription", {
-          name: deletingGroup.value.name,
+          name: deletingGroup.name,
         });
       }
-      return t("admin.groups.deleteConfirm", { name: deletingGroup.value.name });
-    });
+      return t("admin.groups.deleteConfirm", { name: deletingGroup.name });
+    })();
 
-    const loadLiveCapability = async () => {
-      if (liveCapability.value) return liveCapability.value;
-      if (!liveCapabilityRequest) {
-        liveCapabilityRequest = adminAPI.groups
-          .getLiveCapability()
-          .catch(() => ({ supported: false }))
-          .finally(() => {
-            liveCapabilityRequest = null;
-          });
+  const loadLiveCapability = async () => {
+    const existing = stateRef.current.liveCapability;
+    if (existing) return existing;
+    if (!liveCapabilityRequestRef.current) {
+      liveCapabilityRequestRef.current = adminAPI.groups
+        .getLiveCapability()
+        .catch(() => ({ supported: false }))
+        .finally(() => {
+          liveCapabilityRequestRef.current = null;
+        });
+    }
+    const capability = await liveCapabilityRequestRef.current;
+    update({ liveCapability: capability });
+    return capability ?? { supported: false };
+  };
+
+  const toggleLive = async (target: "create" | "edit") => {
+    const form = target === "create" ? stateRef.current.createForm : stateRef.current.editForm;
+    if (form.allow_live) {
+      if (target === "create") updateCreateForm({ allow_live: false });
+      else updateEditForm({ allow_live: false });
+      return;
+    }
+    const capability = await loadLiveCapability();
+    if (capability.supported) {
+      if (target === "create") updateCreateForm({ allow_live: true });
+      else updateEditForm({ allow_live: true });
+      return;
+    }
+    update({ pendingLiveForm: target });
+  };
+
+  const confirmUnsupportedLive = () => {
+    const pending = stateRef.current.pendingLiveForm;
+    const patch: Partial<GroupsState> = { pendingLiveForm: null };
+    if (pending === "create") patch.createForm = { ...stateRef.current.createForm, allow_live: true };
+    if (pending === "edit") patch.editForm = { ...stateRef.current.editForm, allow_live: true };
+    update(patch);
+  };
+
+  const cancelUnsupportedLive = () => {
+    update({ pendingLiveForm: null });
+  };
+
+
+  const loadGroups = async () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const currentController = new AbortController();
+    abortControllerRef.current = currentController;
+    const { signal } = currentController;
+    update({ loading: true });
+    try {
+      const snapshot = stateRef.current;
+      const response = await adminAPI.groups.list(
+        snapshot.pagination.page,
+        snapshot.pagination.page_size,
+        {
+          platform: (snapshot.filters.platform as GroupPlatform) || undefined,
+          status: snapshot.filters.status as any,
+          is_exclusive: !isSimpleMode && snapshot.filters.is_exclusive
+            ? snapshot.filters.is_exclusive === "true"
+            : undefined,
+          search: snapshot.searchQuery.trim() || undefined,
+          sort_by: snapshot.sortState.sort_by,
+          sort_order: snapshot.sortState.sort_order,
+        },
+        { signal },
+      );
+      if (signal.aborted) return;
+      update({
+        groups: response.items,
+        pagination: { ...stateRef.current.pagination, total: response.total, pages: response.pages },
+      });
+      if (hasVisibleUsageSummaryConsumerNow()) {
+        loadUsageSummary();
+      } else {
+        update({ usageLoading: false });
       }
-      liveCapability.value = await liveCapabilityRequest;
-      return liveCapability.value ?? { supported: false };
-    };
-
-    const toggleLive = async (target: "create" | "edit") => {
-      const form = target === "create" ? createForm : editForm;
-      if (form.allow_live) {
-        form.allow_live = false;
+      if (hasVisibleCapacityColumnNow()) {
+        loadCapacitySummary();
+      }
+    } catch (error: any) {
+      if (
+        signal.aborted ||
+        error?.name === "AbortError" ||
+        error?.code === "ERR_CANCELED"
+      ) {
         return;
       }
-      const capability = await loadLiveCapability();
-      if (capability.supported) {
-        form.allow_live = true;
-        return;
+      useAppStore.getState().showError(t("admin.groups.failedToLoad"));
+      console.error("Error loading groups:", error);
+    } finally {
+      if (abortControllerRef.current === currentController && !signal.aborted) {
+        update({ loading: false });
       }
-      pendingLiveForm.value = target;
-    };
-
-    const confirmUnsupportedLive = () => {
-      if (pendingLiveForm.value === "create") createForm.allow_live = true;
-      if (pendingLiveForm.value === "edit") editForm.allow_live = true;
-      pendingLiveForm.value = null;
-    };
-
-    const cancelUnsupportedLive = () => {
-      pendingLiveForm.value = null;
-    };
-
-    const loadGroups = async () => {
-      if (abortController) {
-        abortController.abort();
-      }
-      const currentController = new AbortController();
-      abortController = currentController;
-      const { signal } = currentController;
-      loading.value = true;
-      try {
-        const response = await adminAPI.groups.list(
-          pagination.page,
-          pagination.page_size,
-          {
-            platform: (filters.platform as GroupPlatform) || undefined,
-            status: filters.status as any,
-            is_exclusive: !authStore.isSimpleMode && filters.is_exclusive
-              ? filters.is_exclusive === "true"
-              : undefined,
-            search: searchQuery.value.trim() || undefined,
-            sort_by: sortState.sort_by,
-            sort_order: sortState.sort_order,
-          },
-          { signal },
-        );
-        if (signal.aborted) return;
-        groups.value = response.items;
-        pagination.total = response.total;
-        pagination.pages = response.pages;
-        if (hasVisibleUsageSummaryConsumer.value) {
-          loadUsageSummary();
-        } else {
-          usageLoading.value = false;
-        }
-        if (hasVisibleCapacityColumn.value) {
-          loadCapacitySummary();
-        }
-      } catch (error: any) {
-        if (
-          signal.aborted ||
-          error?.name === "AbortError" ||
-          error?.code === "ERR_CANCELED"
-        ) {
-          return;
-        }
-        appStore.showError(t("admin.groups.failedToLoad"));
-        console.error("Error loading groups:", error);
-      } finally {
-        if (abortController === currentController && !signal.aborted) {
-          loading.value = false;
-        }
-      }
-    };
+    }
+  };
 
     const formatCost = (cost: number): string => {
       if (cost >= 1000) return cost.toFixed(0);
@@ -1630,168 +1706,168 @@ export default function GroupsView() {
       return "font-medium surface-muted";
     };
 
-    const loadUsageSummary = async () => {
-      if (!hasVisibleUsageSummaryConsumer.value) {
-        usageLoading.value = false;
-        return;
+  const loadUsageSummary = async () => {
+    if (!hasVisibleUsageSummaryConsumerNow()) {
+      update({ usageLoading: false });
+      return;
+    }
+    update({ usageLoading: true });
+    try {
+      const data = await adminAPI.groups.getUsageSummary();
+      const map = new Map<number, GroupUsageSummary>();
+      for (const item of data) {
+        map.set(item.group_id, {
+          today_cost: item.today_cost,
+          yesterday_cost: item.yesterday_cost,
+          total_cost: item.total_cost,
+        });
       }
-      usageLoading.value = true;
-      try {
-        const data = await adminAPI.groups.getUsageSummary();
-        const map = new Map<number, GroupUsageSummary>();
-        for (const item of data) {
-          map.set(item.group_id, {
-            today_cost: item.today_cost,
-            yesterday_cost: item.yesterday_cost,
-            total_cost: item.total_cost,
-          });
+      update({ usageMap: map });
+    } catch (error) {
+      console.error("Error loading group usage summary:", error);
+    } finally {
+      update({ usageLoading: false });
+    }
+  };
+
+  const loadCapacitySummary = async () => {
+    if (!hasVisibleCapacityColumnNow()) {
+      return;
+    }
+    try {
+      const data = await adminAPI.groups.getCapacitySummary();
+      const map = new Map<
+        number,
+        {
+          concurrencyUsed: number;
+          concurrencyMax: number;
+          sessionsUsed: number;
+          sessionsMax: number;
+          rpmUsed: number;
+          rpmMax: number;
         }
-        usageMap.value = map;
-      } catch (error) {
-        console.error("Error loading group usage summary:", error);
-      } finally {
-        usageLoading.value = false;
+      >();
+      for (const item of data) {
+        map.set(item.group_id, {
+          concurrencyUsed: item.concurrency_used,
+          concurrencyMax: item.concurrency_max,
+          sessionsUsed: item.sessions_used,
+          sessionsMax: item.sessions_max,
+          rpmUsed: item.rpm_used,
+          rpmMax: item.rpm_max,
+        });
       }
-    };
+      update({ capacityMap: map });
+    } catch (error) {
+      console.error("Error loading group capacity summary:", error);
+    }
+  };
 
-    const loadCapacitySummary = async () => {
-      if (!hasVisibleCapacityColumn.value) {
-        return;
-      }
-      try {
-        const data = await adminAPI.groups.getCapacitySummary();
-        const map = new Map<
-          number,
-          {
-            concurrencyUsed: number;
-            concurrencyMax: number;
-            sessionsUsed: number;
-            sessionsMax: number;
-            rpmUsed: number;
-            rpmMax: number;
-          }
-        >();
-        for (const item of data) {
-          map.set(item.group_id, {
-            concurrencyUsed: item.concurrency_used,
-            concurrencyMax: item.concurrency_max,
-            sessionsUsed: item.sessions_used,
-            sessionsMax: item.sessions_max,
-            rpmUsed: item.rpm_used,
-            rpmMax: item.rpm_max,
-          });
-        }
-        capacityMap.value = map;
-      } catch (error) {
-        console.error("Error loading group capacity summary:", error);
-      }
-    };
 
-    let searchTimeout: ReturnType<typeof setTimeout>;
-    const handleSearch = () => {
-      clearTimeout(searchTimeout);
-      searchTimeout = setTimeout(() => {
-        pagination.page = 1;
-        loadGroups();
-      }, 300);
-    };
-
-    const handlePageChange = (page: number) => {
-      pagination.page = page;
+  const handleSearch = () => {
+    clearTimeout(searchTimeoutRef.current);
+    searchTimeoutRef.current = setTimeout(() => {
+      updatePagination({ page: 1 });
       loadGroups();
-    };
+    }, 300);
+  };
 
-    const handlePageSizeChange = (pageSize: number) => {
-      pagination.page_size = pageSize;
-      pagination.page = 1;
-      loadGroups();
-    };
+  const handlePageChange = (page: number) => {
+    updatePagination({ page });
+    loadGroups();
+  };
 
-    const handleSort = (key: string, order: 'asc' | 'desc') => {
-      sortState.sort_by = key;
-      sortState.sort_order = order;
-      pagination.page = 1;
-      loadGroups();
-    };
+  const handlePageSizeChange = (pageSize: number) => {
+    updatePagination({ page_size: pageSize, page: 1 });
+    loadGroups();
+  };
 
-    const openCreateModal = () => {
-      showCreateModal.value = true;
-      void loadQuotaResetSourceAccountsForGroups(createForm.copy_accounts_from_group_ids);
-      loadModelAllowlistCandidates("create", 0, createForm.platform);
-    };
+  const handleSort = (key: string, order: "asc" | "desc") => {
+    updateSortState({ sort_by: key, sort_order: order });
+    updatePagination({ page: 1 });
+    loadGroups();
+  };
 
-    const closeCreateModal = () => {
-      showCreateModal.value = false;
-      createModelRoutingRules.value.forEach((rule) => {
-        accountSearchRunner.clearKey(getCreateRuleSearchKey(rule));
-      });
-      clearAllAccountSearchState();
-      createForm.name = "";
-      createForm.description = "";
-      createForm.i18n = {};
-      createForm.platform = "anthropic";
-      createForm.rate_multiplier = 1.0;
-      createForm.billing_rate_policy = cloneBillingRatePolicy();
-      createForm.is_exclusive = false;
-      createForm.subscription_type = "standard";
-      createForm.daily_limit_usd = null;
-      createForm.weekly_limit_usd = null;
-      createForm.monthly_limit_usd = null;
-      createForm.five_hour_limit_usd = null;
-      createForm.quota_reset_source_account_id = null;
-      createForm.quota_reset_include_monthly = false;
-      createForm.allow_image_generation = false;
-      createForm.allow_batch_image_generation = false;
-      createForm.image_count_billing = false;
-      createForm.image_rate_independent = false;
-      createForm.image_rate_multiplier = 1;
-      createForm.batch_image_discount_multiplier = 0.5;
-      createForm.batch_image_hold_multiplier = 0.6;
-      createForm.image_price_1k = null;
-      createForm.image_price_2k = null;
-      createForm.image_price_4k = null;
-      createForm.image_price_8k = null;
-      createForm.video_rate_independent = false;
-      createForm.video_rate_multiplier = 1;
-      createForm.video_price_480p = null;
-      createForm.video_price_720p = null;
-      createForm.video_price_1080p = null;
-      createForm.video_model_prices = createVideoModelPricesForm();
-      createForm.long_context_pricing_enabled = true;
-      createForm.force_openai_fast = false;
-      createForm.force_openai_ultrafast = false;
-      createForm.free_openai_fast = false;
-      createForm.model_pricing = [];
-      createForm.web_search_price_per_call = null;
-      createForm.search_price_per_1k = null;
-      createForm.audio_realtime_price_per_min = null;
-      createForm.audio_tts_price_per_million_chars = null;
-      createForm.audio_stt_price_per_hour = null;
-      createForm.peak_rate_enabled = false;
-      createForm.peak_start = "";
-      createForm.peak_end = "";
-      createForm.peak_rate_multiplier = 1.0;
-      createForm.profit_control_enabled = false;
-      createForm.profit_min_margin_percent = 0;
-      createForm.profit_safety_buffer_percent = 0;
-      createForm.claude_code_only = false;
-      createForm.fallback_group_id = null;
-      createForm.fallback_group_id_on_invalid_request = null;
-      resetMessagesDispatchFormState(createForm);
-      createForm.allow_live = false;
-      createForm.require_oauth_only = false;
-      createForm.require_privacy_set = false;
-      createForm.supported_model_scopes = ["claude", "gemini_text", "gemini_image"];
-      createForm.mcp_xml_inject = true;
-      createForm.copy_accounts_from_group_ids = [];
-      createForm.rpm_limit = 0;
-      createForm.max_reasoning_effort = "";
-      createForm.max_reasoning_effort_over_limit = reasoningEffortOverLimitDowngrade;
-      createForm.reasoning_effort_mappings = [];
-      createReasoningEffortPolicyRef.value?.resetValidation();
-      resetModelAllowlistState(createModelAllowlistState);
-      createModelRoutingRules.value = [];
-    };
+  const openCreateModal = () => {
+    update({ showCreateModal: true });
+    void loadQuotaResetSourceAccountsForGroups(stateRef.current.createForm.copy_accounts_from_group_ids);
+    loadModelAllowlistCandidates("create", 0, stateRef.current.createForm.platform);
+  };
+
+  const closeCreateModal = () => {
+    update({ showCreateModal: false });
+    stateRef.current.createModelRoutingRules.forEach((rule) => {
+      accountSearchRunner.clearKey(getCreateRuleSearchKey(rule));
+    });
+    clearAllAccountSearchState();
+    updateCreateForm({
+      name: "",
+      description: "",
+      i18n: {},
+      platform: "anthropic",
+      rate_multiplier: 1.0,
+      billing_rate_policy: cloneBillingRatePolicy(),
+      is_exclusive: false,
+      subscription_type: "standard",
+      daily_limit_usd: null,
+      weekly_limit_usd: null,
+      monthly_limit_usd: null,
+      five_hour_limit_usd: null,
+      quota_reset_source_account_id: null,
+      quota_reset_include_monthly: false,
+      allow_image_generation: false,
+      allow_batch_image_generation: false,
+      image_count_billing: false,
+      image_rate_independent: false,
+      image_rate_multiplier: 1,
+      batch_image_discount_multiplier: 0.5,
+      batch_image_hold_multiplier: 0.6,
+      image_price_1k: null,
+      image_price_2k: null,
+      image_price_4k: null,
+      image_price_8k: null,
+      video_rate_independent: false,
+      video_rate_multiplier: 1,
+      video_price_480p: null,
+      video_price_720p: null,
+      video_price_1080p: null,
+      video_model_prices: createVideoModelPricesForm(),
+      long_context_pricing_enabled: true,
+      force_openai_fast: false,
+      force_openai_ultrafast: false,
+      free_openai_fast: false,
+      model_pricing: [],
+      web_search_price_per_call: null,
+      search_price_per_1k: null,
+      audio_realtime_price_per_min: null,
+      audio_tts_price_per_million_chars: null,
+      audio_stt_price_per_hour: null,
+      peak_rate_enabled: false,
+      peak_start: "",
+      peak_end: "",
+      peak_rate_multiplier: 1.0,
+      profit_control_enabled: false,
+      profit_min_margin_percent: 0,
+      profit_safety_buffer_percent: 0,
+      claude_code_only: false,
+      fallback_group_id: null,
+      fallback_group_id_on_invalid_request: null,
+      ...messagesDispatchResetPatch(),
+      allow_live: false,
+      require_oauth_only: false,
+      require_privacy_set: false,
+      supported_model_scopes: ["claude", "gemini_text", "gemini_image"],
+      mcp_xml_inject: true,
+      copy_accounts_from_group_ids: [],
+      rpm_limit: 0,
+      max_reasoning_effort: "",
+      max_reasoning_effort_over_limit: reasoningEffortOverLimitDowngrade,
+      reasoning_effort_mappings: [],
+    });
+    createReasoningEffortPolicyRef.current?.resetValidation();
+    resetCreateAllowlistState();
+    update({ createModelRoutingRules: [] });
+  };
 
     const normalizeOptionalLimit = (
       value: number | string | null | undefined,
@@ -1829,24 +1905,23 @@ export default function GroupsView() {
     const validateProfitControlForm = (form: ProfitControlFormState): boolean => {
       const errorKey = validateProfitControlFormState(form);
       if (errorKey) {
-        appStore.showError(t(`admin.groups.profitControl.${errorKey}`));
+        useAppStore.getState().showError(t(`admin.groups.profitControl.${errorKey}`));
         return false;
       }
       return true;
     };
-
     const handleCreateGroup = async () => {
-      if (!authStore.isSimpleMode && createLongContextRef.value && !createLongContextRef.value.validate()) return;
-      if (!authStore.isSimpleMode && createModelBillingRatePolicyRef.value && !createModelBillingRatePolicyRef.value.validate()) return;
-      if (!authStore.isSimpleMode && createBillingRatePolicyRef.value && !createBillingRatePolicyRef.value.validate()) return;
+      if (!isSimpleMode && createLongContextRef.current && !createLongContextRef.current.validate()) return;
+      if (!isSimpleMode && createModelBillingRatePolicyRef.current && !createModelBillingRatePolicyRef.current.validate()) return;
+      if (!isSimpleMode && createBillingRatePolicyRef.current && !createBillingRatePolicyRef.current.validate()) return;
       if (!createForm.name.trim()) {
-        appStore.showError(t("admin.groups.nameRequired"));
+        useAppStore.getState().showError(t("admin.groups.nameRequired"));
         return;
       }
       if (
         supportsReasoningEffortPolicyPlatform(createForm.platform) &&
-        createReasoningEffortPolicyRef.value &&
-        !createReasoningEffortPolicyRef.value.validate()
+        createReasoningEffortPolicyRef.current &&
+        !createReasoningEffortPolicyRef.current.validate()
       ) {
         return;
       }
@@ -1856,12 +1931,12 @@ export default function GroupsView() {
       // 模型白名单：开启且没有任何条目时阻止提交，与后端 400 对齐。
       if (
         createModelAllowlistState.enabled &&
-        createModelAllowlistSelectedCount.value === 0
+        createModelAllowlistSelectedCount === 0
       ) {
-        appStore.showError(t("admin.groups.modelAllowlist.emptySelectionError"));
+        useAppStore.getState().showError(t("admin.groups.modelAllowlist.emptySelectionError"));
         return;
       }
-      submitting.value = true;
+      update({ submitting: true });
       try {
         const {
           video_model_prices: _createFormVideoModelPrices,
@@ -1915,7 +1990,7 @@ export default function GroupsView() {
             ? { video_model_prices: videoModelPrices }
             : {}),
           model_routing: convertRoutingRulesToApiFormat(
-            createModelRoutingRules.value,
+            createModelRoutingRules,
           ),
           model_allowlist: buildModelAllowlistConfig(createModelAllowlistState),
           // 创建时固定账号 manifest 固定发送关闭状态（后端创建路径禁止开启）
@@ -1997,7 +2072,7 @@ export default function GroupsView() {
         requestData.peak_rate_multiplier = normalizeRateMultiplier(
           createForm.peak_rate_multiplier,
         );
-        const payload = authStore.isSimpleMode
+        const payload = isSimpleMode
           ? {
               name: createForm.name,
               description: createForm.description,
@@ -2006,267 +2081,268 @@ export default function GroupsView() {
             }
           : requestData;
         await adminAPI.groups.create(payload);
-        appStore.showSuccess(t("admin.groups.groupCreated"));
+        useAppStore.getState().showSuccess(t("admin.groups.groupCreated"));
         closeCreateModal();
         loadGroups();
         // Only advance tour if active, on submit step, and creation succeeded
-        if (onboardingStore.isCurrentStep('[data-tour="group-form-submit"]')) {
-          onboardingStore.nextStep(500);
+        if (useOnboardingStore.getState().isCurrentStep('[data-tour="group-form-submit"]')) {
+          useOnboardingStore.getState().nextStep(500);
         }
       } catch (error: any) {
-        appStore.showError(
+        useAppStore.getState().showError(
           extractApiErrorMessage(error, t("admin.groups.failedToCreate")),
         );
         console.error("Error creating group:", error);
         // Don't advance tour on error
       } finally {
-        submitting.value = false;
+        update({ submitting: false });
       }
     };
 
-    let editLoadSequence = 0;
-    const handleEdit = async (group: AdminGroup) => {
-      const sequence = ++editLoadSequence;
-      try {
-        group = await adminAPI.groups.getById(group.id);
-      } catch {
-        if (sequence === editLoadSequence) appStore.showError(t("admin.groups.failedToLoad"));
-        return;
-      }
-      if (sequence !== editLoadSequence) return;
-      editingGroup.value = group;
-      editForm.name = group.name;
-      editForm.description = group.description || "";
-      editForm.i18n = Object.fromEntries(
+  const handleEdit = async (group: AdminGroup) => {
+    const sequence = ++editLoadSequenceRef.current;
+    try {
+      group = await adminAPI.groups.getById(group.id);
+    } catch {
+      if (sequence === editLoadSequenceRef.current) useAppStore.getState().showError(t("admin.groups.failedToLoad"));
+      return;
+    }
+    if (sequence !== editLoadSequenceRef.current) return;
+    const messagesDispatchFormState = messagesDispatchConfigToFormState(
+      group.messages_dispatch_model_config,
+    );
+    const savedCodexManifestConfig =
+      group.codex_models_manifest_config ?? createCodexManifestDefaults();
+    const nextEditForm = {
+      ...stateRef.current.editForm,
+      name: group.name,
+      description: group.description || "",
+      i18n: Object.fromEntries(
         Object.entries(group.i18n ?? {}).map(([locale, text]) => [
           locale,
           { ...text },
         ]),
-      );
-      editForm.platform = group.platform;
-      editForm.rate_multiplier = group.rate_multiplier;
-      editForm.billing_rate_policy = {
+      ),
+      platform: group.platform,
+      rate_multiplier: group.rate_multiplier,
+      billing_rate_policy: {
         ...(group.billing_rate_policy ?? {}),
         ...cloneBillingRatePolicy(group.billing_rate_policy),
-      };
-      editForm.expected_billing_policy_version = group.billing_policy_version;
-      editForm.is_exclusive = group.is_exclusive;
-      editForm.status = group.status;
-      editForm.subscription_type = group.subscription_type || "standard";
-      editForm.daily_limit_usd = group.daily_limit_usd;
-      editForm.weekly_limit_usd = group.weekly_limit_usd;
-      editForm.monthly_limit_usd = group.monthly_limit_usd;
-      editForm.five_hour_limit_usd = group.five_hour_limit_usd;
-      editForm.quota_reset_source_account_id =
-        group.quota_reset_source_account_id ?? null;
-      editForm.quota_reset_include_monthly =
-        group.quota_reset_include_monthly ?? false;
-      editForm.long_context_pricing_enabled =
-        group.long_context_pricing_enabled ?? true;
-      editForm.force_openai_fast = group.force_openai_fast ?? false;
-      editForm.force_openai_ultrafast = group.force_openai_ultrafast ?? false;
-      editForm.free_openai_fast = group.free_openai_fast ?? false;
-      editForm.model_pricing = groupPricingFromAPI(group.model_pricing);
-      editForm.allow_image_generation = group.allow_image_generation ?? false;
-      editForm.allow_batch_image_generation =
-        group.allow_batch_image_generation ?? false;
-      editForm.image_count_billing = group.image_count_billing ?? false;
-      editForm.image_rate_independent = group.image_rate_independent ?? false;
-      editForm.image_rate_multiplier = group.image_rate_multiplier ?? 1;
-      editForm.batch_image_discount_multiplier =
-        group.batch_image_discount_multiplier ?? 0.5;
-      editForm.batch_image_hold_multiplier = group.batch_image_hold_multiplier ?? 0.6;
-      editForm.image_price_1k = group.image_price_1k;
-      editForm.image_price_2k = group.image_price_2k;
-      editForm.image_price_4k = group.image_price_4k;
-      editForm.image_price_8k = group.image_price_8k;
-      editForm.video_rate_independent = group.video_rate_independent ?? false;
-      editForm.video_rate_multiplier = group.video_rate_multiplier ?? 1;
-      editForm.video_price_480p = group.video_price_480p;
-      editForm.video_price_720p = group.video_price_720p;
-      editForm.video_price_1080p = group.video_price_1080p;
-      editForm.video_model_prices = createVideoModelPricesForm(
-        group.video_model_prices,
-      );
-      editForm.web_search_price_per_call = group.web_search_price_per_call ?? null;
-      editForm.search_price_per_1k = group.search_price_per_1k ?? null;
-      editForm.audio_realtime_price_per_min = group.audio_realtime_price_per_min ?? null;
-      editForm.audio_tts_price_per_million_chars = group.audio_tts_price_per_million_chars ?? null;
-      editForm.audio_stt_price_per_hour = group.audio_stt_price_per_hour ?? null;
-      editForm.peak_rate_enabled = group.peak_rate_enabled ?? false;
-      editForm.peak_start = group.peak_start ?? "";
-      editForm.peak_end = group.peak_end ?? "";
-      editForm.peak_rate_multiplier = group.peak_rate_multiplier ?? 1.0;
-      editForm.profit_control_enabled = group.profit_control_enabled ?? false;
-      editForm.profit_min_margin_percent = decimalToPercent(
-        group.profit_min_margin ?? 0,
-      );
-      editForm.profit_safety_buffer_percent = decimalToPercent(
-        group.profit_safety_buffer ?? 0,
-      );
-      editForm.claude_code_only = group.claude_code_only || false;
-      editForm.fallback_group_id = group.fallback_group_id;
-      editForm.fallback_group_id_on_invalid_request =
-        group.fallback_group_id_on_invalid_request;
-      const messagesDispatchFormState = messagesDispatchConfigToFormState(
-        group.messages_dispatch_model_config,
-      );
-      editForm.allow_messages_dispatch =
+      },
+      expected_billing_policy_version: group.billing_policy_version,
+      is_exclusive: group.is_exclusive,
+      status: group.status,
+      subscription_type: group.subscription_type || "standard",
+      daily_limit_usd: group.daily_limit_usd,
+      weekly_limit_usd: group.weekly_limit_usd,
+      monthly_limit_usd: group.monthly_limit_usd,
+      five_hour_limit_usd: group.five_hour_limit_usd,
+      quota_reset_source_account_id: group.quota_reset_source_account_id ?? null,
+      quota_reset_include_monthly: group.quota_reset_include_monthly ?? false,
+      long_context_pricing_enabled: group.long_context_pricing_enabled ?? true,
+      force_openai_fast: group.force_openai_fast ?? false,
+      force_openai_ultrafast: group.force_openai_ultrafast ?? false,
+      free_openai_fast: group.free_openai_fast ?? false,
+      model_pricing: groupPricingFromAPI(group.model_pricing),
+      allow_image_generation: group.allow_image_generation ?? false,
+      allow_batch_image_generation: group.allow_batch_image_generation ?? false,
+      image_count_billing: group.image_count_billing ?? false,
+      image_rate_independent: group.image_rate_independent ?? false,
+      image_rate_multiplier: group.image_rate_multiplier ?? 1,
+      batch_image_discount_multiplier: group.batch_image_discount_multiplier ?? 0.5,
+      batch_image_hold_multiplier: group.batch_image_hold_multiplier ?? 0.6,
+      image_price_1k: group.image_price_1k,
+      image_price_2k: group.image_price_2k,
+      image_price_4k: group.image_price_4k,
+      image_price_8k: group.image_price_8k,
+      video_rate_independent: group.video_rate_independent ?? false,
+      video_rate_multiplier: group.video_rate_multiplier ?? 1,
+      video_price_480p: group.video_price_480p,
+      video_price_720p: group.video_price_720p,
+      video_price_1080p: group.video_price_1080p,
+      video_model_prices: createVideoModelPricesForm(group.video_model_prices),
+      web_search_price_per_call: group.web_search_price_per_call ?? null,
+      search_price_per_1k: group.search_price_per_1k ?? null,
+      audio_realtime_price_per_min: group.audio_realtime_price_per_min ?? null,
+      audio_tts_price_per_million_chars: group.audio_tts_price_per_million_chars ?? null,
+      audio_stt_price_per_hour: group.audio_stt_price_per_hour ?? null,
+      peak_rate_enabled: group.peak_rate_enabled ?? false,
+      peak_start: group.peak_start ?? "",
+      peak_end: group.peak_end ?? "",
+      peak_rate_multiplier: group.peak_rate_multiplier ?? 1.0,
+      profit_control_enabled: group.profit_control_enabled ?? false,
+      profit_min_margin_percent: decimalToPercent(group.profit_min_margin ?? 0),
+      profit_safety_buffer_percent: decimalToPercent(group.profit_safety_buffer ?? 0),
+      claude_code_only: group.claude_code_only || false,
+      fallback_group_id: group.fallback_group_id,
+      fallback_group_id_on_invalid_request: group.fallback_group_id_on_invalid_request,
+      allow_messages_dispatch:
         group.allow_messages_dispatch ||
-        messagesDispatchFormState.allow_messages_dispatch;
-      editForm.allow_live = group.allow_live ?? false;
-      editForm.opus_mapped_model = messagesDispatchFormState.opus_mapped_model;
-      editForm.sonnet_mapped_model = messagesDispatchFormState.sonnet_mapped_model;
-      editForm.haiku_mapped_model = messagesDispatchFormState.haiku_mapped_model;
-      editForm.exact_model_mappings =
-        messagesDispatchFormState.exact_model_mappings;
-      editForm.require_oauth_only = group.require_oauth_only ?? false;
-      editForm.require_privacy_set = group.require_privacy_set ?? false;
-      editForm.model_routing_enabled = group.model_routing_enabled || false;
-      editForm.supported_model_scopes = group.supported_model_scopes || [
+        messagesDispatchFormState.allow_messages_dispatch,
+      allow_live: group.allow_live ?? false,
+      opus_mapped_model: messagesDispatchFormState.opus_mapped_model,
+      sonnet_mapped_model: messagesDispatchFormState.sonnet_mapped_model,
+      haiku_mapped_model: messagesDispatchFormState.haiku_mapped_model,
+      exact_model_mappings: messagesDispatchFormState.exact_model_mappings,
+      require_oauth_only: group.require_oauth_only ?? false,
+      require_privacy_set: group.require_privacy_set ?? false,
+      model_routing_enabled: group.model_routing_enabled || false,
+      supported_model_scopes: group.supported_model_scopes || [
         "claude",
         "gemini_text",
         "gemini_image",
-      ];
-      editForm.mcp_xml_inject = group.mcp_xml_inject ?? true;
-      editForm.copy_accounts_from_group_ids = []; // 复制账号字段每次编辑时重置为空
-      editForm.rpm_limit = group.rpm_limit ?? 0;
-      editForm.max_reasoning_effort = normalizeReasoningEffortForPlatform(
+      ],
+      mcp_xml_inject: group.mcp_xml_inject ?? true,
+      copy_accounts_from_group_ids: [],
+      rpm_limit: group.rpm_limit ?? 0,
+      max_reasoning_effort: normalizeReasoningEffortForPlatform(
         group.platform,
         group.max_reasoning_effort,
-      );
-      editForm.max_reasoning_effort_over_limit = normalizeReasoningEffortOverLimit(
+      ),
+      max_reasoning_effort_over_limit: normalizeReasoningEffortOverLimit(
         group.max_reasoning_effort_over_limit,
-      );
-      editForm.reasoning_effort_mappings = reasoningEffortMappingsToRows(
+      ),
+      reasoning_effort_mappings: reasoningEffortMappingsToRows(
         group.reasoning_effort_mappings,
         group.platform,
-      );
-      resetModelAllowlistState(editModelAllowlistState, group.model_allowlist);
-      // 固定账号 manifest 配置：回显配置并异步解析已存账号名称（失败显示 #<id>）
-      const savedCodexManifestConfig =
-        group.codex_models_manifest_config ?? createCodexManifestDefaults();
-      editCodexManifestConfig.value = {
+      ),
+    };
+    update({
+      editingGroup: group,
+      editForm: nextEditForm,
+      editModelAllowlistState: createInitialModelAllowlistState(group.model_allowlist),
+      editCodexManifestConfig: {
         enabled: savedCodexManifestConfig.enabled ?? false,
         account_ids: [...(savedCodexManifestConfig.account_ids ?? [])],
         fallback_to_scheduler: savedCodexManifestConfig.fallback_to_scheduler ?? false,
-      };
-      editCodexManifestAccountNames.value = {};
-      for (const id of editCodexManifestConfig.value.account_ids) {
-        adminAPI.accounts
-          .getById(id)
-          .then((account) => {
-            if (sequence !== editLoadSequence) return;
-            editCodexManifestAccountNames.value = {
-              ...editCodexManifestAccountNames.value,
+      },
+      editCodexManifestAccountNames: {},
+    });
+    for (const id of savedCodexManifestConfig.account_ids ?? []) {
+      adminAPI.accounts
+        .getById(id)
+        .then((account) => {
+          if (sequence !== editLoadSequenceRef.current) return;
+          update({
+            editCodexManifestAccountNames: {
+              ...stateRef.current.editCodexManifestAccountNames,
               [id]: account.name,
-            };
-          })
-          .catch(() => {
-            // 无法解析名称时由组件回退展示 #<id>，提示管理员清理脏 ID。
+            },
           });
-      }
-      // 加载模型路由规则（异步加载账号名称）
-      const routingRules = await convertApiFormatToRoutingRules(
-        group.model_routing,
-      );
-      if (sequence !== editLoadSequence) return;
-      editModelRoutingRules.value = routingRules;
-      loadModelAllowlistCandidates("edit", group.id, group.platform);
-      void loadQuotaResetSourceAccountsForGroups([group.id]);
-      showEditModal.value = true;
-    };
+        })
+        .catch(() => {
+          // ignore name resolution failures; the field falls back to #<id>
+        });
+    }
+    const routingRules = await convertApiFormatToRoutingRules(
+      group.model_routing,
+    );
+    if (sequence !== editLoadSequenceRef.current) return;
+    update({ editModelRoutingRules: routingRules, showEditModal: true });
+    loadModelAllowlistCandidates("edit", group.id, group.platform);
+    void loadQuotaResetSourceAccountsForGroups([group.id]);
+  };
 
-    watch(showEditModal, (open, _previous, onCleanup) => {
-      if (!open) return;
-      let active = true;
-      let refreshing = false;
-      const timer = setInterval(async () => {
-        const current = editingGroup.value;
-        if (refreshing || !current?.quota_reset_source_account_id) return;
-        refreshing = true;
-        try {
-          const fresh = await adminAPI.groups.getById(current.id);
-          if (!active || editingGroup.value?.id !== current.id ||
-              fresh.quota_reset_source_account_id !== current.quota_reset_source_account_id) return;
-          editingGroup.value = {
-            ...editingGroup.value,
+
+  useEffect(() => {
+    if (!showEditModal) return;
+    let active = true;
+    let refreshing = false;
+    const timer = setInterval(async () => {
+      const current = stateRef.current.editingGroup;
+      if (refreshing || !current?.quota_reset_source_account_id) return;
+      refreshing = true;
+      try {
+        const fresh = await adminAPI.groups.getById(current.id);
+        const latest = stateRef.current.editingGroup;
+        if (
+          !active ||
+          latest?.id !== current.id ||
+          fresh.quota_reset_source_account_id !== current.quota_reset_source_account_id
+        ) return;
+        update({
+          editingGroup: {
+            ...latest!,
             quota_reset_source_reset_at: fresh.quota_reset_source_reset_at,
             quota_reset_source_status: fresh.quota_reset_source_status,
             quota_reset_source_account_name: fresh.quota_reset_source_account_name,
-          };
-        } catch {
-          // Keep the last known baseline and retry; never overwrite unsaved fields.
-        } finally {
-          refreshing = false;
-        }
-      }, 15_000);
-      onCleanup?.(() => {
-        active = false;
-        clearInterval(timer);
-      });
-    });
-
-    const closeEditModal = () => {
-      editLoadSequence++;
-      editModelRoutingRules.value.forEach((rule) => {
-        accountSearchRunner.clearKey(getEditRuleSearchKey(rule));
-      });
-      clearAllAccountSearchState();
-      showEditModal.value = false;
-      editingGroup.value = null;
-      editForm.max_reasoning_effort = "";
-      editForm.max_reasoning_effort_over_limit = reasoningEffortOverLimitDowngrade;
-      editForm.reasoning_effort_mappings = [];
-      editReasoningEffortPolicyRef.value?.resetValidation();
-      editModelRoutingRules.value = [];
-      editForm.copy_accounts_from_group_ids = [];
-      editForm.peak_rate_enabled = false;
-      editForm.peak_start = "";
-      editForm.peak_end = "";
-      editForm.peak_rate_multiplier = 1.0;
-      editForm.profit_control_enabled = false;
-      editForm.profit_min_margin_percent = 0;
-      editForm.profit_safety_buffer_percent = 0;
-      editForm.video_rate_independent = false;
-      editForm.video_rate_multiplier = 1;
-      editForm.video_price_480p = null;
-      editForm.video_price_720p = null;
-      editForm.video_price_1080p = null;
-      editForm.video_model_prices = createVideoModelPricesForm();
-      editForm.quota_reset_source_account_id = null;
-      editForm.quota_reset_include_monthly = false;
-      editForm.long_context_pricing_enabled = true;
-      editForm.force_openai_fast = false;
-      editForm.force_openai_ultrafast = false;
-      editForm.free_openai_fast = false;
-      editForm.model_pricing = [];
-      editForm.web_search_price_per_call = null;
-      editForm.search_price_per_1k = null;
-      editForm.audio_realtime_price_per_min = null;
-      editForm.audio_tts_price_per_million_chars = null;
-      editForm.audio_stt_price_per_hour = null;
-      resetMessagesDispatchFormState(editForm);
-      editForm.allow_live = false;
-      resetModelAllowlistState(editModelAllowlistState);
-      editCodexManifestConfig.value = createCodexManifestDefaults();
-      editCodexManifestAccountNames.value = {};
-      editCodexManifestRef.value?.resetValidation?.();
+          },
+        });
+      } catch {
+        // keep the last known baseline and retry
+      } finally {
+        refreshing = false;
+      }
+    }, 15_000);
+    return () => {
+      active = false;
+      clearInterval(timer);
     };
+  }, [showEditModal]);
+
+
+  const closeEditModal = () => {
+    editLoadSequenceRef.current++;
+    stateRef.current.editModelRoutingRules.forEach((rule) => {
+      accountSearchRunner.clearKey(getEditRuleSearchKey(rule));
+    });
+    clearAllAccountSearchState();
+    update({ showEditModal: false, editingGroup: null, editModelRoutingRules: [] });
+    updateEditForm({
+      max_reasoning_effort: "",
+      max_reasoning_effort_over_limit: reasoningEffortOverLimitDowngrade,
+      reasoning_effort_mappings: [],
+      copy_accounts_from_group_ids: [],
+      peak_rate_enabled: false,
+      peak_start: "",
+      peak_end: "",
+      peak_rate_multiplier: 1.0,
+      profit_control_enabled: false,
+      profit_min_margin_percent: 0,
+      profit_safety_buffer_percent: 0,
+      video_rate_independent: false,
+      video_rate_multiplier: 1,
+      video_price_480p: null,
+      video_price_720p: null,
+      video_price_1080p: null,
+      video_model_prices: createVideoModelPricesForm(),
+      quota_reset_source_account_id: null,
+      quota_reset_include_monthly: false,
+      long_context_pricing_enabled: true,
+      force_openai_fast: false,
+      force_openai_ultrafast: false,
+      free_openai_fast: false,
+      model_pricing: [],
+      web_search_price_per_call: null,
+      search_price_per_1k: null,
+      audio_realtime_price_per_min: null,
+      audio_tts_price_per_million_chars: null,
+      audio_stt_price_per_hour: null,
+      ...messagesDispatchResetPatch(),
+      allow_live: false,
+    });
+    editReasoningEffortPolicyRef.current?.resetValidation();
+    resetEditAllowlistState();
+    update({
+      editCodexManifestConfig: createCodexManifestDefaults(),
+      editCodexManifestAccountNames: {},
+    });
+    editCodexManifestRef.current?.resetValidation?.();
+  };
 
     const handleUpdateGroup = async () => {
-      if (!authStore.isSimpleMode && editLongContextRef.value && !editLongContextRef.value.validate()) return;
-      if (!authStore.isSimpleMode && editModelBillingRatePolicyRef.value && !editModelBillingRatePolicyRef.value.validate()) return;
-      if (!authStore.isSimpleMode && editBillingRatePolicyRef.value && !editBillingRatePolicyRef.value.validate()) return;
-      if (!editingGroup.value) return;
+      if (!isSimpleMode && editLongContextRef.current && !editLongContextRef.current.validate()) return;
+      if (!isSimpleMode && editModelBillingRatePolicyRef.current && !editModelBillingRatePolicyRef.current.validate()) return;
+      if (!isSimpleMode && editBillingRatePolicyRef.current && !editBillingRatePolicyRef.current.validate()) return;
+      if (!editingGroup) return;
       if (!editForm.name.trim()) {
-        appStore.showError(t("admin.groups.nameRequired"));
+        useAppStore.getState().showError(t("admin.groups.nameRequired"));
         return;
       }
       if (
         supportsReasoningEffortPolicyPlatform(editForm.platform) &&
-        editReasoningEffortPolicyRef.value &&
-        !editReasoningEffortPolicyRef.value.validate()
+        editReasoningEffortPolicyRef.current &&
+        !editReasoningEffortPolicyRef.current.validate()
       ) {
         return;
       }
@@ -2276,28 +2352,28 @@ export default function GroupsView() {
       // 模型白名单：开启且没有任何条目时阻止提交，与后端 400 对齐。
       if (
         editModelAllowlistState.enabled &&
-        editModelAllowlistSelectedCount.value === 0
+        editModelAllowlistSelectedCount === 0
       ) {
-        appStore.showError(t("admin.groups.modelAllowlist.emptySelectionError"));
+        useAppStore.getState().showError(t("admin.groups.modelAllowlist.emptySelectionError"));
         return;
       }
       // 固定账号 manifest：开启后至少一个账号，前端阻止提交并提示。
       if (
         editForm.platform === "openai" &&
-        editCodexManifestConfig.value.enabled &&
-        editCodexManifestConfig.value.account_ids.length === 0
+        editCodexManifestConfig.enabled &&
+        editCodexManifestConfig.account_ids.length === 0
       ) {
-        appStore.showError(t("admin.groups.codexModelsManifest.selectAtLeastOne"));
-        editCodexManifestRef.value?.validate();
+        useAppStore.getState().showError(t("admin.groups.codexModelsManifest.selectAtLeastOne"));
+        editCodexManifestRef.current?.validate();
         return;
       }
 
-      submitting.value = true;
+      update({ submitting: true });
       try {
         // 转换 fallback_group_id: null -> 0 (后端使用 0 表示清除)
         const payload = {
           ...Object.fromEntries(
-            Object.entries(editingGroup.value ?? {}).filter(
+            Object.entries(editingGroup ?? {}).filter(
               ([key]) => !['id', 'created_at', 'updated_at'].includes(key),
             ),
           ),
@@ -2350,16 +2426,16 @@ export default function GroupsView() {
               ? 0
               : editForm.fallback_group_id_on_invalid_request,
           model_routing: convertRoutingRulesToApiFormat(
-            editModelRoutingRules.value,
+            editModelRoutingRules,
           ),
           model_allowlist: buildModelAllowlistConfig(editModelAllowlistState),
           // 非 openai 平台提交关闭状态，与后端归一化一致
           codex_models_manifest_config:
             editForm.platform === "openai"
               ? {
-                  enabled: editCodexManifestConfig.value.enabled,
-                  account_ids: [...editCodexManifestConfig.value.account_ids],
-                  fallback_to_scheduler: editCodexManifestConfig.value.fallback_to_scheduler,
+                  enabled: editCodexManifestConfig.enabled,
+                  account_ids: [...editCodexManifestConfig.account_ids],
+                  fallback_to_scheduler: editCodexManifestConfig.fallback_to_scheduler,
                 }
               : createCodexManifestDefaults(),
           supported_model_scopes: normalizeSupportedModelScopesForPlatform(
@@ -2441,88 +2517,64 @@ export default function GroupsView() {
         payload.peak_rate_multiplier = normalizeRateMultiplier(
           editForm.peak_rate_multiplier,
         );
-        const requestData = authStore.isSimpleMode
+        const requestData = isSimpleMode
           ? {
               name: editForm.name,
               description: editForm.description,
               i18n: editForm.i18n,
             }
           : payload;
-        await adminAPI.groups.update(editingGroup.value.id, requestData);
-        appStore.showSuccess(t("admin.groups.groupUpdated"));
+        await adminAPI.groups.update(editingGroup.id, requestData);
+        useAppStore.getState().showSuccess(t("admin.groups.groupUpdated"));
         closeEditModal();
         loadGroups();
       } catch (error: any) {
-        appStore.showError(
+        useAppStore.getState().showError(
           error?.reason === "GROUP_CONFIGURATION_CHANGED"
             ? t("billingRates.editConflict")
             : extractApiErrorMessage(error, t("admin.groups.failedToUpdate")),
         );
         console.error("Error updating group:", error);
       } finally {
-        submitting.value = false;
+        update({ submitting: false });
       }
     };
-
-    const addCreateMessagesDispatchMapping = () => {
-      createForm.exact_model_mappings.push({ claude_model: "", target_model: "" });
-    };
-
-    const removeCreateMessagesDispatchMapping = (
-      row: MessagesDispatchMappingRow,
-    ) => {
-      const index = createForm.exact_model_mappings.indexOf(row);
-      if (index !== -1) {
-        createForm.exact_model_mappings.splice(index, 1);
-      }
-    };
-
-    const addEditMessagesDispatchMapping = () => {
-      editForm.exact_model_mappings.push({ claude_model: "", target_model: "" });
-    };
-
-    const removeEditMessagesDispatchMapping = (row: MessagesDispatchMappingRow) => {
-      const index = editForm.exact_model_mappings.indexOf(row);
-      if (index !== -1) {
-        editForm.exact_model_mappings.splice(index, 1);
-      }
-    };
-
     const handleRateMultipliers = (group: AdminGroup) => {
-      rateMultipliersGroup.value = group;
-      showRateMultipliersModal.value = true;
+      update({ rateMultipliersGroup: group });
+      update({ showRateMultipliersModal: true });
     };
 
     const handleRPMOverrides = (group: AdminGroup) => {
-      rpmOverridesGroup.value = group;
-      showRPMOverridesModal.value = true;
+      update({ rpmOverridesGroup: group });
+      update({ showRPMOverridesModal: true });
     };
 
-    const handleDuplicate = async (group: AdminGroup) => {
-      if (duplicatingGroupIds.has(group.id)) return;
-
-      duplicatingGroupIds.add(group.id);
-      try {
-        const duplicate = await adminAPI.groups.duplicate(group.id);
-        appStore.showSuccess(
-          t("admin.groups.duplicateSuccess", { name: duplicate.name }),
-        );
-        await loadGroups();
-      } catch (error: unknown) {
-        appStore.showError(
-          extractApiErrorMessage(error, t("admin.groups.duplicateFailed")),
-        );
-      } finally {
-        duplicatingGroupIds.delete(group.id);
-      }
-    };
+  const handleDuplicate = async (group: AdminGroup) => {
+    if (stateRef.current.duplicatingGroupIds.has(group.id)) return;
+    update({ duplicatingGroupIds: new Set(stateRef.current.duplicatingGroupIds).add(group.id) });
+    try {
+      const duplicate = await adminAPI.groups.duplicate(group.id);
+      useAppStore.getState().showSuccess(
+        t("admin.groups.duplicateSuccess", { name: duplicate.name }),
+      );
+      await loadGroups();
+    } catch (error: unknown) {
+      useAppStore.getState().showError(
+        extractApiErrorMessage(error, t("admin.groups.duplicateFailed")),
+      );
+    } finally {
+      const next = new Set(stateRef.current.duplicatingGroupIds);
+      next.delete(group.id);
+      update({ duplicatingGroupIds: next });
+    }
+  };
 
     const compositeRouteMatchLabel = (matchType: CompositeRouteMatchType) =>
-      compositeRouteMatchOptions.value.find((option) => option.value === matchType)
+      compositeRouteMatchOptions.find((option) => option.value === matchType)
         ?.label || matchType;
 
     const formatCompositeEndpoint = (endpoint: CompositeRouteEndpoint) =>
-      compositeRouteEndpointOptions.value.find((option) => option.value === endpoint)
+      compositeRouteEndpointOptions.find((option) => option.value === endpoint)
         ?.label || endpoint;
 
     const formatCompositePlatform = (platform: string) => {
@@ -2544,17 +2596,12 @@ export default function GroupsView() {
       return source || "—";
     };
 
-    const resetCompositeRouteForm = () => {
-      compositeRouteEditingId.value = null;
-      compositeRouteForm.public_model = "";
-      compositeRouteForm.match_type = "exact";
-      compositeRouteForm.target_platform = "openai";
-      compositeRouteForm.upstream_model = "";
-      compositeRouteForm.endpoint = "any";
-      compositeRouteForm.priority = 100;
-      compositeRouteForm.enabled = true;
-      compositeRouteForm.notes = "";
-    };
+  const resetCompositeRouteForm = () => {
+    update({
+      compositeRouteEditingId: null,
+      compositeRouteForm: createDefaultCompositeRouteForm(),
+    });
+  };
 
     const toCompositeRouteInput = (): CompositeModelRouteInput => ({
       public_model: compositeRouteForm.public_model.trim(),
@@ -2567,111 +2614,116 @@ export default function GroupsView() {
       notes: compositeRouteForm.notes.trim(),
     });
 
-    const loadCompositeRoutes = async () => {
-      if (!compositeRoutesGroup.value) return;
-      compositeRoutesLoading.value = true;
-      try {
-        const routes = await adminAPI.groups.listCompositeRoutes(
-          compositeRoutesGroup.value.id,
-        );
-        compositeRoutes.value = routes.sort((a, b) => {
+  const loadCompositeRoutes = async () => {
+    const group = stateRef.current.compositeRoutesGroup;
+    if (!group) return;
+    update({ compositeRoutesLoading: true });
+    try {
+      const routes = await adminAPI.groups.listCompositeRoutes(group.id);
+      update({
+        compositeRoutes: routes.sort((a, b) => {
           if (a.priority !== b.priority) return a.priority - b.priority;
           return a.id - b.id;
-        });
-      } catch (error: any) {
-        appStore.showError(
-          error.response?.data?.detail ||
-            error.response?.data?.message ||
-            t("admin.groups.compositeRoutes.failedToLoad"),
-        );
-        console.error("Error loading composite routes:", error);
-      } finally {
-        compositeRoutesLoading.value = false;
-      }
-    };
+        }),
+      });
+    } catch (error: any) {
+      useAppStore.getState().showError(
+        error.response?.data?.detail ||
+          error.response?.data?.message ||
+          t("admin.groups.compositeRoutes.failedToLoad"),
+      );
+      console.error("Error loading composite routes:", error);
+    } finally {
+      update({ compositeRoutesLoading: false });
+    }
+  };
 
-    const handleCompositeRoutes = async (group: AdminGroup) => {
-      compositeRoutesGroup.value = group;
-      compositePreviewModel.value = "";
-      compositePreviewEndpoint.value = "any";
-      compositePreviewDecision.value = null;
-      resetCompositeRouteForm();
-      showCompositeRoutesModal.value = true;
-      await loadCompositeRoutes();
-    };
+  const handleCompositeRoutes = async (group: AdminGroup) => {
+    update({
+      compositeRoutesGroup: group,
+      compositePreviewModel: "",
+      compositePreviewEndpoint: "any",
+      compositePreviewDecision: null,
+      showCompositeRoutesModal: true,
+      compositeRouteEditingId: null,
+      compositeRouteForm: createDefaultCompositeRouteForm(),
+    });
+    await loadCompositeRoutes();
+  };
 
-    const closeCompositeRoutesModal = () => {
-      showCompositeRoutesModal.value = false;
-      compositeRoutesGroup.value = null;
-      compositeRoutes.value = [];
-      compositePreviewDecision.value = null;
-      resetCompositeRouteForm();
-    };
+  const closeCompositeRoutesModal = () => {
+    update({
+      showCompositeRoutesModal: false,
+      compositeRoutesGroup: null,
+      compositeRoutes: [],
+      compositePreviewDecision: null,
+      compositeRouteEditingId: null,
+      compositeRouteForm: createDefaultCompositeRouteForm(),
+    });
+  };
 
     const editCompositeRoute = (route: CompositeModelRoute) => {
-      compositeRouteEditingId.value = route.id;
-      compositeRouteForm.public_model = route.public_model;
-      compositeRouteForm.match_type = route.match_type;
-      compositeRouteForm.target_platform = route.target_platform;
-      compositeRouteForm.upstream_model = route.upstream_model;
-      compositeRouteForm.endpoint = route.endpoint;
-      compositeRouteForm.priority = route.priority || 100;
-      compositeRouteForm.enabled = route.enabled;
-      compositeRouteForm.notes = route.notes || "";
+      update({ compositeRouteEditingId: route.id });
+      updateCompositeRouteForm({ public_model: route.public_model });
+      updateCompositeRouteForm({ match_type: route.match_type });
+      updateCompositeRouteForm({ target_platform: route.target_platform });
+      updateCompositeRouteForm({ upstream_model: route.upstream_model });
+      updateCompositeRouteForm({ endpoint: route.endpoint });
+      updateCompositeRouteForm({ priority: route.priority || 100 });
+      updateCompositeRouteForm({ enabled: route.enabled });
+      updateCompositeRouteForm({ notes: route.notes || "" });
     };
-
     const saveCompositeRoute = async () => {
-      if (!compositeRoutesGroup.value) return;
+      if (!compositeRoutesGroup) return;
       if (!compositeRouteForm.public_model.trim()) {
-        appStore.showError(t("admin.groups.compositeRoutes.publicModelRequired"));
+        useAppStore.getState().showError(t("admin.groups.compositeRoutes.publicModelRequired"));
         return;
       }
-      compositeRouteSaving.value = true;
+      update({ compositeRouteSaving: true });
       try {
         const payload = toCompositeRouteInput();
-        if (compositeRouteEditingId.value) {
+        if (compositeRouteEditingId) {
           await adminAPI.groups.updateCompositeRoute(
-            compositeRoutesGroup.value.id,
-            compositeRouteEditingId.value,
+            compositeRoutesGroup.id,
+            compositeRouteEditingId,
             payload,
           );
-          appStore.showSuccess(t("admin.groups.compositeRoutes.routeUpdated"));
+          useAppStore.getState().showSuccess(t("admin.groups.compositeRoutes.routeUpdated"));
         } else {
           await adminAPI.groups.createCompositeRoute(
-            compositeRoutesGroup.value.id,
+            compositeRoutesGroup.id,
             payload,
           );
-          appStore.showSuccess(t("admin.groups.compositeRoutes.routeCreated"));
+          useAppStore.getState().showSuccess(t("admin.groups.compositeRoutes.routeCreated"));
         }
         resetCompositeRouteForm();
         await loadCompositeRoutes();
       } catch (error: any) {
-        appStore.showError(
+        useAppStore.getState().showError(
           error.response?.data?.detail ||
             error.response?.data?.message ||
             t("admin.groups.compositeRoutes.failedToSave"),
         );
         console.error("Error saving composite route:", error);
       } finally {
-        compositeRouteSaving.value = false;
+        update({ compositeRouteSaving: false });
       }
     };
-
     const deleteCompositeRoute = async (route: CompositeModelRoute) => {
-      if (!compositeRoutesGroup.value) return;
+      if (!compositeRoutesGroup) return;
       if (!window.confirm(t("admin.groups.compositeRoutes.deleteConfirm"))) return;
       try {
         await adminAPI.groups.deleteCompositeRoute(
-          compositeRoutesGroup.value.id,
+          compositeRoutesGroup.id,
           route.id,
         );
-        if (compositeRouteEditingId.value === route.id) {
+        if (compositeRouteEditingId === route.id) {
           resetCompositeRouteForm();
         }
-        appStore.showSuccess(t("admin.groups.compositeRoutes.routeDeleted"));
+        useAppStore.getState().showSuccess(t("admin.groups.compositeRoutes.routeDeleted"));
         await loadCompositeRoutes();
       } catch (error: any) {
-        appStore.showError(
+        useAppStore.getState().showError(
           error.response?.data?.detail ||
             error.response?.data?.message ||
             t("admin.groups.compositeRoutes.failedToDelete"),
@@ -2681,50 +2733,49 @@ export default function GroupsView() {
     };
 
     const previewCompositeRoute = async () => {
-      if (!compositeRoutesGroup.value || !compositePreviewModel.value.trim()) {
+      if (!compositeRoutesGroup || !compositePreviewModel.trim()) {
         return;
       }
-      compositePreviewLoading.value = true;
+      update({ compositePreviewLoading: true });
       try {
-        compositePreviewDecision.value = await adminAPI.groups.previewCompositeRoute(
-          compositeRoutesGroup.value.id,
+        update({ compositePreviewDecision: await adminAPI.groups.previewCompositeRoute(
+          compositeRoutesGroup.id,
           {
-            model: compositePreviewModel.value.trim(),
-            endpoint: compositePreviewEndpoint.value,
+            model: compositePreviewModel.trim(),
+            endpoint: compositePreviewEndpoint,
           },
-        );
+        ) });
       } catch (error: any) {
-        appStore.showError(
+        useAppStore.getState().showError(
           error.response?.data?.detail ||
             error.response?.data?.message ||
             t("admin.groups.compositeRoutes.failedToPreview"),
         );
         console.error("Error previewing composite route:", error);
       } finally {
-        compositePreviewLoading.value = false;
+        update({ compositePreviewLoading: false });
       }
     };
 
-    // Each row shows edit and duplicate; the rest live in one "more" menu.
     const groupRowActions = (group: AdminGroup): ActionMenuItem[] => [
       {
         key: "composite-routes",
         label: t("admin.groups.compositeRoutes.action"),
         icon: "swap",
-        hidden: !(!authStore.isSimpleMode && group.platform === "composite"),
+        hidden: !(!isSimpleMode && group.platform === "composite"),
       },
       {
         key: "rate-multipliers",
         label: t("admin.groups.rateMultipliers"),
         icon: "dollar",
-        hidden: !!authStore.isSimpleMode,
+        hidden: !!isSimpleMode,
       },
       {
         key: "rpm-overrides",
         label: t("admin.groups.rpmOverrides"),
         icon: "bolt",
         tone: "warning",
-        hidden: !!authStore.isSimpleMode,
+        hidden: !!isSimpleMode,
       },
       {
         key: "delete",
@@ -2740,339 +2791,350 @@ export default function GroupsView() {
       else if (action === "rpm-overrides") handleRPMOverrides(group);
       else if (action === "delete") handleDelete(group);
     };
-
     const handleDelete = (group: AdminGroup) => {
-      deletingGroup.value = group;
-      showDeleteDialog.value = true;
+      update({ deletingGroup: group });
+      update({ showDeleteDialog: true });
     };
 
     const confirmDelete = async () => {
-      if (!deletingGroup.value) return;
+      if (!deletingGroup) return;
 
       try {
-        await adminAPI.groups.delete(deletingGroup.value.id);
-        appStore.showSuccess(t("admin.groups.groupDeleted"));
-        showDeleteDialog.value = false;
-        deletingGroup.value = null;
+        await adminAPI.groups.delete(deletingGroup.id);
+        useAppStore.getState().showSuccess(t("admin.groups.groupDeleted"));
+        update({ showDeleteDialog: false });
+        update({ deletingGroup: null });
         loadGroups();
       } catch (error: any) {
-        appStore.showError(
+        useAppStore.getState().showError(
           error.response?.data?.detail || t("admin.groups.failedToDelete"),
         );
         console.error("Error deleting group:", error);
       }
     };
 
-    // 监听 subscription_type 变化，订阅模式时 is_exclusive 默认为 true；标准模式清空高峰配置
-    watch(
-      () => createForm.subscription_type,
-      (newVal) => {
-        if (newVal === "subscription") {
-          createForm.is_exclusive = true;
-          createForm.fallback_group_id_on_invalid_request = null;
-          resetDisabledBatchImagePricing(createForm);
-        } else {
-          createForm.peak_rate_enabled = false;
-          createForm.peak_start = "";
-          createForm.peak_end = "";
-          createForm.peak_rate_multiplier = 1.0;
-        }
-      },
+
+  const prevCreateSubscriptionTypeRef = useRef(createForm.subscription_type);
+  useEffect(() => {
+    if (prevCreateSubscriptionTypeRef.current === createForm.subscription_type) return;
+    prevCreateSubscriptionTypeRef.current = createForm.subscription_type;
+    const form = stateRef.current.createForm;
+    if (form.subscription_type === "subscription") {
+      updateCreateForm({
+        is_exclusive: true,
+        fallback_group_id_on_invalid_request: null,
+        ...resetDisabledBatchImagePricingPatch(form),
+      });
+    } else {
+      updateCreateForm({
+        peak_rate_enabled: false,
+        peak_start: "",
+        peak_end: "",
+        peak_rate_multiplier: 1.0,
+      });
+    }
+  }, [createForm.subscription_type]);
+
+  const prevEditSubscriptionTypeRef = useRef(editForm.subscription_type);
+  useEffect(() => {
+    if (prevEditSubscriptionTypeRef.current === editForm.subscription_type) return;
+    prevEditSubscriptionTypeRef.current = editForm.subscription_type;
+    const form = stateRef.current.editForm;
+    if (form.subscription_type === "subscription") {
+      updateEditForm(resetDisabledBatchImagePricingPatch(form));
+    }
+    if (form.subscription_type !== "subscription") {
+      updateEditForm({
+        peak_rate_enabled: false,
+        peak_start: "",
+        peak_end: "",
+        peak_rate_multiplier: 1.0,
+      });
+    }
+  }, [editForm.subscription_type]);
+
+  const createQuotaResetKey = JSON.stringify([
+    createForm.platform,
+    createForm.subscription_type,
+    createForm.quota_reset_source_account_id,
+    createForm.monthly_limit_usd,
+  ]);
+  const prevCreateQuotaResetKeyRef = useRef(createQuotaResetKey);
+  useEffect(() => {
+    if (prevCreateQuotaResetKeyRef.current === createQuotaResetKey) return;
+    prevCreateQuotaResetKeyRef.current = createQuotaResetKey;
+    const form = stateRef.current.createForm;
+    const patch: any = {};
+    if (form.platform !== "openai" || form.subscription_type !== "subscription") {
+      if (form.quota_reset_source_account_id !== null) patch.quota_reset_source_account_id = null;
+    }
+    if (!canIncludeMonthlyReset(form)) {
+      if (form.quota_reset_include_monthly) patch.quota_reset_include_monthly = false;
+    }
+    if (Object.keys(patch).length > 0) updateCreateForm(patch);
+  }, [createQuotaResetKey]);
+
+  const prevCreateCopyIdsRef = useRef(createForm.copy_accounts_from_group_ids);
+  useEffect(() => {
+    const groupIDs = createForm.copy_accounts_from_group_ids;
+    if (prevCreateCopyIdsRef.current === groupIDs) return;
+    prevCreateCopyIdsRef.current = groupIDs;
+    if (stateRef.current.showCreateModal) {
+      void loadQuotaResetSourceAccountsForGroups(groupIDs);
+    }
+  }, [createForm.copy_accounts_from_group_ids]);
+
+  const editQuotaResetKey = JSON.stringify([
+    editForm.platform,
+    editForm.subscription_type,
+    editForm.quota_reset_source_account_id,
+    editForm.monthly_limit_usd,
+  ]);
+  const prevEditQuotaResetKeyRef = useRef(editQuotaResetKey);
+  useEffect(() => {
+    if (prevEditQuotaResetKeyRef.current === editQuotaResetKey) return;
+    prevEditQuotaResetKeyRef.current = editQuotaResetKey;
+    const form = stateRef.current.editForm;
+    const patch: any = {};
+    if (form.platform !== "openai" || form.subscription_type !== "subscription") {
+      if (form.quota_reset_source_account_id !== null) patch.quota_reset_source_account_id = null;
+    }
+    if (!canIncludeMonthlyReset(form)) {
+      if (form.quota_reset_include_monthly) patch.quota_reset_include_monthly = false;
+    }
+    if (Object.keys(patch).length > 0) updateEditForm(patch);
+  }, [editQuotaResetKey]);
+
+  const prevEditCopyIdsRef = useRef(editForm.copy_accounts_from_group_ids);
+  useEffect(() => {
+    const groupIDs = editForm.copy_accounts_from_group_ids;
+    if (prevEditCopyIdsRef.current === groupIDs) return;
+    prevEditCopyIdsRef.current = groupIDs;
+    const current = stateRef.current;
+    if (!current.showEditModal || !current.editingGroup) {
+      return;
+    }
+    void loadQuotaResetSourceAccountsForGroups(
+      groupIDs.length > 0 ? groupIDs : [current.editingGroup.id],
     );
+  }, [editForm.copy_accounts_from_group_ids]);
 
-    // 编辑表单：切回标准模式时清空高峰配置，避免残留随更新请求提交被后端拒绝
-    watch(
-      () => editForm.subscription_type,
-      (newVal) => {
-        if (newVal === "subscription") {
-          resetDisabledBatchImagePricing(editForm);
-        }
-        if (newVal !== "subscription") {
-          editForm.peak_rate_enabled = false;
-          editForm.peak_start = "";
-          editForm.peak_end = "";
-          editForm.peak_rate_multiplier = 1.0;
-        }
-      },
+  const prevCreatePlatformRef = useRef(createForm.platform);
+  useEffect(() => {
+    if (prevCreatePlatformRef.current === createForm.platform) return;
+    prevCreatePlatformRef.current = createForm.platform;
+    const form = stateRef.current.createForm;
+    const newVal = form.platform;
+    const patch: any = {};
+    if (!["anthropic", "antigravity"].includes(newVal)) {
+      patch.fallback_group_id_on_invalid_request = null;
+    }
+    if (!supportsMessagesDispatchPlatform(newVal)) {
+      Object.assign(patch, messagesDispatchResetPatch());
+    }
+    if (!supportsLivePlatform(newVal)) {
+      patch.allow_live = false;
+    }
+    if (!isProfitControlPlatform(newVal)) {
+      patch.profit_control_enabled = false;
+      patch.profit_min_margin_percent = 0;
+      patch.profit_safety_buffer_percent = 0;
+    }
+    patch.max_reasoning_effort = normalizeReasoningEffortForPlatform(
+      newVal,
+      form.max_reasoning_effort,
     );
-
-    watch(
-      () => [
-        createForm.platform,
-        createForm.subscription_type,
-        createForm.quota_reset_source_account_id,
-        createForm.monthly_limit_usd,
-      ],
-      () => {
-        if (
-          createForm.platform !== "openai" ||
-          createForm.subscription_type !== "subscription"
-        ) {
-          createForm.quota_reset_source_account_id = null;
-        }
-        if (!canIncludeMonthlyReset(createForm)) {
-          createForm.quota_reset_include_monthly = false;
-        }
-      },
+    patch.max_reasoning_effort_over_limit = supportsReasoningEffortPolicyPlatform(newVal)
+      ? normalizeReasoningEffortOverLimit(form.max_reasoning_effort_over_limit)
+      : reasoningEffortOverLimitDowngrade;
+    patch.reasoning_effort_mappings = reasoningEffortMappingsToRows(
+      reasoningEffortMappingsToAPI(form.reasoning_effort_mappings),
+      newVal,
     );
+    createReasoningEffortPolicyRef.current?.resetValidation();
+    if (!["openai", "antigravity", "anthropic", "gemini"].includes(newVal)) {
+      patch.require_oauth_only = false;
+      patch.require_privacy_set = false;
+    }
+    patch.allow_image_generation = defaultAllowImageGenerationForPlatform(newVal);
+    Object.assign(patch, resetDisabledBatchImagePricingPatch({ ...form, ...patch }));
+    updateCreateForm(patch);
+    resetCreateAllowlistState();
+    loadModelAllowlistCandidates("create", 0, newVal);
+  }, [createForm.platform]);
 
-    watch(
-      () => createForm.copy_accounts_from_group_ids,
-      (groupIDs) => {
-        if (showCreateModal.value) {
-          void loadQuotaResetSourceAccountsForGroups(groupIDs);
-        }
-      },
-      { deep: true },
+  const prevCreateAllowImageRef = useRef(createForm.allow_image_generation);
+  useEffect(() => {
+    if (prevCreateAllowImageRef.current === createForm.allow_image_generation) return;
+    prevCreateAllowImageRef.current = createForm.allow_image_generation;
+    updateCreateForm(resetDisabledBatchImagePricingPatch(stateRef.current.createForm));
+  }, [createForm.allow_image_generation]);
+
+  const prevCreateAllowBatchRef = useRef(createForm.allow_batch_image_generation);
+  useEffect(() => {
+    if (prevCreateAllowBatchRef.current === createForm.allow_batch_image_generation) return;
+    prevCreateAllowBatchRef.current = createForm.allow_batch_image_generation;
+    updateCreateForm(resetDisabledBatchImagePricingPatch(stateRef.current.createForm));
+  }, [createForm.allow_batch_image_generation]);
+
+  const prevEditPlatformRef = useRef(editForm.platform);
+  useEffect(() => {
+    if (prevEditPlatformRef.current === editForm.platform) return;
+    prevEditPlatformRef.current = editForm.platform;
+    const current = stateRef.current;
+    const form = current.editForm;
+    const newVal = form.platform;
+    const patch: any = {};
+    if (!["anthropic", "antigravity"].includes(newVal)) {
+      patch.fallback_group_id_on_invalid_request = null;
+    }
+    if (!supportsMessagesDispatchPlatform(newVal)) {
+      Object.assign(patch, messagesDispatchResetPatch());
+    }
+    if (!supportsLivePlatform(newVal)) {
+      patch.allow_live = false;
+    }
+    if (!isProfitControlPlatform(newVal)) {
+      patch.profit_control_enabled = false;
+      patch.profit_min_margin_percent = 0;
+      patch.profit_safety_buffer_percent = 0;
+    }
+    patch.max_reasoning_effort = normalizeReasoningEffortForPlatform(
+      newVal,
+      form.max_reasoning_effort,
     );
-
-    watch(
-      () => [
-        editForm.platform,
-        editForm.subscription_type,
-        editForm.quota_reset_source_account_id,
-        editForm.monthly_limit_usd,
-      ],
-      () => {
-        if (
-          editForm.platform !== "openai" ||
-          editForm.subscription_type !== "subscription"
-        ) {
-          editForm.quota_reset_source_account_id = null;
-        }
-        if (!canIncludeMonthlyReset(editForm)) {
-          editForm.quota_reset_include_monthly = false;
-        }
-      },
+    patch.max_reasoning_effort_over_limit = supportsReasoningEffortPolicyPlatform(newVal)
+      ? normalizeReasoningEffortOverLimit(form.max_reasoning_effort_over_limit)
+      : reasoningEffortOverLimitDowngrade;
+    patch.reasoning_effort_mappings = reasoningEffortMappingsToRows(
+      reasoningEffortMappingsToAPI(form.reasoning_effort_mappings),
+      newVal,
     );
+    editReasoningEffortPolicyRef.current?.resetValidation();
+    if (!["openai", "antigravity", "anthropic", "gemini"].includes(newVal)) {
+      patch.require_oauth_only = false;
+      patch.require_privacy_set = false;
+    }
+    Object.assign(patch, resetDisabledBatchImagePricingPatch({ ...form, ...patch }));
+    updateEditForm(patch);
+    if (current.editingGroup) {
+      resetEditAllowlistState(
+        newVal === current.editingGroup.platform ? current.editingGroup.model_allowlist : undefined,
+      );
+      loadModelAllowlistCandidates("edit", current.editingGroup.id, newVal);
+    }
+  }, [editForm.platform]);
 
-    watch(
-      () => editForm.copy_accounts_from_group_ids,
-      (groupIDs) => {
-        if (!showEditModal.value || !editingGroup.value) {
-          return;
-        }
-        void loadQuotaResetSourceAccountsForGroups(
-          groupIDs.length > 0 ? groupIDs : [editingGroup.value.id],
-        );
-      },
-      { deep: true },
-    );
+  const prevEditAllowImageRef = useRef(editForm.allow_image_generation);
+  useEffect(() => {
+    if (prevEditAllowImageRef.current === editForm.allow_image_generation) return;
+    prevEditAllowImageRef.current = editForm.allow_image_generation;
+    updateEditForm(resetDisabledBatchImagePricingPatch(stateRef.current.editForm));
+  }, [editForm.allow_image_generation]);
 
-    watch(
-      () => createForm.platform,
-      (newVal) => {
-        if (!["anthropic", "antigravity"].includes(newVal)) {
-          createForm.fallback_group_id_on_invalid_request = null;
-        }
-        if (!supportsMessagesDispatchPlatform(newVal)) {
-          resetMessagesDispatchFormState(createForm);
-        }
-        if (!supportsLivePlatform(newVal)) {
-          createForm.allow_live = false;
-        }
-        if (!isProfitControlPlatform(newVal)) {
-          createForm.profit_control_enabled = false;
-          createForm.profit_min_margin_percent = 0;
-          createForm.profit_safety_buffer_percent = 0;
-        }
-        createForm.max_reasoning_effort = normalizeReasoningEffortForPlatform(
-          newVal,
-          createForm.max_reasoning_effort,
-        );
-        createForm.max_reasoning_effort_over_limit = supportsReasoningEffortPolicyPlatform(
-          newVal,
-        )
-          ? normalizeReasoningEffortOverLimit(
-              createForm.max_reasoning_effort_over_limit,
-            )
-          : reasoningEffortOverLimitDowngrade;
-        createForm.reasoning_effort_mappings = reasoningEffortMappingsToRows(
-          reasoningEffortMappingsToAPI(createForm.reasoning_effort_mappings),
-          newVal,
-        );
-        createReasoningEffortPolicyRef.value?.resetValidation();
-        if (!["openai", "antigravity", "anthropic", "gemini"].includes(newVal)) {
-          createForm.require_oauth_only = false;
-          createForm.require_privacy_set = false;
-        }
-        createForm.allow_image_generation = defaultAllowImageGenerationForPlatform(newVal);
-        resetDisabledBatchImagePricing(createForm);
-        resetModelAllowlistState(createModelAllowlistState);
-        loadModelAllowlistCandidates("create", 0, newVal);
-      },
-    );
+  const prevEditAllowBatchRef = useRef(editForm.allow_batch_image_generation);
+  useEffect(() => {
+    if (prevEditAllowBatchRef.current === editForm.allow_batch_image_generation) return;
+    prevEditAllowBatchRef.current = editForm.allow_batch_image_generation;
+    updateEditForm(resetDisabledBatchImagePricingPatch(stateRef.current.editForm));
+  }, [editForm.allow_batch_image_generation]);
 
-    watch(
-      () => createForm.allow_image_generation,
-      () => {
-        resetDisabledBatchImagePricing(createForm);
-      },
-    );
+  const prevEditPlatformLiveRef = useRef(editForm.platform);
+  useEffect(() => {
+    if (prevEditPlatformLiveRef.current === editForm.platform) return;
+    prevEditPlatformLiveRef.current = editForm.platform;
+    const newVal = stateRef.current.editForm.platform;
+    const patch: any = {};
+    if (!["anthropic", "antigravity"].includes(newVal)) {
+      patch.fallback_group_id_on_invalid_request = null;
+    }
+    if (!supportsMessagesDispatchPlatform(newVal)) {
+      patch.allow_messages_dispatch = false;
+      patch.default_mapped_model = "";
+    }
+    if (!supportsLivePlatform(newVal)) {
+      patch.allow_live = false;
+    }
+    if (Object.keys(patch).length > 0) updateEditForm(patch);
+  }, [editForm.platform]);
 
-    watch(
-      () => createForm.allow_batch_image_generation,
-      () => {
-        resetDisabledBatchImagePricing(createForm);
-      },
-    );
 
-    watch(
-      () => editForm.platform,
-      (newVal) => {
-        if (!["anthropic", "antigravity"].includes(newVal)) {
-          editForm.fallback_group_id_on_invalid_request = null;
-        }
-        if (!supportsMessagesDispatchPlatform(newVal)) {
-          resetMessagesDispatchFormState(editForm);
-        }
-        if (!supportsLivePlatform(newVal)) {
-          editForm.allow_live = false;
-        }
-        if (!isProfitControlPlatform(newVal)) {
-          editForm.profit_control_enabled = false;
-          editForm.profit_min_margin_percent = 0;
-          editForm.profit_safety_buffer_percent = 0;
-        }
-        editForm.max_reasoning_effort = normalizeReasoningEffortForPlatform(
-          newVal,
-          editForm.max_reasoning_effort,
-        );
-        editForm.max_reasoning_effort_over_limit = supportsReasoningEffortPolicyPlatform(
-          newVal,
-        )
-          ? normalizeReasoningEffortOverLimit(
-              editForm.max_reasoning_effort_over_limit,
-            )
-          : reasoningEffortOverLimitDowngrade;
-        editForm.reasoning_effort_mappings = reasoningEffortMappingsToRows(
-          reasoningEffortMappingsToAPI(editForm.reasoning_effort_mappings),
-          newVal,
-        );
-        editReasoningEffortPolicyRef.value?.resetValidation();
-        if (!["openai", "antigravity", "anthropic", "gemini"].includes(newVal)) {
-          editForm.require_oauth_only = false;
-          editForm.require_privacy_set = false;
-        }
-        resetDisabledBatchImagePricing(editForm);
-        if (editingGroup.value) {
-          resetModelAllowlistState(editModelAllowlistState, editForm.platform === editingGroup.value.platform ? editingGroup.value.model_allowlist : undefined);
-          loadModelAllowlistCandidates("edit", editingGroup.value.id, newVal);
-        }
-      },
-    );
-
-    watch(
-      () => editForm.allow_image_generation,
-      () => {
-        resetDisabledBatchImagePricing(editForm);
-      },
-    );
-
-    watch(
-      () => editForm.allow_batch_image_generation,
-      () => {
-        resetDisabledBatchImagePricing(editForm);
-      },
-    );
-
-    watch(
-      () => editForm.platform,
-      (newVal) => {
-        if (!['anthropic', 'antigravity'].includes(newVal)) {
-          editForm.fallback_group_id_on_invalid_request = null
-        }
-        if (!supportsMessagesDispatchPlatform(newVal)) {
-          editForm.allow_messages_dispatch = false
-          editForm.default_mapped_model = ''
-        }
-        if (!supportsLivePlatform(newVal)) {
-          editForm.allow_live = false
-        }
-      }
-    )
-
-    // 点击外部关闭账号搜索下拉框
-    const handleClickOutside = (event: MouseEvent) => {
-      const target = event.target as HTMLElement;
-      // 检查是否点击在下拉框或输入框内
-      if (!target.closest(".account-search-container")) {
-        Object.keys(showAccountDropdown.value).forEach((key) => {
-          showAccountDropdown.value[key] = false;
+  const handleClickOutside = (event: MouseEvent) => {
+    const target = event.target as HTMLElement;
+    if (!target.closest(".account-search-container")) {
+      const current = stateRef.current.showAccountDropdown;
+      const keys = Object.keys(current);
+      if (keys.some((key) => current[key])) {
+        const next: Record<string, boolean> = {};
+        keys.forEach((key) => {
+          next[key] = false;
         });
+        update({ showAccountDropdown: next });
       }
-      if (columnDropdownRef.value && !columnDropdownRef.value.contains(target)) {
-        showColumnDropdown.value = false;
-      }
-    };
+    }
+    if (columnDropdownRef.current && !columnDropdownRef.current.contains(target)) {
+      if (stateRef.current.showColumnDropdown) update({ showColumnDropdown: false });
+    }
+  };
 
-    // 打开排序弹窗
-    const openSortModal = async () => {
-      try {
-        // 获取所有分组（不分页）
-        const allGroups = await adminAPI.groups.getAll();
-        // 按 sort_order 排序
-        sortableGroups.value = [...allGroups].sort(
-          (a, b) => a.sort_order - b.sort_order,
-        );
-        sortSnapshot = [...sortableGroups.value];
-        showSortModal.value = true;
-      } catch (error) {
-        appStore.showError(t("admin.groups.failedToLoad"));
-        console.error("Error loading groups for sorting:", error);
-      }
-    };
 
-    // 关闭排序弹窗
-    const closeSortModal = () => {
-      showSortModal.value = false;
-      sortableGroups.value = [];
-    };
+  const openSortModal = async () => {
+    try {
+      const allGroups = await adminAPI.groups.getAll();
+      const sorted = [...allGroups].sort(
+        (a, b) => a.sort_order - b.sort_order,
+      );
+      sortSnapshotRef.current = [...sorted];
+      update({ sortableGroups: sorted, showSortModal: true });
+    } catch (error) {
+      useAppStore.getState().showError(t("admin.groups.failedToLoad"));
+      console.error("Error loading groups for sorting:", error);
+    }
+  };
 
-    // 保存排序
-    const saveSortOrder = async () => {
-      sortSubmitting.value = true;
-      try {
-        const updates = sortableGroups.value.map((g, index) => ({
-          id: g.id,
-          sort_order: index * 10,
-        }));
-        await adminAPI.groups.updateSortOrder(updates);
-        appStore.showSuccess(t("admin.groups.sortOrderUpdated"));
-        closeSortModal();
-        loadGroups();
-      } catch (error: any) {
-        sortableGroups.value = [...sortSnapshot];
-        appStore.showError(
-          error.response?.data?.detail || t("admin.groups.failedToUpdateSortOrder"),
-        );
-        console.error("Error updating sort order:", error);
-      } finally {
-        sortSubmitting.value = false;
-      }
-    };
+  const closeSortModal = () => {
+    update({ showSortModal: false, sortableGroups: [] });
+  };
 
-    onMounted(() => {
+  const saveSortOrder = async () => {
+    update({ sortSubmitting: true });
+    try {
+      const updates = stateRef.current.sortableGroups.map((g, index) => ({
+        id: g.id,
+        sort_order: index * 10,
+      }));
+      await adminAPI.groups.updateSortOrder(updates);
+      useAppStore.getState().showSuccess(t("admin.groups.sortOrderUpdated"));
+      closeSortModal();
       loadGroups();
-      const requestedGroup = Number(useRoute().query.edit_group_id);
-      if (Number.isSafeInteger(requestedGroup) && requestedGroup > 0) void handleEdit({ id: requestedGroup } as AdminGroup);
-      if (!authStore.isSimpleMode) {
-        void loadLiveCapability();
-        loadModelAllowlistCandidates("create", 0, createForm.platform);
-      }
-      document.addEventListener("click", handleClickOutside);
-    });
+    } catch (error: any) {
+      update({ sortableGroups: [...sortSnapshotRef.current] });
+      useAppStore.getState().showError(
+        error.response?.data?.detail || t("admin.groups.failedToUpdateSortOrder"),
+      );
+      console.error("Error updating sort order:", error);
+    } finally {
+      update({ sortSubmitting: false });
+    }
+  };
 
-    onUnmounted(() => {
-      editLoadSequence++;
+
+  useEffect(() => {
+    loadGroups();
+    const requestedGroup = Number(new URLSearchParams(search).get("edit_group_id"));
+    if (Number.isSafeInteger(requestedGroup) && requestedGroup > 0) void handleEdit({ id: requestedGroup } as AdminGroup);
+    if (!isSimpleMode) {
+      void loadLiveCapability();
+      loadModelAllowlistCandidates("create", 0, stateRef.current.createForm.platform);
+    }
+    document.addEventListener("click", handleClickOutside);
+    return () => {
+      editLoadSequenceRef.current++;
       document.removeEventListener("click", handleClickOutside);
       accountSearchRunner.clearAll();
-      clearAllAccountSearchState();
-    });
+    };
+  }, []);
 
-    return { t, handleSearch, loadGroups, filters, authStore, toggleColumn, isColumnVisible, openSortModal, openCreateModal, handleSort, getQuotaUsageClass, formatUsd, quotaResetStatusLabel, formatCost, handleEdit, duplicatingGroupIds, handleDuplicate, groupRowActions, handleGroupRowAction, pagination, handlePageChange, handlePageSizeChange, closeCreateModal, handleCreateGroup, createForm, canIncludeMonthlyReset, createModelAllowlistState, moveCreateModelAllowlistItem, submitCreateAllowlistCustomEntry, toggleCreateScope, addGroupPricing, updateGroupPricing, removeGroupPricing, toggleLive, supportsLivePlatform, addCreateMessagesDispatchMapping, getCreateMessagesDispatchRowKey, removeCreateMessagesDispatchMapping, getCreateRuleRenderKey, removeSelectedAccount, searchAccountsByRule, onAccountSearchFocus, getCreateRuleSearchKey, selectAccount, removeCreateRoutingRule, addCreateRoutingRule, closeEditModal, handleUpdateGroup, editForm, formatQuotaResetTime, editModelAllowlistState, moveEditModelAllowlistItem, submitEditAllowlistCustomEntry, toggleEditScope, addEditMessagesDispatchMapping, getEditMessagesDispatchRowKey, removeEditMessagesDispatchMapping, getEditRuleRenderKey, getEditRuleSearchKey, removeEditRoutingRule, addEditRoutingRule, confirmDelete, confirmUnsupportedLive, cancelUnsupportedLive, closeSortModal, saveSortOrder, closeCompositeRoutesModal, loadCompositeRoutes, compositeRouteMatchLabel, formatCompositePlatform, formatCompositeEndpoint, editCompositeRoute, deleteCompositeRoute, saveCompositeRoute, resetCompositeRouteForm, compositeRouteForm, previewCompositeRoute, compositeRouteSourceLabel, searchQuery, platformFilterOptions, statusOptions, exclusiveOptions, loading, columnDropdownRef, showColumnDropdown, toggleableColumns, columns, groups, usageLoading, usageMap, capacityMap, showCreateModal, submitting, platformOptions, copyAccountsGroupOptions, createBillingRatePolicyRef, createReasoningEffortPolicyRef, subscriptionTypeOptions, createQuotaResetSourceOptions, quotaResetSourceAccounts, quotaResetSourcesLoading, convertRoutingRulesToApiFormat, convertApiFormatToRoutingRules, createModelAllowlistSelectedCount, createModelAllowlistLoading, createAllowlistCustomEntry, createAllowlistCustomErrorKey, createImageBasePricePreview, createVideoBasePricePreview, fallbackGroupOptions, createWebSearchBasePricePreview, createLongContextRef, createModelBillingRatePolicyRef, invalidRequestFallbackOptions, createModelRoutingRules, accountSearchKeyword, accountSearchResults, showAccountDropdown, showEditModal, copyAccountsGroupOptionsForEdit, editBillingRatePolicyRef, editReasoningEffortPolicyRef, editStatusOptions, editQuotaResetSourceOptions, editingGroup, editModelAllowlistSelectedCount, editModelAllowlistLoading, editAllowlistCustomEntry, editAllowlistCustomErrorKey, editImageBasePricePreview, editVideoBasePricePreview, fallbackGroupOptionsForEdit, editWebSearchBasePricePreview, editCodexManifestRef, editCodexManifestConfig, editCodexManifestAccountNames, editLongContextRef, editModelBillingRatePolicyRef, invalidRequestFallbackOptionsForEdit, editModelRoutingRules, showDeleteDialog, deleteConfirmMessage, showUnsupportedLiveConfirm, showSortModal, sortSubmitting, sortableGroups, showCompositeRoutesModal, compositeRoutesGroup, compositeRoutesLoading, compositeRoutes, compositeRouteEditingId, compositeRouteMatchOptions, compositeRouteEndpointOptions, compositeRoutePlatformOptions, compositeRouteSaving, compositePreviewModel, compositePreviewEndpoint, compositePreviewLoading, compositePreviewDecision, showRateMultipliersModal, rateMultipliersGroup, showRPMOverridesModal, rpmOverridesGroup }
-  })
-  const { t, handleSearch, loadGroups, filters, authStore, toggleColumn, isColumnVisible, openSortModal, openCreateModal, handleSort, getQuotaUsageClass, formatUsd, quotaResetStatusLabel, formatCost, handleEdit, duplicatingGroupIds, handleDuplicate, groupRowActions, handleGroupRowAction, pagination, handlePageChange, handlePageSizeChange, closeCreateModal, handleCreateGroup, createForm, canIncludeMonthlyReset, createModelAllowlistState, moveCreateModelAllowlistItem, submitCreateAllowlistCustomEntry, toggleCreateScope, addGroupPricing, updateGroupPricing, removeGroupPricing, toggleLive, supportsLivePlatform, addCreateMessagesDispatchMapping, getCreateMessagesDispatchRowKey, removeCreateMessagesDispatchMapping, getCreateRuleRenderKey, removeSelectedAccount, searchAccountsByRule, onAccountSearchFocus, getCreateRuleSearchKey, selectAccount, removeCreateRoutingRule, addCreateRoutingRule, closeEditModal, handleUpdateGroup, editForm, formatQuotaResetTime, editModelAllowlistState, moveEditModelAllowlistItem, submitEditAllowlistCustomEntry, toggleEditScope, addEditMessagesDispatchMapping, getEditMessagesDispatchRowKey, removeEditMessagesDispatchMapping, getEditRuleRenderKey, getEditRuleSearchKey, removeEditRoutingRule, addEditRoutingRule, confirmDelete, confirmUnsupportedLive, cancelUnsupportedLive, closeSortModal, saveSortOrder, closeCompositeRoutesModal, loadCompositeRoutes, compositeRouteMatchLabel, formatCompositePlatform, formatCompositeEndpoint, editCompositeRoute, deleteCompositeRoute, saveCompositeRoute, resetCompositeRouteForm, compositeRouteForm, previewCompositeRoute, compositeRouteSourceLabel, searchQuery, platformFilterOptions, statusOptions, exclusiveOptions, loading, columnDropdownRef, showColumnDropdown, toggleableColumns, columns, groups, usageLoading, usageMap, capacityMap, showCreateModal, submitting, platformOptions, copyAccountsGroupOptions, createBillingRatePolicyRef, createReasoningEffortPolicyRef, subscriptionTypeOptions, createQuotaResetSourceOptions, quotaResetSourcesLoading, createModelAllowlistSelectedCount, createModelAllowlistLoading, createAllowlistCustomEntry, createAllowlistCustomErrorKey, createImageBasePricePreview, createVideoBasePricePreview, fallbackGroupOptions, createWebSearchBasePricePreview, createLongContextRef, createModelBillingRatePolicyRef, invalidRequestFallbackOptions, createModelRoutingRules, accountSearchKeyword, accountSearchResults, showAccountDropdown, showEditModal, copyAccountsGroupOptionsForEdit, editBillingRatePolicyRef, editReasoningEffortPolicyRef, editStatusOptions, editQuotaResetSourceOptions, editingGroup, editModelAllowlistSelectedCount, editModelAllowlistLoading, editAllowlistCustomEntry, editAllowlistCustomErrorKey, editImageBasePricePreview, editVideoBasePricePreview, fallbackGroupOptionsForEdit, editWebSearchBasePricePreview, editCodexManifestRef, editCodexManifestConfig, editCodexManifestAccountNames, editLongContextRef, editModelBillingRatePolicyRef, invalidRequestFallbackOptionsForEdit, editModelRoutingRules, showDeleteDialog, deleteConfirmMessage, showUnsupportedLiveConfirm, showSortModal, sortSubmitting, sortableGroups, showCompositeRoutesModal, compositeRoutesGroup, compositeRoutesLoading, compositeRoutes, compositeRouteEditingId, compositeRouteMatchOptions, compositeRouteEndpointOptions, compositeRoutePlatformOptions, compositeRouteSaving, compositePreviewModel, compositePreviewEndpoint, compositePreviewLoading, compositePreviewDecision, showRateMultipliersModal, rateMultipliersGroup, showRPMOverridesModal, rpmOverridesGroup } = $s
   return (
     <>
       <TablePageLayout filters={<Fragment><div className="filter-bar">
@@ -3083,39 +3145,39 @@ export default function GroupsView() {
                         type="text"
                         placeholder={t('admin.groups.searchGroups')}
                         onInput={handleSearch}
-                        value={searchQuery.value ?? ''}
-                        onChange={($event: any) => { searchQuery.value = $event.target.value }} />
+                        value={searchQuery ?? ''}
+                        onChange={($event: any) => { update({ searchQuery: $event.target.value }) }} />
                     </div>
                     <div className="filter-field">
-                      <Select options={platformFilterOptions.value}
+                      <Select options={platformFilterOptions}
                         placeholder={t('admin.groups.allPlatforms')}
                         value={filters.platform}
-                        onChange={(v: any) => { filters.platform = v; loadGroups() }} />
+                        onChange={(v: any) => { updateFilters({ platform: v }); loadGroups() }} />
                     </div>
                     <div className="filter-field">
-                      <Select options={statusOptions.value}
+                      <Select options={statusOptions}
                         placeholder={t('admin.groups.allStatus')}
                         value={filters.status}
-                        onChange={(v: any) => { filters.status = v; loadGroups() }} />
+                        onChange={(v: any) => { updateFilters({ status: v }); loadGroups() }} />
                     </div>
-                    {!authStore.isSimpleMode ? <div className="filter-field">
-                        <Select options={exclusiveOptions.value}
+                    {!isSimpleMode ? <div className="filter-field">
+                        <Select options={exclusiveOptions}
                           placeholder={t('admin.groups.allGroups')}
                           value={filters.is_exclusive}
-                          onChange={(v: any) => { filters.is_exclusive = v; loadGroups() }} />
+                          onChange={(v: any) => { updateFilters({ is_exclusive: v }); loadGroups() }} />
                       </div> : null}
                   </div>
                   <div className="filter-actions">
-                    <button className="btn btn-secondary" onClick={loadGroups} disabled={loading.value} title={t('common.refresh')}><Icon className={cls(loading.value ? 'animate-spin' : '')} name="refresh" size="md" /></button>
-                    <div className="relative" ref={__refSetter(columnDropdownRef)}>
+                    <button className="btn btn-secondary" onClick={loadGroups} disabled={loading} title={t('common.refresh')}><Icon className={cls(loading ? 'animate-spin' : '')} name="refresh" size="md" /></button>
+                    <div className="relative" ref={columnDropdownRef}>
                       <button className="btn btn-secondary"
-                        onClick={() => showColumnDropdown.value = !showColumnDropdown.value}
+                        onClick={() => update({ showColumnDropdown: !stateRef.current.showColumnDropdown })}
                         title={t('admin.groups.columnSettings')}>
                         <Icon className="mr-2" name="grid" size="md" />
                         <span className="hidden md:inline">{t("admin.groups.columnSettings")}</span>
                       </button>
-                      {showColumnDropdown.value ? <div className="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 space-y-0.5 overflow-y-auto border border-[var(--surface-edge)] p-1 shadow-lg surface-panel">
-                          {vFor(toggleableColumns.value, (col) => (<button className="flex w-full items-center justify-between rounded-[var(--surface-radius-item)] px-3 py-2 text-left text-sm hover:surface-hover surface-control surface-muted"
+                      {showColumnDropdown ? <div className="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 space-y-0.5 overflow-y-auto border border-[var(--surface-edge)] p-1 shadow-lg surface-panel">
+                          {toggleableColumns.map((col) => (<button className="flex w-full items-center justify-between rounded-[var(--surface-radius-item)] px-3 py-2 text-left text-sm hover:surface-hover surface-control surface-muted"
                               onClick={() => toggleColumn(col.key)}
                               key={col.key}>
                               <span>{col.label}</span>
@@ -3123,13 +3185,13 @@ export default function GroupsView() {
                             </button>))}
                         </div> : null}
                     </div>
-                    {!authStore.isSimpleMode ? <button className="btn btn-secondary" onClick={openSortModal} title={t('admin.groups.sortOrder')}><Icon className="mr-2" name="arrowsUpDown" size="md" />{" "}{t("admin.groups.sortOrder")}</button> : null}
+                    {!isSimpleMode ? <button className="btn btn-secondary" onClick={openSortModal} title={t('admin.groups.sortOrder')}><Icon className="mr-2" name="arrowsUpDown" size="md" />{" "}{t("admin.groups.sortOrder")}</button> : null}
                     <button className="btn btn-primary" onClick={openCreateModal} data-tour="groups-create-btn"><Icon className="mr-2" name="plus" size="md" />{" "}{t("admin.groups.createGroup")}</button>
                   </div>
                 </div></Fragment>}
-              table={<Fragment><DataTable columns={columns.value}
-                  data={groups.value}
-                  loading={loading.value}
+              table={<Fragment><DataTable columns={columns}
+                  data={groups}
+                  loading={loading}
                   serverSideSort={true}
                   defaultSortKey="sort_order"
                   defaultSortOrder="asc"
@@ -3178,10 +3240,10 @@ export default function GroupsView() {
                           row.monthly_limit_usd ||
                           row.five_hour_limit_usd ? <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5">
                               {row.daily_limit_usd ? <span className="whitespace-nowrap">
-                                  {usageLoading.value ? <span className="font-medium surface-muted">—</span> : <span className={cls(getQuotaUsageClass(
-                                usageMap.value.get(row.id)?.today_cost ?? 0,
+                                  {usageLoading ? <span className="font-medium surface-muted">—</span> : <span className={cls(getQuotaUsageClass(
+                                usageMap.get(row.id)?.today_cost ?? 0,
                                 row.daily_limit_usd
-                              ))}>{formatUsd(usageMap.value.get(row.id)?.today_cost ?? 0)}</span>}
+                              ))}>{formatUsd(usageMap.get(row.id)?.today_cost ?? 0)}</span>}
                                   <span className="surface-muted">{" / "}{formatUsd(row.daily_limit_usd)}/{t("admin.groups.limitDay")}</span>
                                 </span> : null}
                               {row.daily_limit_usd &&
@@ -3196,9 +3258,9 @@ export default function GroupsView() {
                             {t("admin.groups.usageTotal")}
                             {" "}
                             <span className="ml-1 font-medium surface-muted">
-                              {usageLoading.value
+                              {usageLoading
                               ? "—"
-                              : formatUsd(usageMap.value.get(row.id)?.total_cost ?? 0)}
+                              : formatUsd(usageMap.get(row.id)?.total_cost ?? 0)}
                             </span>
                           </div>
                           {row.platform === 'openai' && row.quota_reset_source_account_id ? <div className={cls([
@@ -3227,30 +3289,30 @@ export default function GroupsView() {
                         <span className="ml-1 font-medium surface-muted">{row.account_count || 0}</span>
                         <span className="ml-1 inline-flex items-center rounded surface-inset px-1.5 py-0.5 font-medium text-gray-800 dark:text-gray-300">{t("admin.groups.accountsUnit")}</span>
                       </div>
-                    </div></Fragment>), "cell-capacity": ({ row }: any) => (<Fragment>{capacityMap.value.get(row.id) ? <GroupCapacityBadge concurrencyUsed={capacityMap.value.get(row.id)!.concurrencyUsed}
-                        concurrencyMax={capacityMap.value.get(row.id)!.concurrencyMax}
-                        sessionsUsed={capacityMap.value.get(row.id)!.sessionsUsed}
-                        sessionsMax={capacityMap.value.get(row.id)!.sessionsMax}
-                        rpmUsed={capacityMap.value.get(row.id)!.rpmUsed}
-                        rpmMax={capacityMap.value.get(row.id)!.rpmMax} /> : <span className="text-xs surface-muted">—</span>}</Fragment>), "cell-usage": ({ row }: any) => (<Fragment>{usageLoading.value ? <div className="text-xs surface-muted">—</div> : <div className="space-y-0.5 text-xs">
+                    </div></Fragment>), "cell-capacity": ({ row }: any) => (<Fragment>{capacityMap.get(row.id) ? <GroupCapacityBadge concurrencyUsed={capacityMap.get(row.id)!.concurrencyUsed}
+                        concurrencyMax={capacityMap.get(row.id)!.concurrencyMax}
+                        sessionsUsed={capacityMap.get(row.id)!.sessionsUsed}
+                        sessionsMax={capacityMap.get(row.id)!.sessionsMax}
+                        rpmUsed={capacityMap.get(row.id)!.rpmUsed}
+                        rpmMax={capacityMap.get(row.id)!.rpmMax} /> : <span className="text-xs surface-muted">—</span>}</Fragment>), "cell-usage": ({ row }: any) => (<Fragment>{usageLoading ? <div className="text-xs surface-muted">—</div> : <div className="space-y-0.5 text-xs">
                         <div className="surface-muted">
                           <span className="surface-muted">{t("admin.groups.usageToday")}</span>
-                          <span className="ml-1 font-medium surface-muted">${formatCost(usageMap.value.get(row.id)?.today_cost ?? 0)}</span>
+                          <span className="ml-1 font-medium surface-muted">${formatCost(usageMap.get(row.id)?.today_cost ?? 0)}</span>
                         </div>
                         <div className="surface-muted">
                           <span className="surface-muted">{t("admin.groups.usageYesterday")}</span>
-                          <span className="ml-1 font-medium surface-muted">${formatCost(usageMap.value.get(row.id)?.yesterday_cost ?? 0)}</span>
+                          <span className="ml-1 font-medium surface-muted">${formatCost(usageMap.get(row.id)?.yesterday_cost ?? 0)}</span>
                         </div>
                         <div className="surface-muted">
                           <span className="surface-muted">{t("admin.groups.usageTotal")}</span>
-                          <span className="ml-1 font-medium surface-muted">${formatCost(usageMap.value.get(row.id)?.total_cost ?? 0)}</span>
+                          <span className="ml-1 font-medium surface-muted">${formatCost(usageMap.get(row.id)?.total_cost ?? 0)}</span>
                         </div>
                       </div>}</Fragment>), "cell-status": ({ value }: any) => (<Fragment><span className={cls([
                       'badge',
                       value === 'active' ? 'badge-success' : 'badge-danger',
                     ])}>{t("admin.accounts.status." + value)}</span></Fragment>), "cell-actions": ({ row }: any) => (<Fragment><div className="table-actions">
                       <button className="table-action" onClick={() => handleEdit(row)}><Icon name="edit" size="sm" /><span className="text-xs">{t("common.edit")}</span></button>
-                      {!authStore.isSimpleMode ? <button className="table-action"
+                      {!isSimpleMode ? <button className="table-action"
                           data-testid="group-duplicate"
                           title={duplicatingGroupIds.has(row.id)
                           ? t('admin.groups.duplicating')
@@ -3274,7 +3336,7 @@ export default function GroupsView() {
                     pageSize={pagination.page_size}
                     onPageChange={handlePageChange}
                     onPageSizeChange={handlePageSizeChange} /> : null}</Fragment>} />
-      <BaseDialog open={showCreateModal.value}
+      <BaseDialog open={showCreateModal}
               title={t('admin.groups.createGroup')}
               width="wide"
               onClose={closeCreateModal}
@@ -3283,15 +3345,15 @@ export default function GroupsView() {
                   <button className="btn btn-primary"
                     type="submit"
                     form="create-group-form"
-                    disabled={submitting.value}
+                    disabled={submitting}
                     data-tour="group-form-submit">
-                    {submitting.value ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                    {submitting ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                         <path className="opacity-75"
                           fill="currentColor"
                           d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                       </svg> : null}
-                    {submitting.value ? t("admin.groups.creating") : t("common.create")}
+                    {submitting ? t("admin.groups.creating") : t("common.create")}
                   </button>
                 </div></Fragment>}>
               <form className="space-y-5"
@@ -3305,9 +3367,9 @@ export default function GroupsView() {
                     placeholder={t('admin.groups.enterGroupName')}
                     data-tour="group-form-name"
                     value={createForm.name}
-                    onChange={(v: any) => { createForm.name = v }}
+                    onChange={(v: any) => { updateCreateForm({ name: v }) }}
                     i18n={createForm.i18n}
-                    onI18nChange={(v: any) => { createForm.i18n = v }} />
+                    onI18nChange={(v: any) => { updateCreateForm({ i18n: v }) }} />
                 </div>
                 <div>
                   <GroupI18nField label={t('admin.groups.form.description')}
@@ -3316,19 +3378,19 @@ export default function GroupsView() {
                     rows={3}
                     placeholder={t('admin.groups.optionalDescription')}
                     value={createForm.description}
-                    onChange={(v: any) => { createForm.description = v }}
+                    onChange={(v: any) => { updateCreateForm({ description: v }) }}
                     i18n={createForm.i18n}
-                    onI18nChange={(v: any) => { createForm.i18n = v }} />
+                    onI18nChange={(v: any) => { updateCreateForm({ i18n: v }) }} />
                 </div>
                 <div>
                   <label className="input-label">{t("admin.groups.form.platform")}</label>
-                  <Select options={platformOptions.value}
+                  <Select options={platformOptions}
                     data-tour="group-form-platform"
                     value={createForm.platform}
-                    onChange={(v: any) => { createForm.platform = v; createForm.copy_accounts_from_group_ids = [] }} />
+                    onChange={(v: any) => { updateCreateForm({ platform: v }); updateCreateForm({ copy_accounts_from_group_ids: [] }) }} />
                   <p className="input-hint">{t("admin.groups.platformHint")}</p>
                 </div>
-                {!authStore.isSimpleMode && copyAccountsGroupOptions.value.length > 0 ? <div>
+                {!isSimpleMode && copyAccountsGroupOptions.length > 0 ? <div>
                     <div className="mb-1.5 flex items-center gap-1">
                       <label className="text-sm font-medium surface-muted">{t("admin.groups.copyAccounts.title")}</label>
                       <HelpTooltip widthClass="w-72">
@@ -3336,26 +3398,23 @@ export default function GroupsView() {
                       </HelpTooltip>
                     </div>
                     {createForm.copy_accounts_from_group_ids.length > 0 ? <div className="flex flex-wrap gap-1.5 mb-2">
-                        {vFor(createForm.copy_accounts_from_group_ids, (groupId) => (<span className="inline-flex items-center gap-1 rounded-md bg-primary-100/[0.15] px-2.5 py-1 text-xs font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
+                        {createForm.copy_accounts_from_group_ids.map((groupId) => (<span className="inline-flex items-center gap-1 rounded-md bg-primary-100/[0.15] px-2.5 py-1 text-xs font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
                             key={groupId}>
-                            {copyAccountsGroupOptions.value.find((o) => o.value === groupId)
+                            {copyAccountsGroupOptions.find((o) => o.value === groupId)
                         ?.label || `#${groupId}`}
                             {" "}
                             <button className="ml-0.5 text-primary-500 hover:text-primary-700 dark:hover:text-primary-200 surface-control"
                               type="button"
-                              onClick={() => createForm.copy_accounts_from_group_ids =
-                          createForm.copy_accounts_from_group_ids.filter(
-                            (id) => id !== groupId,
-                          )}><Icon name="x" size="xs" /></button>
+                              onClick={() => updateCreateForm({ copy_accounts_from_group_ids: stateRef.current.createForm.copy_accounts_from_group_ids.filter((id) => id !== groupId) })}><Icon name="x" size="xs" /></button>
                           </span>))}
                       </div> : null}
                     <Select value={''}
-                      onChange={value => { const val = Number(value); if (val && !createForm.copy_accounts_from_group_ids.includes(val)) { createForm.copy_accounts_from_group_ids.push(val); } }}
+                      onChange={value => { const val = Number(value); if (val && !stateRef.current.createForm.copy_accounts_from_group_ids.includes(val)) { updateCreateForm({ copy_accounts_from_group_ids: [...stateRef.current.createForm.copy_accounts_from_group_ids, val] }); } }}
                       searchable={false}
-                      options={[{ value: '', label: t('admin.groups.copyAccounts.selectPlaceholder') }, ...copyAccountsGroupOptions.value.map(opt => ({ value: opt.value, label: opt.label, disabled: createForm.copy_accounts_from_group_ids.includes(opt.value) }))]} />
+                      options={[{ value: '', label: t('admin.groups.copyAccounts.selectPlaceholder') }, ...copyAccountsGroupOptions.map(opt => ({ value: opt.value, label: opt.label, disabled: createForm.copy_accounts_from_group_ids.includes(opt.value) }))]} />
                     <p className="input-hint">{t("admin.groups.copyAccounts.hint")}</p>
                   </div> : null}
-                {!authStore.isSimpleMode ? <Fragment><div>
+                {!isSimpleMode ? <Fragment><div>
                       <label className="input-label">{t("admin.groups.form.rateMultiplier")}</label>
                       <input className="input"
                         type="number"
@@ -3364,14 +3423,14 @@ export default function GroupsView() {
                         required
                         data-tour="group-form-multiplier"
                         value={createForm.rate_multiplier ?? ''}
-                        onChange={($event: any) => { createForm.rate_multiplier = toNumber($event.target.value) }} />
+                        onChange={($event: any) => { updateCreateForm({ rate_multiplier: Number($event.target.value) }) }} />
                       <p className="input-hint">{t("admin.groups.rateMultiplierHint")}</p>
                     </div><BillingRatePolicyFields platform={createForm.platform}
                       showModels={false}
                       idPrefix="create-billing-rate"
                       value={createForm.billing_rate_policy}
-                      onChange={(v: any) => { createForm.billing_rate_policy = { ...createForm.billing_rate_policy, ...v } }}
-                      ref={__refSetter(createBillingRatePolicyRef)} /><div>
+                      onChange={(v: any) => { updateCreateForm({ billing_rate_policy: { ...createForm.billing_rate_policy, ...v } }) }}
+                      ref={createBillingRatePolicyRef} /><div>
                       <label className="input-label">{t("admin.groups.form.rpmLimit")}</label>
                       <input className="input"
                         type="number"
@@ -3379,17 +3438,17 @@ export default function GroupsView() {
                         step="1"
                         placeholder={t('admin.groups.form.rpmLimitPlaceholder')}
                         value={createForm.rpm_limit ?? ''}
-                        onChange={($event: any) => { createForm.rpm_limit = toNumber($event.target.value) }} />
+                        onChange={($event: any) => { updateCreateForm({ rpm_limit: Number($event.target.value) }) }} />
                       <p className="input-hint">{t("admin.groups.form.rpmLimitHint")}</p>
                     </div>{supportsReasoningEffortPolicyPlatform(createForm.platform) ? <ReasoningEffortPolicyFields idPrefix="create-group-reasoning"
                         platform={createForm.platform}
                         maxEffort={createForm.max_reasoning_effort}
                         overLimit={createForm.max_reasoning_effort_over_limit}
                         mappings={createForm.reasoning_effort_mappings}
-                        onMaxEffortChange={(v: any) => { createForm.max_reasoning_effort = v }}
-                        onOverLimitChange={(v: any) => { createForm.max_reasoning_effort_over_limit = v }}
-                        onMappingsChange={(v: any) => { createForm.reasoning_effort_mappings = v }}
-                        ref={__refSetter(createReasoningEffortPolicyRef)} /> : null}<div data-tour="group-form-exclusive">
+                        onMaxEffortChange={(v: any) => { updateCreateForm({ max_reasoning_effort: v }) }}
+                        onOverLimitChange={(v: any) => { updateCreateForm({ max_reasoning_effort_over_limit: v }) }}
+                        onMappingsChange={(v: any) => { updateCreateForm({ reasoning_effort_mappings: v }) }}
+                        ref={createReasoningEffortPolicyRef} /> : null}<div data-tour="group-form-exclusive">
                       <div className="mb-1.5 flex items-center gap-1">
                         <label className="text-sm font-medium surface-muted">{t("admin.groups.form.exclusive")}</label>
                         <HelpTooltip widthClass="w-72">
@@ -3407,7 +3466,7 @@ export default function GroupsView() {
                       <div className="flex items-center gap-3">
                         <Toggle aria-label={t('admin.groups.form.exclusive')}
                           modelValue={createForm.is_exclusive}
-                          onChange={(v: any) => { createForm.is_exclusive = v }} />
+                          onChange={(v: any) => { updateCreateForm({ is_exclusive: v }) }} />
                         <span className="text-sm surface-muted">
                           {createForm.is_exclusive
                         ? t("admin.groups.exclusive")
@@ -3417,10 +3476,10 @@ export default function GroupsView() {
                     </div><div className="mt-4 border-t pt-4">
                       <div>
                         <label className="input-label">{t("admin.groups.subscription.type")}</label>
-                        <Select options={subscriptionTypeOptions.value}
+                        <Select options={subscriptionTypeOptions}
                           value={createForm.subscription_type}
                           ariaLabel={t('admin.groups.subscription.type')}
-                          onChange={(v: any) => { createForm.subscription_type = v }} />
+                          onChange={(v: any) => { updateCreateForm({ subscription_type: v }) }} />
                         <p className="input-hint">{t("admin.groups.subscription.typeHint")}</p>
                       </div>
                       {createForm.subscription_type === 'subscription' ? <div className="space-y-4 border-l-2 border-primary-200 pl-4 dark:border-primary-800">
@@ -3433,7 +3492,7 @@ export default function GroupsView() {
                               placeholder={t('admin.groups.subscription.noLimit')}
                               value={createForm.daily_limit_usd ?? ''}
                               aria-label={t('admin.groups.subscription.dailyLimit')}
-                              onChange={($event: any) => { createForm.daily_limit_usd = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { updateCreateForm({ daily_limit_usd: Number($event.target.value) }) }} />
                           </div>
                           <div>
                             <label className="input-label">{t("admin.groups.subscription.weeklyLimit")}</label>
@@ -3444,7 +3503,7 @@ export default function GroupsView() {
                               placeholder={t('admin.groups.subscription.noLimit')}
                               value={createForm.weekly_limit_usd ?? ''}
                               aria-label={t('admin.groups.subscription.weeklyLimit')}
-                              onChange={($event: any) => { createForm.weekly_limit_usd = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { updateCreateForm({ weekly_limit_usd: Number($event.target.value) }) }} />
                           </div>
                           <div>
                             <label className="input-label">{t("admin.groups.subscription.monthlyLimit")}</label>
@@ -3454,7 +3513,7 @@ export default function GroupsView() {
                               min="0"
                               placeholder={t('admin.groups.subscription.noLimit')}
                               value={createForm.monthly_limit_usd ?? ''}
-                              onChange={($event: any) => { createForm.monthly_limit_usd = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { updateCreateForm({ monthly_limit_usd: Number($event.target.value) }) }} />
                           </div>
                           <div>
                             <label className="input-label">{t("admin.groups.subscription.fiveHourLimit")}</label>
@@ -3464,19 +3523,19 @@ export default function GroupsView() {
                               min="0"
                               placeholder={t('admin.groups.subscription.noLimit')}
                               value={createForm.five_hour_limit_usd ?? ''}
-                              onChange={($event: any) => { createForm.five_hour_limit_usd = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { updateCreateForm({ five_hour_limit_usd: Number($event.target.value) }) }} />
                           </div>
                           {createForm.platform === 'openai' ? <div className="space-y-3 rounded-lg border border-[var(--surface-edge)] surface-inset p-3">
                               <div>
                                 <label className="input-label">{t("admin.groups.subscription.quotaFollowReset.source")}</label>
                                 <Select data-testid="create-quota-reset-source"
-                                  options={createQuotaResetSourceOptions.value}
-                                  disabled={quotaResetSourcesLoading.value}
+                                  options={createQuotaResetSourceOptions}
+                                  disabled={quotaResetSourcesLoading}
                                   searchable
                                   searchPlaceholder={t('admin.groups.subscription.quotaFollowReset.searchSource')}
                                   emptyText={t('admin.groups.subscription.quotaFollowReset.noSources')}
                                   value={createForm.quota_reset_source_account_id}
-                                  onChange={(v: any) => { createForm.quota_reset_source_account_id = v }} />
+                                  onChange={(v: any) => { updateCreateForm({ quota_reset_source_account_id: v }) }} />
                                 <p className="input-hint">{t("admin.groups.subscription.quotaFollowReset.hint")}</p>
                               </div>
                               <label className="flex items-start gap-2 text-sm surface-muted">
@@ -3484,8 +3543,8 @@ export default function GroupsView() {
                                   data-testid="create-quota-reset-monthly"
                                   type="checkbox"
                                   disabled={!canIncludeMonthlyReset(createForm)}
-                                  checked={chkChecked(createForm.quota_reset_include_monthly, undefined, undefined)}
-                                  onChange={($event: any) => { createForm.quota_reset_include_monthly = chkNext(createForm.quota_reset_include_monthly, undefined, $event.target.checked, undefined, undefined) as any }} />
+                                  checked={Boolean(createForm.quota_reset_include_monthly)}
+                                  onChange={($event: any) => { updateCreateForm({ quota_reset_include_monthly: $event.target.checked }) }} />
                                 <span>
                                   {t("admin.groups.subscription.quotaFollowReset.includeMonthly")}
                                   {" "}
@@ -3500,32 +3559,32 @@ export default function GroupsView() {
                           <label className="text-sm font-medium surface-muted">{t("admin.groups.modelAllowlist.title")}</label>
                           <p className="mt-1 text-xs surface-muted">{t("admin.groups.modelAllowlist.hint")}</p>
                         </div>
-                        <Toggle aria-label={t('admin.groups.modelAllowlist.title')} modelValue={createModelAllowlistState.enabled} onChange={(v: any) => { createModelAllowlistState.enabled = v }} />
+                        <Toggle aria-label={t('admin.groups.modelAllowlist.title')} modelValue={createModelAllowlistState.enabled} onChange={(v: any) => updateCreateAllowlist((current) => { current.enabled = v })} />
                       </div>
                       {createModelAllowlistState.enabled ? <div className="overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-inset">
-                          {!createModelAllowlistLoading.value && createModelAllowlistState.items.length > 0 ? <div className="flex items-center justify-between gap-2 border-b border-[var(--surface-edge)] surface-inset px-3 py-2 text-xs">
+                          {!createModelAllowlistLoading && createModelAllowlistState.items.length > 0 ? <div className="flex items-center justify-between gap-2 border-b border-[var(--surface-edge)] surface-inset px-3 py-2 text-xs">
                               <span className="surface-muted">
                                 {t("admin.groups.modelAllowlist.selectedSummary", {
-                          selected: createModelAllowlistSelectedCount.value,
+                          selected: createModelAllowlistSelectedCount,
                           total: createModelAllowlistState.items.length,
                         })}
                               </span>
                               <div className="flex items-center gap-1.5">
                                 <button className="rounded px-2 py-1 font-medium text-primary-600 transition-colors hover:bg-primary-50/25 dark:text-primary-400 dark:hover:bg-primary-900/20 surface-control"
                                   type="button"
-                                  onClick={() => selectAllModelAllowlistItems(createModelAllowlistState)}>{t("admin.groups.modelAllowlist.selectAll")}</button>
+                                  onClick={() => updateCreateAllowlist((current) => selectAllModelAllowlistItems(current))}>{t("admin.groups.modelAllowlist.selectAll")}</button>
                                 <button className="rounded px-2 py-1 font-medium transition-colors hover:surface-hover surface-control surface-muted"
                                   type="button"
-                                  onClick={() => invertModelAllowlistSelection(createModelAllowlistState)}>{t("admin.groups.modelAllowlist.invertSelection")}</button>
+                                  onClick={() => updateCreateAllowlist((current) => invertModelAllowlistSelection(current))}>{t("admin.groups.modelAllowlist.invertSelection")}</button>
                               </div>
                             </div> : null}
                           <div className="max-h-64 space-y-2 overflow-y-auto p-2">
-                            {createModelAllowlistLoading.value ? <p className="text-xs surface-muted">{t("admin.groups.modelAllowlist.loading")}</p> : createModelAllowlistState.items.length === 0 ? <p className="text-xs surface-muted">{t("admin.groups.modelAllowlist.empty")}</p> : null}
-                            {vFor(createModelAllowlistState.items, (item, index) => (<div className="flex items-center gap-2 rounded border border-[var(--surface-edge)] surface-inset px-3 py-2" key={item.id}>
+                            {createModelAllowlistLoading ? <p className="text-xs surface-muted">{t("admin.groups.modelAllowlist.loading")}</p> : createModelAllowlistState.items.length === 0 ? <p className="text-xs surface-muted">{t("admin.groups.modelAllowlist.empty")}</p> : null}
+                            {createModelAllowlistState.items.map((item, index) => (<div className="flex items-center gap-2 rounded border border-[var(--surface-edge)] surface-inset px-3 py-2" key={item.id}>
                                 <input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                                   type="checkbox"
-                                  checked={chkChecked(item.selected, undefined, undefined)}
-                                  onChange={($event: any) => { item.selected = chkNext(item.selected, undefined, $event.target.checked, undefined, undefined) as any }} />
+                                  checked={Boolean(item.selected)}
+                                  onChange={($event: any) => { setAllowlistItemSelected("create", index, $event.target.checked) }} />
                                 <span className="min-w-0 flex-1 break-all text-sm surface-muted">
                                   {item.id}
                                   {" "}
@@ -3548,13 +3607,13 @@ export default function GroupsView() {
                                 placeholder={t('admin.groups.modelAllowlist.customPlaceholder')}
                                 aria-label={t('admin.groups.modelAllowlist.customPlaceholder')}
                                 onKeyDown={($event: any) => { if ($event.key !== "Enter") return; $event.preventDefault(); submitCreateAllowlistCustomEntry() }}
-                                value={createAllowlistCustomEntry.value ?? ''}
-                                onChange={($event: any) => { createAllowlistCustomEntry.value = $event.target.value }} />
+                                value={createAllowlistCustomEntry ?? ''}
+                                onChange={($event: any) => { update({ createAllowlistCustomEntry: $event.target.value }) }} />
                               <button className="rounded bg-primary-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-700"
                                 type="button"
                                 onClick={submitCreateAllowlistCustomEntry}>{t("admin.groups.modelAllowlist.addCustom")}</button>
                             </div>
-                            {createAllowlistCustomErrorKey.value ? <p className="mt-1 text-xs text-red-500">{t(createAllowlistCustomErrorKey.value)}</p> : null}
+                            {createAllowlistCustomErrorKey ? <p className="mt-1 text-xs text-red-500">{t(createAllowlistCustomErrorKey)}</p> : null}
                           </div>
                         </div> : null}
                     </div>{supportsImagePricingPlatform(createForm.platform) ? <div className="border-t pt-4">
@@ -3564,16 +3623,16 @@ export default function GroupsView() {
                           <label className="flex items-center gap-2 text-sm surface-muted">
                             <input className="rounded border-[var(--surface-edge)] text-blue-600 focus:ring-blue-500"
                               type="checkbox"
-                              checked={chkChecked(createForm.allow_image_generation, undefined, undefined)}
-                              onChange={($event: any) => { createForm.allow_image_generation = chkNext(createForm.allow_image_generation, undefined, $event.target.checked, undefined, undefined) as any }} />
+                              checked={Boolean(createForm.allow_image_generation)}
+                              onChange={($event: any) => { updateCreateForm({ allow_image_generation: $event.target.checked }) }} />
                             {" "}
                             {t(imagePricingI18nKey(createForm.platform, "allowImageGeneration"))}
                           </label>
                           <label className="flex items-center gap-2 text-sm surface-muted">
                             <input className="rounded border-[var(--surface-edge)] text-blue-600 focus:ring-blue-500"
                               type="checkbox"
-                              checked={chkChecked(createForm.image_rate_independent, undefined, undefined)}
-                              onChange={($event: any) => { createForm.image_rate_independent = chkNext(createForm.image_rate_independent, undefined, $event.target.checked, undefined, undefined) as any }} />
+                              checked={Boolean(createForm.image_rate_independent)}
+                              onChange={($event: any) => { updateCreateForm({ image_rate_independent: $event.target.checked }) }} />
                             {" "}
                             {t(imagePricingI18nKey(createForm.platform, "independentMultiplier"))}
                           </label>
@@ -3581,8 +3640,8 @@ export default function GroupsView() {
                       (createForm.platform === 'composite' || createForm.platform === 'openai') ? <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                               <input className="rounded border-[var(--surface-edge)] text-blue-600 focus:ring-blue-500"
                                 type="checkbox"
-                                checked={chkChecked(createForm.image_count_billing, undefined, undefined)}
-                                onChange={($event: any) => { createForm.image_count_billing = chkNext(createForm.image_count_billing, undefined, $event.target.checked, undefined, undefined) as any }} />
+                                checked={Boolean(createForm.image_count_billing)}
+                                onChange={($event: any) => { updateCreateForm({ image_count_billing: $event.target.checked }) }} />
                               {" "}
                               {t("admin.groups.imagePricing.perImageBilling")}
                             </label> : null}
@@ -3595,7 +3654,7 @@ export default function GroupsView() {
                               min="0"
                               placeholder="1"
                               value={createForm.image_rate_multiplier ?? ''}
-                              onChange={($event: any) => { createForm.image_rate_multiplier = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { updateCreateForm({ image_rate_multiplier: Number($event.target.value) }) }} />
                           </div> : null}
                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                           <div>
@@ -3606,7 +3665,7 @@ export default function GroupsView() {
                               min="0"
                               placeholder={getImagePricePlaceholder(createForm.platform, 'image_price_1k')}
                               value={createForm.image_price_1k ?? ''}
-                              onChange={($event: any) => { createForm.image_price_1k = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { updateCreateForm({ image_price_1k: Number($event.target.value) }) }} />
                           </div>
                           <div>
                             <label className="input-label">2K ($)</label>
@@ -3616,7 +3675,7 @@ export default function GroupsView() {
                               min="0"
                               placeholder={getImagePricePlaceholder(createForm.platform, 'image_price_2k')}
                               value={createForm.image_price_2k ?? ''}
-                              onChange={($event: any) => { createForm.image_price_2k = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { updateCreateForm({ image_price_2k: Number($event.target.value) }) }} />
                           </div>
                           <div>
                             <label className="input-label">4K ($)</label>
@@ -3626,7 +3685,7 @@ export default function GroupsView() {
                               min="0"
                               placeholder={getImagePricePlaceholder(createForm.platform, 'image_price_4k')}
                               value={createForm.image_price_4k ?? ''}
-                              onChange={($event: any) => { createForm.image_price_4k = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { updateCreateForm({ image_price_4k: Number($event.target.value) }) }} />
                           </div>
                           <div>
                             <label className="input-label">8K ($)</label>
@@ -3636,14 +3695,14 @@ export default function GroupsView() {
                               min="0"
                               placeholder={getImagePricePlaceholder(createForm.platform, 'image_price_8k')}
                               value={createForm.image_price_8k ?? ''}
-                              onChange={($event: any) => { createForm.image_price_8k = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { updateCreateForm({ image_price_8k: Number($event.target.value) }) }} />
                           </div>
                         </div>
                         <p className="mt-3 text-xs surface-muted">{t(imagePricingI18nKey(createForm.platform, "modeHint"))}</p>
                         <div className="mt-2 rounded-lg surface-inset p-3 text-xs surface-muted">
                           <div className="mb-1 font-medium">{t(imagePricingI18nKey(createForm.platform, "basePricePreview"))}</div>
                           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                            {vFor(createImageBasePricePreview.value, (item) => (<div key={item.label}>{item.label}{": "}{item.value}</div>))}
+                            {createImageBasePricePreview.map((item) => (<div key={item.label}>{item.label}{": "}{item.value}</div>))}
                           </div>
                           <p className="mt-2">{t("admin.groups.pricingReferenceHint")}</p>
                         </div>
@@ -3651,8 +3710,8 @@ export default function GroupsView() {
                             <label className="flex items-center gap-2 text-sm font-medium surface-muted">
                               <input className="rounded border-[var(--surface-edge)] text-blue-600 focus:ring-blue-500"
                                 type="checkbox"
-                                checked={chkChecked(createForm.allow_batch_image_generation, undefined, undefined)}
-                                onChange={($event: any) => { createForm.allow_batch_image_generation = chkNext(createForm.allow_batch_image_generation, undefined, $event.target.checked, undefined, undefined) as any }} />
+                                checked={Boolean(createForm.allow_batch_image_generation)}
+                                onChange={($event: any) => { updateCreateForm({ allow_batch_image_generation: $event.target.checked }) }} />
                               {" "}
                               {t("admin.groups.imagePricing.allowBatchImageGeneration")}
                             </label>
@@ -3666,7 +3725,7 @@ export default function GroupsView() {
                                     min="0"
                                     placeholder="0.5"
                                     value={createForm.batch_image_discount_multiplier ?? ''}
-                                    onChange={($event: any) => { createForm.batch_image_discount_multiplier = toNumber($event.target.value) }} />
+                                    onChange={($event: any) => { updateCreateForm({ batch_image_discount_multiplier: Number($event.target.value) }) }} />
                                 </div>
                                 <div>
                                   <label className="input-label">{t("admin.groups.imagePricing.batchHoldMultiplier")}</label>
@@ -3676,7 +3735,7 @@ export default function GroupsView() {
                                     min="0"
                                     placeholder="0.6"
                                     value={createForm.batch_image_hold_multiplier ?? ''}
-                                    onChange={($event: any) => { createForm.batch_image_hold_multiplier = toNumber($event.target.value) }} />
+                                    onChange={($event: any) => { updateCreateForm({ batch_image_hold_multiplier: Number($event.target.value) }) }} />
                                 </div>
                               </div> : null}
                           </div> : createForm.platform !== 'gemini' ? <p className="mt-4 border-t border-dashed border-[var(--surface-edge)] pt-4 text-xs surface-muted">{t("admin.groups.imagePricing.batchGeminiOnlyHint")}</p> : null}
@@ -3687,8 +3746,8 @@ export default function GroupsView() {
                           <label className="flex items-center gap-2 text-sm surface-muted">
                             <input className="rounded border-[var(--surface-edge)] text-blue-600 focus:ring-blue-500"
                               type="checkbox"
-                              checked={chkChecked(createForm.video_rate_independent, undefined, undefined)}
-                              onChange={($event: any) => { createForm.video_rate_independent = chkNext(createForm.video_rate_independent, undefined, $event.target.checked, undefined, undefined) as any }} />
+                              checked={Boolean(createForm.video_rate_independent)}
+                              onChange={($event: any) => { updateCreateForm({ video_rate_independent: $event.target.checked }) }} />
                             {" "}
                             {t(videoPricingI18nKey("independentMultiplier"))}
                           </label>
@@ -3701,7 +3760,7 @@ export default function GroupsView() {
                               min="0"
                               placeholder="1"
                               value={createForm.video_rate_multiplier ?? ''}
-                              onChange={($event: any) => { createForm.video_rate_multiplier = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { updateCreateForm({ video_rate_multiplier: Number($event.target.value) }) }} />
                           </div> : null}
                         <div className="grid grid-cols-3 gap-3">
                           <div>
@@ -3712,7 +3771,7 @@ export default function GroupsView() {
                               min="0"
                               placeholder={getVideoPricePlaceholder(createForm.platform, 'video_price_480p')}
                               value={createForm.video_price_480p ?? ''}
-                              onChange={($event: any) => { createForm.video_price_480p = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { updateCreateForm({ video_price_480p: Number($event.target.value) }) }} />
                           </div>
                           <div>
                             <label className="input-label">720p ($/s)</label>
@@ -3722,7 +3781,7 @@ export default function GroupsView() {
                               min="0"
                               placeholder={getVideoPricePlaceholder(createForm.platform, 'video_price_720p')}
                               value={createForm.video_price_720p ?? ''}
-                              onChange={($event: any) => { createForm.video_price_720p = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { updateCreateForm({ video_price_720p: Number($event.target.value) }) }} />
                           </div>
                           <div>
                             <label className="input-label">1080p ($/s)</label>
@@ -3732,16 +3791,16 @@ export default function GroupsView() {
                               min="0"
                               placeholder={getVideoPricePlaceholder(createForm.platform, 'video_price_1080p')}
                               value={createForm.video_price_1080p ?? ''}
-                              onChange={($event: any) => { createForm.video_price_1080p = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { updateCreateForm({ video_price_1080p: Number($event.target.value) }) }} />
                           </div>
                         </div>
                         <div className="mt-4 border-t border-dashed border-[var(--surface-edge)] pt-4" data-testid="create-grok-video-model-prices">
                           <p className="text-sm font-medium surface-muted">{t("admin.groups.videoPricing.modelOverridesTitle")}</p>
                           <p className="mt-1 text-xs surface-muted">{t("admin.groups.videoPricing.modelOverridesDescription")}</p>
                           <div className="mt-3 space-y-3">
-                            {vFor(videoModelPriceFamilyRows(createForm.video_model_prices), (family) => (<div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_repeat(3,minmax(0,7rem))] sm:items-end" key={family.key}>
+                            {videoModelPriceFamilyRows(createForm.video_model_prices).map((family) => (<div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_repeat(3,minmax(0,7rem))] sm:items-end" key={family.key}>
                                 <div className="min-w-0 pb-1 font-mono text-xs surface-muted">{family.label}</div>
-                                {vFor(grokVideoPriceResolutions, (resolution) => (<label className="block" key={resolution.key}>
+                                {grokVideoPriceResolutions.map((resolution) => (<label className="block" key={resolution.key}>
                                     <span className="mb-1 block text-xs surface-muted">{resolution.label}{" ($/s) "}</span>
                                     <input className="input"
                                       type="number"
@@ -3749,7 +3808,7 @@ export default function GroupsView() {
                                       min="0"
                                       data-testid={`create-grok-video-price-${family.key}-${resolution.key}`}
                                       value={createForm.video_model_prices[family.key][resolution.key] ?? ''}
-                                      onChange={($event: any) => { createForm.video_model_prices[family.key][resolution.key] = $event.target.value === '' ? null : toNumber($event.target.value) }} />
+                                      onChange={($event: any) => { updateVideoModelPrice("create", family.key, resolution.key, $event.target.value === '' ? null : Number($event.target.value)) }} />
                                   </label>))}
                               </div>))}
                           </div>
@@ -3758,7 +3817,7 @@ export default function GroupsView() {
                         <div className="mt-2 rounded-lg surface-inset p-3 text-xs surface-muted">
                           <div className="mb-1 font-medium">{t(videoPricingI18nKey("basePricePreview"))}</div>
                           <div className="grid grid-cols-3 gap-2">
-                            {vFor(createVideoBasePricePreview.value, (item) => (<div key={item.label}>{item.label}{": "}{item.value}</div>))}
+                            {createVideoBasePricePreview.map((item) => (<div key={item.label}>{item.label}{": "}{item.value}</div>))}
                           </div>
                           <p className="mt-2">{t("admin.groups.pricingReferenceHint")}</p>
                         </div>
@@ -3767,8 +3826,8 @@ export default function GroupsView() {
                           <label className="flex items-center gap-2 text-sm surface-muted">
                             <input className="rounded border-[var(--surface-edge)] text-blue-600 focus:ring-blue-500"
                               type="checkbox"
-                              checked={chkChecked(createForm.peak_rate_enabled, undefined, undefined)}
-                              onChange={($event: any) => { createForm.peak_rate_enabled = chkNext(createForm.peak_rate_enabled, undefined, $event.target.checked, undefined, undefined) as any }} />
+                              checked={Boolean(createForm.peak_rate_enabled)}
+                              onChange={($event: any) => { updateCreateForm({ peak_rate_enabled: $event.target.checked }) }} />
                             <span>{t("admin.groups.peakRate.enable")}</span>
                           </label>
                         </div>
@@ -3779,7 +3838,7 @@ export default function GroupsView() {
                                 aria-label={t('admin.groups.peakRate.peakStart')}
                                 type="time"
                                 value={createForm.peak_start}
-                                onChange={(v: any) => { createForm.peak_start = v }} />
+                                onChange={(v: any) => { updateCreateForm({ peak_start: v }) }} />
                             </div>
                             <div>
                               <label className="input-label">{t("admin.groups.peakRate.peakEnd")}</label>
@@ -3787,7 +3846,7 @@ export default function GroupsView() {
                                 aria-label={t('admin.groups.peakRate.peakEnd')}
                                 type="time"
                                 value={createForm.peak_end}
-                                onChange={(v: any) => { createForm.peak_end = v }} />
+                                onChange={(v: any) => { updateCreateForm({ peak_end: v }) }} />
                             </div>
                             <div>
                               <label className="input-label">{t("admin.groups.peakRate.peakMultiplier")}</label>
@@ -3798,15 +3857,15 @@ export default function GroupsView() {
                                 placeholder="1"
                                 title={t('admin.groups.peakRate.multiplierHint')}
                                 value={createForm.peak_rate_multiplier ?? ''}
-                                onChange={($event: any) => { createForm.peak_rate_multiplier = toNumber($event.target.value) }} />
+                                onChange={($event: any) => { updateCreateForm({ peak_rate_multiplier: Number($event.target.value) }) }} />
                             </div>
                           </div> : null}
                       </div> : null}{isProfitControlPlatform(createForm.platform) ? <div className="border-t pt-4">
                         <label className="flex items-center gap-2 text-sm surface-muted">
                           <input className="rounded border-[var(--surface-edge)] text-blue-600 focus:ring-blue-500"
                             type="checkbox"
-                            checked={chkChecked(createForm.profit_control_enabled, undefined, undefined)}
-                            onChange={($event: any) => { createForm.profit_control_enabled = chkNext(createForm.profit_control_enabled, undefined, $event.target.checked, undefined, undefined) as any }} />
+                            checked={Boolean(createForm.profit_control_enabled)}
+                            onChange={($event: any) => { updateCreateForm({ profit_control_enabled: $event.target.checked }) }} />
                           <span>{t("admin.groups.profitControl.enable")}</span>
                         </label>
                         <p className="mb-3 mt-1.5 text-xs surface-muted">
@@ -3825,7 +3884,7 @@ export default function GroupsView() {
                                 placeholder="0"
                                 title={t('admin.groups.profitControl.minMarginHint')}
                                 value={createForm.profit_min_margin_percent ?? ''}
-                                onChange={($event: any) => { createForm.profit_min_margin_percent = toNumber($event.target.value) }} />
+                                onChange={($event: any) => { updateCreateForm({ profit_min_margin_percent: Number($event.target.value) }) }} />
                             </div>
                             <div>
                               <label className="input-label">{t("admin.groups.profitControl.safetyBuffer")}</label>
@@ -3837,7 +3896,7 @@ export default function GroupsView() {
                                 placeholder="0"
                                 title={t('admin.groups.profitControl.safetyBufferHint')}
                                 value={createForm.profit_safety_buffer_percent ?? ''}
-                                onChange={($event: any) => { createForm.profit_safety_buffer_percent = toNumber($event.target.value) }} />
+                                onChange={($event: any) => { updateCreateForm({ profit_safety_buffer_percent: Number($event.target.value) }) }} />
                             </div>
                           </div> : null}
                       </div> : null}{createForm.platform === 'antigravity' ? <div className="border-t pt-4">
@@ -3879,7 +3938,7 @@ export default function GroupsView() {
                           </HelpTooltip>
                         </div>
                         <div className="flex items-center gap-3">
-                          <Toggle modelValue={createForm.mcp_xml_inject} onChange={(v: any) => { createForm.mcp_xml_inject = v }} />
+                          <Toggle modelValue={createForm.mcp_xml_inject} onChange={(v: any) => { updateCreateForm({ mcp_xml_inject: v }) }} />
                           <span className="text-sm surface-muted">
                             {createForm.mcp_xml_inject
                         ? t("admin.groups.mcpXml.enabled")
@@ -3894,7 +3953,7 @@ export default function GroupsView() {
                           </HelpTooltip>
                         </div>
                         <div className="flex items-center gap-3">
-                          <Toggle modelValue={createForm.claude_code_only} onChange={(v: any) => { createForm.claude_code_only = v }} />
+                          <Toggle modelValue={createForm.claude_code_only} onChange={(v: any) => { updateCreateForm({ claude_code_only: v }) }} />
                           <span className="text-sm surface-muted">
                             {createForm.claude_code_only
                         ? t("admin.groups.claudeCode.enabled")
@@ -3903,10 +3962,10 @@ export default function GroupsView() {
                         </div>
                         {createForm.claude_code_only ? <div className="mt-3">
                             <label className="input-label">{t("admin.groups.claudeCode.fallbackGroup")}</label>
-                            <Select options={fallbackGroupOptions.value}
+                            <Select options={fallbackGroupOptions}
                               placeholder={t('admin.groups.claudeCode.noFallback')}
                               value={createForm.fallback_group_id}
-                              onChange={(v: any) => { createForm.fallback_group_id = v }} />
+                              onChange={(v: any) => { updateCreateForm({ fallback_group_id: v }) }} />
                             <p className="input-hint">{t("admin.groups.claudeCode.fallbackHint")}</p>
                           </div> : null}
                       </div> : null}{createForm.platform === 'openai' ? <div className="border-t border-[var(--surface-edge)] dark:border-dark-400 pt-4 mt-4">
@@ -3919,11 +3978,11 @@ export default function GroupsView() {
                             min="0"
                             placeholder="0.01"
                             value={createForm.web_search_price_per_call ?? ''}
-                            onChange={($event: any) => { createForm.web_search_price_per_call = toNumber($event.target.value) }} />
+                            onChange={($event: any) => { updateCreateForm({ web_search_price_per_call: Number($event.target.value) }) }} />
                           <p className="input-hint">{t("admin.groups.webSearchPricing.pricePerCallHint")}</p>
                           <div className="mt-2 rounded-lg surface-inset p-3 text-xs surface-muted">
                             {t("admin.groups.webSearchPricing.basePricePreview", {
-                        price: createWebSearchBasePricePreview.value,
+                        price: createWebSearchBasePricePreview,
                       })}
                             {" "}
                             <p className="mt-2">{t("admin.groups.pricingReferenceHint")}</p>
@@ -3937,45 +3996,45 @@ export default function GroupsView() {
                         </div>
                         <button className="btn btn-secondary shrink-0 whitespace-nowrap"
                           type="button"
-                          onClick={() => addGroupPricing(createForm.model_pricing)}><Icon className="mr-1" name="plus" size="sm" />{t("admin.groups.modelPricing.add")}</button>
+                          onClick={() => addGroupPricingTo("create")}><Icon className="mr-1" name="plus" size="sm" />{t("admin.groups.modelPricing.add")}</button>
                       </div>
                       <LongContextPolicyFields platform={createForm.platform}
                         value={createForm.billing_rate_policy}
-                        onChange={(v: any) => { createForm.billing_rate_policy = { ...createForm.billing_rate_policy, ...v } }}
-                        ref={__refSetter(createLongContextRef)} />
+                        onChange={(v: any) => { updateCreateForm({ billing_rate_policy: { ...createForm.billing_rate_policy, ...v } }) }}
+                        ref={createLongContextRef} />
                       {createForm.platform !== 'composite' ? <label className="mt-3 flex items-start gap-2">
                           <input className="mt-0.5"
                             type="checkbox"
-                            checked={chkChecked(createForm.long_context_pricing_enabled, undefined, undefined)}
-                            onChange={($event: any) => { createForm.long_context_pricing_enabled = chkNext(createForm.long_context_pricing_enabled, undefined, $event.target.checked, undefined, undefined) as any }} />
+                            checked={Boolean(createForm.long_context_pricing_enabled)}
+                            onChange={($event: any) => { updateCreateForm({ long_context_pricing_enabled: $event.target.checked }) }} />
                           <span>
                             <span className="block text-sm surface-muted">{t("admin.groups.modelPricing.longContext")}</span>
                             <span className="block text-xs surface-muted">{t("admin.groups.modelPricing.longContextHint")}</span>
                           </span>
                         </label> : null}
                       <div className="mt-3 space-y-2">
-                        {vFor(createForm.model_pricing, (entry, index) => (<PricingEntryCard entry={entry}
+                        {createForm.model_pricing.map((entry, index) => (<PricingEntryCard entry={entry}
                             platform={createForm.platform === 'composite' ? entry.platform : createForm.platform}
                             autoFillPricing={false}
                             splitNewModels={false}
-                            onUpdate={($event: any) => updateGroupPricing(createForm, index, $event)}
-                            onRemove={() => removeGroupPricing(createForm, index)}
+                            onUpdate={($event: any) => updateGroupPricingIn("create", index, $event)}
+                            onRemove={() => removeGroupPricingFrom("create", index)}
                             key={index}
                             sellingRates={<Fragment><GroupModelRateFields models={entry.models}
                                 platform={createForm.platform === 'composite' ? (entry.platform || 'composite') : createForm.platform}
                                 selectablePlatform={createForm.platform === 'composite'}
                                 idPrefix={`create-model-rate-${index}`}
-                                onPlatformChange={($event: any) => entry.platform = $event}
-                                onRateOnly={() => createForm.model_pricing.splice(index, 1)}
+                                onPlatformChange={($event: any) => updateCreateForm({ model_pricing: stateRef.current.createForm.model_pricing.map((item, i) => i === index ? { ...item, platform: $event } : item) })}
+                                onRateOnly={() => removeGroupPricingRateOnly("create", index)}
                                 value={createForm.billing_rate_policy}
-                                onChange={(v: any) => { createForm.billing_rate_policy = { ...createForm.billing_rate_policy, ...v } }} /></Fragment>} />))}
+                                onChange={(v: any) => { updateCreateForm({ billing_rate_policy: { ...createForm.billing_rate_policy, ...v } }) }} /></Fragment>} />))}
                         <BillingRatePolicyFields platform={createForm.platform}
                           showPlatforms={false}
                           cardModelKeys={modelRateCardKeys(createForm.model_pricing, createForm.platform)}
                           idPrefix="create-model-billing-rate"
                           value={createForm.billing_rate_policy}
-                          onChange={(v: any) => { createForm.billing_rate_policy = { ...createForm.billing_rate_policy, ...v } }}
-                          ref={__refSetter(createModelBillingRatePolicyRef)} />
+                          onChange={(v: any) => { updateCreateForm({ billing_rate_policy: { ...createForm.billing_rate_policy, ...v } }) }}
+                          ref={createModelBillingRatePolicyRef} />
                       </div>
                     </div>{['gemini', 'grok'].includes(createForm.platform) ? <div className="border-t border-[var(--surface-edge)] dark:border-dark-400 pt-4 mt-4">
                         <h4 className="text-sm font-medium mb-1 surface-muted">{t(createForm.platform === "gemini" ? "admin.groups.geminiGroundingPricing.title" : "admin.groups.explicitPricing.title")}</h4>
@@ -3990,7 +4049,7 @@ export default function GroupsView() {
                               placeholder={t('admin.groups.explicitPricing.pricePlaceholder')}
                               data-testid="create-search-price"
                               value={createForm.search_price_per_1k ?? ''}
-                              onChange={($event: any) => { createForm.search_price_per_1k = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { updateCreateForm({ search_price_per_1k: Number($event.target.value) }) }} />
                           </div>
                           {createForm.platform === 'grok' ? <div>
                             <label className="input-label">{t("admin.groups.voicePricing.audioRealtimePerMin")}</label>
@@ -4001,7 +4060,7 @@ export default function GroupsView() {
                               placeholder={t('admin.groups.voicePricing.pricePlaceholder')}
                               data-testid="create-audio-realtime-price"
                               value={createForm.audio_realtime_price_per_min ?? ''}
-                              onChange={($event: any) => { createForm.audio_realtime_price_per_min = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { updateCreateForm({ audio_realtime_price_per_min: Number($event.target.value) }) }} />
                           </div> : null}
                           {createForm.platform === 'grok' ? <div>
                             <label className="input-label">{t("admin.groups.voicePricing.audioTtsPerMillionChars")}</label>
@@ -4012,7 +4071,7 @@ export default function GroupsView() {
                               placeholder={t('admin.groups.voicePricing.pricePlaceholder')}
                               data-testid="create-audio-tts-price"
                               value={createForm.audio_tts_price_per_million_chars ?? ''}
-                              onChange={($event: any) => { createForm.audio_tts_price_per_million_chars = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { updateCreateForm({ audio_tts_price_per_million_chars: Number($event.target.value) }) }} />
                           </div> : null}
                           {createForm.platform === 'grok' ? <div>
                             <label className="input-label">{t("admin.groups.voicePricing.audioSttPerHour")}</label>
@@ -4023,7 +4082,7 @@ export default function GroupsView() {
                               placeholder={t('admin.groups.voicePricing.pricePlaceholder')}
                               data-testid="create-audio-stt-price"
                               value={createForm.audio_stt_price_per_hour ?? ''}
-                              onChange={($event: any) => { createForm.audio_stt_price_per_hour = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { updateCreateForm({ audio_stt_price_per_hour: Number($event.target.value) }) }} />
                           </div> : null}
                         </div>
                       </div> : null}{supportsGroupOpenAIFast(createForm.platform) ? <div className="border-t border-[var(--surface-edge)] dark:border-dark-400 pt-4 mt-4">
@@ -4033,7 +4092,7 @@ export default function GroupsView() {
                           <Toggle aria-label={t('admin.groups.openaiFast.force')}
                             data-testid="create-force-openai-fast"
                             modelValue={createForm.force_openai_fast}
-                            onChange={(v: any) => { createForm.force_openai_fast = v }} />
+                            onChange={(v: any) => { updateCreateForm({ force_openai_fast: v }) }} />
                         </div>
                         <p className="text-xs mt-1 surface-muted">{t("admin.groups.openaiFast.hint")}</p>
                         <div className="flex items-center justify-between gap-4 mt-4">
@@ -4041,7 +4100,7 @@ export default function GroupsView() {
                           <Toggle data-testid="create-force-openai-ultrafast"
                             aria-label={t('admin.groups.openaiFast.forceUltrafast')}
                             modelValue={createForm.force_openai_ultrafast}
-                            onChange={(v: any) => { createForm.force_openai_ultrafast = v }} />
+                            onChange={(v: any) => { updateCreateForm({ force_openai_ultrafast: v }) }} />
                         </div>
                         <p className="text-xs mt-1 surface-muted">{t("admin.groups.openaiFast.ultrafastHint")}</p>
                         <div className="flex items-center justify-between gap-4 mt-4">
@@ -4049,7 +4108,7 @@ export default function GroupsView() {
                           <Toggle aria-label={t('admin.groups.openaiFast.free')}
                             data-testid="create-free-openai-fast"
                             modelValue={createForm.free_openai_fast}
-                            onChange={(v: any) => { createForm.free_openai_fast = v }} />
+                            onChange={(v: any) => { updateCreateForm({ free_openai_fast: v }) }} />
                         </div>
                         <p className="text-xs mt-1 surface-muted">{t("admin.groups.openaiFast.freeHint")}</p>
                       </div> : null}{supportsLivePlatform(createForm.platform) ? <div className="border-t border-[var(--surface-edge)] dark:border-dark-400 pt-4 mt-4">
@@ -4063,7 +4122,7 @@ export default function GroupsView() {
                         <h4 className="text-sm font-medium mb-3 surface-muted">{t("admin.groups.openaiMessages.title")}</h4>
                         <div className="flex items-center justify-between">
                           <label className="text-sm surface-muted">{t("admin.groups.openaiMessages.allowDispatch")}</label>
-                          <Toggle modelValue={createForm.allow_messages_dispatch} onChange={(v: any) => { createForm.allow_messages_dispatch = v }} />
+                          <Toggle modelValue={createForm.allow_messages_dispatch} onChange={(v: any) => { updateCreateForm({ allow_messages_dispatch: v }) }} />
                         </div>
                         <p className="text-xs mt-1 surface-muted">{t("admin.groups.openaiMessages.allowDispatchHint")}</p>
                         {createForm.platform === 'openai' &&
@@ -4084,7 +4143,7 @@ export default function GroupsView() {
                                       type="text"
                                       placeholder={t('admin.groups.openaiMessages.opusModelPlaceholder')}
                                       value={createForm.opus_mapped_model ?? ''}
-                                      onChange={($event: any) => { createForm.opus_mapped_model = $event.target.value }} />
+                                      onChange={($event: any) => { updateCreateForm({ opus_mapped_model: $event.target.value }) }} />
                                   </div>
                                   <div>
                                     <label className="input-label">{t("admin.groups.openaiMessages.sonnetModel")}</label>
@@ -4092,7 +4151,7 @@ export default function GroupsView() {
                                       type="text"
                                       placeholder={t('admin.groups.openaiMessages.sonnetModelPlaceholder')}
                                       value={createForm.sonnet_mapped_model ?? ''}
-                                      onChange={($event: any) => { createForm.sonnet_mapped_model = $event.target.value }} />
+                                      onChange={($event: any) => { updateCreateForm({ sonnet_mapped_model: $event.target.value }) }} />
                                   </div>
                                   <div>
                                     <label className="input-label">{t("admin.groups.openaiMessages.haikuModel")}</label>
@@ -4100,7 +4159,7 @@ export default function GroupsView() {
                                       type="text"
                                       placeholder={t('admin.groups.openaiMessages.haikuModelPlaceholder')}
                                       value={createForm.haiku_mapped_model ?? ''}
-                                      onChange={($event: any) => { createForm.haiku_mapped_model = $event.target.value }} />
+                                      onChange={($event: any) => { updateCreateForm({ haiku_mapped_model: $event.target.value }) }} />
                                   </div>
                                 </div>
                               </div>
@@ -4124,7 +4183,7 @@ export default function GroupsView() {
                                       type="button"
                                       onClick={addCreateMessagesDispatchMapping}><Icon name="plus" size="sm" />{" "}{t("admin.groups.openaiMessages.addExactMapping")}</button>
                                   </div> : <div className="space-y-3">
-                                    {vFor(createForm.exact_model_mappings, (row) => (<div className="group relative rounded-lg border border-[var(--surface-edge)] surface-inset p-4 shadow-sm transition-all hover:border-primary-300 hover:shadow-md dark:hover:border-primary-700"
+                                    {createForm.exact_model_mappings.map((row) => (<div className="group relative rounded-lg border border-[var(--surface-edge)] surface-inset p-4 shadow-sm transition-all hover:border-primary-300 hover:shadow-md dark:hover:border-primary-700"
                                         key={getCreateMessagesDispatchRowKey(row)}>
                                         <div className="flex items-center gap-4">
                                           <div className="grid flex-1 gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-start">
@@ -4136,7 +4195,7 @@ export default function GroupsView() {
                                       'admin.groups.openaiMessages.claudeModelPlaceholder',
                                     )}
                                                 value={row.claude_model ?? ''}
-                                                onChange={($event: any) => { row.claude_model = $event.target.value }} />
+                                                onChange={($event: any) => { updateDispatchRow("create", row, { claude_model: $event.target.value }) }} />
                                             </div>
                                             <div className="hidden md:flex md:justify-center md:pt-7 text-primary-300 dark:text-primary-700">
                                               <Icon className="transition-transform group-hover:translate-x-1" name="arrowRight" size="sm" />
@@ -4149,7 +4208,7 @@ export default function GroupsView() {
                                       'admin.groups.openaiMessages.targetModelPlaceholder',
                                     )}
                                                 value={row.target_model ?? ''}
-                                                onChange={($event: any) => { row.target_model = $event.target.value }} />
+                                                onChange={($event: any) => { updateDispatchRow("create", row, { target_model: $event.target.value }) }} />
                                             </div>
                                           </div>
                                           <button className="mt-6 flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-red-50/25 hover:text-red-500 dark:hover:bg-red-900/20 dark:hover:text-red-400 surface-control surface-muted"
@@ -4180,7 +4239,7 @@ export default function GroupsView() {
                           </div>
                           <Toggle aria-label={t('admin.groups.accountFilters.oauthOnly')}
                             modelValue={createForm.require_oauth_only}
-                            onChange={(v: any) => { createForm.require_oauth_only = v }} />
+                            onChange={(v: any) => { updateCreateForm({ require_oauth_only: v }) }} />
                         </div>
                         <div className="flex items-center justify-between">
                           <div>
@@ -4193,15 +4252,15 @@ export default function GroupsView() {
                           </div>
                           <Toggle aria-label={t('admin.groups.accountFilters.privacySetOnly')}
                             modelValue={createForm.require_privacy_set}
-                            onChange={(v: any) => { createForm.require_privacy_set = v }} />
+                            onChange={(v: any) => { updateCreateForm({ require_privacy_set: v }) }} />
                         </div>
                       </div> : null}{['anthropic', 'antigravity'].includes(createForm.platform) &&
                   createForm.subscription_type !== 'subscription' ? <div className="border-t pt-4">
                         <label className="input-label">{t("admin.groups.invalidRequestFallback.title")}</label>
-                        <Select options={invalidRequestFallbackOptions.value}
+                        <Select options={invalidRequestFallbackOptions}
                           placeholder={t('admin.groups.invalidRequestFallback.noFallback')}
                           value={createForm.fallback_group_id_on_invalid_request}
-                          onChange={(v: any) => { createForm.fallback_group_id_on_invalid_request = v }} />
+                          onChange={(v: any) => { updateCreateForm({ fallback_group_id_on_invalid_request: v }) }} />
                         <p className="input-hint">{t("admin.groups.invalidRequestFallback.hint")}</p>
                       </div> : null}{createForm.platform === 'anthropic' ? <div className="border-t pt-4">
                         <div className="mb-1.5 flex items-center gap-1">
@@ -4211,7 +4270,7 @@ export default function GroupsView() {
                           </HelpTooltip>
                         </div>
                         <div className="flex items-center gap-3 mb-3">
-                          <Toggle aria-label={t('admin.groups.modelRouting.title')} modelValue={createForm.model_routing_enabled} onChange={(v: any) => { createForm.model_routing_enabled = v }} />
+                          <Toggle aria-label={t('admin.groups.modelRouting.title')} modelValue={createForm.model_routing_enabled} onChange={(v: any) => { updateCreateForm({ model_routing_enabled: v }) }} />
                           <span className="text-sm surface-muted">
                             {createForm.model_routing_enabled
                         ? t("admin.groups.modelRouting.enabled")
@@ -4220,7 +4279,7 @@ export default function GroupsView() {
                         </div>
                         {!createForm.model_routing_enabled ? <p className="text-xs mb-3 surface-muted">{t("admin.groups.modelRouting.disabledHint")}</p> : <p className="text-xs mb-3 surface-muted">{t("admin.groups.modelRouting.noRulesHint")}</p>}
                         {createForm.model_routing_enabled ? <div className="space-y-3">
-                            {vFor(createModelRoutingRules.value, (rule) => (<div className="rounded-lg border border-[var(--surface-edge)] p-3" key={getCreateRuleRenderKey(rule)}>
+                            {createModelRoutingRules.map((rule) => (<div className="rounded-lg border border-[var(--surface-edge)] p-3" key={getCreateRuleRenderKey(rule)}>
                                 <div className="flex items-start gap-3">
                                   <div className="flex-1 space-y-2">
                                     <div>
@@ -4230,12 +4289,12 @@ export default function GroupsView() {
                                         placeholder={t('admin.groups.modelRouting.modelPatternPlaceholder')}
                                         aria-label={t('admin.groups.modelRouting.modelPattern')}
                                         value={rule.pattern ?? ''}
-                                        onChange={($event: any) => { rule.pattern = $event.target.value }} />
+                                        onChange={($event: any) => { updateRoutingRule("create", rule, { pattern: $event.target.value }) }} />
                                     </div>
                                     <div>
                                       <label className="input-label text-xs">{t("admin.groups.modelRouting.accounts")}</label>
                                       {rule.accounts.length > 0 ? <div className="flex flex-wrap gap-1.5 mb-2">
-                                          {vFor(rule.accounts, (account) => (<span className="inline-flex items-center gap-1 rounded-md bg-primary-100/[0.15] px-2.5 py-1 text-xs font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
+                                          {rule.accounts.map((account) => (<span className="inline-flex items-center gap-1 rounded-md bg-primary-100/[0.15] px-2.5 py-1 text-xs font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
                                               key={account.id}>
                                               {account.name}
                                               {" "}
@@ -4253,14 +4312,14 @@ export default function GroupsView() {
                                           aria-label={t('admin.groups.modelRouting.searchAccountPlaceholder')}
                                           onInput={($event: any) => searchAccountsByRule(rule, false, $event.target.value)}
                                           onFocus={() => onAccountSearchFocus(rule)}
-                                          value={accountSearchKeyword.value[getCreateRuleSearchKey(rule)] ?? ''}
-                                          onChange={($event: any) => { accountSearchKeyword.value[getCreateRuleSearchKey(rule)] = $event.target.value }} />
-                                        {showAccountDropdown.value[getCreateRuleSearchKey(rule)] &&
-                                accountSearchResults.value[getCreateRuleSearchKey(rule)]
+                                          value={accountSearchKeyword[getCreateRuleSearchKey(rule)] ?? ''}
+                                          onChange={($event: any) => { update({ accountSearchKeyword: { ...stateRef.current.accountSearchKeyword, [getCreateRuleSearchKey(rule)]: $event.target.value } }) }} />
+                                        {showAccountDropdown[getCreateRuleSearchKey(rule)] &&
+                                accountSearchResults[getCreateRuleSearchKey(rule)]
                                   ?.length > 0 ? <div className="absolute z-50 mt-1 max-h-48 w-full space-y-0.5 overflow-auto border p-1 shadow-lg border-[var(--surface-edge)] surface-panel">
-                                            {vFor(accountSearchResults.value[
+                                            {accountSearchResults[
                                   getCreateRuleSearchKey(rule)
-                                ], (account) => (<button className={cls("w-full rounded-[var(--surface-radius-item)] px-3 py-2 text-left text-sm hover:surface-hover surface-control", {
+                                ].map((account) => (<button className={cls("w-full rounded-[var(--surface-radius-item)] px-3 py-2 text-left text-sm hover:surface-hover surface-control", {
                                   'opacity-50': rule.accounts.some(
                                     (a) => a.id === account.id,
                                   ),
@@ -4290,7 +4349,7 @@ export default function GroupsView() {
                       </div> : null}</Fragment> : null}
               </form>
             </BaseDialog>
-      <BaseDialog open={showEditModal.value}
+      <BaseDialog open={showEditModal}
               title={t('admin.groups.editGroup')}
               width="wide"
               onClose={closeEditModal}
@@ -4299,18 +4358,18 @@ export default function GroupsView() {
                   <button className="btn btn-primary"
                     type="submit"
                     form="edit-group-form"
-                    disabled={submitting.value}
+                    disabled={submitting}
                     data-tour="group-form-submit">
-                    {submitting.value ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                    {submitting ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                         <path className="opacity-75"
                           fill="currentColor"
                           d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                       </svg> : null}
-                    {submitting.value ? t("admin.groups.updating") : t("common.update")}
+                    {submitting ? t("admin.groups.updating") : t("common.update")}
                   </button>
                 </div></Fragment>}>
-              {editingGroup.value ? <form className="space-y-5"
+              {editingGroup ? <form className="space-y-5"
                   id="edit-group-form"
                   onSubmit={($event: any) => { $event.preventDefault(); handleUpdateGroup() }}>
                   <div>
@@ -4320,9 +4379,9 @@ export default function GroupsView() {
                       aria-label={t('admin.groups.form.name')}
                       data-tour="edit-group-form-name"
                       value={editForm.name}
-                      onChange={(v: any) => { editForm.name = v }}
+                      onChange={(v: any) => { updateEditForm({ name: v }) }}
                       i18n={editForm.i18n}
-                      onI18nChange={(v: any) => { editForm.i18n = v }} />
+                      onI18nChange={(v: any) => { updateEditForm({ i18n: v }) }} />
                   </div>
                   <div>
                     <GroupI18nField label={t('admin.groups.form.description')}
@@ -4330,20 +4389,20 @@ export default function GroupsView() {
                       multiline
                       rows={3}
                       value={editForm.description}
-                      onChange={(v: any) => { editForm.description = v }}
+                      onChange={(v: any) => { updateEditForm({ description: v }) }}
                       i18n={editForm.i18n}
-                      onI18nChange={(v: any) => { editForm.i18n = v }} />
+                      onI18nChange={(v: any) => { updateEditForm({ i18n: v }) }} />
                   </div>
                   <div>
                     <label className="input-label">{t("admin.groups.form.platform")}</label>
-                    <Select options={platformOptions.value}
+                    <Select options={platformOptions}
                       disabled={true}
                       data-tour="group-form-platform"
                       value={editForm.platform}
-                      onChange={(v: any) => { editForm.platform = v }} />
+                      onChange={(v: any) => { updateEditForm({ platform: v }) }} />
                     <p className="input-hint">{t("admin.groups.platformNotEditable")}</p>
                   </div>
-                  {!authStore.isSimpleMode ? <Fragment>{copyAccountsGroupOptionsForEdit.value.length > 0 ? <div>
+                  {!isSimpleMode ? <Fragment>{copyAccountsGroupOptionsForEdit.length > 0 ? <div>
                           <div className="mb-1.5 flex items-center gap-1">
                             <label className="text-sm font-medium surface-muted">{t("admin.groups.copyAccounts.title")}</label>
                             <HelpTooltip widthClass="w-72">
@@ -4351,23 +4410,20 @@ export default function GroupsView() {
                             </HelpTooltip>
                           </div>
                           {editForm.copy_accounts_from_group_ids.length > 0 ? <div className="flex flex-wrap gap-1.5 mb-2">
-                              {vFor(editForm.copy_accounts_from_group_ids, (groupId) => (<span className="inline-flex items-center gap-1 rounded-md bg-primary-100/[0.15] px-2.5 py-1 text-xs font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
+                              {editForm.copy_accounts_from_group_ids.map((groupId) => (<span className="inline-flex items-center gap-1 rounded-md bg-primary-100/[0.15] px-2.5 py-1 text-xs font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
                                   key={groupId}>
-                                  {copyAccountsGroupOptionsForEdit.value.find((o) => o.value === groupId)
+                                  {copyAccountsGroupOptionsForEdit.find((o) => o.value === groupId)
                         ?.label || `#${groupId}`}
                                   {" "}
                                   <button className="ml-0.5 text-primary-500 hover:text-primary-700 dark:hover:text-primary-200 surface-control"
                                     type="button"
-                                    onClick={() => editForm.copy_accounts_from_group_ids =
-                          editForm.copy_accounts_from_group_ids.filter(
-                            (id) => id !== groupId,
-                          )}><Icon name="x" size="xs" /></button>
+                                    onClick={() => updateEditForm({ copy_accounts_from_group_ids: stateRef.current.editForm.copy_accounts_from_group_ids.filter((id) => id !== groupId) })}><Icon name="x" size="xs" /></button>
                                 </span>))}
                             </div> : null}
                           <Select value={''}
-                            onChange={value => { const val = Number(value); if (val && !editForm.copy_accounts_from_group_ids.includes(val)) { editForm.copy_accounts_from_group_ids.push(val); } }}
+                            onChange={value => { const val = Number(value); if (val && !stateRef.current.editForm.copy_accounts_from_group_ids.includes(val)) { updateEditForm({ copy_accounts_from_group_ids: [...stateRef.current.editForm.copy_accounts_from_group_ids, val] }); } }}
                             searchable={false}
-                            options={[{ value: '', label: t('admin.groups.copyAccounts.selectPlaceholder') }, ...copyAccountsGroupOptionsForEdit.value.map(opt => ({ value: opt.value, label: opt.label, disabled: editForm.copy_accounts_from_group_ids.includes(opt.value) }))]} />
+                            options={[{ value: '', label: t('admin.groups.copyAccounts.selectPlaceholder') }, ...copyAccountsGroupOptionsForEdit.map(opt => ({ value: opt.value, label: opt.label, disabled: editForm.copy_accounts_from_group_ids.includes(opt.value) }))]} />
                           <p className="input-hint">{t("admin.groups.copyAccounts.hintEdit")}</p>
                         </div> : null}<div>
                         <label className="input-label">{t("admin.groups.form.rateMultiplier")}</label>
@@ -4378,13 +4434,13 @@ export default function GroupsView() {
                           required
                           data-tour="group-form-multiplier"
                           value={editForm.rate_multiplier ?? ''}
-                          onChange={($event: any) => { editForm.rate_multiplier = toNumber($event.target.value) }} />
+                          onChange={($event: any) => { updateEditForm({ rate_multiplier: Number($event.target.value) }) }} />
                       </div><BillingRatePolicyFields platform={editForm.platform}
                         showModels={false}
                         idPrefix="edit-billing-rate"
                         value={editForm.billing_rate_policy}
-                        onChange={(v: any) => { editForm.billing_rate_policy = { ...editForm.billing_rate_policy, ...v } }}
-                        ref={__refSetter(editBillingRatePolicyRef)} /><div>
+                        onChange={(v: any) => { updateEditForm({ billing_rate_policy: { ...editForm.billing_rate_policy, ...v } }) }}
+                        ref={editBillingRatePolicyRef} /><div>
                         <label className="input-label">{t("admin.groups.form.rpmLimit")}</label>
                         <input className="input"
                           type="number"
@@ -4392,17 +4448,17 @@ export default function GroupsView() {
                           step="1"
                           placeholder={t('admin.groups.form.rpmLimitPlaceholder')}
                           value={editForm.rpm_limit ?? ''}
-                          onChange={($event: any) => { editForm.rpm_limit = toNumber($event.target.value) }} />
+                          onChange={($event: any) => { updateEditForm({ rpm_limit: Number($event.target.value) }) }} />
                         <p className="input-hint">{t("admin.groups.form.rpmLimitHint")}</p>
                       </div>{supportsReasoningEffortPolicyPlatform(editForm.platform) ? <ReasoningEffortPolicyFields idPrefix="edit-group-reasoning"
                           platform={editForm.platform}
                           maxEffort={editForm.max_reasoning_effort}
                           overLimit={editForm.max_reasoning_effort_over_limit}
                           mappings={editForm.reasoning_effort_mappings}
-                          onMaxEffortChange={(v: any) => { editForm.max_reasoning_effort = v }}
-                          onOverLimitChange={(v: any) => { editForm.max_reasoning_effort_over_limit = v }}
-                          onMappingsChange={(v: any) => { editForm.reasoning_effort_mappings = v }}
-                          ref={__refSetter(editReasoningEffortPolicyRef)} /> : null}<div>
+                          onMaxEffortChange={(v: any) => { updateEditForm({ max_reasoning_effort: v }) }}
+                          onOverLimitChange={(v: any) => { updateEditForm({ max_reasoning_effort_over_limit: v }) }}
+                          onMappingsChange={(v: any) => { updateEditForm({ reasoning_effort_mappings: v }) }}
+                          ref={editReasoningEffortPolicyRef} /> : null}<div>
                         <div className="mb-1.5 flex items-center gap-1">
                           <label className="text-sm font-medium surface-muted">{t("admin.groups.form.exclusive")}</label>
                           <HelpTooltip widthClass="w-72">
@@ -4420,7 +4476,7 @@ export default function GroupsView() {
                         <div className="flex items-center gap-3">
                           <Toggle aria-label={t('admin.groups.form.exclusive')}
                             modelValue={editForm.is_exclusive}
-                            onChange={(v: any) => { editForm.is_exclusive = v }} />
+                            onChange={(v: any) => { updateEditForm({ is_exclusive: v }) }} />
                           <span className="text-sm surface-muted">
                             {editForm.is_exclusive
                         ? t("admin.groups.exclusive")
@@ -4429,15 +4485,15 @@ export default function GroupsView() {
                         </div>
                       </div><div>
                         <label className="input-label">{t("admin.groups.form.status")}</label>
-                        <Select options={editStatusOptions.value} value={editForm.status} onChange={(v: any) => { editForm.status = v }} />
+                        <Select options={editStatusOptions} value={editForm.status} onChange={(v: any) => { updateEditForm({ status: v }) }} />
                       </div><div className="mt-4 border-t pt-4">
                         <div>
                           <label className="input-label">{t("admin.groups.subscription.type")}</label>
-                          <Select options={subscriptionTypeOptions.value}
+                          <Select options={subscriptionTypeOptions}
                             disabled={true}
                             value={editForm.subscription_type}
                             ariaLabel={t('admin.groups.subscription.type')}
-                            onChange={(v: any) => { editForm.subscription_type = v }} />
+                            onChange={(v: any) => { updateEditForm({ subscription_type: v }) }} />
                           <p className="input-hint">{t("admin.groups.subscription.typeNotEditable")}</p>
                         </div>
                         {editForm.subscription_type === 'subscription' ? <div className="space-y-4 border-l-2 border-primary-200 pl-4 dark:border-primary-800">
@@ -4450,7 +4506,7 @@ export default function GroupsView() {
                                 placeholder={t('admin.groups.subscription.noLimit')}
                                 value={editForm.daily_limit_usd ?? ''}
                                 aria-label={t('admin.groups.subscription.dailyLimit')}
-                                onChange={($event: any) => { editForm.daily_limit_usd = toNumber($event.target.value) }} />
+                                onChange={($event: any) => { updateEditForm({ daily_limit_usd: Number($event.target.value) }) }} />
                             </div>
                             <div>
                               <label className="input-label">{t("admin.groups.subscription.weeklyLimit")}</label>
@@ -4461,7 +4517,7 @@ export default function GroupsView() {
                                 placeholder={t('admin.groups.subscription.noLimit')}
                                 value={editForm.weekly_limit_usd ?? ''}
                                 aria-label={t('admin.groups.subscription.weeklyLimit')}
-                                onChange={($event: any) => { editForm.weekly_limit_usd = toNumber($event.target.value) }} />
+                                onChange={($event: any) => { updateEditForm({ weekly_limit_usd: Number($event.target.value) }) }} />
                             </div>
                             <div>
                               <label className="input-label">{t("admin.groups.subscription.monthlyLimit")}</label>
@@ -4471,7 +4527,7 @@ export default function GroupsView() {
                                 min="0"
                                 placeholder={t('admin.groups.subscription.noLimit')}
                                 value={editForm.monthly_limit_usd ?? ''}
-                                onChange={($event: any) => { editForm.monthly_limit_usd = toNumber($event.target.value) }} />
+                                onChange={($event: any) => { updateEditForm({ monthly_limit_usd: Number($event.target.value) }) }} />
                             </div>
                             <div>
                               <label className="input-label">{t("admin.groups.subscription.fiveHourLimit")}</label>
@@ -4481,28 +4537,28 @@ export default function GroupsView() {
                                 min="0"
                                 placeholder={t('admin.groups.subscription.noLimit')}
                                 value={editForm.five_hour_limit_usd ?? ''}
-                                onChange={($event: any) => { editForm.five_hour_limit_usd = toNumber($event.target.value) }} />
+                                onChange={($event: any) => { updateEditForm({ five_hour_limit_usd: Number($event.target.value) }) }} />
                             </div>
                             {editForm.platform === 'openai' ? <div className="space-y-3 rounded-lg border border-[var(--surface-edge)] surface-inset p-3">
                                 <div>
                                   <label className="input-label">{t("admin.groups.subscription.quotaFollowReset.source")}</label>
                                   <Select data-testid="edit-quota-reset-source"
-                                    options={editQuotaResetSourceOptions.value}
-                                    disabled={quotaResetSourcesLoading.value}
+                                    options={editQuotaResetSourceOptions}
+                                    disabled={quotaResetSourcesLoading}
                                     searchable
                                     searchPlaceholder={t('admin.groups.subscription.quotaFollowReset.searchSource')}
                                     emptyText={t('admin.groups.subscription.quotaFollowReset.noSources')}
                                     value={editForm.quota_reset_source_account_id}
-                                    onChange={(v: any) => { editForm.quota_reset_source_account_id = v }} />
+                                    onChange={(v: any) => { updateEditForm({ quota_reset_source_account_id: v }) }} />
                                   <p className="input-hint">{t("admin.groups.subscription.quotaFollowReset.hint")}</p>
-                                  {editingGroup.value?.quota_reset_source_status === 'invalid' && editForm.quota_reset_source_account_id === editingGroup.value.quota_reset_source_account_id ? <p className="mt-2 text-xs text-red-600 dark:text-red-400">
+                                  {editingGroup?.quota_reset_source_status === 'invalid' && editForm.quota_reset_source_account_id === editingGroup.quota_reset_source_account_id ? <p className="mt-2 text-xs text-red-600 dark:text-red-400">
                                       {t("admin.groups.subscription.quotaFollowReset.invalidSource", {
-                            name: editingGroup.value.quota_reset_source_account_name || `#${editingGroup.value.quota_reset_source_account_id}`,
-                            id: editingGroup.value.quota_reset_source_account_id,
+                            name: editingGroup.quota_reset_source_account_name || `#${editingGroup.quota_reset_source_account_id}`,
+                            id: editingGroup.quota_reset_source_account_id,
                           })}
-                                    </p> : editForm.quota_reset_source_account_id === editingGroup.value?.quota_reset_source_account_id && editingGroup.value?.quota_reset_source_status === 'waiting' ? <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">{t("admin.groups.subscription.quotaFollowReset.waitingBaseline")}</p> : editForm.quota_reset_source_account_id === editingGroup.value?.quota_reset_source_account_id && editingGroup.value?.quota_reset_source_reset_at ? <p className="mt-2 text-xs surface-muted">
+                                    </p> : editForm.quota_reset_source_account_id === editingGroup?.quota_reset_source_account_id && editingGroup?.quota_reset_source_status === 'waiting' ? <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">{t("admin.groups.subscription.quotaFollowReset.waitingBaseline")}</p> : editForm.quota_reset_source_account_id === editingGroup?.quota_reset_source_account_id && editingGroup?.quota_reset_source_reset_at ? <p className="mt-2 text-xs surface-muted">
                                       {t("admin.groups.subscription.quotaFollowReset.currentBaseline", {
-                            time: formatQuotaResetTime(editingGroup.value.quota_reset_source_reset_at),
+                            time: formatQuotaResetTime(editingGroup.quota_reset_source_reset_at),
                           })}
                                     </p> : null}
                                 </div>
@@ -4511,8 +4567,8 @@ export default function GroupsView() {
                                     data-testid="edit-quota-reset-monthly"
                                     type="checkbox"
                                     disabled={!canIncludeMonthlyReset(editForm)}
-                                    checked={chkChecked(editForm.quota_reset_include_monthly, undefined, undefined)}
-                                    onChange={($event: any) => { editForm.quota_reset_include_monthly = chkNext(editForm.quota_reset_include_monthly, undefined, $event.target.checked, undefined, undefined) as any }} />
+                                    checked={Boolean(editForm.quota_reset_include_monthly)}
+                                    onChange={($event: any) => { updateEditForm({ quota_reset_include_monthly: $event.target.checked }) }} />
                                   <span>
                                     {t("admin.groups.subscription.quotaFollowReset.includeMonthly")}
                                     {" "}
@@ -4527,32 +4583,32 @@ export default function GroupsView() {
                             <label className="text-sm font-medium surface-muted">{t("admin.groups.modelAllowlist.title")}</label>
                             <p className="mt-1 text-xs surface-muted">{t("admin.groups.modelAllowlist.hint")}</p>
                           </div>
-                          <Toggle aria-label={t('admin.groups.modelAllowlist.title')} modelValue={editModelAllowlistState.enabled} onChange={(v: any) => { editModelAllowlistState.enabled = v }} />
+                          <Toggle aria-label={t('admin.groups.modelAllowlist.title')} modelValue={editModelAllowlistState.enabled} onChange={(v: any) => updateEditAllowlist((current) => { current.enabled = v })} />
                         </div>
                         {editModelAllowlistState.enabled ? <div className="overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-inset">
-                            {!editModelAllowlistLoading.value && editModelAllowlistState.items.length > 0 ? <div className="flex items-center justify-between gap-2 border-b border-[var(--surface-edge)] surface-inset px-3 py-2 text-xs">
+                            {!editModelAllowlistLoading && editModelAllowlistState.items.length > 0 ? <div className="flex items-center justify-between gap-2 border-b border-[var(--surface-edge)] surface-inset px-3 py-2 text-xs">
                                 <span className="surface-muted">
                                   {t("admin.groups.modelAllowlist.selectedSummary", {
-                          selected: editModelAllowlistSelectedCount.value,
+                          selected: editModelAllowlistSelectedCount,
                           total: editModelAllowlistState.items.length,
                         })}
                                 </span>
                                 <div className="flex items-center gap-1.5">
                                   <button className="rounded px-2 py-1 font-medium text-primary-600 transition-colors hover:bg-primary-50/25 dark:text-primary-400 dark:hover:bg-primary-900/20 surface-control"
                                     type="button"
-                                    onClick={() => selectAllModelAllowlistItems(editModelAllowlistState)}>{t("admin.groups.modelAllowlist.selectAll")}</button>
+                                    onClick={() => updateEditAllowlist((current) => selectAllModelAllowlistItems(current))}>{t("admin.groups.modelAllowlist.selectAll")}</button>
                                   <button className="rounded px-2 py-1 font-medium transition-colors hover:surface-hover surface-control surface-muted"
                                     type="button"
-                                    onClick={() => invertModelAllowlistSelection(editModelAllowlistState)}>{t("admin.groups.modelAllowlist.invertSelection")}</button>
+                                    onClick={() => updateEditAllowlist((current) => invertModelAllowlistSelection(current))}>{t("admin.groups.modelAllowlist.invertSelection")}</button>
                                 </div>
                               </div> : null}
                             <div className="max-h-64 space-y-2 overflow-y-auto p-2">
-                              {editModelAllowlistLoading.value ? <p className="text-xs surface-muted">{t("admin.groups.modelAllowlist.loading")}</p> : editModelAllowlistState.items.length === 0 ? <p className="text-xs surface-muted">{t("admin.groups.modelAllowlist.empty")}</p> : null}
-                              {vFor(editModelAllowlistState.items, (item, index) => (<div className="flex items-center gap-2 rounded border border-[var(--surface-edge)] surface-inset px-3 py-2" key={item.id}>
+                              {editModelAllowlistLoading ? <p className="text-xs surface-muted">{t("admin.groups.modelAllowlist.loading")}</p> : editModelAllowlistState.items.length === 0 ? <p className="text-xs surface-muted">{t("admin.groups.modelAllowlist.empty")}</p> : null}
+                              {editModelAllowlistState.items.map((item, index) => (<div className="flex items-center gap-2 rounded border border-[var(--surface-edge)] surface-inset px-3 py-2" key={item.id}>
                                   <input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                                     type="checkbox"
-                                    checked={chkChecked(item.selected, undefined, undefined)}
-                                    onChange={($event: any) => { item.selected = chkNext(item.selected, undefined, $event.target.checked, undefined, undefined) as any }} />
+                                    checked={Boolean(item.selected)}
+                                    onChange={($event: any) => { setAllowlistItemSelected("edit", index, $event.target.checked) }} />
                                   <span className="min-w-0 flex-1 break-all text-sm surface-muted">
                                     {item.id}
                                     {" "}
@@ -4575,13 +4631,13 @@ export default function GroupsView() {
                                   placeholder={t('admin.groups.modelAllowlist.customPlaceholder')}
                                 aria-label={t('admin.groups.modelAllowlist.customPlaceholder')}
                                   onKeyDown={($event: any) => { if ($event.key !== "Enter") return; $event.preventDefault(); submitEditAllowlistCustomEntry() }}
-                                  value={editAllowlistCustomEntry.value ?? ''}
-                                  onChange={($event: any) => { editAllowlistCustomEntry.value = $event.target.value }} />
+                                  value={editAllowlistCustomEntry ?? ''}
+                                  onChange={($event: any) => { update({ editAllowlistCustomEntry: $event.target.value }) }} />
                                 <button className="rounded bg-primary-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-700"
                                   type="button"
                                   onClick={submitEditAllowlistCustomEntry}>{t("admin.groups.modelAllowlist.addCustom")}</button>
                               </div>
-                              {editAllowlistCustomErrorKey.value ? <p className="mt-1 text-xs text-red-500">{t(editAllowlistCustomErrorKey.value)}</p> : null}
+                              {editAllowlistCustomErrorKey ? <p className="mt-1 text-xs text-red-500">{t(editAllowlistCustomErrorKey)}</p> : null}
                             </div>
                           </div> : null}
                       </div>{supportsImagePricingPlatform(editForm.platform) ? <div className="border-t pt-4">
@@ -4591,16 +4647,16 @@ export default function GroupsView() {
                             <label className="flex items-center gap-2 text-sm surface-muted">
                               <input className="rounded border-[var(--surface-edge)] text-blue-600 focus:ring-blue-500"
                                 type="checkbox"
-                                checked={chkChecked(editForm.allow_image_generation, undefined, undefined)}
-                                onChange={($event: any) => { editForm.allow_image_generation = chkNext(editForm.allow_image_generation, undefined, $event.target.checked, undefined, undefined) as any }} />
+                                checked={Boolean(editForm.allow_image_generation)}
+                                onChange={($event: any) => { updateEditForm({ allow_image_generation: $event.target.checked }) }} />
                               {" "}
                               {t(imagePricingI18nKey(editForm.platform, "allowImageGeneration"))}
                             </label>
                             <label className="flex items-center gap-2 text-sm surface-muted">
                               <input className="rounded border-[var(--surface-edge)] text-blue-600 focus:ring-blue-500"
                                 type="checkbox"
-                                checked={chkChecked(editForm.image_rate_independent, undefined, undefined)}
-                                onChange={($event: any) => { editForm.image_rate_independent = chkNext(editForm.image_rate_independent, undefined, $event.target.checked, undefined, undefined) as any }} />
+                                checked={Boolean(editForm.image_rate_independent)}
+                                onChange={($event: any) => { updateEditForm({ image_rate_independent: $event.target.checked }) }} />
                               {" "}
                               {t(imagePricingI18nKey(editForm.platform, "independentMultiplier"))}
                             </label>
@@ -4608,8 +4664,8 @@ export default function GroupsView() {
                       (editForm.platform === 'composite' || editForm.platform === 'openai') ? <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                                 <input className="rounded border-[var(--surface-edge)] text-blue-600 focus:ring-blue-500"
                                   type="checkbox"
-                                  checked={chkChecked(editForm.image_count_billing, undefined, undefined)}
-                                  onChange={($event: any) => { editForm.image_count_billing = chkNext(editForm.image_count_billing, undefined, $event.target.checked, undefined, undefined) as any }} />
+                                  checked={Boolean(editForm.image_count_billing)}
+                                  onChange={($event: any) => { updateEditForm({ image_count_billing: $event.target.checked }) }} />
                                 {" "}
                                 {t("admin.groups.imagePricing.perImageBilling")}
                               </label> : null}
@@ -4622,7 +4678,7 @@ export default function GroupsView() {
                                 min="0"
                                 placeholder="1"
                                 value={editForm.image_rate_multiplier ?? ''}
-                                onChange={($event: any) => { editForm.image_rate_multiplier = toNumber($event.target.value) }} />
+                                onChange={($event: any) => { updateEditForm({ image_rate_multiplier: Number($event.target.value) }) }} />
                             </div> : null}
                           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                             <div>
@@ -4633,7 +4689,7 @@ export default function GroupsView() {
                                 min="0"
                                 placeholder={getImagePricePlaceholder(editForm.platform, 'image_price_1k')}
                                 value={editForm.image_price_1k ?? ''}
-                                onChange={($event: any) => { editForm.image_price_1k = toNumber($event.target.value) }} />
+                                onChange={($event: any) => { updateEditForm({ image_price_1k: Number($event.target.value) }) }} />
                             </div>
                             <div>
                               <label className="input-label">2K ($)</label>
@@ -4643,7 +4699,7 @@ export default function GroupsView() {
                                 min="0"
                                 placeholder={getImagePricePlaceholder(editForm.platform, 'image_price_2k')}
                                 value={editForm.image_price_2k ?? ''}
-                                onChange={($event: any) => { editForm.image_price_2k = toNumber($event.target.value) }} />
+                                onChange={($event: any) => { updateEditForm({ image_price_2k: Number($event.target.value) }) }} />
                             </div>
                             <div>
                               <label className="input-label">4K ($)</label>
@@ -4653,7 +4709,7 @@ export default function GroupsView() {
                                 min="0"
                                 placeholder={getImagePricePlaceholder(editForm.platform, 'image_price_4k')}
                                 value={editForm.image_price_4k ?? ''}
-                                onChange={($event: any) => { editForm.image_price_4k = toNumber($event.target.value) }} />
+                                onChange={($event: any) => { updateEditForm({ image_price_4k: Number($event.target.value) }) }} />
                             </div>
                             <div>
                               <label className="input-label">8K ($)</label>
@@ -4663,14 +4719,14 @@ export default function GroupsView() {
                                 min="0"
                                 placeholder={getImagePricePlaceholder(editForm.platform, 'image_price_8k')}
                                 value={editForm.image_price_8k ?? ''}
-                                onChange={($event: any) => { editForm.image_price_8k = toNumber($event.target.value) }} />
+                                onChange={($event: any) => { updateEditForm({ image_price_8k: Number($event.target.value) }) }} />
                             </div>
                           </div>
                           <p className="mt-3 text-xs surface-muted">{t(imagePricingI18nKey(editForm.platform, "modeHint"))}</p>
                           <div className="mt-2 rounded-lg surface-inset p-3 text-xs surface-muted">
                             <div className="mb-1 font-medium">{t(imagePricingI18nKey(editForm.platform, "basePricePreview"))}</div>
                             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                              {vFor(editImageBasePricePreview.value, (item) => (<div key={item.label}>{item.label}{": "}{item.value}</div>))}
+                              {editImageBasePricePreview.map((item) => (<div key={item.label}>{item.label}{": "}{item.value}</div>))}
                             </div>
                             <p className="mt-2">{t("admin.groups.pricingReferenceHint")}</p>
                           </div>
@@ -4678,8 +4734,8 @@ export default function GroupsView() {
                               <label className="flex items-center gap-2 text-sm font-medium surface-muted">
                                 <input className="rounded border-[var(--surface-edge)] text-blue-600 focus:ring-blue-500"
                                   type="checkbox"
-                                  checked={chkChecked(editForm.allow_batch_image_generation, undefined, undefined)}
-                                  onChange={($event: any) => { editForm.allow_batch_image_generation = chkNext(editForm.allow_batch_image_generation, undefined, $event.target.checked, undefined, undefined) as any }} />
+                                  checked={Boolean(editForm.allow_batch_image_generation)}
+                                  onChange={($event: any) => { updateEditForm({ allow_batch_image_generation: $event.target.checked }) }} />
                                 {" "}
                                 {t("admin.groups.imagePricing.allowBatchImageGeneration")}
                               </label>
@@ -4693,7 +4749,7 @@ export default function GroupsView() {
                                       min="0"
                                       placeholder="0.5"
                                       value={editForm.batch_image_discount_multiplier ?? ''}
-                                      onChange={($event: any) => { editForm.batch_image_discount_multiplier = toNumber($event.target.value) }} />
+                                      onChange={($event: any) => { updateEditForm({ batch_image_discount_multiplier: Number($event.target.value) }) }} />
                                   </div>
                                   <div>
                                     <label className="input-label">{t("admin.groups.imagePricing.batchHoldMultiplier")}</label>
@@ -4703,7 +4759,7 @@ export default function GroupsView() {
                                       min="0"
                                       placeholder="0.6"
                                       value={editForm.batch_image_hold_multiplier ?? ''}
-                                      onChange={($event: any) => { editForm.batch_image_hold_multiplier = toNumber($event.target.value) }} />
+                                      onChange={($event: any) => { updateEditForm({ batch_image_hold_multiplier: Number($event.target.value) }) }} />
                                   </div>
                                 </div> : null}
                             </div> : editForm.platform !== 'gemini' ? <p className="mt-4 border-t border-dashed border-[var(--surface-edge)] pt-4 text-xs surface-muted">{t("admin.groups.imagePricing.batchGeminiOnlyHint")}</p> : null}
@@ -4714,8 +4770,8 @@ export default function GroupsView() {
                             <label className="flex items-center gap-2 text-sm surface-muted">
                               <input className="rounded border-[var(--surface-edge)] text-blue-600 focus:ring-blue-500"
                                 type="checkbox"
-                                checked={chkChecked(editForm.video_rate_independent, undefined, undefined)}
-                                onChange={($event: any) => { editForm.video_rate_independent = chkNext(editForm.video_rate_independent, undefined, $event.target.checked, undefined, undefined) as any }} />
+                                checked={Boolean(editForm.video_rate_independent)}
+                                onChange={($event: any) => { updateEditForm({ video_rate_independent: $event.target.checked }) }} />
                               {" "}
                               {t(videoPricingI18nKey("independentMultiplier"))}
                             </label>
@@ -4728,7 +4784,7 @@ export default function GroupsView() {
                                 min="0"
                                 placeholder="1"
                                 value={editForm.video_rate_multiplier ?? ''}
-                                onChange={($event: any) => { editForm.video_rate_multiplier = toNumber($event.target.value) }} />
+                                onChange={($event: any) => { updateEditForm({ video_rate_multiplier: Number($event.target.value) }) }} />
                             </div> : null}
                           <div className="grid grid-cols-3 gap-3">
                             <div>
@@ -4739,7 +4795,7 @@ export default function GroupsView() {
                                 min="0"
                                 placeholder={getVideoPricePlaceholder(editForm.platform, 'video_price_480p')}
                                 value={editForm.video_price_480p ?? ''}
-                                onChange={($event: any) => { editForm.video_price_480p = toNumber($event.target.value) }} />
+                                onChange={($event: any) => { updateEditForm({ video_price_480p: Number($event.target.value) }) }} />
                             </div>
                             <div>
                               <label className="input-label">720p ($/s)</label>
@@ -4749,7 +4805,7 @@ export default function GroupsView() {
                                 min="0"
                                 placeholder={getVideoPricePlaceholder(editForm.platform, 'video_price_720p')}
                                 value={editForm.video_price_720p ?? ''}
-                                onChange={($event: any) => { editForm.video_price_720p = toNumber($event.target.value) }} />
+                                onChange={($event: any) => { updateEditForm({ video_price_720p: Number($event.target.value) }) }} />
                             </div>
                             <div>
                               <label className="input-label">1080p ($/s)</label>
@@ -4759,16 +4815,16 @@ export default function GroupsView() {
                                 min="0"
                                 placeholder={getVideoPricePlaceholder(editForm.platform, 'video_price_1080p')}
                                 value={editForm.video_price_1080p ?? ''}
-                                onChange={($event: any) => { editForm.video_price_1080p = toNumber($event.target.value) }} />
+                                onChange={($event: any) => { updateEditForm({ video_price_1080p: Number($event.target.value) }) }} />
                             </div>
                           </div>
                           <div className="mt-4 border-t border-dashed border-[var(--surface-edge)] pt-4" data-testid="edit-grok-video-model-prices">
                             <p className="text-sm font-medium surface-muted">{t("admin.groups.videoPricing.modelOverridesTitle")}</p>
                             <p className="mt-1 text-xs surface-muted">{t("admin.groups.videoPricing.modelOverridesDescription")}</p>
                             <div className="mt-3 space-y-3">
-                              {vFor(videoModelPriceFamilyRows(editForm.video_model_prices), (family) => (<div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_repeat(3,minmax(0,7rem))] sm:items-end" key={family.key}>
+                              {videoModelPriceFamilyRows(editForm.video_model_prices).map((family) => (<div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_repeat(3,minmax(0,7rem))] sm:items-end" key={family.key}>
                                   <div className="min-w-0 pb-1 font-mono text-xs surface-muted">{family.label}</div>
-                                  {vFor(grokVideoPriceResolutions, (resolution) => (<label className="block" key={resolution.key}>
+                                  {grokVideoPriceResolutions.map((resolution) => (<label className="block" key={resolution.key}>
                                       <span className="mb-1 block text-xs surface-muted">{resolution.label}{" ($/s) "}</span>
                                       <input className="input"
                                         type="number"
@@ -4776,7 +4832,7 @@ export default function GroupsView() {
                                         min="0"
                                         data-testid={`edit-grok-video-price-${family.key}-${resolution.key}`}
                                         value={editForm.video_model_prices[family.key][resolution.key] ?? ''}
-                                        onChange={($event: any) => { editForm.video_model_prices[family.key][resolution.key] = $event.target.value === '' ? null : toNumber($event.target.value) }} />
+                                        onChange={($event: any) => { updateVideoModelPrice("edit", family.key, resolution.key, $event.target.value === '' ? null : Number($event.target.value)) }} />
                                     </label>))}
                                 </div>))}
                             </div>
@@ -4785,7 +4841,7 @@ export default function GroupsView() {
                           <div className="mt-2 rounded-lg surface-inset p-3 text-xs surface-muted">
                             <div className="mb-1 font-medium">{t(videoPricingI18nKey("basePricePreview"))}</div>
                             <div className="grid grid-cols-3 gap-2">
-                              {vFor(editVideoBasePricePreview.value, (item) => (<div key={item.label}>{item.label}{": "}{item.value}</div>))}
+                              {editVideoBasePricePreview.map((item) => (<div key={item.label}>{item.label}{": "}{item.value}</div>))}
                             </div>
                             <p className="mt-2">{t("admin.groups.pricingReferenceHint")}</p>
                           </div>
@@ -4794,8 +4850,8 @@ export default function GroupsView() {
                             <label className="flex items-center gap-2 text-sm surface-muted">
                               <input className="rounded border-[var(--surface-edge)] text-blue-600 focus:ring-blue-500"
                                 type="checkbox"
-                                checked={chkChecked(editForm.peak_rate_enabled, undefined, undefined)}
-                                onChange={($event: any) => { editForm.peak_rate_enabled = chkNext(editForm.peak_rate_enabled, undefined, $event.target.checked, undefined, undefined) as any }} />
+                                checked={Boolean(editForm.peak_rate_enabled)}
+                                onChange={($event: any) => { updateEditForm({ peak_rate_enabled: $event.target.checked }) }} />
                               <span>{t("admin.groups.peakRate.enable")}</span>
                             </label>
                           </div>
@@ -4806,7 +4862,7 @@ export default function GroupsView() {
                                   aria-label={t('admin.groups.peakRate.peakStart')}
                                   type="time"
                                   value={editForm.peak_start}
-                                  onChange={(v: any) => { editForm.peak_start = v }} />
+                                  onChange={(v: any) => { updateEditForm({ peak_start: v }) }} />
                               </div>
                               <div>
                                 <label className="input-label">{t("admin.groups.peakRate.peakEnd")}</label>
@@ -4814,7 +4870,7 @@ export default function GroupsView() {
                                   aria-label={t('admin.groups.peakRate.peakEnd')}
                                   type="time"
                                   value={editForm.peak_end}
-                                  onChange={(v: any) => { editForm.peak_end = v }} />
+                                  onChange={(v: any) => { updateEditForm({ peak_end: v }) }} />
                               </div>
                               <div>
                                 <label className="input-label">{t("admin.groups.peakRate.peakMultiplier")}</label>
@@ -4825,15 +4881,15 @@ export default function GroupsView() {
                                   placeholder="1"
                                   title={t('admin.groups.peakRate.multiplierHint')}
                                   value={editForm.peak_rate_multiplier ?? ''}
-                                  onChange={($event: any) => { editForm.peak_rate_multiplier = toNumber($event.target.value) }} />
+                                  onChange={($event: any) => { updateEditForm({ peak_rate_multiplier: Number($event.target.value) }) }} />
                               </div>
                             </div> : null}
                         </div> : null}{isProfitControlPlatform(editForm.platform) ? <div className="border-t pt-4">
                           <label className="flex items-center gap-2 text-sm surface-muted">
                             <input className="rounded border-[var(--surface-edge)] text-blue-600 focus:ring-blue-500"
                               type="checkbox"
-                              checked={chkChecked(editForm.profit_control_enabled, undefined, undefined)}
-                              onChange={($event: any) => { editForm.profit_control_enabled = chkNext(editForm.profit_control_enabled, undefined, $event.target.checked, undefined, undefined) as any }} />
+                              checked={Boolean(editForm.profit_control_enabled)}
+                              onChange={($event: any) => { updateEditForm({ profit_control_enabled: $event.target.checked }) }} />
                             <span>{t("admin.groups.profitControl.enable")}</span>
                           </label>
                           <p className="mb-3 mt-1.5 text-xs surface-muted">
@@ -4852,7 +4908,7 @@ export default function GroupsView() {
                                   placeholder="0"
                                   title={t('admin.groups.profitControl.minMarginHint')}
                                   value={editForm.profit_min_margin_percent ?? ''}
-                                  onChange={($event: any) => { editForm.profit_min_margin_percent = toNumber($event.target.value) }} />
+                                  onChange={($event: any) => { updateEditForm({ profit_min_margin_percent: Number($event.target.value) }) }} />
                               </div>
                               <div>
                                 <label className="input-label">{t("admin.groups.profitControl.safetyBuffer")}</label>
@@ -4864,7 +4920,7 @@ export default function GroupsView() {
                                   placeholder="0"
                                   title={t('admin.groups.profitControl.safetyBufferHint')}
                                   value={editForm.profit_safety_buffer_percent ?? ''}
-                                  onChange={($event: any) => { editForm.profit_safety_buffer_percent = toNumber($event.target.value) }} />
+                                  onChange={($event: any) => { updateEditForm({ profit_safety_buffer_percent: Number($event.target.value) }) }} />
                               </div>
                             </div> : null}
                         </div> : null}{editForm.platform === 'antigravity' ? <div className="border-t pt-4">
@@ -4906,7 +4962,7 @@ export default function GroupsView() {
                             </HelpTooltip>
                           </div>
                           <div className="flex items-center gap-3">
-                            <Toggle modelValue={editForm.mcp_xml_inject} onChange={(v: any) => { editForm.mcp_xml_inject = v }} />
+                            <Toggle modelValue={editForm.mcp_xml_inject} onChange={(v: any) => { updateEditForm({ mcp_xml_inject: v }) }} />
                             <span className="text-sm surface-muted">
                               {editForm.mcp_xml_inject
                         ? t("admin.groups.mcpXml.enabled")
@@ -4921,7 +4977,7 @@ export default function GroupsView() {
                             </HelpTooltip>
                           </div>
                           <div className="flex items-center gap-3">
-                            <Toggle modelValue={editForm.claude_code_only} onChange={(v: any) => { editForm.claude_code_only = v }} />
+                            <Toggle modelValue={editForm.claude_code_only} onChange={(v: any) => { updateEditForm({ claude_code_only: v }) }} />
                             <span className="text-sm surface-muted">
                               {editForm.claude_code_only
                         ? t("admin.groups.claudeCode.enabled")
@@ -4930,10 +4986,10 @@ export default function GroupsView() {
                           </div>
                           {editForm.claude_code_only ? <div className="mt-3">
                               <label className="input-label">{t("admin.groups.claudeCode.fallbackGroup")}</label>
-                              <Select options={fallbackGroupOptionsForEdit.value}
+                              <Select options={fallbackGroupOptionsForEdit}
                                 placeholder={t('admin.groups.claudeCode.noFallback')}
                                 value={editForm.fallback_group_id}
-                                onChange={(v: any) => { editForm.fallback_group_id = v }} />
+                                onChange={(v: any) => { updateEditForm({ fallback_group_id: v }) }} />
                               <p className="input-hint">{t("admin.groups.claudeCode.fallbackHint")}</p>
                             </div> : null}
                         </div> : null}{editForm.platform === 'openai' ? <div className="border-t border-[var(--surface-edge)] dark:border-dark-400 pt-4 mt-4">
@@ -4946,21 +5002,21 @@ export default function GroupsView() {
                               min="0"
                               placeholder="0.01"
                               value={editForm.web_search_price_per_call ?? ''}
-                              onChange={($event: any) => { editForm.web_search_price_per_call = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { updateEditForm({ web_search_price_per_call: Number($event.target.value) }) }} />
                             <p className="input-hint">{t("admin.groups.webSearchPricing.pricePerCallHint")}</p>
                             <div className="mt-2 rounded-lg surface-inset p-3 text-xs surface-muted">
                               {t("admin.groups.webSearchPricing.basePricePreview", {
-                        price: editWebSearchBasePricePreview.value,
+                        price: editWebSearchBasePricePreview,
                       })}
                               {" "}
                               <p className="mt-2">{t("admin.groups.pricingReferenceHint")}</p>
                             </div>
                           </div>
-                        </div> : null}{editForm.platform === 'openai' && editingGroup.value ? <CodexManifestAccountsField groupId={editingGroup.value.id}
-                          value={editCodexManifestConfig.value}
-                          onChange={($event: any) => Object.assign(editCodexManifestConfig.value, $event)}
-                          accountNames={editCodexManifestAccountNames.value}
-                          ref={__refSetter(editCodexManifestRef)} /> : null}<div className="border-t border-[var(--surface-edge)] pt-4 mt-4 dark:border-dark-400">
+                        </div> : null}{editForm.platform === 'openai' && editingGroup ? <CodexManifestAccountsField groupId={editingGroup.id}
+                          value={editCodexManifestConfig}
+                          onChange={($event: any) => update({ editCodexManifestConfig: { ...stateRef.current.editCodexManifestConfig, ...$event } })}
+                          accountNames={editCodexManifestAccountNames}
+                          ref={editCodexManifestRef} /> : null}<div className="border-t border-[var(--surface-edge)] pt-4 mt-4 dark:border-dark-400">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="min-w-0 flex-1">
                             <h4 className="text-sm font-medium surface-muted">{t("admin.groups.modelPricing.title")}</h4>
@@ -4968,45 +5024,45 @@ export default function GroupsView() {
                           </div>
                           <button className="btn btn-secondary shrink-0 whitespace-nowrap"
                             type="button"
-                            onClick={() => addGroupPricing(editForm.model_pricing)}><Icon className="mr-1" name="plus" size="sm" />{t("admin.groups.modelPricing.add")}</button>
+                            onClick={() => addGroupPricingTo("edit")}><Icon className="mr-1" name="plus" size="sm" />{t("admin.groups.modelPricing.add")}</button>
                         </div>
                         <LongContextPolicyFields platform={editForm.platform}
                           value={editForm.billing_rate_policy}
-                          onChange={(v: any) => { editForm.billing_rate_policy = { ...editForm.billing_rate_policy, ...v } }}
-                          ref={__refSetter(editLongContextRef)} />
+                          onChange={(v: any) => { updateEditForm({ billing_rate_policy: { ...editForm.billing_rate_policy, ...v } }) }}
+                          ref={editLongContextRef} />
                         {editForm.platform !== 'composite' ? <label className="mt-3 flex items-start gap-2">
                             <input className="mt-0.5"
                               type="checkbox"
-                              checked={chkChecked(editForm.long_context_pricing_enabled, undefined, undefined)}
-                              onChange={($event: any) => { editForm.long_context_pricing_enabled = chkNext(editForm.long_context_pricing_enabled, undefined, $event.target.checked, undefined, undefined) as any }} />
+                              checked={Boolean(editForm.long_context_pricing_enabled)}
+                              onChange={($event: any) => { updateEditForm({ long_context_pricing_enabled: $event.target.checked }) }} />
                             <span>
                               <span className="block text-sm surface-muted">{t("admin.groups.modelPricing.longContext")}</span>
                               <span className="block text-xs surface-muted">{t("admin.groups.modelPricing.longContextHint")}</span>
                             </span>
                           </label> : null}
                         <div className="mt-3 space-y-2">
-                          {vFor(editForm.model_pricing, (entry, index) => (<PricingEntryCard entry={entry}
+                          {editForm.model_pricing.map((entry, index) => (<PricingEntryCard entry={entry}
                               platform={editForm.platform === 'composite' ? entry.platform : editForm.platform}
                               autoFillPricing={false}
                               splitNewModels={false}
-                              onUpdate={($event: any) => updateGroupPricing(editForm, index, $event)}
-                              onRemove={() => removeGroupPricing(editForm, index)}
+                              onUpdate={($event: any) => updateGroupPricingIn("edit", index, $event)}
+                              onRemove={() => removeGroupPricingFrom("edit", index)}
                               key={index}
                               sellingRates={<Fragment><GroupModelRateFields models={entry.models}
                                   platform={editForm.platform === 'composite' ? (entry.platform || 'composite') : editForm.platform}
                                   selectablePlatform={editForm.platform === 'composite'}
                                   idPrefix={`edit-model-rate-${index}`}
-                                  onPlatformChange={($event: any) => entry.platform = $event}
-                                  onRateOnly={() => editForm.model_pricing.splice(index, 1)}
+                                  onPlatformChange={($event: any) => updateEditForm({ model_pricing: stateRef.current.editForm.model_pricing.map((item, i) => i === index ? { ...item, platform: $event } : item) })}
+                                  onRateOnly={() => removeGroupPricingRateOnly("edit", index)}
                                   value={editForm.billing_rate_policy}
-                                  onChange={(v: any) => { editForm.billing_rate_policy = { ...editForm.billing_rate_policy, ...v } }} /></Fragment>} />))}
+                                  onChange={(v: any) => { updateEditForm({ billing_rate_policy: { ...editForm.billing_rate_policy, ...v } }) }} /></Fragment>} />))}
                           <BillingRatePolicyFields platform={editForm.platform}
                             showPlatforms={false}
                             cardModelKeys={modelRateCardKeys(editForm.model_pricing, editForm.platform)}
                             idPrefix="edit-model-billing-rate"
                             value={editForm.billing_rate_policy}
-                            onChange={(v: any) => { editForm.billing_rate_policy = { ...editForm.billing_rate_policy, ...v } }}
-                            ref={__refSetter(editModelBillingRatePolicyRef)} />
+                            onChange={(v: any) => { updateEditForm({ billing_rate_policy: { ...editForm.billing_rate_policy, ...v } }) }}
+                            ref={editModelBillingRatePolicyRef} />
                         </div>
                       </div>{['gemini', 'grok'].includes(editForm.platform) ? <div className="border-t border-[var(--surface-edge)] dark:border-dark-400 pt-4 mt-4">
                           <h4 className="text-sm font-medium mb-1 surface-muted">{t(editForm.platform === "gemini" ? "admin.groups.geminiGroundingPricing.title" : "admin.groups.explicitPricing.title")}</h4>
@@ -5021,7 +5077,7 @@ export default function GroupsView() {
                                 placeholder={t('admin.groups.explicitPricing.pricePlaceholder')}
                                 data-testid="edit-search-price"
                                 value={editForm.search_price_per_1k ?? ''}
-                                onChange={($event: any) => { editForm.search_price_per_1k = toNumber($event.target.value) }} />
+                                onChange={($event: any) => { updateEditForm({ search_price_per_1k: Number($event.target.value) }) }} />
                             </div>
                             {editForm.platform === 'grok' ? <div>
                               <label className="input-label">{t("admin.groups.voicePricing.audioRealtimePerMin")}</label>
@@ -5032,7 +5088,7 @@ export default function GroupsView() {
                                 placeholder={t('admin.groups.voicePricing.pricePlaceholder')}
                                 data-testid="edit-audio-realtime-price"
                                 value={editForm.audio_realtime_price_per_min ?? ''}
-                                onChange={($event: any) => { editForm.audio_realtime_price_per_min = toNumber($event.target.value) }} />
+                                onChange={($event: any) => { updateEditForm({ audio_realtime_price_per_min: Number($event.target.value) }) }} />
                             </div> : null}
                             {editForm.platform === 'grok' ? <div>
                               <label className="input-label">{t("admin.groups.voicePricing.audioTtsPerMillionChars")}</label>
@@ -5043,7 +5099,7 @@ export default function GroupsView() {
                                 placeholder={t('admin.groups.voicePricing.pricePlaceholder')}
                                 data-testid="edit-audio-tts-price"
                                 value={editForm.audio_tts_price_per_million_chars ?? ''}
-                                onChange={($event: any) => { editForm.audio_tts_price_per_million_chars = toNumber($event.target.value) }} />
+                                onChange={($event: any) => { updateEditForm({ audio_tts_price_per_million_chars: Number($event.target.value) }) }} />
                             </div> : null}
                             {editForm.platform === 'grok' ? <div>
                               <label className="input-label">{t("admin.groups.voicePricing.audioSttPerHour")}</label>
@@ -5054,7 +5110,7 @@ export default function GroupsView() {
                                 placeholder={t('admin.groups.voicePricing.pricePlaceholder')}
                                 data-testid="edit-audio-stt-price"
                                 value={editForm.audio_stt_price_per_hour ?? ''}
-                                onChange={($event: any) => { editForm.audio_stt_price_per_hour = toNumber($event.target.value) }} />
+                                onChange={($event: any) => { updateEditForm({ audio_stt_price_per_hour: Number($event.target.value) }) }} />
                             </div> : null}
                           </div>
                         </div> : null}{supportsGroupOpenAIFast(editForm.platform) ? <div className="border-t border-[var(--surface-edge)] dark:border-dark-400 pt-4 mt-4">
@@ -5064,7 +5120,7 @@ export default function GroupsView() {
                             <Toggle aria-label={t('admin.groups.openaiFast.force')}
                               data-testid="edit-force-openai-fast"
                               modelValue={editForm.force_openai_fast}
-                              onChange={(v: any) => { editForm.force_openai_fast = v }} />
+                              onChange={(v: any) => { updateEditForm({ force_openai_fast: v }) }} />
                           </div>
                           <p className="text-xs mt-1 surface-muted">{t("admin.groups.openaiFast.hint")}</p>
                           <div className="flex items-center justify-between gap-4 mt-4">
@@ -5072,7 +5128,7 @@ export default function GroupsView() {
                             <Toggle data-testid="edit-force-openai-ultrafast"
                               aria-label={t('admin.groups.openaiFast.forceUltrafast')}
                               modelValue={editForm.force_openai_ultrafast}
-                              onChange={(v: any) => { editForm.force_openai_ultrafast = v }} />
+                              onChange={(v: any) => { updateEditForm({ force_openai_ultrafast: v }) }} />
                           </div>
                           <p className="text-xs mt-1 surface-muted">{t("admin.groups.openaiFast.ultrafastHint")}</p>
                           <div className="flex items-center justify-between gap-4 mt-4">
@@ -5080,7 +5136,7 @@ export default function GroupsView() {
                             <Toggle aria-label={t('admin.groups.openaiFast.free')}
                               data-testid="edit-free-openai-fast"
                               modelValue={editForm.free_openai_fast}
-                              onChange={(v: any) => { editForm.free_openai_fast = v }} />
+                              onChange={(v: any) => { updateEditForm({ free_openai_fast: v }) }} />
                           </div>
                           <p className="text-xs mt-1 surface-muted">{t("admin.groups.openaiFast.freeHint")}</p>
                         </div> : null}{supportsLivePlatform(editForm.platform) ? <div className="border-t border-[var(--surface-edge)] dark:border-dark-400 pt-4 mt-4">
@@ -5094,7 +5150,7 @@ export default function GroupsView() {
                           <h4 className="text-sm font-medium mb-3 surface-muted">{t("admin.groups.openaiMessages.title")}</h4>
                           <div className="flex items-center justify-between">
                             <label className="text-sm surface-muted">{t("admin.groups.openaiMessages.allowDispatch")}</label>
-                            <Toggle modelValue={editForm.allow_messages_dispatch} onChange={(v: any) => { editForm.allow_messages_dispatch = v }} />
+                            <Toggle modelValue={editForm.allow_messages_dispatch} onChange={(v: any) => { updateEditForm({ allow_messages_dispatch: v }) }} />
                           </div>
                           <p className="text-xs mt-1 surface-muted">{t("admin.groups.openaiMessages.allowDispatchHint")}</p>
                           {editForm.platform === 'openai' && editForm.allow_messages_dispatch ? <div className="mt-3">
@@ -5114,7 +5170,7 @@ export default function GroupsView() {
                                         type="text"
                                         placeholder={t('admin.groups.openaiMessages.opusModelPlaceholder')}
                                         value={editForm.opus_mapped_model ?? ''}
-                                        onChange={($event: any) => { editForm.opus_mapped_model = $event.target.value }} />
+                                        onChange={($event: any) => { updateEditForm({ opus_mapped_model: $event.target.value }) }} />
                                     </div>
                                     <div>
                                       <label className="input-label">{t("admin.groups.openaiMessages.sonnetModel")}</label>
@@ -5122,7 +5178,7 @@ export default function GroupsView() {
                                         type="text"
                                         placeholder={t('admin.groups.openaiMessages.sonnetModelPlaceholder')}
                                         value={editForm.sonnet_mapped_model ?? ''}
-                                        onChange={($event: any) => { editForm.sonnet_mapped_model = $event.target.value }} />
+                                        onChange={($event: any) => { updateEditForm({ sonnet_mapped_model: $event.target.value }) }} />
                                     </div>
                                     <div>
                                       <label className="input-label">{t("admin.groups.openaiMessages.haikuModel")}</label>
@@ -5130,7 +5186,7 @@ export default function GroupsView() {
                                         type="text"
                                         placeholder={t('admin.groups.openaiMessages.haikuModelPlaceholder')}
                                         value={editForm.haiku_mapped_model ?? ''}
-                                        onChange={($event: any) => { editForm.haiku_mapped_model = $event.target.value }} />
+                                        onChange={($event: any) => { updateEditForm({ haiku_mapped_model: $event.target.value }) }} />
                                     </div>
                                   </div>
                                 </div>
@@ -5154,7 +5210,7 @@ export default function GroupsView() {
                                         type="button"
                                         onClick={addEditMessagesDispatchMapping}><Icon name="plus" size="sm" />{" "}{t("admin.groups.openaiMessages.addExactMapping")}</button>
                                     </div> : <div className="space-y-3">
-                                      {vFor(editForm.exact_model_mappings, (row) => (<div className="group relative rounded-lg border border-[var(--surface-edge)] surface-inset p-4 shadow-sm transition-all hover:border-primary-300 hover:shadow-md dark:hover:border-primary-700"
+                                      {editForm.exact_model_mappings.map((row) => (<div className="group relative rounded-lg border border-[var(--surface-edge)] surface-inset p-4 shadow-sm transition-all hover:border-primary-300 hover:shadow-md dark:hover:border-primary-700"
                                           key={getEditMessagesDispatchRowKey(row)}>
                                           <div className="flex items-center gap-4">
                                             <div className="grid flex-1 gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-start">
@@ -5166,7 +5222,7 @@ export default function GroupsView() {
                                       'admin.groups.openaiMessages.claudeModelPlaceholder',
                                     )}
                                                   value={row.claude_model ?? ''}
-                                                  onChange={($event: any) => { row.claude_model = $event.target.value }} />
+                                                  onChange={($event: any) => { updateDispatchRow("edit", row, { claude_model: $event.target.value }) }} />
                                               </div>
                                               <div className="hidden md:flex md:justify-center md:pt-7 text-primary-300 dark:text-primary-700">
                                                 <Icon className="transition-transform group-hover:translate-x-1" name="arrowRight" size="sm" />
@@ -5179,7 +5235,7 @@ export default function GroupsView() {
                                       'admin.groups.openaiMessages.targetModelPlaceholder',
                                     )}
                                                   value={row.target_model ?? ''}
-                                                  onChange={($event: any) => { row.target_model = $event.target.value }} />
+                                                  onChange={($event: any) => { updateDispatchRow("edit", row, { target_model: $event.target.value }) }} />
                                               </div>
                                             </div>
                                             <button className="mt-6 flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-red-50/25 hover:text-red-500 dark:hover:bg-red-900/20 dark:hover:text-red-400 surface-control surface-muted"
@@ -5210,7 +5266,7 @@ export default function GroupsView() {
                             </div>
                             <Toggle aria-label={t('admin.groups.accountFilters.oauthOnly')}
                               modelValue={editForm.require_oauth_only}
-                              onChange={(v: any) => { editForm.require_oauth_only = v }} />
+                              onChange={(v: any) => { updateEditForm({ require_oauth_only: v }) }} />
                           </div>
                           <div className="flex items-center justify-between">
                             <div>
@@ -5223,15 +5279,15 @@ export default function GroupsView() {
                             </div>
                             <Toggle aria-label={t('admin.groups.accountFilters.privacySetOnly')}
                               modelValue={editForm.require_privacy_set}
-                              onChange={(v: any) => { editForm.require_privacy_set = v }} />
+                              onChange={(v: any) => { updateEditForm({ require_privacy_set: v }) }} />
                           </div>
                         </div> : null}{['anthropic', 'antigravity'].includes(editForm.platform) &&
                   editForm.subscription_type !== 'subscription' ? <div className="border-t pt-4">
                           <label className="input-label">{t("admin.groups.invalidRequestFallback.title")}</label>
-                          <Select options={invalidRequestFallbackOptionsForEdit.value}
+                          <Select options={invalidRequestFallbackOptionsForEdit}
                             placeholder={t('admin.groups.invalidRequestFallback.noFallback')}
                             value={editForm.fallback_group_id_on_invalid_request}
-                            onChange={(v: any) => { editForm.fallback_group_id_on_invalid_request = v }} />
+                            onChange={(v: any) => { updateEditForm({ fallback_group_id_on_invalid_request: v }) }} />
                           <p className="input-hint">{t("admin.groups.invalidRequestFallback.hint")}</p>
                         </div> : null}{editForm.platform === 'anthropic' ? <div className="border-t pt-4">
                           <div className="mb-1.5 flex items-center gap-1">
@@ -5241,7 +5297,7 @@ export default function GroupsView() {
                             </HelpTooltip>
                           </div>
                           <div className="flex items-center gap-3 mb-3">
-                            <Toggle aria-label={t('admin.groups.modelRouting.title')} modelValue={editForm.model_routing_enabled} onChange={(v: any) => { editForm.model_routing_enabled = v }} />
+                            <Toggle aria-label={t('admin.groups.modelRouting.title')} modelValue={editForm.model_routing_enabled} onChange={(v: any) => { updateEditForm({ model_routing_enabled: v }) }} />
                             <span className="text-sm surface-muted">
                               {editForm.model_routing_enabled
                         ? t("admin.groups.modelRouting.enabled")
@@ -5250,7 +5306,7 @@ export default function GroupsView() {
                           </div>
                           {!editForm.model_routing_enabled ? <p className="text-xs mb-3 surface-muted">{t("admin.groups.modelRouting.disabledHint")}</p> : <p className="text-xs mb-3 surface-muted">{t("admin.groups.modelRouting.noRulesHint")}</p>}
                           {editForm.model_routing_enabled ? <div className="space-y-3">
-                              {vFor(editModelRoutingRules.value, (rule) => (<div className="rounded-lg border border-[var(--surface-edge)] p-3" key={getEditRuleRenderKey(rule)}>
+                              {editModelRoutingRules.map((rule) => (<div className="rounded-lg border border-[var(--surface-edge)] p-3" key={getEditRuleRenderKey(rule)}>
                                   <div className="flex items-start gap-3">
                                     <div className="flex-1 space-y-2">
                                       <div>
@@ -5259,12 +5315,12 @@ export default function GroupsView() {
                                           type="text"
                                           placeholder={t('admin.groups.modelRouting.modelPatternPlaceholder')}
                                           value={rule.pattern ?? ''}
-                                          onChange={($event: any) => { rule.pattern = $event.target.value }} />
+                                          onChange={($event: any) => { updateRoutingRule("edit", rule, { pattern: $event.target.value }) }} />
                                       </div>
                                       <div>
                                         <label className="input-label text-xs">{t("admin.groups.modelRouting.accounts")}</label>
                                         {rule.accounts.length > 0 ? <div className="flex flex-wrap gap-1.5 mb-2">
-                                            {vFor(rule.accounts, (account) => (<span className="inline-flex items-center gap-1 rounded-md bg-primary-100/[0.15] px-2.5 py-1 text-xs font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
+                                            {rule.accounts.map((account) => (<span className="inline-flex items-center gap-1 rounded-md bg-primary-100/[0.15] px-2.5 py-1 text-xs font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
                                                 key={account.id}>
                                                 {account.name}
                                                 {" "}
@@ -5281,14 +5337,14 @@ export default function GroupsView() {
                                 )}
                                             onInput={($event: any) => searchAccountsByRule(rule, true, $event.target.value)}
                                             onFocus={() => onAccountSearchFocus(rule, true)}
-                                            value={accountSearchKeyword.value[getEditRuleSearchKey(rule)] ?? ''}
-                                            onChange={($event: any) => { accountSearchKeyword.value[getEditRuleSearchKey(rule)] = $event.target.value }} />
-                                          {showAccountDropdown.value[getEditRuleSearchKey(rule)] &&
-                                accountSearchResults.value[getEditRuleSearchKey(rule)]
+                                            value={accountSearchKeyword[getEditRuleSearchKey(rule)] ?? ''}
+                                            onChange={($event: any) => { update({ accountSearchKeyword: { ...stateRef.current.accountSearchKeyword, [getEditRuleSearchKey(rule)]: $event.target.value } }) }} />
+                                          {showAccountDropdown[getEditRuleSearchKey(rule)] &&
+                                accountSearchResults[getEditRuleSearchKey(rule)]
                                   ?.length > 0 ? <div className="absolute z-50 mt-1 max-h-48 w-full space-y-0.5 overflow-auto border p-1 shadow-lg border-[var(--surface-edge)] surface-panel">
-                                              {vFor(accountSearchResults.value[
+                                              {accountSearchResults[
                                   getEditRuleSearchKey(rule)
-                                ], (account) => (<button className={cls("w-full rounded-[var(--surface-radius-item)] px-3 py-2 text-left text-sm hover:surface-hover surface-control", {
+                                ].map((account) => (<button className={cls("w-full rounded-[var(--surface-radius-item)] px-3 py-2 text-left text-sm hover:surface-hover surface-control", {
                                   'opacity-50': rule.accounts.some(
                                     (a) => a.id === account.id,
                                   ),
@@ -5318,15 +5374,15 @@ export default function GroupsView() {
                         </div> : null}</Fragment> : null}
                 </form> : null}
             </BaseDialog>
-      <ConfirmDialog open={showDeleteDialog.value}
+      <ConfirmDialog open={showDeleteDialog}
               title={t('admin.groups.deleteGroup')}
-              message={deleteConfirmMessage.value}
+              message={deleteConfirmMessage}
               confirmText={t('common.delete')}
               cancelText={t('common.cancel')}
               danger={true}
               onConfirm={confirmDelete}
-              onClose={() => showDeleteDialog.value = false} />
-      <ConfirmDialog open={showUnsupportedLiveConfirm.value}
+              onClose={() => update({ showDeleteDialog: false })} />
+      <ConfirmDialog open={showUnsupportedLiveConfirm}
               title={t('admin.groups.openaiLive.unsupportedTitle')}
               message={t('admin.groups.openaiLive.unsupportedMessage')}
               confirmText={t('admin.groups.openaiLive.enableAnyway')}
@@ -5334,29 +5390,29 @@ export default function GroupsView() {
               danger={true}
               onConfirm={confirmUnsupportedLive}
               onClose={cancelUnsupportedLive} />
-      <BaseDialog open={showSortModal.value}
+      <BaseDialog open={showSortModal}
               title={t('admin.groups.sortOrder')}
               width="normal"
               onClose={closeSortModal}
               footer={<Fragment><div className="flex justify-end gap-3 pt-4">
                   <button className="btn btn-secondary" onClick={closeSortModal} type="button">{t("common.cancel")}</button>
-                  <button className="btn btn-primary" onClick={saveSortOrder} disabled={sortSubmitting.value}>
-                    {sortSubmitting.value ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                  <button className="btn btn-primary" onClick={saveSortOrder} disabled={sortSubmitting}>
+                    {sortSubmitting ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                         <path className="opacity-75"
                           fill="currentColor"
                           d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                       </svg> : null}
-                    {sortSubmitting.value ? t("common.saving") : t("common.save")}
+                    {sortSubmitting ? t("common.saving") : t("common.save")}
                   </button>
                 </div></Fragment>}>
               <div className="space-y-4">
                 <p className="text-sm surface-muted">{t("admin.groups.sortOrderHint")}</p>
                 <DraggableList className="space-y-2"
                   animation={200}
-                  modelValue={sortableGroups.value}
-                  onChange={(v: any) => { sortableGroups.value = v }}>
-                  {vFor(sortableGroups.value, (group) => (<div className="flex cursor-grab items-center gap-3 rounded-lg border border-[var(--surface-edge)] surface-inset p-3 transition-shadow hover:shadow-md active:cursor-grabbing"
+                  modelValue={sortableGroups}
+                  onChange={(v: any) => { update({ sortableGroups: v }) }}>
+                  {sortableGroups.map((group) => (<div className="flex cursor-grab items-center gap-3 rounded-lg border border-[var(--surface-edge)] surface-inset p-3 transition-shadow hover:shadow-md active:cursor-grabbing"
                       key={group.id}>
                       <div className="surface-muted"><Icon name="menu" size="md" /></div>
                       <div className="flex-1">
@@ -5393,10 +5449,10 @@ export default function GroupsView() {
                 </DraggableList>
               </div>
             </BaseDialog>
-      <BaseDialog open={showCompositeRoutesModal.value}
-              title={compositeRoutesGroup.value
+      <BaseDialog open={showCompositeRoutesModal}
+              title={compositeRoutesGroup
                 ? t('admin.groups.compositeRoutes.titleWithGroup', {
-                    name: compositeRoutesGroup.value.name,
+                    name: compositeRoutesGroup.name,
                   })
                 : t('admin.groups.compositeRoutes.title')}
               width="wide"
@@ -5408,12 +5464,12 @@ export default function GroupsView() {
                 <section className="min-w-0">
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t("admin.groups.compositeRoutes.routes")}</h3>
-                    <button className="btn btn-secondary btn-sm" type="button" disabled={compositeRoutesLoading.value} onClick={loadCompositeRoutes}>
-                      <Icon className={cls(compositeRoutesLoading.value ? 'animate-spin' : '')} name="refresh" size="sm" />
+                    <button className="btn btn-secondary btn-sm" type="button" disabled={compositeRoutesLoading} onClick={loadCompositeRoutes}>
+                      <Icon className={cls(compositeRoutesLoading ? 'animate-spin' : '')} name="refresh" size="sm" />
                     </button>
                   </div>
                   <div className="overflow-hidden rounded-lg border border-[var(--surface-edge)]">
-                    {compositeRoutesLoading.value ? <div className="flex h-36 items-center justify-center text-sm surface-muted">{t("common.loading")}</div> : compositeRoutes.value.length === 0 ? <div className="flex h-36 items-center justify-center text-sm surface-muted">{t("admin.groups.compositeRoutes.empty")}</div> : <div className="record-table-scroll record-table-dialog-scroll table-container overflow-x-auto">
+                    {compositeRoutesLoading ? <div className="flex h-36 items-center justify-center text-sm surface-muted">{t("common.loading")}</div> : compositeRoutes.length === 0 ? <div className="flex h-36 items-center justify-center text-sm surface-muted">{t("admin.groups.compositeRoutes.empty")}</div> : <div className="record-table-scroll record-table-dialog-scroll table-container overflow-x-auto">
                         <table className="record-table min-w-full divide-y divide-[var(--surface-edge)] text-sm">
                           <thead className="text-left text-xs font-medium uppercase tracking-wide surface-muted">
                             <tr>
@@ -5424,7 +5480,7 @@ export default function GroupsView() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[var(--surface-edge)]">
-                            {vFor(compositeRoutes.value, (route) => (<tr className={cls(!route.enabled && 'opacity-60')} key={route.id}>
+                            {compositeRoutes.map((route) => (<tr className={cls(!route.enabled && 'opacity-60')} key={route.id}>
                                 <td className="max-w-[15rem] px-3 py-2">
                                   <div className="break-all font-medium text-gray-900 dark:text-white">{route.public_model}</div>
                                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -5465,11 +5521,11 @@ export default function GroupsView() {
                   <form className="space-y-3" onSubmit={($event: any) => { $event.preventDefault(); saveCompositeRoute() }}>
                     <div className="flex items-center justify-between gap-3">
                       <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
-                        {compositeRouteEditingId.value
+                        {compositeRouteEditingId
                           ? t("admin.groups.compositeRoutes.editRoute")
                           : t("admin.groups.compositeRoutes.addRoute")}
                       </h3>
-                      {compositeRouteEditingId.value ? <button className="text-xs font-medium hover:text-gray-700 dark:hover:text-gray-200 surface-control surface-muted"
+                      {compositeRouteEditingId ? <button className="text-xs font-medium hover:text-gray-700 dark:hover:text-gray-200 surface-control surface-muted"
                           type="button"
                           onClick={resetCompositeRouteForm}>{t("common.cancel")}</button> : null}
                     </div>
@@ -5481,29 +5537,29 @@ export default function GroupsView() {
                         placeholder="openrouter/gpt-5"
                         aria-label={t('admin.groups.compositeRoutes.publicModel')}
                         value={compositeRouteForm.public_model ?? ''}
-                        onChange={($event: any) => { compositeRouteForm.public_model = $event.target.value.trim() }} />
+                        onChange={($event: any) => { updateCompositeRouteForm({ public_model: $event.target.value.trim() }) }} />
                     </div>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
                         <label className="input-label">{t("admin.groups.compositeRoutes.matchType")}</label>
-                        <Select options={compositeRouteMatchOptions.value}
+                        <Select options={compositeRouteMatchOptions}
                           value={compositeRouteForm.match_type}
-                          onChange={(v: any) => { compositeRouteForm.match_type = v }} />
+                          onChange={(v: any) => { updateCompositeRouteForm({ match_type: v }) }} />
                       </div>
                       <div>
                         <label className="input-label">{t("admin.groups.compositeRoutes.endpoint")}</label>
-                        <Select options={compositeRouteEndpointOptions.value}
+                        <Select options={compositeRouteEndpointOptions}
                           value={compositeRouteForm.endpoint}
-                          onChange={(v: any) => { compositeRouteForm.endpoint = v }} />
+                          onChange={(v: any) => { updateCompositeRouteForm({ endpoint: v }) }} />
                       </div>
                     </div>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
                         <label className="input-label">{t("admin.groups.compositeRoutes.targetPlatform")}</label>
-                        <Select options={compositeRoutePlatformOptions.value}
+                        <Select options={compositeRoutePlatformOptions}
                           ariaLabel={t('admin.groups.compositeRoutes.targetPlatform')}
                           value={compositeRouteForm.target_platform}
-                          onChange={(v: any) => { compositeRouteForm.target_platform = v }} />
+                          onChange={(v: any) => { updateCompositeRouteForm({ target_platform: v }) }} />
                       </div>
                       <div>
                         <label className="input-label">{t("admin.groups.compositeRoutes.priority")}</label>
@@ -5512,7 +5568,7 @@ export default function GroupsView() {
                           min="1"
                           step="1"
                           value={compositeRouteForm.priority ?? ''}
-                          onChange={($event: any) => { compositeRouteForm.priority = toNumber($event.target.value) }} />
+                          onChange={($event: any) => { updateCompositeRouteForm({ priority: Number($event.target.value) }) }} />
                       </div>
                     </div>
                     <div>
@@ -5522,7 +5578,7 @@ export default function GroupsView() {
                         placeholder="gpt-5"
                         aria-label={t('admin.groups.compositeRoutes.upstreamModel')}
                         value={compositeRouteForm.upstream_model ?? ''}
-                        onChange={($event: any) => { compositeRouteForm.upstream_model = $event.target.value.trim() }} />
+                        onChange={($event: any) => { updateCompositeRouteForm({ upstream_model: $event.target.value.trim() }) }} />
                       <p className="mt-1 text-xs surface-muted">{t("admin.groups.compositeRoutes.upstreamModelHint")}</p>
                     </div>
                     <div>
@@ -5530,20 +5586,20 @@ export default function GroupsView() {
                       <textarea className="input"
                         rows={2}
                         value={compositeRouteForm.notes ?? ''}
-                        onChange={($event: any) => { compositeRouteForm.notes = $event.target.value.trim() }}></textarea>
+                        onChange={($event: any) => { updateCompositeRouteForm({ notes: $event.target.value.trim() }) }}></textarea>
                     </div>
                     <div className="flex items-center justify-between gap-3">
                       <label className="flex items-center gap-2 text-sm surface-muted">
                         <input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500 dark:bg-dark-700"
                           type="checkbox"
-                          checked={chkChecked(compositeRouteForm.enabled, undefined, undefined)}
-                          onChange={($event: any) => { compositeRouteForm.enabled = chkNext(compositeRouteForm.enabled, undefined, $event.target.checked, undefined, undefined) as any }} />
+                          checked={Boolean(compositeRouteForm.enabled)}
+                          onChange={($event: any) => { updateCompositeRouteForm({ enabled: $event.target.checked }) }} />
                         {" "}
                         {t("admin.groups.compositeRoutes.enabled")}
                       </label>
-                      <button className="btn btn-primary" type="submit" disabled={compositeRouteSaving.value}>
-                        {!compositeRouteSaving.value ? <Icon className="mr-2" name="check" size="sm" /> : null}
-                        {compositeRouteEditingId.value ? t("common.update") : t("common.create")}
+                      <button className="btn btn-primary" type="submit" disabled={compositeRouteSaving}>
+                        {!compositeRouteSaving ? <Icon className="mr-2" name="check" size="sm" /> : null}
+                        {compositeRouteEditingId ? t("common.update") : t("common.create")}
                       </button>
                     </div>
                   </form>
@@ -5554,70 +5610,70 @@ export default function GroupsView() {
                         type="text"
                         placeholder="openrouter/gpt-5"
                         onKeyUp={($event: any) => { if ($event.key !== "Enter") return; previewCompositeRoute() }}
-                        value={compositePreviewModel.value ?? ''}
-                        onChange={($event: any) => { compositePreviewModel.value = $event.target.value.trim() }} />
+                        value={compositePreviewModel ?? ''}
+                        onChange={($event: any) => { update({ compositePreviewModel: $event.target.value.trim() }) }} />
                       <div className="flex gap-2">
                         <Select className="min-w-0 flex-1"
-                          options={compositeRouteEndpointOptions.value}
-                          value={compositePreviewEndpoint.value}
-                          onChange={(v: any) => { compositePreviewEndpoint.value = v }} />
+                          options={compositeRouteEndpointOptions}
+                          value={compositePreviewEndpoint}
+                          onChange={(v: any) => { update({ compositePreviewEndpoint: v }) }} />
                         <button className="btn btn-secondary"
                           type="button"
-                          disabled={compositePreviewLoading.value || !compositePreviewModel.value}
+                          disabled={compositePreviewLoading || !compositePreviewModel}
                           onClick={previewCompositeRoute}><Icon name="play" size="sm" /></button>
                       </div>
-                      {compositePreviewDecision.value ? <div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-3 text-sm">
+                      {compositePreviewDecision ? <div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-3 text-sm">
                           <div className="mb-2 flex items-center gap-2">
                             <span className={cls([
                             'badge',
-                            compositePreviewDecision.value.matched
+                            compositePreviewDecision.matched
                               ? 'badge-success'
                               : 'badge-danger',
                           ])}>
-                              {compositePreviewDecision.value.matched
+                              {compositePreviewDecision.matched
                               ? t("admin.groups.compositeRoutes.matched")
                               : t("admin.groups.compositeRoutes.notMatched")}
                             </span>
                             <span className="badge badge-gray">
                               {compositeRouteSourceLabel(
-                              compositePreviewDecision.value.source,
+                              compositePreviewDecision.source,
                             )}
                             </span>
                           </div>
-                          {compositePreviewDecision.value.matched ? <div className="space-y-1 surface-muted">
-                              {compositePreviewDecision.value.candidate_platforms?.length ? <div>
+                          {compositePreviewDecision.matched ? <div className="space-y-1 surface-muted">
+                              {compositePreviewDecision.candidate_platforms?.length ? <div>
                                   {t("admin.groups.compositeRoutes.candidatePlatforms")}
                                   {": "}
-                                  {compositePreviewDecision.value.candidate_platforms
+                                  {compositePreviewDecision.candidate_platforms
                               .map((p) => formatCompositePlatform(p))
                               .join(", ")}
                                 </div> : <div>
                                   {t("admin.groups.compositeRoutes.targetPlatform")}
                                   {": "}
                                   {formatCompositePlatform(
-                              compositePreviewDecision.value.target_platform,
+                              compositePreviewDecision.target_platform,
                             )}
                                 </div>}
                               <div className="break-all">
                                 {t("admin.groups.compositeRoutes.upstreamModel")}
                                 {": "}
-                                {compositePreviewDecision.value.upstream_model ||
-                            compositePreviewDecision.value.public_model}
+                                {compositePreviewDecision.upstream_model ||
+                            compositePreviewDecision.public_model}
                               </div>
-                            </div> : <div className="surface-muted">{compositePreviewDecision.value.reason}</div>}
+                            </div> : <div className="surface-muted">{compositePreviewDecision.reason}</div>}
                         </div> : null}
                     </div>
                   </div>
                 </section>
               </div>
             </BaseDialog>
-      <GroupRateMultipliersModal show={showRateMultipliersModal.value}
-              group={rateMultipliersGroup.value}
-              onClose={() => showRateMultipliersModal.value = false}
+      <GroupRateMultipliersModal show={showRateMultipliersModal}
+              group={rateMultipliersGroup}
+              onClose={() => update({ showRateMultipliersModal: false })}
               onSuccess={loadGroups} />
-      <GroupRPMOverridesModal show={showRPMOverridesModal.value}
-              group={rpmOverridesGroup.value}
-              onClose={() => showRPMOverridesModal.value = false}
+      <GroupRPMOverridesModal show={showRPMOverridesModal}
+              group={rpmOverridesGroup}
+              onClose={() => update({ showRPMOverridesModal: false })}
               onSuccess={loadGroups} />
     </>
   )

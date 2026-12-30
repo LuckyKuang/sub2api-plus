@@ -15,15 +15,6 @@ const groupsAPI = vi.hoisted(() => ({
 }))
 const accountsAPI = vi.hoisted(() => ({ list: vi.fn(), getById: vi.fn() }))
 const appState = vi.hoisted(() => ({ showToast: vi.fn(), showError: vi.fn(), showSuccess: vi.fn(), showInfo: vi.fn(), showWarning: vi.fn() }))
-const setups = vi.hoisted(() => [] as Record<string, any>[])
-vi.mock('@/lib/compatRuntime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
-  return { ...actual, useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
-    const state = actual.useSetup(setup, props)
-    setups.push(state)
-    return state
-  } }
-})
 vi.mock('@/api/admin/groups', () => ({ default: groupsAPI }))
 vi.mock('@/api/admin/accounts', () => ({ default: accountsAPI }))
 vi.mock('@/i18n', () => ({ getLocale: () => 'en', availableLocales: [{ code: 'en', name: 'English' }, { code: 'zh', name: '中文' }] }))
@@ -40,6 +31,8 @@ vi.mock('@/components/common/DraggableList', () => ({ DraggableList: ({ modelVal
 function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>{children}</QueryClientProvider>
 }
+const comboboxByText = (scope: HTMLElement, text: string) =>
+  within(scope).getAllByRole('combobox').find(el => el.textContent?.includes(text))!
 const row = {
   id: 1, name: 'Alpha', sort_order: 0, platform: 'anthropic', status: 'active', rate_multiplier: 1, created_at: '2026-01-01',
   billing_policy_version: 2, account_count: 2, active_account_count: 1, rate_limited_account_count: 1,
@@ -377,7 +370,6 @@ describe('GroupsView advanced create and edit controls', () => {
 })
 
 describe('GroupsView additional requirement coverage', () => {
-  const state = () => setups.filter(candidate => typeof candidate.handleCreateGroup === 'function').at(-1)!
 
   it('shows Gemini grounding pricing and hides Grok voice pricing for Gemini groups', async () => {
     const user = userEvent.setup()
@@ -427,10 +419,15 @@ describe('GroupsView additional requirement coverage', () => {
 
     fireEvent.click(within(dialog).getByText('admin.groups.peakRate.enable').closest('label')!.querySelector('input')!)
     fireEvent.change(within(dialog).getByTitle('admin.groups.peakRate.multiplierHint'), { target: { value: '1.5' } })
-    await act(async () => {
-      state().createForm.peak_start = '08:00'
-      state().createForm.peak_end = '22:00'
-    })
+    const pickTime = async (label: string, hours: string, minutes: string) => {
+      await user.click(within(dialog).getByRole('button', { name: label }))
+      const panel = await screen.findByRole('dialog', { name: 'Select time' })
+      fireEvent.change(within(panel).getByLabelText('Hours'), { target: { value: hours } })
+      fireEvent.change(within(panel).getByLabelText('Minutes'), { target: { value: minutes } })
+      await user.click(within(panel).getByRole('button', { name: 'Apply' }))
+    }
+    await pickTime('admin.groups.peakRate.peakStart', '08', '00')
+    await pickTime('admin.groups.peakRate.peakEnd', '22', '00')
 
     fireEvent.click(within(dialog).getByText('admin.groups.profitControl.enable').closest('label')!.querySelector('input')!)
     const minMargin = within(dialog).getByTitle('admin.groups.profitControl.minMarginHint')
@@ -482,38 +479,39 @@ describe('GroupsView additional requirement coverage', () => {
     render(<GroupsView />, { wrapper })
     await screen.findByText('Priced')
     await user.click(screen.getByRole('button', { name: 'common.edit' }))
-    await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
-    await waitFor(() => expect(state().editForm.model_pricing).toHaveLength(2))
-    expect(state().editForm.model_pricing[0]).toMatchObject({
-      platform: 'openai', models: ['gpt-x'], billing_mode: 'token', input_price: 1,
-      reasoning_effort_multipliers: { high: 2 },
-    })
-    expect(state().editForm.model_pricing[1]).toMatchObject({ platform: 'anthropic', models: ['claude-x'], billing_mode: 'request', per_request_price: 0.5 })
+    const dialog = await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+    const cardElements = () => Array.from(new Set(Array.from(dialog.querySelectorAll('.cursor-pointer.select-none')).map(el => el.closest('div.rounded-lg')).filter(Boolean))) as HTMLElement[]
+    await waitFor(() => expect(cardElements()).toHaveLength(2))
+    const firstCard = cardElements()[0]!
+    const secondCard = cardElements()[1]!
 
-    await act(async () => {
-      state().addGroupPricing(state().editForm.model_pricing)
-      const added = state().editForm.model_pricing[2]
-      added.models = ['temp-model']
-      added.input_price = 3
-      added.platform = 'openai'
-      state().removeGroupPricing(state().editForm, 2)
-      state().updateGroupPricing(state().editForm, 0, {
-        ...state().editForm.model_pricing[0],
-        models: ['gpt-y'],
-        per_request_price: 2,
-      })
-    })
-    expect(state().editForm.model_pricing).toHaveLength(2)
-    expect(state().editForm.model_pricing[0].models).toEqual(['gpt-y'])
+    fireEvent.click(firstCard.querySelector('.cursor-pointer.select-none')!)
+    const inputPrice = () => within(firstCard).getByText('admin.channels.form.inputPrice').parentElement!.querySelector('input') as HTMLInputElement
+    expect(inputPrice().value).toBe('1')
+    expect((firstCard.querySelector('[data-reasoning-effort="high"]') as HTMLInputElement).value).toBe('2')
+    const modelInput = firstCard.querySelector('input[type="text"]') as HTMLInputElement
+    await user.type(modelInput, 'gpt-y{Enter}')
+    const oldModelChip = within(firstCard).getAllByText('gpt-x').map(el => el.closest('span')).find(el => el?.querySelector('button'))
+    await user.click(oldModelChip!.querySelector('button')!)
+    expect(within(firstCard).getAllByText('gpt-y').length).toBeGreaterThan(0)
 
-    const temporary = { model_pricing: [] as any[], billing_rate_policy: state().editForm.billing_rate_policy, platform: 'openai' }
-    await act(async () => {
-      state().updateGroupPricing(temporary, 0, state().editForm.model_pricing[0])
-      state().removeGroupPricing(temporary, 5)
-    })
-    expect(temporary.model_pricing).toHaveLength(1)
+    const billingModeSelect = () => within(firstCard).getAllByRole('combobox')[0]!
+    await user.click(billingModeSelect())
+    await user.click(await screen.findByRole('option', { name: 'admin.channels.billingMode.perRequest' }))
+    const perRequestPrice = () => within(firstCard).getByText('admin.channels.form.defaultPerRequestPrice').parentElement!.querySelector('input') as HTMLInputElement
+    fireEvent.input(perRequestPrice(), { target: { value: '2' } })
+    await user.click(billingModeSelect())
+    await user.click(await screen.findByRole('option', { name: 'admin.channels.billingMode.token' }))
+    expect(inputPrice().value).toBe('1')
 
-    await user.click(screen.getByRole('button', { name: 'common.update' }))
+    expect(within(secondCard).getByText('request')).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'admin.groups.modelPricing.add' }))
+    expect(cardElements()).toHaveLength(3)
+    await user.click(cardElements()[2]!.querySelector('button.shrink-0.rounded.p-1') as HTMLElement)
+    expect(cardElements()).toHaveLength(2)
+
+    await user.click(within(dialog).getByRole('button', { name: 'common.update' }))
     await waitFor(() => expect(appState.showError).toHaveBeenLastCalledWith('billingRates.editConflict'))
     expect(groupsAPI.update).toHaveBeenCalledWith(4, expect.objectContaining({
       model_pricing: [
@@ -528,9 +526,10 @@ describe('GroupsView additional requirement coverage', () => {
     const routeA = { id: 9, group_id: 3, public_model: 'p2', match_type: 'regex', target_platform: '', upstream_model: '', endpoint: 'chat', priority: 100, enabled: false, notes: '' }
     const routeB = { id: 4, group_id: 3, public_model: 'p1', match_type: 'exact', target_platform: 'openai', upstream_model: 'gpt-5', endpoint: 'any', priority: 100, enabled: true, notes: '' }
     const routeC = { id: 2, group_id: 3, public_model: 'p0', match_type: 'exact', target_platform: 'kimi', upstream_model: '', endpoint: 'any', priority: 50, enabled: true, notes: '' }
+    const routeD = { id: 3, group_id: 3, public_model: 'p3', match_type: 'exact', target_platform: 'unknown-platform', upstream_model: '', endpoint: 'any', priority: 200, enabled: true, notes: '' }
     groupsAPI.list.mockResolvedValue({ items: [compositeRow], total: 1, page: 1, page_size: 20, pages: 1 })
     groupsAPI.getAllIncludingInactive.mockResolvedValue([compositeRow])
-    groupsAPI.listCompositeRoutes.mockResolvedValue([routeA as any, routeB, routeC])
+    groupsAPI.listCompositeRoutes.mockResolvedValue([routeA as any, routeB, routeC, routeD])
     groupsAPI.createCompositeRoute.mockResolvedValue({ id: 10 })
     groupsAPI.deleteCompositeRoute.mockResolvedValue({ message: 'deleted' })
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
@@ -540,37 +539,34 @@ describe('GroupsView additional requirement coverage', () => {
       await user.click(screen.getByRole('button', { name: 'common.more' }))
       await user.click(await screen.findByRole('menuitem', { name: 'admin.groups.compositeRoutes.action' }))
       const dialog = await screen.findByRole('dialog', { name: /admin.groups.compositeRoutes/ })
-      await screen.findAllByText('p2')
-      const st = state()
-      expect(st.compositeRoutes.value.map((route: any) => route.id)).toEqual([2, 4, 9])
-      expect(st.formatCompositePlatform('')).toBe('—')
-      expect(st.formatCompositePlatform('unknown-platform')).toContain('unknown-platform')
-      expect(st.compositeRouteMatchLabel('regex' as any)).toBe('regex')
-      expect(st.formatCompositeEndpoint('chat' as any)).toBe('chat')
-      expect(st.compositeRouteSourceLabel('route')).toBe('admin.groups.compositeRoutes.sources.route')
-      expect(st.compositeRouteSourceLabel('account_model')).toBe('admin.groups.compositeRoutes.sources.accountModel')
-      expect(st.compositeRouteSourceLabel('account_pool')).toBe('admin.groups.compositeRoutes.sources.accountPool')
-      expect(st.compositeRouteSourceLabel('detector')).toBe('admin.groups.compositeRoutes.sources.detector')
-      expect(st.compositeRouteSourceLabel('custom')).toBe('custom')
-      expect(st.compositeRouteSourceLabel('')).toBe('—')
-      expect(within(dialog).getByText('admin.accounts.status.inactive')).toBeVisible()
-      expect(within(dialog).getAllByText('p2').length).toBeGreaterThan(0)
+      const routeRows = () => Array.from(dialog.querySelectorAll('tbody tr'))
+      await waitFor(() => expect(routeRows()).toHaveLength(4))
+      expect(routeRows().map(tr => tr.querySelector('td .font-medium')?.textContent)).toEqual(['p0', 'p1', 'p2', 'p3'])
+      const rowOf = (model: string) => routeRows().find(tr => tr.textContent?.includes(model)) as HTMLElement
+      expect(within(rowOf('p2')).getByText('regex')).toBeInTheDocument()
+      expect(within(rowOf('p2')).getByText('chat')).toBeInTheDocument()
+      expect(within(rowOf('p2')).getByText('—')).toBeInTheDocument()
+      expect(within(rowOf('p2')).getByText('admin.accounts.status.inactive')).toBeInTheDocument()
+      expect(within(rowOf('p3')).getByText('admin.groups.platforms.unknown-platform')).toBeInTheDocument()
+      expect(within(rowOf('p1')).getByText('admin.groups.platforms.openai')).toBeInTheDocument()
 
-      await act(async () => {
-        st.compositeRouteForm.public_model = ''
-        await st.saveCompositeRoute()
-      })
+      const form = dialog.querySelector('form') as HTMLFormElement
+      const publicModelInput = () => within(dialog).getByLabelText('admin.groups.compositeRoutes.publicModel') as HTMLInputElement
+      const priorityInput = () => within(dialog).getByText('admin.groups.compositeRoutes.priority').parentElement!.querySelector('input') as HTMLInputElement
+      const notesInput = () => dialog.querySelector('textarea') as HTMLTextAreaElement
+      fireEvent.submit(form)
       expect(appState.showError).toHaveBeenLastCalledWith('admin.groups.compositeRoutes.publicModelRequired')
-      await act(async () => {
-        st.compositeRouteForm.public_model = 'new-model'
-        st.compositeRouteForm.priority = '' as any
-        st.compositeRouteForm.notes = ' n '
-        await st.saveCompositeRoute()
-      })
-      expect(groupsAPI.createCompositeRoute).toHaveBeenCalledWith(3, expect.objectContaining({ public_model: 'new-model', priority: 100, notes: 'n' }))
 
-      await act(async () => { st.editCompositeRoute({ ...routeB, priority: 0 }) })
-      expect(st.compositeRouteForm.priority).toBe(100)
+      fireEvent.change(publicModelInput(), { target: { value: 'new-model' } })
+      fireEvent.change(priorityInput(), { target: { value: '' } })
+      fireEvent.change(notesInput(), { target: { value: ' n ' } })
+      await act(async () => { fireEvent.submit(form) })
+      await waitFor(() => expect(groupsAPI.createCompositeRoute).toHaveBeenCalledWith(3, expect.objectContaining({ public_model: 'new-model', priority: 100, notes: 'n' })))
+
+      await user.click(within(rowOf('p1')).getByTitle('common.edit'))
+      await waitFor(() => expect(priorityInput().value).toBe('100'))
+      await user.click(within(dialog).getByRole('button', { name: 'common.cancel' }))
+      await waitFor(() => expect(within(dialog).getByText('admin.groups.compositeRoutes.addRoute')).toBeInTheDocument())
 
       for (const [rejection, expected] of [
         [{ response: { data: { detail: 'create detail' } } }, 'create detail'],
@@ -578,27 +574,30 @@ describe('GroupsView additional requirement coverage', () => {
         [new Error('boom'), 'admin.groups.compositeRoutes.failedToSave'],
       ] as const) {
         groupsAPI.createCompositeRoute.mockRejectedValueOnce(rejection)
-        await act(async () => {
-          st.compositeRouteForm.public_model = 'bad-model'
-          st.resetCompositeRouteForm()
-          st.compositeRouteForm.public_model = 'bad-model'
-          await st.saveCompositeRoute()
-        })
-        expect(appState.showError).toHaveBeenLastCalledWith(expected)
+        fireEvent.change(publicModelInput(), { target: { value: 'bad-model' } })
+        await act(async () => { fireEvent.submit(form) })
+        await waitFor(() => expect(appState.showError).toHaveBeenLastCalledWith(expected))
       }
 
+      const previewField = () => dialog.querySelectorAll<HTMLInputElement>('input[placeholder="openrouter/gpt-5"]')[1]!
+      const triggerPreview = () => fireEvent.keyUp(previewField(), { key: 'Enter' })
+      const sourceBadge = (text: string) => within(dialog).getAllByText(text).find(el => el.classList.contains('badge'))
+      fireEvent.change(previewField(), { target: { value: 'fallback' } })
       groupsAPI.previewCompositeRoute.mockResolvedValueOnce({ matched: true, source: 'route', candidate_platforms: ['openai', 'kimi'], target_platform: 'openai', upstream_model: '', public_model: 'fallback-model' })
-      await act(async () => {
-        st.compositePreviewModel.value = 'fallback'
-        await st.previewCompositeRoute()
-      })
+      await act(async () => { triggerPreview() })
       expect(await within(dialog).findByText(/fallback-model/)).toBeVisible()
-      groupsAPI.previewCompositeRoute.mockResolvedValueOnce({ matched: true, source: 'account_pool', target_platform: 'openai', upstream_model: 'gpt-5', public_model: 'ignored' })
-      await act(async () => { await st.previewCompositeRoute() })
-      expect(await within(dialog).findByText(/admin\.groups\.compositeRoutes\.sources\.accountPool/)).toBeVisible()
-      groupsAPI.previewCompositeRoute.mockResolvedValueOnce({ matched: true, source: 'account_model', target_platform: 'openai', upstream_model: 'gpt-6', public_model: 'ignored' })
-      await act(async () => { await st.previewCompositeRoute() })
-      expect(await within(dialog).findByText(/admin\.groups\.compositeRoutes\.sources\.accountModel/)).toBeVisible()
+      expect(sourceBadge('admin.groups.compositeRoutes.sources.route')).toBeTruthy()
+      for (const [decision, expected] of [
+        [{ matched: true, source: 'account_pool', target_platform: 'openai', upstream_model: 'gpt-5', public_model: 'ignored' }, 'admin.groups.compositeRoutes.sources.accountPool'],
+        [{ matched: true, source: 'account_model', target_platform: 'openai', upstream_model: 'gpt-6', public_model: 'ignored' }, 'admin.groups.compositeRoutes.sources.accountModel'],
+        [{ matched: true, source: 'detector', target_platform: 'openai', upstream_model: 'gpt-7', public_model: 'ignored' }, 'admin.groups.compositeRoutes.sources.detector'],
+        [{ matched: true, source: 'custom', target_platform: 'openai', upstream_model: 'gpt-8', public_model: 'ignored' }, 'custom'],
+        [{ matched: true, source: '', target_platform: 'openai', upstream_model: 'gpt-9', public_model: 'ignored' }, '—'],
+      ] as const) {
+        groupsAPI.previewCompositeRoute.mockResolvedValueOnce(decision as any)
+        await act(async () => { triggerPreview() })
+        await waitFor(() => expect(sourceBadge(expected)).toBeTruthy())
+      }
 
       for (const [rejection, expected] of [
         [{ response: { data: { detail: 'preview detail' } } }, 'preview detail'],
@@ -606,27 +605,30 @@ describe('GroupsView additional requirement coverage', () => {
         [new Error('preview boom'), 'admin.groups.compositeRoutes.failedToPreview'],
       ] as const) {
         groupsAPI.previewCompositeRoute.mockRejectedValueOnce(rejection)
-        await act(async () => { await st.previewCompositeRoute() })
-        expect(appState.showError).toHaveBeenLastCalledWith(expected)
+        await act(async () => { triggerPreview() })
+        await waitFor(() => expect(appState.showError).toHaveBeenLastCalledWith(expected))
       }
 
       confirm.mockReturnValue(false)
-      await act(async () => { await st.deleteCompositeRoute(st.compositeRoutes.value[0]) })
+      await user.click(within(rowOf('p0')).getByTitle('common.delete'))
       expect(groupsAPI.deleteCompositeRoute).not.toHaveBeenCalled()
       confirm.mockReturnValue(true)
-      groupsAPI.deleteCompositeRoute.mockRejectedValueOnce({ response: { data: { detail: 'delete detail' } } })
-      await act(async () => { await st.deleteCompositeRoute(st.compositeRoutes.value[0]) })
-      expect(appState.showError).toHaveBeenLastCalledWith('delete detail')
-      groupsAPI.deleteCompositeRoute.mockRejectedValueOnce({ response: { data: { message: 'delete message' } } })
-      await act(async () => { await st.deleteCompositeRoute(st.compositeRoutes.value[0]) })
-      expect(appState.showError).toHaveBeenLastCalledWith('delete message')
-      groupsAPI.deleteCompositeRoute.mockRejectedValueOnce(new Error('delete boom'))
-      await act(async () => { await st.deleteCompositeRoute(st.compositeRoutes.value[0]) })
-      expect(appState.showError).toHaveBeenLastCalledWith('admin.groups.compositeRoutes.failedToDelete')
+      for (const [rejection, expected] of [
+        [{ response: { data: { detail: 'delete detail' } } }, 'delete detail'],
+        [{ response: { data: { message: 'delete message' } } }, 'delete message'],
+        [new Error('delete boom'), 'admin.groups.compositeRoutes.failedToDelete'],
+      ] as const) {
+        groupsAPI.deleteCompositeRoute.mockRejectedValueOnce(rejection)
+        await user.click(within(rowOf('p0')).getByTitle('common.delete'))
+        await waitFor(() => expect(appState.showError).toHaveBeenLastCalledWith(expected))
+      }
 
-      await act(async () => { st.editCompositeRoute(routeB) })
-      await act(async () => { await st.deleteCompositeRoute(routeB) })
-      expect(st.compositeRouteEditingId.value).toBeNull()
+      await user.click(within(rowOf('p1')).getByTitle('common.edit'))
+      await waitFor(() => expect(priorityInput().value).toBe('100'))
+      await user.click(within(rowOf('p1')).getByTitle('common.delete'))
+      await waitFor(() => expect(groupsAPI.deleteCompositeRoute).toHaveBeenCalledWith(3, 4))
+      await waitFor(() => expect(within(dialog).getByText('admin.groups.compositeRoutes.addRoute')).toBeInTheDocument())
+      expect(publicModelInput().value).toBe('')
 
       for (const [rejection, expected] of [
         [{ response: { data: { detail: 'load detail' } } }, 'load detail'],
@@ -634,11 +636,12 @@ describe('GroupsView additional requirement coverage', () => {
         [new Error('load boom'), 'admin.groups.compositeRoutes.failedToLoad'],
       ] as const) {
         groupsAPI.listCompositeRoutes.mockRejectedValueOnce(rejection)
-        await act(async () => { await st.loadCompositeRoutes() })
-        expect(appState.showError).toHaveBeenLastCalledWith(expected)
+        await user.click(dialog.querySelector('button.btn.btn-sm') as HTMLElement)
+        await waitFor(() => expect(appState.showError).toHaveBeenLastCalledWith(expected))
       }
-      await act(async () => { st.closeCompositeRoutesModal() })
-      expect(st.compositeRoutesGroup.value).toBeNull()
+
+      await user.click(within(dialog).getByRole('button', { name: 'common.close' }))
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: /admin.groups.compositeRoutes/ })).toBeNull())
     } finally {
       confirm.mockRestore()
     }
@@ -665,72 +668,67 @@ describe('GroupsView additional requirement coverage', () => {
     await screen.findByText('OpenAI')
     await user.click(screen.getByRole('button', { name: 'admin.groups.createGroup' }))
     const dialog = await screen.findByRole('dialog', { name: 'admin.groups.createGroup' })
-    const st = state()
+    const nameInput = within(dialog).getByRole('textbox', { name: 'admin.groups.form.name' })
 
-    await act(async () => {
-      st.createForm.name = '   '
-      await st.handleCreateGroup()
-    })
+    fireEvent.change(nameInput, { target: { value: '   ' } })
+    await user.click(within(dialog).getByRole('button', { name: 'common.create' }))
     expect(appState.showError).toHaveBeenLastCalledWith('admin.groups.nameRequired')
-    await act(async () => {
-      st.createForm.name = 'G'
-      st.createForm.platform = 'openai'
-      st.createForm.profit_control_enabled = true
-      st.createForm.profit_min_margin_percent = 80
-      st.createForm.profit_safety_buffer_percent = 30
-      await st.handleCreateGroup()
-    })
+
+    fireEvent.change(nameInput, { target: { value: 'G' } })
+    await user.click(dialog.querySelector('[data-tour="group-form-platform"] [role="combobox"]')!)
+    await user.click(await screen.findByRole('option', { name: 'OpenAI' }))
+    const profitCheckbox = () => within(dialog).getByText('admin.groups.profitControl.enable').closest('label')!.querySelector('input') as HTMLInputElement
+    fireEvent.click(profitCheckbox())
+    await waitFor(() => expect(within(dialog).getByTitle('admin.groups.profitControl.minMarginHint')).toBeInTheDocument())
+    fireEvent.change(within(dialog).getByTitle('admin.groups.profitControl.minMarginHint'), { target: { value: '80' } })
+    fireEvent.change(within(dialog).getByTitle('admin.groups.profitControl.safetyBufferHint'), { target: { value: '30' } })
+    await user.click(within(dialog).getByRole('button', { name: 'common.create' }))
     expect(appState.showError).toHaveBeenLastCalledWith('admin.groups.profitControl.sumTooHigh')
-    await act(async () => {
-      st.createForm.profit_control_enabled = false
-      st.createForm.profit_min_margin_percent = 0
-      st.createForm.profit_safety_buffer_percent = 0
-      st.createModelAllowlistState.enabled = true
-      await st.handleCreateGroup()
-    })
+
+    fireEvent.change(within(dialog).getByTitle('admin.groups.profitControl.minMarginHint'), { target: { value: '0' } })
+    fireEvent.change(within(dialog).getByTitle('admin.groups.profitControl.safetyBufferHint'), { target: { value: '0' } })
+    fireEvent.click(profitCheckbox())
+    await user.click(within(dialog).getByRole('switch', { name: 'admin.groups.modelAllowlist.title' }))
+    await user.click(within(dialog).getByRole('button', { name: 'common.create' }))
     expect(appState.showError).toHaveBeenLastCalledWith('admin.groups.modelAllowlist.emptySelectionError')
     expect(groupsAPI.create).not.toHaveBeenCalled()
 
-    await act(async () => { await st.toggleLive('create') })
-    expect(st.createForm.allow_live).toBe(true)
-    await act(async () => { await st.toggleLive('create') })
-    expect(st.createForm.allow_live).toBe(false)
+    const liveToggle = within(dialog).getByText('admin.groups.openaiLive.allow').parentElement!.querySelector('[role="switch"]') as HTMLElement
+    await user.click(liveToggle)
+    await waitFor(() => expect(liveToggle).toHaveAttribute('aria-checked', 'true'))
+    await user.click(liveToggle)
+    expect(liveToggle).toHaveAttribute('aria-checked', 'false')
 
     await user.click(within(dialog).getByRole('button', { name: 'common.cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'admin.groups.createGroup' })).toBeNull())
+
     await user.click(screen.getByRole('button', { name: 'common.edit' }))
-    await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
-    await waitFor(() => expect(st.editForm.name).toBe('OpenAI'))
-    await act(async () => {
-      st.editForm.name = '   '
-      await st.handleUpdateGroup()
-    })
-    expect(appState.showError).toHaveBeenLastCalledWith('admin.groups.nameRequired')
-    await act(async () => {
-      st.editForm.name = 'OpenAI'
-      st.editForm.platform = 'openai'
-      st.editCodexManifestConfig.value = { enabled: true, account_ids: [], fallback_to_scheduler: false }
-      await st.handleUpdateGroup()
-    })
-    expect(appState.showError).toHaveBeenLastCalledWith('admin.groups.codexModelsManifest.selectAtLeastOne')
-    await act(async () => {
-      st.editCodexManifestConfig.value = { enabled: false, account_ids: [], fallback_to_scheduler: false }
-      st.editForm.profit_control_enabled = true
-      st.editForm.profit_min_margin_percent = -1
-      await st.handleUpdateGroup()
-    })
-    expect(appState.showError).toHaveBeenLastCalledWith('admin.groups.profitControl.marginRangeError')
+    const editDialog = await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+    const editName = within(editDialog).getByRole('textbox', { name: 'admin.groups.form.name' })
+    await waitFor(() => expect(editName).toHaveValue('OpenAI'))
+    fireEvent.change(editName, { target: { value: '   ' } })
+    await user.click(within(editDialog).getByRole('button', { name: 'common.update' }))
+    await waitFor(() => expect(appState.showError).toHaveBeenLastCalledWith('admin.groups.nameRequired'))
+
+    fireEvent.change(editName, { target: { value: 'OpenAI' } })
+    await user.click(within(editDialog).getByTestId('codex-manifest-toggle'))
+    await user.click(within(editDialog).getByRole('button', { name: 'common.update' }))
+    await waitFor(() => expect(appState.showError).toHaveBeenLastCalledWith('admin.groups.codexModelsManifest.selectAtLeastOne'))
+
+    await user.click(within(editDialog).getByTestId('codex-manifest-toggle'))
+    const editProfitCheckbox = () => within(editDialog).getByText('admin.groups.profitControl.enable').closest('label')!.querySelector('input') as HTMLInputElement
+    fireEvent.click(editProfitCheckbox())
+    await waitFor(() => expect(within(editDialog).getByTitle('admin.groups.profitControl.minMarginHint')).toBeInTheDocument())
+    fireEvent.change(within(editDialog).getByTitle('admin.groups.profitControl.minMarginHint'), { target: { value: '-1' } })
+    fireEvent.submit(editDialog.querySelector('form')!)
+    await waitFor(() => expect(appState.showError).toHaveBeenLastCalledWith('admin.groups.profitControl.marginRangeError'))
+
     groupsAPI.update.mockRejectedValueOnce({ reason: 'GROUP_CONFIGURATION_CHANGED' })
-    await act(async () => {
-      st.editForm.profit_control_enabled = false
-      st.editForm.profit_min_margin_percent = 0
-      await st.handleUpdateGroup()
-    })
-    expect(appState.showError).toHaveBeenLastCalledWith('billingRates.editConflict')
+    fireEvent.change(within(editDialog).getByTitle('admin.groups.profitControl.minMarginHint'), { target: { value: '0' } })
+    fireEvent.click(editProfitCheckbox())
+    await user.click(within(editDialog).getByRole('button', { name: 'common.update' }))
+    await waitFor(() => expect(appState.showError).toHaveBeenLastCalledWith('billingRates.editConflict'))
     expect(groupsAPI.update).toHaveBeenCalledTimes(1)
-    await act(async () => {
-      st.editingGroup.value = null
-      await st.handleUpdateGroup()
-    })
   }, 20_000)
 
   // Success: consecutive manifest child updates are preserved and submitted.
@@ -817,15 +815,17 @@ describe('GroupsView additional requirement coverage', () => {
     await screen.findByText('Alpha')
     await user.click(screen.getByRole('button', { name: 'admin.groups.createGroup' }))
     const createDialog = await screen.findByRole('dialog', { name: 'admin.groups.createGroup' })
-    expect(within(createDialog).getByRole('textbox', { name: 'admin.groups.form.name' })).toBeInTheDocument()
-    const st = state()
-    act(() => { st.createForm.name = 'Cancelled draft' })
+    const createName = within(createDialog).getByRole('textbox', { name: 'admin.groups.form.name' })
+    fireEvent.change(createName, { target: { value: 'Cancelled draft' } })
+    expect(createName).toHaveValue('Cancelled draft')
     await user.click(within(createDialog).getByRole('button', { name: 'common.cancel' }))
     expect(screen.queryByRole('dialog', { name: 'admin.groups.createGroup' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'common.edit' }))
     const editDialog = await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
     expect(editDialog.querySelector('#edit-group-form')).not.toBeNull()
-    act(() => { st.editForm.name = 'Edited draft' })
+    const editName = within(editDialog).getByRole('textbox', { name: 'admin.groups.form.name' })
+    await waitFor(() => expect(editName).toHaveValue('Alpha'))
+    fireEvent.change(editName, { target: { value: 'Edited draft' } })
     await user.click(within(editDialog).getByRole('button', { name: 'common.cancel' }))
     expect(screen.queryByRole('dialog', { name: 'admin.groups.editGroup' })).toBeNull()
     expect(groupsAPI.create).not.toHaveBeenCalled()
@@ -834,47 +834,84 @@ describe('GroupsView additional requirement coverage', () => {
 
   // Cancellation side effects: closing create resets every draft field, routing rule and search state.
   it('resets all create drafts and routing state when the create dialog is cancelled', async () => {
+    groupsAPI.getLiveCapability.mockResolvedValue({ supported: true })
     const user = userEvent.setup()
     render(<GroupsView />, { wrapper })
     await screen.findByText('Alpha')
     await user.click(screen.getByRole('button', { name: 'admin.groups.createGroup' }))
     const dialog = await screen.findByRole('dialog', { name: 'admin.groups.createGroup' })
-    const st = state()
-    act(() => {
-      st.createForm.name = 'Draft'
-      st.createForm.allow_live = true
-      st.createForm.supported_model_scopes = ['claude']
-      st.createModelRoutingRules.value = [{ pattern: 'gpt-*', accounts: [{ id: 1, name: 'One' }] }]
-      st.accountSearchKeyword.value = { draft: 'query' }
-    })
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'admin.groups.form.name' }), { target: { value: 'Draft' } })
+    await user.click(within(dialog).getByRole('switch', { name: 'admin.groups.modelRouting.title' }))
+    await user.click(within(dialog).getByRole('button', { name: 'admin.groups.modelRouting.addRule' }))
+    fireEvent.change(within(dialog).getByLabelText('admin.groups.modelRouting.modelPattern'), { target: { value: 'gpt-*' } })
+    fireEvent.change(within(dialog).getByLabelText('admin.groups.modelRouting.searchAccountPlaceholder'), { target: { value: 'query' } })
+    await user.click(dialog.querySelector('[data-tour="group-form-platform"] [role="combobox"]')!)
+    await user.click(await screen.findByRole('option', { name: 'OpenAI' }))
+    const liveToggle = within(dialog).getByText('admin.groups.openaiLive.allow').parentElement!.querySelector('[role="switch"]') as HTMLElement
+    await user.click(liveToggle)
+    await waitFor(() => expect(liveToggle).toHaveAttribute('aria-checked', 'true'))
+    await user.click(dialog.querySelector('[data-tour="group-form-platform"] [role="combobox"]')!)
+    await user.click(await screen.findByRole('option', { name: 'Antigravity' }))
+    const scopeCheckbox = () => within(dialog).getByText('admin.groups.supportedScopes.geminiText').closest('label')!.querySelector('input') as HTMLInputElement
+    expect(scopeCheckbox()).toBeChecked()
+    await user.click(scopeCheckbox())
+    expect(scopeCheckbox()).not.toBeChecked()
     await user.click(within(dialog).getByRole('button', { name: 'common.cancel' }))
-    expect(st.createForm.name).toBe('')
-    expect(st.createForm.platform).toBe('anthropic')
-    expect(st.createForm.allow_live).toBe(false)
-    expect(st.createForm.supported_model_scopes).toEqual(['claude', 'gemini_text', 'gemini_image'])
-    expect(st.createModelRoutingRules.value).toEqual([])
-    expect(st.accountSearchKeyword.value).toEqual({})
+    expect(screen.queryByRole('dialog', { name: 'admin.groups.createGroup' })).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'admin.groups.createGroup' }))
+    const reopened = await screen.findByRole('dialog', { name: 'admin.groups.createGroup' })
+    expect(within(reopened).getByRole('textbox', { name: 'admin.groups.form.name' })).toHaveValue('')
+    expect(comboboxByText(reopened, 'Anthropic')).toBeInTheDocument()
+    expect(within(reopened).queryAllByTitle('admin.groups.modelRouting.removeRule')).toHaveLength(0)
+    if (within(reopened).queryByRole('button', { name: 'admin.groups.modelRouting.addRule' })) {
+      await user.click(within(reopened).getByRole('button', { name: 'admin.groups.modelRouting.addRule' }))
+      expect(within(reopened).getByLabelText('admin.groups.modelRouting.searchAccountPlaceholder')).toHaveValue('')
+    }
+    await user.click(reopened.querySelector('[data-tour="group-form-platform"] [role="combobox"]')!)
+    await user.click(await screen.findByRole('option', { name: 'Antigravity' }))
+    expect(within(reopened).getByText('admin.groups.supportedScopes.geminiText').closest('label')!.querySelector('input')).toBeChecked()
+    await user.click(reopened.querySelector('[data-tour="group-form-platform"] [role="combobox"]')!)
+    await user.click(await screen.findByRole('option', { name: 'OpenAI' }))
+    const reopenedLive = within(reopened).getByText('admin.groups.openaiLive.allow').parentElement!.querySelector('[role="switch"]')!
+    expect(reopenedLive).toHaveAttribute('aria-checked', 'false')
     expect(groupsAPI.create).not.toHaveBeenCalled()
-  })
+  }, 20_000)
 
   // Routing conversion: invalid selections are ignored and unavailable account IDs keep their ID labels.
   it('converts routing rules while preserving unavailable account IDs and ignoring invalid selections', async () => {
+    const user = userEvent.setup()
     render(<GroupsView />, { wrapper })
     await screen.findByText('Alpha')
-    const st = state()
-    expect(st.convertRoutingRulesToApiFormat([
-      { pattern: ' ', accounts: [{ id: 1, name: 'One' }] },
-      { pattern: 'gpt-*', accounts: [{ id: -1, name: 'Invalid' }] },
-    ])).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'admin.groups.createGroup' }))
+    const createDialog = await screen.findByRole('dialog', { name: 'admin.groups.createGroup' })
+    fireEvent.change(within(createDialog).getByRole('textbox', { name: 'admin.groups.form.name' }), { target: { value: 'Routing create' } })
+    await user.click(within(createDialog).getByRole('switch', { name: 'admin.groups.modelRouting.title' }))
+    await user.click(within(createDialog).getByRole('button', { name: 'admin.groups.modelRouting.addRule' }))
+    fireEvent.change(within(createDialog).getByLabelText('admin.groups.modelRouting.modelPattern'), { target: { value: '   ' } })
+    await user.click(within(createDialog).getByRole('button', { name: 'admin.groups.modelRouting.addRule' }))
+    const patterns = within(createDialog).getAllByLabelText('admin.groups.modelRouting.modelPattern')
+    fireEvent.change(patterns[1]!, { target: { value: 'gpt-*' } })
+    await user.click(within(createDialog).getByRole('button', { name: 'common.create' }))
+    await waitFor(() => expect(groupsAPI.create).toHaveBeenCalledWith(expect.objectContaining({ model_routing: null })))
+
+    const routed = {
+      ...row, id: 2, name: 'Routing group', model_routing_enabled: true,
+      model_routing: { 'gpt-*': [4, 9] },
+    }
+    groupsAPI.list.mockResolvedValue({ items: [routed], total: 1, page: 1, page_size: 20, pages: 1 })
+    groupsAPI.getById.mockResolvedValue(routed)
+    groupsAPI.getAllIncludingInactive.mockResolvedValue([routed])
     accountsAPI.getById.mockResolvedValueOnce({ id: 4, name: 'Available' }).mockRejectedValueOnce(new Error('missing'))
-    const rules = await st.convertApiFormatToRoutingRules({ 'gpt-*': [4, 9], 'claude-*': [] })
-    expect(rules).toEqual([
-      { pattern: 'gpt-*', accounts: [{ id: 4, name: 'Available' }, { id: 9, name: '#9' }] },
-      { pattern: 'claude-*', accounts: [] },
-    ])
-    expect(await st.convertApiFormatToRoutingRules(null)).toEqual([])
-    expect(st.convertRoutingRulesToApiFormat(rules)).toEqual({ 'gpt-*': [4, 9] })
-  })
+    await user.click(await screen.findByRole('button', { name: 'common.edit' }))
+    const editDialog = await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+    await waitFor(() => expect(within(editDialog).getByText('Available')).toBeInTheDocument())
+    expect(within(editDialog).getByText('#9')).toBeInTheDocument()
+    await user.click(within(editDialog).getByRole('button', { name: 'common.update' }))
+    await waitFor(() => expect(groupsAPI.update).toHaveBeenCalledWith(2, expect.objectContaining({
+      model_routing: { 'gpt-*': [4, 9] },
+    })))
+  }, 20_000)
 
   // Exclusivity: the switch stays visible, defaults on for subscriptions and is submitted.
   it('keeps the exclusive switch visible, defaults it on for subscriptions, and submits that value', async () => {
@@ -919,29 +956,50 @@ describe('GroupsView additional requirement coverage', () => {
     let resolveOld!: (value: unknown) => void
     let rejectOld!: (reason: Error) => void
     const user = userEvent.setup()
+    const source42 = { ...row, id: 42, name: 'Source 42', platform: 'openai', account_count: 1 }
+    const source43 = { ...row, id: 43, name: 'Source 43', platform: 'openai', account_count: 1 }
+    groupsAPI.list.mockResolvedValue({ items: [row, source42, source43], total: 3, page: 1, page_size: 20, pages: 1 })
+    groupsAPI.getAllIncludingInactive.mockResolvedValue([row, source42, source43])
     render(<GroupsView />, { wrapper })
-    await screen.findByText('Alpha')
+    await screen.findByText('Source 42')
     await user.click(screen.getByRole('button', { name: 'admin.groups.createGroup' }))
-    await screen.findByRole('dialog', { name: 'admin.groups.createGroup' })
-    const st = state()
-    act(() => {
-      st.createForm.platform = 'openai'
-      st.createForm.subscription_type = 'subscription'
-    })
-    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    const dialog = await screen.findByRole('dialog', { name: 'admin.groups.createGroup' })
+    await user.click(dialog.querySelector('[data-tour="group-form-platform"] [role="combobox"]')!)
+    await user.click(await screen.findByRole('option', { name: 'OpenAI' }))
+    await user.click(within(dialog).getByRole('combobox', { name: 'admin.groups.subscription.type' }))
+    await user.click(await screen.findByRole('option', { name: 'admin.groups.subscription.subscription' }))
+    const copySelect = () => comboboxByText(dialog, 'admin.groups.copyAccounts.selectPlaceholder')
+    const quotaSelect = () => within(screen.getByTestId('create-quota-reset-source')).getByRole('combobox')
+
     accountsAPI.list.mockImplementationOnce(() => new Promise((resolve, reject) => { resolveOld = resolve; rejectOld = reject }))
-    act(() => { st.createForm.copy_accounts_from_group_ids = [42] })
-    await waitFor(() => expect(st.quotaResetSourcesLoading.value).toBe(true))
+    await user.click(copySelect())
+    await user.click(await screen.findByRole('option', { name: /Source 42/ }))
+    await waitFor(() => expect(accountsAPI.list).toHaveBeenCalledWith(1, 100, { platform: 'openai', type: 'oauth', group: '42' }))
+    await waitFor(() => expect(quotaSelect()).toHaveAttribute('aria-disabled', 'true'))
+
     const latest = { id: 502, name: 'Latest', platform: 'openai', type: 'oauth', parent_account_id: null }
     accountsAPI.list.mockResolvedValue({ items: [latest], total: 1, page: 1, page_size: 100, pages: 1 })
-    act(() => { st.createForm.copy_accounts_from_group_ids = outcome === 'clear' ? [] : [43] })
-    await waitFor(() => expect(st.quotaResetSourcesLoading.value).toBe(false))
-    if (outcome !== 'clear') act(() => { st.createForm.quota_reset_source_account_id = 502 })
+    if (outcome === 'clear') {
+      const chip = within(dialog).getByText(/Source 42/).closest('span')!
+      await user.click(chip.querySelector('button')!)
+    } else {
+      await user.click(copySelect())
+      await user.click(await screen.findByRole('option', { name: /Source 43/ }))
+    }
+    await waitFor(() => expect(quotaSelect()).not.toHaveAttribute('aria-disabled', 'true'))
+    if (outcome !== 'clear') {
+      await user.click(quotaSelect())
+      await user.click(await screen.findByRole('option', { name: 'Latest (#502)' }))
+    }
     if (outcome === 'reject') rejectOld(new Error('Old lookup failed'))
     else resolveOld({ items: [{ ...latest, id: 501 }], total: 1, page: 1, page_size: 100, pages: 1 })
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
-    expect(st.quotaResetSourceAccounts.value.map((account: { id: number }) => account.id)).toEqual(outcome === 'clear' ? [] : [502])
-    expect(st.createForm.quota_reset_source_account_id).toBe(outcome === 'clear' ? null : 502)
+    if (outcome === 'clear') {
+      expect(quotaSelect().textContent).toContain('admin.groups.subscription.quotaFollowReset.disabled')
+      expect(quotaSelect().textContent).not.toContain('Latest (#502)')
+    } else {
+      expect(quotaSelect().textContent).toContain('Latest (#502)')
+    }
   })
 
   // Replacement members exclude the saved reset source and clear it once loaded.
@@ -950,26 +1008,40 @@ describe('GroupsView additional requirement coverage', () => {
       ...row, id: 2, name: 'Pro', platform: 'openai', subscription_type: 'subscription',
       quota_reset_source_account_id: 501, quota_reset_source_account_status: 'active',
     }
-    groupsAPI.list.mockResolvedValue({ items: [subscription], total: 1, page: 1, page_size: 20, pages: 1 })
+    const source43 = { ...row, id: 43, name: 'Group 43', platform: 'openai', account_count: 1 }
+    const source44 = { ...row, id: 44, name: 'Group 44', platform: 'openai', account_count: 1 }
+    groupsAPI.list.mockResolvedValue({ items: [subscription, source43, source44], total: 3, page: 1, page_size: 20, pages: 1 })
     groupsAPI.getById.mockResolvedValue(subscription)
-    groupsAPI.getAllIncludingInactive.mockResolvedValue([subscription])
+    groupsAPI.getAllIncludingInactive.mockResolvedValue([subscription, source43, source44])
     accountsAPI.list.mockResolvedValue({ items: [{ id: 501, name: 'Original', platform: 'openai', type: 'oauth', parent_account_id: null }], total: 1, page: 1, page_size: 100, pages: 1 })
     const user = userEvent.setup()
     render(<GroupsView />, { wrapper })
     await screen.findByText('Pro')
-    await user.click(screen.getByRole('button', { name: 'common.edit' }))
-    await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
-    const st = state()
-    await waitFor(() => expect(st.editForm.quota_reset_source_account_id).toBe(501))
-    await waitFor(() => expect(st.editQuotaResetSourceOptions.value.map((option: { value: number | null }) => option.value)).toContain(501))
+    const proRow = screen.getByText('Pro').closest('tr') as HTMLElement
+    await user.click(within(proRow).getByRole('button', { name: 'common.edit' }))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+    const quotaSelect = () => within(screen.getByTestId('edit-quota-reset-source')).getByRole('combobox')
+    await waitFor(() => expect(quotaSelect().textContent).toContain('Original (#501)'))
+    await user.click(quotaSelect())
+    const listbox = await screen.findByRole('listbox')
+    expect(within(listbox).getByRole('option', { name: 'Original (#501)' })).toBeInTheDocument()
+    await user.click(quotaSelect())
+
     accountsAPI.list.mockRejectedValueOnce(new Error('Lookup failed'))
-    act(() => { st.editForm.copy_accounts_from_group_ids = [44] })
-    await act(async () => { await Promise.resolve(); await Promise.resolve() })
-    expect(st.editForm.quota_reset_source_account_id).toBe(501)
+    const copySelect = () => comboboxByText(dialog, 'admin.groups.copyAccounts.selectPlaceholder')
+    await user.click(copySelect())
+    await user.click(await screen.findByRole('option', { name: /Group 44/ }))
+    await waitFor(() => expect(accountsAPI.list).toHaveBeenCalledWith(1, 100, { platform: 'openai', type: 'oauth', group: '44' }))
+
     accountsAPI.list.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 100, pages: 0 })
-    act(() => { st.editForm.copy_accounts_from_group_ids = [43] })
-    await waitFor(() => expect(st.editForm.quota_reset_source_account_id).toBeNull())
-    expect(st.editQuotaResetSourceOptions.value.map((option: { value: number | null }) => option.value)).not.toContain(501)
+    await user.click(copySelect())
+    await user.click(await screen.findByRole('option', { name: /Group 43/ }))
+    await waitFor(() => expect(accountsAPI.list).toHaveBeenCalledWith(1, 100, { platform: 'openai', type: 'oauth', group: '43' }))
+    await waitFor(() => expect(quotaSelect().textContent).toContain('admin.groups.subscription.quotaFollowReset.disabled'))
+    await user.click(quotaSelect())
+    const finalListbox = await screen.findByRole('listbox')
+    const optionNames = within(finalListbox).getAllByRole('option').map(option => option.querySelector('.select-option-label')?.textContent)
+    expect(optionNames).toEqual(['admin.groups.subscription.quotaFollowReset.disabled'])
   })
 
   // Edit detail: the current weekly baseline is loaded before opening the editor.
@@ -986,36 +1058,63 @@ describe('GroupsView additional requirement coverage', () => {
     render(<GroupsView />, { wrapper })
     await screen.findByText('Pro')
     await user.click(screen.getByRole('button', { name: 'common.edit' }))
-    await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
-    const st = state()
-    await waitFor(() => expect(st.editingGroup.value.quota_reset_source_reset_at).toBe(fresh.quota_reset_source_reset_at))
-    expect(st.editForm.quota_reset_source_account_id).toBe(501)
+    const dialog = await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+    const quotaSelect = () => within(screen.getByTestId('edit-quota-reset-source')).getByRole('combobox')
+    await waitFor(() => expect(quotaSelect().textContent).toContain('Source (#501)'))
+    expect(within(dialog).getByText('admin.groups.subscription.quotaFollowReset.currentBaseline')).toBeInTheDocument()
   })
 
   // Stale routing loads are ignored after switching, closing, or unmounting the editor.
   it.each(['switch', 'close', 'unmount'] as const)('ignores old routing loads after editor %s', async action => {
     const first = { ...row, model_routing: { 'gpt-*': [501] } }
-    const second = { ...row, id: 2, name: 'Second', model_routing: null }
-    groupsAPI.getById.mockResolvedValueOnce(first).mockResolvedValueOnce(second)
+    const second = { ...row, id: 2, name: 'Second', model_routing: null, model_routing_enabled: true }
+    groupsAPI.list.mockResolvedValue({ items: [first, second], total: 2, page: 1, page_size: 20, pages: 1 })
+    groupsAPI.getAllIncludingInactive.mockResolvedValue([first, second])
+    groupsAPI.getById.mockImplementation(async (id: number) => id === 1 ? first : second)
     let resolveAccount!: (value: { id: number; name: string }) => void
     accountsAPI.getById.mockImplementationOnce(() => new Promise(resolve => { resolveAccount = resolve }))
+    const user = userEvent.setup()
     const view = render(<GroupsView />, { wrapper })
-    await screen.findByText('Alpha')
-    const st = state()
-    let firstLoad!: Promise<void>
-    await act(async () => { firstLoad = st.handleEdit(first as never); await Promise.resolve(); await Promise.resolve() })
-    await waitFor(() => expect(accountsAPI.getById).toHaveBeenCalledWith(501))
-    if (action === 'switch') await act(async () => { await st.handleEdit(second as never) })
-    else if (action === 'close') act(() => { st.closeEditModal() })
-    else { view.unmount(); await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) }) }
-    await act(async () => {
-      resolveAccount({ id: 501, name: 'Old routing account' })
-      await firstLoad
-      await Promise.resolve()
-    })
-    expect(st.editModelRoutingRules.value).toEqual([])
-    expect(st.showEditModal.value).toBe(action === 'switch')
-    if (action === 'switch') expect(st.editingGroup.value.id).toBe(second.id)
+    await screen.findByText('Second')
+    const rowOf = (name: string) => screen.getByText(name).closest('tr') as HTMLElement
+
+    if (action === 'switch') {
+      fireEvent.click(within(rowOf('Alpha')).getByRole('button', { name: 'common.edit' }))
+      await waitFor(() => expect(accountsAPI.getById).toHaveBeenCalledWith(501))
+      fireEvent.click(within(rowOf('Second')).getByRole('button', { name: 'common.edit' }))
+      const dialog = await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+      await waitFor(() => expect(within(dialog).getByRole('textbox', { name: 'admin.groups.form.name' })).toHaveValue('Second'))
+      await act(async () => {
+        resolveAccount({ id: 501, name: 'Old routing account' })
+        await Promise.resolve(); await Promise.resolve()
+      })
+      expect(within(dialog).getByRole('textbox', { name: 'admin.groups.form.name' })).toHaveValue('Second')
+      expect(within(dialog).queryByText('Old routing account')).toBeNull()
+      expect(within(dialog).queryAllByTitle('admin.groups.modelRouting.removeRule')).toHaveLength(0)
+    } else if (action === 'close') {
+      await user.click(within(rowOf('Second')).getByRole('button', { name: 'common.edit' }))
+      const dialog = await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+      await waitFor(() => expect(within(dialog).getByRole('textbox', { name: 'admin.groups.form.name' })).toHaveValue('Second'))
+      fireEvent.click(within(rowOf('Alpha')).getByRole('button', { name: 'common.edit' }))
+      await waitFor(() => expect(accountsAPI.getById).toHaveBeenCalledWith(501))
+      await user.click(within(dialog).getByRole('button', { name: 'common.cancel' }))
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'admin.groups.editGroup' })).toBeNull())
+      await act(async () => {
+        resolveAccount({ id: 501, name: 'Old routing account' })
+        await Promise.resolve(); await Promise.resolve()
+      })
+      expect(screen.queryByRole('dialog', { name: 'admin.groups.editGroup' })).toBeNull()
+      expect(screen.queryByText('Old routing account')).toBeNull()
+    } else {
+      fireEvent.click(within(rowOf('Alpha')).getByRole('button', { name: 'common.edit' }))
+      await waitFor(() => expect(accountsAPI.getById).toHaveBeenCalledWith(501))
+      view.unmount()
+      await act(async () => {
+        resolveAccount({ id: 501, name: 'Old routing account' })
+        await new Promise(resolve => setTimeout(resolve, 0))
+      })
+      expect(view.container).toBeEmptyDOMElement()
+    }
   })
 
   // Baseline polling updates the weekly reset data without overwriting unsaved edits.
@@ -1034,18 +1133,20 @@ describe('GroupsView additional requirement coverage', () => {
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       await user.click(screen.getByRole('button', { name: 'common.edit' }))
-      await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
-      const st = state()
-      await waitFor(() => expect(st.showEditModal.value).toBe(true))
-      act(() => { st.editForm.name = 'Unsaved name' })
+      await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+      const dialog = screen.getByRole('dialog', { name: 'admin.groups.editGroup' })
+      const nameInput = within(dialog).getByRole('textbox', { name: 'admin.groups.form.name' })
+      expect(nameInput).toHaveValue('Pro')
+      expect(within(dialog).getByText('admin.groups.subscription.quotaFollowReset.waitingBaseline')).toBeInTheDocument()
+      fireEvent.change(nameInput, { target: { value: 'Unsaved name' } })
       const baseline = '2026-09-19T06:00:00Z'
       groupsAPI.getById.mockResolvedValueOnce({ ...initial, quota_reset_source_status: 'active', quota_reset_source_reset_at: baseline })
       await act(async () => {
         await vi.advanceTimersByTimeAsync(15_000)
         await Promise.resolve(); await Promise.resolve()
       })
-      expect(st.editingGroup.value.quota_reset_source_reset_at).toBe(baseline)
-      expect(st.editForm.name).toBe('Unsaved name')
+      expect(within(dialog).getByText('admin.groups.subscription.quotaFollowReset.currentBaseline')).toBeInTheDocument()
+      expect(nameInput).toHaveValue('Unsaved name')
     } finally {
       view.unmount()
       vi.useRealTimers()

@@ -4,7 +4,6 @@
   "components/account/ZhipuLinkPanel.tsx",
   "components/admin/account/ReAuthAccountModal.tsx",
   "features/admin-advanced/SettingsPage.tsx",
-  "features/admin/GroupsView.tsx",
   "lib/quotaNotifyState.ts",
   "lib/useAccountOAuth.ts",
   "lib/useAntigravityOAuth.ts",

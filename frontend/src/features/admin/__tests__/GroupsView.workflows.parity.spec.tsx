@@ -15,15 +15,6 @@ const groupsAPI = vi.hoisted(() => ({
 }))
 const accountsAPI = vi.hoisted(() => ({ list: vi.fn(), getById: vi.fn() }))
 const appState = vi.hoisted(() => ({ showToast: vi.fn(), showError: vi.fn(), showSuccess: vi.fn(), showInfo: vi.fn(), showWarning: vi.fn() }))
-const setups = vi.hoisted(() => [] as Record<string, any>[])
-vi.mock('@/lib/compatRuntime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
-  return { ...actual, useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
-    const state = actual.useSetup(setup, props)
-    setups.push(state)
-    return state
-  } }
-})
 vi.mock('@/api/admin/groups', () => ({ default: groupsAPI }))
 vi.mock('@/api/admin/accounts', () => ({ default: accountsAPI }))
 vi.mock('@/i18n', () => ({ getLocale: () => 'en', availableLocales: [{ code: 'en', name: 'English' }, { code: 'zh', name: '中文' }] }))
@@ -48,12 +39,28 @@ const baseRow = {
   claude_code_only: false, fallback_group_id: null, fallback_group_id_on_invalid_request: null,
   model_allowlist: undefined, supported_model_scopes: [], allow_messages_dispatch: false,
 }
-const state = () => setups.filter(candidate => typeof candidate.handleCreateGroup === 'function').at(-1)!
 const flush = async () => { await act(async () => { await Promise.resolve(); await Promise.resolve() }) }
+const platformLabels: Record<string, string> = {
+  anthropic: 'Anthropic', openai: 'OpenAI', gemini: 'Gemini', grok: 'Grok', antigravity: 'Antigravity', composite: 'Composite',
+}
+
+function findSwitchByNeighborText(scope: HTMLElement, text: string) {
+  return within(scope).getAllByRole('switch').find(el => el.parentElement?.textContent?.includes(text))!
+}
+
+async function optionLabels(user: ReturnType<typeof userEvent.setup>, scope: HTMLElement, target: string | HTMLElement) {
+  const combo = typeof target === 'string' ? within(scope).getByRole('combobox', { name: target }) : target
+  await user.click(combo)
+  const listbox = await screen.findByRole('listbox')
+  const labels = within(listbox).getAllByRole('option').map(option => option.querySelector('.select-option-label')?.textContent?.trim())
+  await user.click(combo)
+  return labels
+}
+const comboboxByText = (scope: HTMLElement, text: string) =>
+  within(scope).getAllByRole('combobox').find(el => el.textContent?.includes(text))!
 
 beforeEach(() => {
   vi.clearAllMocks()
-  setups.length = 0
   for (const fn of [...Object.values(groupsAPI), ...Object.values(accountsAPI)]) fn.mockReset()
   localStorage.clear()
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
@@ -89,65 +96,78 @@ describe('GroupsView workflow coverage: composite routes and helpers', () => {
     groupsAPI.list.mockResolvedValue({ items: rows, total: rows.length, page: 1, page_size: 20, pages: 1 })
     groupsAPI.getAllIncludingInactive.mockResolvedValue(rows)
     groupsAPI.getById.mockResolvedValue(anthropicPrimary)
+    const user = userEvent.setup()
     render(<GroupsView />, { wrapper })
-    const st = state()
-    await waitFor(() => expect(st.groups.value).toHaveLength(rows.length))
-    st.openCreateModal()
-    await flush()
-    act(() => {
-      st.createForm.claude_code_only = true
-      st.createForm.model_routing_enabled = true
-      st.createModelRoutingRules.value = [{ pattern: 'claude-*', accounts: [{ id: 1, name: 'Primary account' }] }]
-    })
-    await flush()
-    expect(st.fallbackGroupOptions.value.map((o: any) => o.value)).toEqual([null, 100, 103, 104, 105])
-    expect(st.invalidRequestFallbackOptions.value.map((o: any) => o.value)).toEqual([null, 100, 101, 105])
-    expect(st.copyAccountsGroupOptions.value.map((o: any) => o.value)).toEqual([100, 101, 102, 103, 104])
-    expect(document.querySelectorAll('.account-search-container').length).toBeGreaterThanOrEqual(1)
+    await screen.findByText('Anthropic Primary')
 
-    st.closeCreateModal()
-    await act(async () => { await st.handleEdit(anthropicPrimary) })
-    await flush()
-    act(() => {
-      st.editForm.claude_code_only = true
-      st.editForm.model_routing_enabled = true
-      st.editModelRoutingRules.value = [{ pattern: 'claude-opus-*', accounts: [{ id: 1, name: 'Primary account' }] }]
-    })
-    await flush()
-    expect(st.fallbackGroupOptionsForEdit.value.map((o: any) => o.value)).toEqual([null, 103, 104, 105])
-    expect(st.invalidRequestFallbackOptionsForEdit.value.map((o: any) => o.value)).toEqual([null, 101, 105])
-    expect(st.copyAccountsGroupOptionsForEdit.value.map((o: any) => o.value)).toEqual([101, 102, 103, 104])
-    expect(document.querySelectorAll('.account-search-container').length).toBeGreaterThanOrEqual(1)
+    await user.click(screen.getByRole('button', { name: 'admin.groups.createGroup' }))
+    const createDialog = await screen.findByRole('dialog', { name: 'admin.groups.createGroup' })
+    await user.click(findSwitchByNeighborText(createDialog, 'admin.groups.claudeCode.'))
+    await user.click(within(createDialog).getByRole('switch', { name: 'admin.groups.modelRouting.title' }))
+    expect(await optionLabels(user, createDialog, 'admin.groups.claudeCode.noFallback')).toEqual([
+      'admin.groups.claudeCode.noFallback', 'Anthropic Primary', 'Anthropic Subscription', 'Anthropic Fallback Used', 'Anthropic Empty',
+    ])
+    expect(await optionLabels(user, createDialog, 'admin.groups.invalidRequestFallback.noFallback')).toEqual([
+      'admin.groups.invalidRequestFallback.noFallback', 'Anthropic Primary', 'Anthropic Child', 'Anthropic Empty',
+    ])
+    const createCopyLabels = await optionLabels(user, createDialog, comboboxByText(createDialog, 'admin.groups.copyAccounts.selectPlaceholder'))
+    expect(createCopyLabels.map(label => label?.split(' - ')[0])).toEqual([
+      'admin.groups.copyAccounts.selectPlaceholder', 'Anthropic Primary', 'Anthropic Child', 'Anthropic Inactive', 'Anthropic Subscription', 'Anthropic Fallback Used',
+    ])
+    await user.click(within(createDialog).getByRole('button', { name: 'admin.groups.modelRouting.addRule' }))
+    expect(createDialog.querySelectorAll('.account-search-container').length).toBeGreaterThanOrEqual(1)
+    await user.click(within(createDialog).getByRole('button', { name: 'common.cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'admin.groups.createGroup' })).toBeNull())
+
+    const primaryRow = screen.getByText('Anthropic Primary').closest('tr') as HTMLElement
+    await user.click(within(primaryRow).getByRole('button', { name: 'common.edit' }))
+    const editDialog = await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+    await waitFor(() => expect(within(editDialog).getByRole('textbox', { name: 'admin.groups.form.name' })).toHaveValue('Anthropic Primary'))
+    await user.click(findSwitchByNeighborText(editDialog, 'admin.groups.claudeCode.'))
+    await user.click(within(editDialog).getByRole('switch', { name: 'admin.groups.modelRouting.title' }))
+    expect(await optionLabels(user, editDialog, 'admin.groups.claudeCode.noFallback')).toEqual([
+      'admin.groups.claudeCode.noFallback', 'Anthropic Subscription', 'Anthropic Fallback Used', 'Anthropic Empty',
+    ])
+    expect(await optionLabels(user, editDialog, 'admin.groups.invalidRequestFallback.noFallback')).toEqual([
+      'admin.groups.invalidRequestFallback.noFallback', 'Anthropic Child', 'Anthropic Empty',
+    ])
+    const editCopyLabels = await optionLabels(user, editDialog, comboboxByText(editDialog, 'admin.groups.copyAccounts.selectPlaceholder'))
+    expect(editCopyLabels.map(label => label?.split(' - ')[0])).toEqual([
+      'admin.groups.copyAccounts.selectPlaceholder', 'Anthropic Child', 'Anthropic Inactive', 'Anthropic Subscription', 'Anthropic Fallback Used',
+    ])
+    await user.click(within(editDialog).getByRole('button', { name: 'admin.groups.modelRouting.addRule' }))
+    expect(editDialog.querySelectorAll('.account-search-container').length).toBeGreaterThanOrEqual(1)
   })
 
   it('closes account-search and column dropdowns on outside clicks while preserving inside clicks', async () => {
+    accountsAPI.list.mockResolvedValue({ items: [{ id: 1, name: 'Remote account', platform: 'anthropic', type: 'apikey' }], total: 1, page: 1, page_size: 20, pages: 1 })
+    const user = userEvent.setup()
     render(<GroupsView />, { wrapper })
     await screen.findByText('Alpha')
-    const st = state()
-    const insideSearch = document.createElement('div')
-    insideSearch.className = 'account-search-container'
-    document.body.appendChild(insideSearch)
-    try {
-      const columnButton = screen.getByTitle('admin.groups.columnSettings')
-      fireEvent.click(columnButton)
-      expect(st.showColumnDropdown.value).toBe(true)
+    const columnButton = screen.getByTitle('admin.groups.columnSettings')
+    const columnOption = () => within(columnButton.parentElement!).queryByRole('button', { name: 'admin.groups.columns.platform' })
+    fireEvent.click(columnButton)
+    expect(columnOption()).toBeInTheDocument()
 
-      act(() => { st.showAccountDropdown.value = { rule: true } })
-      act(() => { insideSearch.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
-      await flush()
-      expect(st.showAccountDropdown.value).toEqual({ rule: true })
-      expect(st.showColumnDropdown.value).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'admin.groups.createGroup' }))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.groups.createGroup' })
+    await user.click(within(dialog).getByRole('switch', { name: 'admin.groups.modelRouting.title' }))
+    await user.click(within(dialog).getByRole('button', { name: 'admin.groups.modelRouting.addRule' }))
+    const search = within(dialog).getByRole('textbox', { name: 'admin.groups.modelRouting.searchAccountPlaceholder' })
+    await user.click(search)
+    fireEvent.change(search, { target: { value: 'needle' } })
+    expect(await screen.findByRole('button', { name: /Remote account/ }, { timeout: 2000 })).toBeInTheDocument()
 
-      fireEvent.click(columnButton)
-      expect(st.showColumnDropdown.value).toBe(true)
-      act(() => { st.showAccountDropdown.value = { rule: true } })
-      act(() => { columnButton.parentElement!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
-      await flush()
-      expect(st.showAccountDropdown.value).toEqual({ rule: false })
-      expect(st.showColumnDropdown.value).toBe(true)
-    } finally {
-      insideSearch.remove()
-    }
+    fireEvent.click(search)
+    await waitFor(() => expect(columnOption()).toBeNull())
+    expect(screen.getByRole('button', { name: /Remote account/ })).toBeInTheDocument()
+
+    fireEvent.click(columnButton)
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Remote account/ })).toBeNull())
+    expect(columnOption()).toBeInTheDocument()
+
+    fireEvent.click(columnButton.parentElement!)
+    expect(columnOption()).toBeInTheDocument()
   })
 
   it('keeps an invalid saved quota reset source visible while no bound account matches', async () => {
@@ -159,82 +179,123 @@ describe('GroupsView workflow coverage: composite routes and helpers', () => {
     groupsAPI.getAllIncludingInactive.mockResolvedValue([group])
     groupsAPI.getById.mockResolvedValue(group)
     accountsAPI.list.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 100, pages: 0 })
+    const user = userEvent.setup()
     render(<GroupsView />, { wrapper })
     await screen.findByText('Follow reset')
-    const st = state()
-    await act(async () => { await st.handleEdit(group) })
-    await flush()
-    expect(st.editForm.quota_reset_source_account_id).toBe(501)
-    const option = st.editQuotaResetSourceOptions.value.find((item: any) => item.value === 501)
-    expect(option?.label).toBe('admin.groups.subscription.quotaFollowReset.invalidSourceOption')
+    const row = screen.getByText('Follow reset').closest('tr') as HTMLElement
+    await user.click(within(row).getByRole('button', { name: 'common.edit' }))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+    await waitFor(() => expect(within(dialog).getByRole('textbox', { name: 'admin.groups.form.name' })).toHaveValue('Follow reset'))
+    const quotaSelect = within(screen.getByTestId('edit-quota-reset-source')).getByRole('combobox')
+    await waitFor(() => expect(quotaSelect).toHaveTextContent('admin.groups.subscription.quotaFollowReset.invalidSourceOption'))
+    await user.click(quotaSelect)
+    const listbox = await screen.findByRole('listbox')
+    expect(within(listbox).getByRole('option', { name: 'admin.groups.subscription.quotaFollowReset.invalidSourceOption' })).toBeInTheDocument()
   })
 
-  it('covers query helpers, formatters, delete confirmations, and disabled batch image pricing', async () => {
+  it('covers formatters, quota labels, delete confirmations, and disabled batch image pricing', async () => {
+    const rows = [
+      { ...baseRow, id: 11, name: 'Red over', platform: 'openai', subscription_type: 'subscription', daily_limit_usd: 5 },
+      { ...baseRow, id: 12, name: 'Amber near', platform: 'openai', subscription_type: 'subscription', daily_limit_usd: 10 },
+      { ...baseRow, id: 13, name: 'Muted low', platform: 'openai', subscription_type: 'subscription', daily_limit_usd: 10 },
+      { ...baseRow, id: 14, name: 'Waiting reset', platform: 'openai', subscription_type: 'subscription', quota_reset_source_account_id: 7 },
+      { ...baseRow, id: 15, name: 'Running reset', platform: 'openai', subscription_type: 'subscription', quota_reset_source_account_id: 8, quota_reset_source_account_name: 'Source', quota_reset_source_status: 'running' },
+      { ...baseRow, id: 16, name: 'Big cost', platform: 'openai', subscription_type: 'subscription', daily_limit_usd: 10000 },
+      { ...baseRow, id: 17, name: 'Standard row' },
+    ]
+    groupsAPI.list.mockResolvedValue({ items: rows, total: rows.length, page: 1, page_size: 20, pages: 1 })
+    groupsAPI.getAllIncludingInactive.mockResolvedValue(rows)
+    groupsAPI.getUsageSummary.mockResolvedValue([
+      { group_id: 11, today_cost: 10, yesterday_cost: 0, total_cost: 10 },
+      { group_id: 12, today_cost: 8, yesterday_cost: 0, total_cost: 8 },
+      { group_id: 13, today_cost: 2, yesterday_cost: 0, total_cost: 2 },
+      { group_id: 16, today_cost: 123.456, yesterday_cost: 1200, total_cost: 12.3 },
+    ])
+    const user = userEvent.setup()
     render(<GroupsView />, { wrapper })
-    await screen.findByText('Alpha')
-    const st = state()
+    await screen.findByText('Red over')
+    await waitFor(() => expect(groupsAPI.getUsageSummary).toHaveBeenCalled())
 
-    expect(st.formatCost(1200)).toBe('1200')
-    expect(st.formatCost(123.456)).toBe('123.5')
-    expect(st.formatCost(12.3)).toBe('12.30')
-    expect(st.formatUsd(null)).toBe('$0.00')
-    expect(st.formatUsd(1200)).toBe('$1200')
-    expect(st.getQuotaUsageClass(0, 0)).toBe('font-medium surface-muted')
-    expect(st.getQuotaUsageClass(10, 5)).toContain('text-red-600')
-    expect(st.getQuotaUsageClass(8, 10)).toContain('text-amber-600')
-    expect(st.getQuotaUsageClass(2, 10)).toBe('font-medium surface-muted')
-    expect(st.quotaResetStatusLabel({ ...baseRow, quota_reset_source_account_id: 7 })).toBe('admin.groups.subscription.quotaFollowReset.status.waiting')
-    expect(st.quotaResetStatusLabel({ ...baseRow, quota_reset_source_account_name: 'Source', quota_reset_source_status: 'running' })).toBe('admin.groups.subscription.quotaFollowReset.status.running')
+    const rowOf = (name: string) => screen.getByText(name).closest('tr') as HTMLElement
+    const dailyQuotaValue = (name: string) => rowOf(name).querySelector('span.whitespace-nowrap')?.firstElementChild as HTMLElement
+    await waitFor(() => expect(dailyQuotaValue('Red over')).toBeTruthy())
+    expect(dailyQuotaValue('Red over').className).toContain('text-red-600')
+    expect(dailyQuotaValue('Amber near').className).toContain('text-amber-600')
+    expect(dailyQuotaValue('Muted low').className).toBe('font-medium surface-muted')
+    expect(within(rowOf('Big cost')).getAllByText('$123.5').length).toBeGreaterThan(0)
+    expect(within(rowOf('Big cost')).getAllByText('$1200').length).toBeGreaterThan(0)
+    expect(within(rowOf('Big cost')).getAllByText('$12.30').length).toBeGreaterThan(0)
+    expect(within(rowOf('Waiting reset')).getAllByText('$0.00').length).toBeGreaterThan(0)
+    expect(within(rowOf('Waiting reset')).getByText('admin.groups.subscription.quotaFollowReset.status.waiting')).toBeInTheDocument()
+    expect(within(rowOf('Running reset')).getByText('admin.groups.subscription.quotaFollowReset.status.running')).toBeInTheDocument()
 
-    expect(st.deleteConfirmMessage.value).toBe('')
-    act(() => { st.handleGroupRowAction({ ...baseRow, subscription_type: 'subscription' }, 'delete') })
-    expect(st.deleteConfirmMessage.value).toBe('admin.groups.deleteConfirmSubscription')
-    act(() => { st.handleGroupRowAction(baseRow, 'delete') })
-    expect(st.deleteConfirmMessage.value).toBe('admin.groups.deleteConfirm')
-    act(() => { st.showDeleteDialog.value = false })
+    const openDelete = async (name: string) => {
+      const row = rowOf(name)
+      await user.click(within(row).getByRole('button', { name: 'common.more' }))
+      await user.click(await screen.findByRole('menuitem', { name: 'common.delete' }))
+      return screen.findByRole('dialog')
+    }
+    const subscriptionDelete = await openDelete('Red over')
+    expect(within(subscriptionDelete).getByText('admin.groups.deleteConfirmSubscription')).toBeInTheDocument()
+    await user.click(within(subscriptionDelete).getByRole('button', { name: 'common.cancel' }))
+    const standardDelete = await openDelete('Standard row')
+    expect(within(standardDelete).getByText('admin.groups.deleteConfirm')).toBeInTheDocument()
+    await user.click(within(standardDelete).getByRole('button', { name: 'common.cancel' }))
 
-    act(() => { st.createForm.platform = 'gemini' })
-    await flush()
-    act(() => {
-      st.createForm.subscription_type = 'standard'
-      st.createForm.allow_image_generation = true
-      st.createForm.allow_batch_image_generation = true
-      st.createForm.image_count_billing = true
-      st.createForm.batch_image_discount_multiplier = 0.9
-      st.createForm.batch_image_hold_multiplier = 0.8
-    })
-    await flush()
-    act(() => { st.createForm.subscription_type = 'subscription' })
-    await flush()
-    expect(st.createForm.allow_batch_image_generation).toBe(false)
-    expect(st.createForm.batch_image_discount_multiplier).toBe(0.5)
-    expect(st.createForm.batch_image_hold_multiplier).toBe(0.6)
-    expect(st.createForm.image_count_billing).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'admin.groups.createGroup' }))
+    const dialog = await screen.findByRole('dialog', { name: 'admin.groups.createGroup' })
+    const selectPlatform = async (platform: string) => {
+      await user.click(dialog.querySelector('[data-tour="group-form-platform"] [role="combobox"]')!)
+      await user.click(await screen.findByRole('option', { name: platformLabels[platform] }))
+    }
+    const selectSubscription = async () => {
+      await user.click(within(dialog).getByRole('combobox', { name: 'admin.groups.subscription.type' }))
+      await user.click(await screen.findByRole('option', { name: 'admin.groups.subscription.subscription' }))
+    }
+    const selectStandard = async () => {
+      await user.click(within(dialog).getByRole('combobox', { name: 'admin.groups.subscription.type' }))
+      await user.click(await screen.findByRole('option', { name: 'admin.groups.subscription.standard' }))
+    }
+    const checkboxByText = (text: string) => within(dialog).getByText(text).closest('label')!.querySelector('input')! as HTMLInputElement
+    const inputByText = (text: string) => within(dialog).getByText(text).parentElement!.querySelector('input')! as HTMLInputElement
 
-    act(() => { st.createForm.platform = 'openai' })
-    await flush()
-    act(() => {
-      st.createForm.subscription_type = 'standard'
-      st.createForm.allow_image_generation = true
-      st.createForm.allow_batch_image_generation = true
-      st.createForm.image_count_billing = true
-      st.createForm.batch_image_discount_multiplier = 0.9
-      st.createForm.batch_image_hold_multiplier = 0.8
-    })
-    await flush()
-    expect(st.createForm.allow_batch_image_generation).toBe(false)
-    expect(st.createForm.image_count_billing).toBe(true)
+    await selectPlatform('gemini')
+    await waitFor(() => expect(checkboxByText('admin.groups.imagePricing.allowImageGeneration').checked).toBe(true))
+    const batchCheckbox = () => checkboxByText('admin.groups.imagePricing.allowBatchImageGeneration')
+    await user.click(batchCheckbox())
+    fireEvent.change(inputByText('admin.groups.imagePricing.batchDiscountMultiplier'), { target: { value: '0.9' } })
+    fireEvent.change(inputByText('admin.groups.imagePricing.batchHoldMultiplier'), { target: { value: '0.8' } })
+    await selectSubscription()
+    await waitFor(() => expect(within(dialog).queryByText('admin.groups.imagePricing.allowBatchImageGeneration')).toBeNull())
+    await selectStandard()
+    expect(batchCheckbox().checked).toBe(false)
+    await user.click(batchCheckbox())
+    expect(inputByText('admin.groups.imagePricing.batchDiscountMultiplier').value).toBe('0.5')
+    expect(inputByText('admin.groups.imagePricing.batchHoldMultiplier').value).toBe('0.6')
+    await user.click(checkboxByText('admin.groups.imagePricing.allowImageGeneration'))
+    await waitFor(() => expect(within(dialog).queryByText('admin.groups.imagePricing.allowBatchImageGeneration')).toBeNull())
+    await user.click(checkboxByText('admin.groups.imagePricing.allowImageGeneration'))
+    expect(batchCheckbox().checked).toBe(false)
+    await user.click(batchCheckbox())
+    expect(inputByText('admin.groups.imagePricing.batchDiscountMultiplier').value).toBe('0.5')
+    expect(inputByText('admin.groups.imagePricing.batchHoldMultiplier').value).toBe('0.6')
 
-    act(() => { st.createForm.platform = 'composite' })
-    await flush()
-    act(() => {
-      st.createForm.subscription_type = 'standard'
-      st.createForm.allow_image_generation = false
-      st.createForm.allow_batch_image_generation = true
-      st.createForm.image_count_billing = true
-    })
-    await flush()
-    expect(st.createForm.image_count_billing).toBe(false)
+    await selectPlatform('openai')
+    await waitFor(() => expect(checkboxByText('admin.groups.imagePricing.allowImageGeneration').checked).toBe(false))
+    await user.click(checkboxByText('admin.groups.imagePricing.allowImageGeneration'))
+    const imageCountCheckbox = () => checkboxByText('admin.groups.imagePricing.perImageBilling')
+    await user.click(imageCountCheckbox())
+    await selectSubscription()
+    expect(imageCountCheckbox().checked).toBe(true)
+
+    await selectPlatform('composite')
+    await waitFor(() => expect(checkboxByText('admin.groups.imagePricing.allowImageGeneration').checked).toBe(false))
+    await user.click(checkboxByText('admin.groups.imagePricing.allowImageGeneration'))
+    await user.click(imageCountCheckbox())
+    expect(imageCountCheckbox().checked).toBe(true)
+    await user.click(checkboxByText('admin.groups.imagePricing.allowImageGeneration'))
+    await user.click(checkboxByText('admin.groups.imagePricing.allowImageGeneration'))
+    expect(imageCountCheckbox().checked).toBe(false)
   })
 })
 
@@ -290,7 +351,6 @@ describe('GroupsView interactive forms and table cells', () => {
     await screen.findByText('Alpha')
     await user.click(screen.getByRole('button', { name: 'admin.groups.createGroup' }))
     const createDialog = await screen.findByRole('dialog', { name: 'admin.groups.createGroup' })
-    const st = state()
 
     const sweep = async (scope: HTMLElement, platform: string) => {
       const toggled = new WeakSet<Element>()
@@ -345,13 +405,23 @@ describe('GroupsView interactive forms and table cells', () => {
       }
     }
 
+    const selectCreatePlatform = async (platform: string) => {
+      await user.click(createDialog.querySelector('[data-tour="group-form-platform"] [role="combobox"]')!)
+      await user.click(await screen.findByRole('option', { name: platformLabels[platform] }))
+    }
+    const selectSubscription = async (scope: HTMLElement) => {
+      await user.click(within(scope).getByRole('combobox', { name: 'admin.groups.subscription.type' }))
+      await user.click(await screen.findByRole('option', { name: 'admin.groups.subscription.subscription' }))
+    }
+
     try {
       for (const platform of ['anthropic', 'openai', 'gemini', 'grok', 'antigravity', 'composite']) {
-        act(() => { st.createForm.platform = platform })
+        await selectCreatePlatform(platform)
         await flush()
         await sweep(createDialog, platform)
       }
-      act(() => { st.createForm.platform = 'openai'; st.createForm.subscription_type = 'subscription' })
+      await selectCreatePlatform('openai')
+      await selectSubscription(createDialog)
       await flush()
       await sweep(createDialog, 'openai')
       expect(createDialog.textContent).toContain('admin.groups.peakRate.enable')
@@ -360,18 +430,18 @@ describe('GroupsView interactive forms and table cells', () => {
       expect(screen.queryByRole('dialog', { name: 'admin.groups.createGroup' })).toBeNull()
       expect(groupsAPI.create).not.toHaveBeenCalled()
 
-      await user.click(screen.getByRole('button', { name: 'common.edit' }))
-      const editDialog = await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
       for (const platform of ['openai', 'gemini', 'grok', 'antigravity']) {
-        act(() => { st.editForm.platform = platform })
-        await flush()
+        groupsAPI.getById.mockResolvedValue({ ...baseRow, platform })
+        await user.click(screen.getByRole('button', { name: 'common.edit' }))
+        const editDialog = await screen.findByRole('dialog', { name: 'admin.groups.editGroup' })
+        await waitFor(() => expect(within(editDialog).getByRole('textbox', { name: 'admin.groups.form.name' })).toHaveValue('Alpha'))
         await sweep(editDialog, platform)
+        await user.click(within(editDialog).getByRole('button', { name: 'common.cancel' }))
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'admin.groups.editGroup' })).toBeNull())
       }
-      await user.click(within(editDialog).getByRole('button', { name: 'common.cancel' }))
-      expect(screen.queryByRole('dialog', { name: 'admin.groups.editGroup' })).toBeNull()
       expect(groupsAPI.update).not.toHaveBeenCalled()
     } finally {
       expect(groupsAPI.create).not.toHaveBeenCalled()
     }
-  }, 30_000)
+  }, 60_000)
 })
