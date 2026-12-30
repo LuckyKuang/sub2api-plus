@@ -5,7 +5,6 @@
   "components/account/OAuthAuthorizationFlow.tsx",
   "components/account/ZhipuLinkPanel.tsx",
   "components/admin/account/ReAuthAccountModal.tsx",
-  "components/admin/monitor/MonitorFormDialog.tsx",
   "components/keys/UseKeyModal.tsx",
   "features/admin-advanced/RiskControlPage.tsx",
   "features/admin-advanced/SettingsPage.tsx",
