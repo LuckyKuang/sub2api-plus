@@ -124,8 +124,8 @@ describe('router application shell', () => {
       fetchPublicSettings: fetchSettings,
     })
     await visit('/monitor')
-    expect(screen.getByTestId('app-shell')).toBeInTheDocument()
     expect(await screen.findByTestId('page')).toHaveTextContent('/monitor')
+    expect(screen.getByTestId('app-shell')).toBeInTheDocument()
     expect(fetchSettings).toHaveBeenCalledWith(true)
     await act(async () => {
       useAppStore.setState({ cachedPublicSettings: settings({ channel_monitor_enabled: false }) })
