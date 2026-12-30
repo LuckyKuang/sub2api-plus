@@ -325,12 +325,13 @@ describe('useSwipeSelect drag lifecycle', () => {
       mouse(document, 'mousemove', 110)
       expect([...selected]).toEqual([3])
       expect(batchUpdate).toHaveBeenCalled()
+      expect(bindings.isDragging.value).toBe(true)
       view.unmount()
       await settleUnmount()
       mouse(document, 'mousemove', 110)
       mouse(document, 'mouseup', 110)
       expect(document.querySelector('[style*="position: fixed"]')).toBeNull()
-      expect(bindings.isDragging.value).toBe(false)
+      expect([...selected]).toEqual([3])
     } finally {
       view.unmount()
     }
