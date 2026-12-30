@@ -43,11 +43,6 @@ export default function OpsOpenAITokenStatsCard(props: Props) {
   const items = response?.items ?? []
   const total = response?.total ?? 0
   const totalOutputTokens = response?.total_output_tokens ?? 0
-  const totalPages = (() => {
-    if (viewMode !== 'pagination') return 1
-    const size = pageSize > 0 ? pageSize : 20
-    return Math.max(1, Math.ceil(total / size))
-  })()
 
   const timeRangeOptions = [
     { value: '30m', label: t('admin.ops.timeRange.30m') },
@@ -150,7 +145,11 @@ export default function OpsOpenAITokenStatsCard(props: Props) {
       return
     }
 
-    void loadData()
+    let cancelled = false
+    queueMicrotask(() => {
+      if (!cancelled) void loadData()
+    })
+    return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeRange, viewMode, topN, page, pageSize, platformFilter, groupIdFilter, props.refreshToken])
 
