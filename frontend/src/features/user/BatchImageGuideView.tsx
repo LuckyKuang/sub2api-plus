@@ -273,14 +273,12 @@ export default function BatchImageGuideView(rawProps: Props) {
   }
   const { copyToClipboard } = useClipboard()
   const {
-    apiKeys,
     loadingKeys,
     loadingJobs,
     submitting,
     refreshing,
     cancelling,
     downloading,
-    downloadingBatchId,
     retryingBatchId,
     bulkDownloading,
     bulkDeleting,
@@ -290,8 +288,6 @@ export default function BatchImageGuideView(rawProps: Props) {
     showCreateModal,
     showGuideModal,
     currentJob,
-    selectedBatchId,
-    selectedBatchApiKeyId,
     items,
     batchJobs,
     selectedJobIds,
@@ -373,7 +369,6 @@ export default function BatchImageGuideView(rawProps: Props) {
   }
   const geminiApiKeys = geminiApiKeysFor(state)
   const selectedApiKey = selectedApiKeyFor(state)
-  const filteredApiKeys = filteredApiKeysFor(state)
   const apiKeyFilterOptions: SelectOption[] = [
     { value: '', label: t('batchImage.filters.allApiKeys') },
     ...geminiApiKeys.map(key => ({
@@ -428,7 +423,6 @@ export default function BatchImageGuideView(rawProps: Props) {
     }
     return ids
   }
-  const recoveredOriginalCustomIds = recoveredOriginalCustomIdsFor(state)
   const currentDisplayJob = currentJob ? displayJob(currentJob) : null
   const endpointBase = (() => {
     if (typeof window !== 'undefined') return window.location.origin.replace(/\/+$/, '')
@@ -1385,11 +1379,6 @@ API 调用规范：
     function detailRootBatchId() {
       const snapshot = stateRef.current
       return snapshot.currentJob?.parent_batch_id || snapshot.selectedBatchId || snapshot.currentJob?.id || ''
-    }
-
-    function isChildDetailItem(item: Pick<BatchImageDetailItem, 'batch_id'>) {
-      const rootBatchId = detailRootBatchId()
-      return Boolean(rootBatchId && item.batch_id && item.batch_id !== rootBatchId)
     }
 
     function retrySourceCustomID(customID: string) {
