@@ -21,8 +21,11 @@ preference cookie APIs were removed in stage 2.
 
 Forms are implemented as React components. Some ported screens still use the
 local compatibility layer in `src/lib/compatRuntime.ts` and
-`src/lib/compatServices.ts`; new work should use direct React state and
-effects unless it is repairing an existing port. Use
+`src/lib/compatServices.ts` while they are migrated to direct React hooks and
+state; new code must not import either module. The guard test
+`src/lib/__tests__/compatMigrationGuard.spec.ts` enforces the consumer baseline
+in `src/compat-baseline.json`: an import outside the baseline fails the test,
+and a converted file must be removed from the baseline in the same change. Use
 `src/components/common/DataTable.tsx` and `Pagination.tsx` for console tables.
 Some screens still use the older record list in `features/admin/AdminUI.tsx`.
 
