@@ -115,6 +115,25 @@ describe('router application shell', () => {
     expect(await screen.findByTestId('page')).toHaveTextContent('/dashboard')
   })
 
+  it('mounts the monitor page from cached settings while the refresh revalidates', async () => {
+    let resolveRefresh: (value: PublicSettings | null) => void = () => undefined
+    const fetchSettings = vi.fn(() => new Promise<PublicSettings | null>(resolve => { resolveRefresh = resolve }))
+    useAppStore.setState({
+      cachedPublicSettings: settings({ channel_monitor_enabled: true, channel_monitor_mode: 'v3' }),
+      publicSettingsLoaded: true,
+      fetchPublicSettings: fetchSettings,
+    })
+    await visit('/monitor')
+    expect(screen.getByTestId('app-shell')).toBeInTheDocument()
+    expect(await screen.findByTestId('page')).toHaveTextContent('/monitor')
+    expect(fetchSettings).toHaveBeenCalledWith(true)
+    await act(async () => {
+      useAppStore.setState({ cachedPublicSettings: settings({ channel_monitor_enabled: false }) })
+      resolveRefresh(settings({ channel_monitor_enabled: false }))
+    })
+    expect(await screen.findByTestId('page')).toHaveTextContent('/admin/dashboard')
+  })
+
   it('guards model plaza availability and authentication and supports embedded layout', async () => {
     useAppStore.setState({ cachedPublicSettings: settings({ model_plaza_enabled: false }), publicSettingsLoaded: true })
     await visit('/model-plaza')

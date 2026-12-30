@@ -1,7 +1,7 @@
 import { RouteQueries } from '@/app/RouteQueries'
 import { accessRedirect } from './access'
 import { resolveDocumentTitle } from './title'
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createBrowserRouter, Link, Navigate, Outlet, RouterProvider, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
@@ -139,9 +139,19 @@ function FeatureGate({ path, admin }: { path: string; admin: boolean }) {
   const loaded = useAppStore(state => state.publicSettingsLoaded)
   const monitor = path === '/monitor' || (path.startsWith('/admin/support/') && path.endsWith('/channel-status'))
   const { requires } = pageMeta(path)
-  const [ready, setReady] = useState(() => !monitor && (!requires || loaded))
+  // Loaded settings mount the shell immediately; the monitor route revalidates
+  // in the background instead of replacing the shell with a full-page spinner.
+  const [ready, setReady] = useState(loaded)
+  const refreshed = useRef(false)
   useEffect(() => {
-    if (ready) return
+    if (ready) {
+      if (monitor && !refreshed.current) {
+        refreshed.current = true
+        void useAppStore.getState().fetchPublicSettings(true)
+      }
+      return
+    }
+    refreshed.current = true
     let active = true
     const finish = () => { if (active) setReady(true) }
     void useAppStore.getState().fetchPublicSettings(monitor).then(finish, finish)

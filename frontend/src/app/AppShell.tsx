@@ -1,11 +1,13 @@
 import { UserTableLayout } from '@/components/common/DataTable'
-import { useLayoutEffect } from 'react'
+import { Suspense, useEffect, useLayoutEffect, type ReactNode } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { AppSidebar } from '@/components/layout/AppSidebar'
 import { AdminSupportBanner } from '@/components/admin/support/AdminSupportBanner'
+import { LoadingSpinner } from '@/components/common'
 import { usePortalArea } from '@/hooks/usePortalArea'
 import { useUserView } from '@/hooks/useUserView'
 import { useRoutePrefetch } from '@/hooks/useRoutePrefetch'
+import { startNavigation, endNavigation } from '@/hooks/useNavigationLoading'
 import { useSignal } from '@/lib/useSignal'
 import { useAppStore } from '@/stores/app'
 import { selfPaths, supportResourceFromPath } from '@/utils/adminSupport'
@@ -42,6 +44,15 @@ function useSupportTransition() {
   return transitioning
 }
 
+// Lazy route chunks load inside the page area so the shell never unmounts.
+function ContentPending(): ReactNode {
+  useEffect(() => {
+    startNavigation()
+    return endNavigation
+  }, [])
+  return <div className="flex min-h-[12rem] items-center justify-center"><LoadingSpinner /></div>
+}
+
 export function AppShell() {
   const { pathname } = useLocation()
   useRoutePrefetch()
@@ -65,7 +76,9 @@ export function AppShell() {
       <AppHeader />
       <main className="app-main"><div className="app-page">
         {support && user && <AdminSupportBanner target={user} className="support-banner-spacing" />}
-        <UserTableLayout.Provider value={area === 'user'}><Outlet /></UserTableLayout.Provider>
+        <UserTableLayout.Provider value={area === 'user'}>
+          <Suspense fallback={<ContentPending />}><Outlet /></Suspense>
+        </UserTableLayout.Provider>
       </div></main>
     </div>
     {transitioning && <div className="support-transition-blocker fixed inset-0 z-[120] cursor-wait" aria-hidden="true" />}

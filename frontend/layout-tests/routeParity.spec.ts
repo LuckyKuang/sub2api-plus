@@ -384,3 +384,34 @@ test('mobile keys and read-only image modes remain usable with partial data', as
   await expect(page.getByRole('button', { name: 'New Task' })).toBeDisabled()
   expect(writes).toEqual([])
 })
+
+// Entering Service status used to replace the whole console with a full-page
+// spinner while the lazy page chunk and the monitor settings refresh loaded.
+// The shell must stay mounted and the page renders inside its content area.
+test('service status navigation keeps the console shell mounted', async ({ page }) => {
+  await fixture(page, 'user', { channel_monitor_enabled: true, channel_monitor_mode: 'v3' })
+  await page.route('**/api/v1/channel-monitor-v3/snapshot*', route => route.fulfill({ json: { code: 0, data: {
+    monitoring_enabled: true, computed_at: '2026-12-30T00:00:00Z', data_through: null,
+    summary: { status: 'normal', normal: 1, affected: 0, unknown: 0, recovering: 0, active_events: 0 },
+    platforms: [], incidents: [],
+  } } }))
+  await page.goto('/dashboard')
+  const monitor = page.locator('a[href="/monitor"]')
+  await expect(monitor).toBeVisible()
+  await page.evaluate(() => {
+    const state = { lost: 0 }
+    ;(window as unknown as { __shellWatch: typeof state }).__shellWatch = state
+    const watch = () => {
+      if (!document.querySelector('.app-layout')) state.lost += 1
+      requestAnimationFrame(watch)
+    }
+    requestAnimationFrame(watch)
+  })
+  for (let round = 0; round < 2; round++) {
+    await monitor.click()
+    await expect(page.locator('main')).toContainText('Service status')
+    await page.locator('a[href="/dashboard"]').first().click()
+    await expect(page.locator('.app-layout')).toBeVisible()
+  }
+  expect(await page.evaluate(() => (window as unknown as { __shellWatch: { lost: number } }).__shellWatch.lost)).toBe(0)
+})
