@@ -82,6 +82,20 @@ async function settleUnmount() {
 function mountSwipe(initialSelected: number[] = [], batch = false, virtual = false, customVirtual?: SwipeSelectVirtualContext) {
   const selected = new Set(initialSelected)
   const data = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }]
+  const adapter: SwipeSelectAdapter = {
+    isSelected: id => selected.has(id),
+    select: id => { selected.add(id) },
+    deselect: id => { selected.delete(id) },
+    ...(batch ? {
+      batchUpdate: (update: (draft: Set<number>) => void) => {
+        const draft = new Set(selected)
+        update(draft)
+        selected.clear()
+        draft.forEach(id => selected.add(id))
+      },
+    } : {}),
+  }
+  const dragging = { value: false }
   let containerRef!: { current: HTMLElement | null }
   const virtualContext: SwipeSelectVirtualContext | undefined = virtual ? (customVirtual ?? {
     getVirtualizer: () => ({
@@ -101,25 +115,15 @@ function mountSwipe(initialSelected: number[] = [], batch = false, virtual = fal
   function Harness() {
     const container = useRef<HTMLElement | null>(null)
     containerRef = container
-    const adapter: SwipeSelectAdapter = {
-      isSelected: id => selected.has(id),
-      select: id => { selected.add(id) },
-      deselect: id => { selected.delete(id) },
-      ...(batch ? {
-        batchUpdate: (update: (draft: Set<number>) => void) => {
-          const draft = new Set(selected)
-          update(draft)
-          selected.clear()
-          draft.forEach(id => selected.add(id))
-        },
-      } : {}),
-    }
     const { isDragging } = useSwipeSelect(container, adapter, virtualContext)
-    bindings = {
-      containerRef: container,
-      setContainer: (el: HTMLElement | null) => { container.current = el },
-      isDragging: { value: isDragging },
-      adapter,
+    dragging.value = isDragging
+    if (!bindings) {
+      bindings = {
+        containerRef: container,
+        setContainer: (el: HTMLElement | null) => { container.current = el },
+        isDragging: dragging,
+        adapter,
+      }
     }
     return <div className="table-page-layout"><p>copyable</p><div ref={bindings.setContainer}><table><tbody>
       <tr data-row-id="1"><td>One</td></tr><tr data-row-id="2"><td>Two</td></tr>

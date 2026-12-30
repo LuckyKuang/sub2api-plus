@@ -26,7 +26,12 @@ vi.mock('@/lib/compatServices', async importOriginal => ({
 vi.mock('i18next', () => ({ default: { t: (key: string, params?: { count?: number }) => key === 'admin.proxies.batchQualityDone' ? `${key}:${JSON.stringify(params)}` : key === 'admin.groups.accountsCount' ? `${key}:${params?.count}` : key, resolvedLanguage: 'en', language: 'en', exists: () => false, getResource: () => undefined, on: vi.fn(), off: vi.fn() } }))
 vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string, params?: object) => key === 'admin.proxies.batchQualityDone' ? `${key}:${JSON.stringify(params)}` : key, i18n: { language: 'en' } }),
+  useTranslation: () => ({
+    t: (key: string, params?: object) => key === 'admin.proxies.batchQualityDone'
+      ? `${key}:${JSON.stringify(params)}`
+      : key === 'admin.groups.accountsCount' ? `${key}:${(params as { count?: number } | undefined)?.count}` : key,
+    i18n: { language: 'en' },
+  }),
 }))
 vi.mock('@/components/account/OutboundIdentityEditor', () => ({ default: () => null }))
 vi.mock('@/components/common/DateTimePicker', () => ({ DateTimePicker: () => null }))

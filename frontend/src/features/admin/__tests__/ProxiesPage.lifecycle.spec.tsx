@@ -13,6 +13,16 @@ vi.mock('@/api/admin', () => ({ adminAPI: { proxies: api } }))
 vi.mock('@/stores/app', () => ({
   useAppStore: Object.assign((selector?: (state: typeof api) => unknown) => selector ? selector(api) : api, { getState: () => api }),
 }))
+vi.mock('@/hooks/useClipboard', () => ({
+  useClipboard: () => ({
+    copied: false,
+    copyToClipboard: async (text: string, successMessage?: string) => {
+      await navigator.clipboard.writeText(text)
+      api.showSuccess(successMessage)
+      return true
+    },
+  }),
+}))
 vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
 vi.mock('i18next', () => ({ default: { t: (key: string) => key, resolvedLanguage: 'en', language: 'en' } }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
