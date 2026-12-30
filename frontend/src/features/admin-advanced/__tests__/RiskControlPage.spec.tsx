@@ -1,7 +1,7 @@
 import en from '@/i18n/locales/en'
 import zh from '@/i18n/locales/zh'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import RiskControlPage from '../RiskControlPage'
 import { useAppStore } from '@/stores/app'
 import { renderWithQuery } from '../testUtils'
@@ -21,15 +21,6 @@ const riskAPI = vi.hoisted(() => ({
   testAPIKeys: api.testKeys,
   listSessionBlocks: api.sessions,
 }))
-const setups = vi.hoisted(() => [] as Record<string, any>[])
-vi.mock('@/lib/compatRuntime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
-  return { ...actual, useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
-    const state = actual.useSetup(setup, props)
-    setups.push(state)
-    return state
-  } }
-})
 vi.mock('@/api/admin', () => ({ adminAPI: {
   riskControl: riskAPI,
   groups: { getAll: api.all },
@@ -718,20 +709,33 @@ describe('RiskControlPage remaining records and audit-test branches', () => {
 
   // Generation isolation: an older runtime response cannot overwrite the newest status or loading state.
   it('ignores an older runtime response and its loading state after a newer refresh settles', async () => {
+    const intervals: Array<{ cb: () => void; ms: number }> = []
+    const setIntervalSpy = vi.spyOn(window, 'setInterval').mockImplementation(((cb: TimerHandler, ms?: number) => {
+      intervals.push({ cb: cb as () => void, ms: ms ?? 0 })
+      return 4321
+    }) as unknown as typeof window.setInterval)
+    const clearIntervalSpy = vi.spyOn(window, 'clearInterval').mockImplementation((() => {}) as unknown as typeof window.clearInterval)
     renderWithQuery(<RiskControlPage />)
     await screen.findByText('admin.riskControl.preBlockSyncStatus')
-    const state = () => setups.filter(candidate => typeof candidate.loadStatus === 'function').at(-1)!
     let resolveOld!: (value: unknown) => void
     api.status.mockReset()
     api.status.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve })).mockResolvedValueOnce({ ...config, process_status: 'running', queue_length: 0, queue_size: 100, processed: 12, mode: 'pre_block', pre_block_active: 2, pre_block_checked: 10, pre_block_allowed: 8, pre_block_blocked: 2, pre_block_errors: 1, pre_block_avg_latency_ms: 15 })
-    const older = state().loadStatus()
-    await state().loadStatus()
-    expect(state().status.value.processed).toBe(12)
-    expect(state().statusLoading.value).toBe(false)
-    resolveOld?.({ ...config, process_status: 'running', queue_length: 0, queue_size: 100, processed: 1, mode: 'pre_block', pre_block_active: 2, pre_block_checked: 10, pre_block_allowed: 8, pre_block_blocked: 2, pre_block_errors: 1, pre_block_avg_latency_ms: 15 })
-    await older
-    expect(state().status.value.processed).toBe(12)
-    expect(state().statusLoading.value).toBe(false)
+    const timer = intervals.filter(interval => interval.ms === 15000).at(-1)!
+    await act(async () => {
+      timer.cb()
+      timer.cb()
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(screen.getByText('admin.riskControl.processed').nextElementSibling).toHaveTextContent('12'))
+    expect(screen.getByRole('button', { name: 'admin.riskControl.refreshStatus' })).toBeEnabled()
+    await act(async () => {
+      resolveOld?.({ ...config, process_status: 'running', queue_length: 0, queue_size: 100, processed: 1, mode: 'pre_block', pre_block_active: 2, pre_block_checked: 10, pre_block_allowed: 8, pre_block_blocked: 2, pre_block_errors: 1, pre_block_avg_latency_ms: 15 })
+      await Promise.resolve()
+    })
+    expect(screen.getByText('admin.riskControl.processed').nextElementSibling).toHaveTextContent('12')
+    expect(screen.getByRole('button', { name: 'admin.riskControl.refreshStatus' })).toBeEnabled()
+    setIntervalSpy.mockRestore()
+    clearIntervalSpy.mockRestore()
   })
 
   // Failure/attribution: logs show the moderation platform and endpoint health warnings stay amber.
