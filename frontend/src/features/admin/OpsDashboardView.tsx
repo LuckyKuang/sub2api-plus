@@ -1,9 +1,9 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars , react-hooks/rules-of-hooks, @typescript-eslint/ban-ts-comment */
-import { useSetup, ref, computed, watch, onMounted, onUnmounted, useI18n, cls, sty } from '@/lib/compatRuntime'
-import { Fragment } from 'react'
-import { useDebounceFn, useIntervalFn } from '@/lib/compatServices'
-import { useRoute, useRouter } from '@/lib/compatServices'
-import { useProductAppearance } from '@/lib/compatServices'
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { cls, sty } from '@/utils/classNames'
+import { useProductAppearance } from '@/hooks/useProductAppearance'
 import {
   opsAPI,
   type OpsDashboardOverview,
@@ -13,7 +13,8 @@ import {
   type OpsThroughputTrendResponse,
   type OpsMetricThresholds
 } from '@/api/admin/ops'
-import { useAdminSettingsStore, useAppStore } from '@/lib/compatServices'
+import { useAdminSettingsStore } from '@/stores/adminSettings'
+import { useAppStore } from '@/stores/app'
 import OpsDashboardSkeleton from '@/views/admin/ops/components/OpsDashboardSkeleton'
 import OpsDashboardHeader from '@/views/admin/ops/components/OpsDashboardHeader'
 import { WorkspaceTabs } from '@/components/common/WorkspaceTabs'
@@ -40,176 +41,298 @@ type QueryMode = 'auto' | 'raw' | 'preagg'
 
 type DetailReturnTarget = 'errorList' | 'requestList' | null
 
+const allowedTimeRanges = new Set<TimeRange>(['5m', '30m', '1h', '6h', '24h', 'custom'])
+const allowedQueryModes = new Set<QueryMode>(['auto', 'raw', 'preagg'])
+
+const QUERY_KEYS = {
+  timeRange: 'tr',
+  platform: 'platform',
+  groupId: 'group_id',
+  queryMode: 'mode',
+  fullscreen: 'fullscreen',
+
+  // Deep links
+  openErrorDetails: 'open_error_details',
+  errorType: 'error_type',
+  alertRuleId: 'alert_rule_id',
+  openAlertRules: 'open_alert_rules'
+} as const
+
+function parseQuery(search: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  new URLSearchParams(search).forEach((value, key) => { out[key] = value })
+  return out
+}
+
+function readQueryString(query: Record<string, string>, key: string): string {
+  const value = query[key]
+  return typeof value === 'string' ? value : ''
+}
+
+function readQueryNumber(query: Record<string, string>, key: string): number | null {
+  const raw = readQueryString(query, key)
+  if (!raw) return null
+  const n = Number.parseInt(raw, 10)
+  return Number.isFinite(n) ? n : null
+}
+
+function isCanceledRequest(err: unknown): boolean {
+  return (
+    !!err &&
+    typeof err === 'object' &&
+    'code' in err &&
+    (err as Record<string, unknown>).code === 'ERR_CANCELED'
+  )
+}
+
+function isOpsDisabledError(err: unknown): boolean {
+  return (
+    !!err &&
+    typeof err === 'object' &&
+    'code' in err &&
+    typeof (err as Record<string, unknown>).code === 'string' &&
+    (err as Record<string, unknown>).code === 'OPS_DISABLED'
+  )
+}
+
+function pathWithQuery(pathname: string, nextQuery: Record<string, any>): string {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(nextQuery)) {
+    if (value == null) continue
+    if (Array.isArray(value)) value.forEach((item) => params.append(key, String(item)))
+    else params.set(key, String(value))
+  }
+  const search = params.toString()
+  return `${pathname}${search ? `?${search}` : ''}`
+}
+
 export default function OpsDashboard() {
-  const $s = useSetup(function useSetupState() {
+  // Fullscreen replaces AppLayout, so the view must keep owning its palette.
+  useProductAppearance()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const locationRef = useRef(location)
+  locationRef.current = location
+  const query = parseQuery(location.search)
+  const queryRef = useRef(query)
+  queryRef.current = query
+  const { t } = useTranslation()
+  const tRef = useRef(t)
+  tRef.current = t
 
+  const opsEnabled = useAdminSettingsStore(state => state.opsMonitoringEnabled)
+  const opsQueryModeDefault = useAdminSettingsStore(state => state.opsQueryModeDefault)
+  const fetchAdminSettings = useAdminSettingsStore(state => state.fetch)
+  const opsEnabledRef = useRef(opsEnabled)
+  opsEnabledRef.current = opsEnabled
+  const opsQueryModeDefaultRef = useRef(opsQueryModeDefault)
+  opsQueryModeDefaultRef.current = opsQueryModeDefault
 
-    // Fullscreen replaces AppLayout, so the view must keep owning its palette.
-    useProductAppearance()
-    const route = useRoute()
-    const router = useRouter()
-    const appStore = useAppStore()
-    const adminSettingsStore = useAdminSettingsStore()
-    const { t } = useI18n()
-    const activeTab = ref('overview')
-    const workspaceTabs = computed(() => [
-      { value: 'overview', label: t('workspace.opsMonitoring'), panelId: 'ops-panel-overview' },
-      { value: 'alerts', label: t('workspace.alerts'), panelId: 'ops-panel-alerts' },
-      { value: 'logs', label: t('workspace.systemLogs'), panelId: 'ops-panel-logs' },
-    ])
+  const [activeTab, setActiveTab] = useState('overview')
+  const workspaceTabs = [
+    { value: 'overview', label: t('workspace.opsMonitoring'), panelId: 'ops-panel-overview' },
+    { value: 'alerts', label: t('workspace.alerts'), panelId: 'ops-panel-alerts' },
+    { value: 'logs', label: t('workspace.systemLogs'), panelId: 'ops-panel-logs' },
+  ]
 
-    const opsEnabled = computed(() => adminSettingsStore.opsMonitoringEnabled)
+  const initialRoute = (() => {
+    const q = queryRef.current
+    const nextTimeRange = readQueryString(q, QUERY_KEYS.timeRange)
+    const initTimeRange: TimeRange = nextTimeRange && allowedTimeRanges.has(nextTimeRange as TimeRange)
+      ? nextTimeRange as TimeRange
+      : '1h'
+    const initPlatform = readQueryString(q, QUERY_KEYS.platform) || ''
+    const groupIdRaw = readQueryNumber(q, QUERY_KEYS.groupId)
+    const initGroupId = typeof groupIdRaw === 'number' && groupIdRaw > 0 ? groupIdRaw : null
+    const nextMode = readQueryString(q, QUERY_KEYS.queryMode)
+    let initQueryMode: QueryMode
+    if (nextMode && allowedQueryModes.has(nextMode as QueryMode)) {
+      initQueryMode = nextMode as QueryMode
+    } else {
+      const fallback = opsQueryModeDefaultRef.current || 'auto'
+      initQueryMode = allowedQueryModes.has(fallback as QueryMode) ? fallback as QueryMode : 'auto'
+    }
+    const openRules = readQueryString(q, QUERY_KEYS.openAlertRules)
+    const ruleID = readQueryNumber(q, QUERY_KEYS.alertRuleId)
+    const openErr = readQueryString(q, QUERY_KEYS.openErrorDetails)
+    const typ = readQueryString(q, QUERY_KEYS.errorType)
+    return {
+      timeRange: initTimeRange,
+      platform: initPlatform,
+      groupId: initGroupId,
+      queryMode: initQueryMode,
+      showAlertRulesCard: openRules === '1' || openRules === 'true' || (typeof ruleID === 'number' && ruleID > 0),
+      showErrorDetails: openErr === '1' || openErr === 'true',
+      errorDetailsType: (typ === 'upstream' ? 'upstream' : 'request') as 'request' | 'upstream',
+    }
+  })()
 
-    const allowedTimeRanges = new Set<TimeRange>(['5m', '30m', '1h', '6h', '24h', 'custom'])
+  const [loading, setLoading] = useState(true)
+  const loadingRef = useRef(true)
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(() => new Date())
 
-    const allowedQueryModes = new Set<QueryMode>(['auto', 'raw', 'preagg'])
+  const [timeRange, setTimeRange] = useState<TimeRange>(initialRoute.timeRange)
+  const timeRangeRef = useRef<TimeRange>(initialRoute.timeRange)
+  function updateTimeRange(value: TimeRange) {
+    timeRangeRef.current = value
+    setTimeRange(value)
+  }
+  const [platform, setPlatform] = useState<string>(initialRoute.platform)
+  const platformRef = useRef<string>(initialRoute.platform)
+  function updatePlatform(value: string) {
+    platformRef.current = value
+    setPlatform(value)
+  }
+  const [groupId, setGroupId] = useState<number | null>(initialRoute.groupId)
+  const groupIdRef = useRef<number | null>(initialRoute.groupId)
+  function updateGroupId(value: number | null) {
+    groupIdRef.current = value
+    setGroupId(value)
+  }
+  const [queryMode, setQueryMode] = useState<QueryMode>(initialRoute.queryMode)
+  const queryModeRef = useRef<QueryMode>(initialRoute.queryMode)
+  function updateQueryMode(value: QueryMode) {
+    queryModeRef.current = value
+    setQueryMode(value)
+  }
+  const [customStartTime, setCustomStartTime] = useState<string | null>(null)
+  const customStartTimeRef = useRef<string | null>(null)
+  function updateCustomStartTime(value: string | null) {
+    customStartTimeRef.current = value
+    setCustomStartTime(value)
+  }
+  const [customEndTime, setCustomEndTime] = useState<string | null>(null)
+  const customEndTimeRef = useRef<string | null>(null)
+  function updateCustomEndTime(value: string | null) {
+    customEndTimeRef.current = value
+    setCustomEndTime(value)
+  }
+  const switchTrendWindowHours = 5
+  const switchTrendTimeRange = `${switchTrendWindowHours}h`
+  const switchTrendWindowMs = switchTrendWindowHours * 60 * 60 * 1000
 
-    const loading = ref(true)
-    const hasLoadedOnce = ref(false)
-    const errorMessage = ref('')
-    const lastUpdated = ref<Date | null>(new Date())
+  const isApplyingRouteQuery = useRef(false)
+  const isSyncingRouteQuery = useRef(false)
+  const skipNextFilterSync = useRef(false)
 
-    const timeRange = ref<TimeRange>('1h')
-    const platform = ref<string>('')
-    const groupId = ref<number | null>(null)
-    const queryMode = ref<QueryMode>('auto')
-    const customStartTime = ref<string | null>(null)
-    const customEndTime = ref<string | null>(null)
-    const switchTrendWindowHours = 5
-    const switchTrendTimeRange = `${switchTrendWindowHours}h`
-    const switchTrendWindowMs = switchTrendWindowHours * 60 * 60 * 1000
+  // Fullscreen mode
+  const isFullscreen = (() => {
+    const val = query[QUERY_KEYS.fullscreen]
+    return val === '1' || val === 'true'
+  })()
+  const isFullscreenRef = useRef(isFullscreen)
+  isFullscreenRef.current = isFullscreen
 
-    const QUERY_KEYS = {
-      timeRange: 'tr',
-      platform: 'platform',
-      groupId: 'group_id',
-      queryMode: 'mode',
-      fullscreen: 'fullscreen',
+  function replaceRouteQuery(nextQuery: Record<string, any>) {
+    void navigate(pathWithQuery(locationRef.current.pathname, nextQuery), { replace: true })
+  }
 
-      // Deep links
-      openErrorDetails: 'open_error_details',
-      errorType: 'error_type',
-      alertRuleId: 'alert_rule_id',
-      openAlertRules: 'open_alert_rules'
-    } as const
+  function exitFullscreen() {
+    const nextQuery = { ...queryRef.current }
+    delete nextQuery[QUERY_KEYS.fullscreen]
+    replaceRouteQuery(nextQuery)
+  }
 
-    const isApplyingRouteQuery = ref(false)
-    const isSyncingRouteQuery = ref(false)
+  function enterFullscreen() {
+    replaceRouteQuery({ ...queryRef.current, [QUERY_KEYS.fullscreen]: '1' })
+  }
 
-    // Fullscreen mode
-    const isFullscreen = computed(() => {
-      const val = route.query[QUERY_KEYS.fullscreen]
-      return val === '1' || val === 'true'
+  function handleKeydown(e: KeyboardEvent) {
+    if (e.key === 'Escape' && isFullscreenRef.current) {
+      exitFullscreen()
+    }
+  }
+
+  const dashboardFetchController = useRef<AbortController | null>(null)
+  const dashboardFetchSeq = useRef(0)
+
+  function abortDashboardFetch() {
+    if (dashboardFetchController.current) {
+      dashboardFetchController.current.abort()
+      dashboardFetchController.current = null
+    }
+  }
+
+  function applyRouteQueryToState(q: Record<string, string>) {
+    let changed = false
+    const nextTimeRange = readQueryString(q, QUERY_KEYS.timeRange)
+    if (nextTimeRange && allowedTimeRanges.has(nextTimeRange as TimeRange) && nextTimeRange !== timeRangeRef.current) {
+      updateTimeRange(nextTimeRange as TimeRange)
+      changed = true
+    }
+
+    const nextPlatform = readQueryString(q, QUERY_KEYS.platform) || ''
+    if (nextPlatform !== platformRef.current) {
+      updatePlatform(nextPlatform)
+      changed = true
+    }
+
+    const groupIdRaw = readQueryNumber(q, QUERY_KEYS.groupId)
+    const nextGroupId = typeof groupIdRaw === 'number' && groupIdRaw > 0 ? groupIdRaw : null
+    if (nextGroupId !== groupIdRef.current) {
+      updateGroupId(nextGroupId)
+      changed = true
+    }
+
+    const nextMode = readQueryString(q, QUERY_KEYS.queryMode)
+    let resolvedMode: QueryMode
+    if (nextMode && allowedQueryModes.has(nextMode as QueryMode)) {
+      resolvedMode = nextMode as QueryMode
+    } else {
+      const fallback = opsQueryModeDefaultRef.current || 'auto'
+      resolvedMode = allowedQueryModes.has(fallback as QueryMode) ? fallback as QueryMode : 'auto'
+    }
+    if (resolvedMode !== queryModeRef.current) {
+      updateQueryMode(resolvedMode)
+      changed = true
+    }
+
+    // Deep links
+    const openRules = readQueryString(q, QUERY_KEYS.openAlertRules)
+    if (openRules === '1' || openRules === 'true') {
+      setShowAlertRulesCard(true)
+    }
+
+    const ruleID = readQueryNumber(q, QUERY_KEYS.alertRuleId)
+    if (typeof ruleID === 'number' && ruleID > 0) {
+      setShowAlertRulesCard(true)
+    }
+
+    const openErr = readQueryString(q, QUERY_KEYS.openErrorDetails)
+    if (openErr === '1' || openErr === 'true') {
+      const typ = readQueryString(q, QUERY_KEYS.errorType)
+      setErrorDetailsType(typ === 'upstream' ? 'upstream' : 'request')
+      setShowErrorDetails(true)
+    }
+    return changed
+  }
+
+  function buildQueryFromState() {
+    const next: Record<string, any> = { ...queryRef.current }
+
+    Object.values(QUERY_KEYS).forEach((k) => {
+      delete next[k]
     })
 
-    function exitFullscreen() {
-      const nextQuery = { ...route.query }
-      delete nextQuery[QUERY_KEYS.fullscreen]
-      router.replace({ query: nextQuery })
-    }
+    if (timeRangeRef.current !== '1h') next[QUERY_KEYS.timeRange] = timeRangeRef.current
+    if (platformRef.current) next[QUERY_KEYS.platform] = platformRef.current
+    if (typeof groupIdRef.current === 'number' && groupIdRef.current > 0) next[QUERY_KEYS.groupId] = String(groupIdRef.current)
+    if (queryModeRef.current !== 'auto') next[QUERY_KEYS.queryMode] = queryModeRef.current
 
-    function enterFullscreen() {
-      const nextQuery = { ...route.query, [QUERY_KEYS.fullscreen]: '1' }
-      router.replace({ query: nextQuery })
-    }
+    return next
+  }
 
-    function handleKeydown(e: KeyboardEvent) {
-      if (e.key === 'Escape' && isFullscreen.value) {
-        exitFullscreen()
-      }
-    }
-
-    let dashboardFetchController: AbortController | null = null
-    let dashboardFetchSeq = 0
-
-    function isCanceledRequest(err: unknown): boolean {
-      return (
-        !!err &&
-        typeof err === 'object' &&
-        'code' in err &&
-        (err as Record<string, unknown>).code === 'ERR_CANCELED'
-      )
-    }
-
-    function abortDashboardFetch() {
-      if (dashboardFetchController) {
-        dashboardFetchController.abort()
-        dashboardFetchController = null
-      }
-    }
-
-    const readQueryString = (key: string): string => {
-      const value = route.query[key]
-      if (typeof value === 'string') return value
-      if (Array.isArray(value) && typeof value[0] === 'string') return value[0]
-      return ''
-    }
-
-    const readQueryNumber = (key: string): number | null => {
-      const raw = readQueryString(key)
-      if (!raw) return null
-      const n = Number.parseInt(raw, 10)
-      return Number.isFinite(n) ? n : null
-    }
-
-    const applyRouteQueryToState = () => {
-      const nextTimeRange = readQueryString(QUERY_KEYS.timeRange)
-      if (nextTimeRange && allowedTimeRanges.has(nextTimeRange as TimeRange)) {
-        timeRange.value = nextTimeRange as TimeRange
-      }
-
-      platform.value = readQueryString(QUERY_KEYS.platform) || ''
-
-      const groupIdRaw = readQueryNumber(QUERY_KEYS.groupId)
-      groupId.value = typeof groupIdRaw === 'number' && groupIdRaw > 0 ? groupIdRaw : null
-
-      const nextMode = readQueryString(QUERY_KEYS.queryMode)
-      if (nextMode && allowedQueryModes.has(nextMode as QueryMode)) {
-        queryMode.value = nextMode as QueryMode
-      } else {
-        const fallback = adminSettingsStore.opsQueryModeDefault || 'auto'
-        queryMode.value = allowedQueryModes.has(fallback as QueryMode) ? (fallback as QueryMode) : 'auto'
-      }
-
-      // Deep links
-      const openRules = readQueryString(QUERY_KEYS.openAlertRules)
-      if (openRules === '1' || openRules === 'true') {
-        showAlertRulesCard.value = true
-      }
-
-      const ruleID = readQueryNumber(QUERY_KEYS.alertRuleId)
-      if (typeof ruleID === 'number' && ruleID > 0) {
-        showAlertRulesCard.value = true
-      }
-
-      const openErr = readQueryString(QUERY_KEYS.openErrorDetails)
-      if (openErr === '1' || openErr === 'true') {
-        const typ = readQueryString(QUERY_KEYS.errorType)
-        errorDetailsType.value = typ === 'upstream' ? 'upstream' : 'request'
-        showErrorDetails.value = true
-      }
-    }
-
-    const buildQueryFromState = () => {
-      const next: Record<string, any> = { ...route.query }
-
-      Object.values(QUERY_KEYS).forEach((k) => {
-        delete next[k]
-      })
-
-      if (timeRange.value !== '1h') next[QUERY_KEYS.timeRange] = timeRange.value
-      if (platform.value) next[QUERY_KEYS.platform] = platform.value
-      if (typeof groupId.value === 'number' && groupId.value > 0) next[QUERY_KEYS.groupId] = String(groupId.value)
-      if (queryMode.value !== 'auto') next[QUERY_KEYS.queryMode] = queryMode.value
-
-      return next
-    }
-
-    const syncQueryToRoute = useDebounceFn(async () => {
-      if (isApplyingRouteQuery.value) return
+  const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  function scheduleSyncQueryToRoute() {
+    if (syncTimer.current) clearTimeout(syncTimer.current)
+    syncTimer.current = setTimeout(async () => {
+      syncTimer.current = null
+      if (isApplyingRouteQuery.current) return
       const nextQuery = buildQueryFromState()
 
-      const curr = route.query as Record<string, any>
+      const curr = queryRef.current as Record<string, any>
       const nextKeys = Object.keys(nextQuery)
       const currKeys = Object.keys(curr)
       const sameLength = nextKeys.length === currKeys.length
@@ -217,555 +340,576 @@ export default function OpsDashboard() {
       if (sameValues) return
 
       try {
-        isSyncingRouteQuery.value = true
-        await router.replace({ query: nextQuery })
+        isSyncingRouteQuery.current = true
+        await navigate(pathWithQuery(locationRef.current.pathname, nextQuery), { replace: true })
       } finally {
-        isSyncingRouteQuery.value = false
+        isSyncingRouteQuery.current = false
       }
     }, 250)
+  }
 
-    const overview = ref<OpsDashboardOverview | null>(null)
-    const metricThresholds = ref<OpsMetricThresholds | null>(null)
+  const [overview, setOverview] = useState<OpsDashboardOverview | null>(null)
+  const [metricThresholds, setMetricThresholds] = useState<OpsMetricThresholds | null>(null)
 
-    const throughputTrend = ref<OpsThroughputTrendResponse | null>(null)
-    const loadingTrend = ref(false)
+  const [throughputTrend, setThroughputTrend] = useState<OpsThroughputTrendResponse | null>(null)
+  const [loadingTrend, setLoadingTrend] = useState(false)
 
-    const switchTrend = ref<OpsThroughputTrendResponse | null>(null)
-    const loadingSwitchTrend = ref(false)
+  const [switchTrend, setSwitchTrend] = useState<OpsThroughputTrendResponse | null>(null)
+  const [loadingSwitchTrend, setLoadingSwitchTrend] = useState(false)
 
-    const latencyHistogram = ref<OpsLatencyHistogramResponse | null>(null)
-    const loadingLatency = ref(false)
+  const [latencyHistogram, setLatencyHistogram] = useState<OpsLatencyHistogramResponse | null>(null)
+  const [loadingLatency, setLoadingLatency] = useState(false)
 
-    const errorTrend = ref<OpsErrorTrendResponse | null>(null)
-    const loadingErrorTrend = ref(false)
+  const [errorTrend, setErrorTrend] = useState<OpsErrorTrendResponse | null>(null)
+  const [loadingErrorTrend, setLoadingErrorTrend] = useState(false)
 
-    const errorDistribution = ref<OpsErrorDistributionResponse | null>(null)
-    const loadingErrorDistribution = ref(false)
+  const [errorDistribution, setErrorDistribution] = useState<OpsErrorDistributionResponse | null>(null)
+  const [loadingErrorDistribution, setLoadingErrorDistribution] = useState(false)
 
-    const selectedErrorId = ref<number | null>(null)
-    const showErrorModal = ref(false)
+  const [selectedErrorId, setSelectedErrorId] = useState<number | null>(null)
+  const [showErrorModal, setShowErrorModal] = useState(false)
 
-    const showErrorDetails = ref(false)
-    const errorDetailsType = ref<'request' | 'upstream'>('request')
+  const [showErrorDetails, setShowErrorDetails] = useState(initialRoute.showErrorDetails)
+  const [errorDetailsType, setErrorDetailsType] = useState<'request' | 'upstream'>(initialRoute.errorDetailsType)
 
-    const showRequestDetails = ref(false)
-    const requestDetailsPreset = ref<OpsRequestDetailsPreset>({
-      title: '',
+  const [showRequestDetails, setShowRequestDetails] = useState(false)
+  const [requestDetailsPreset, setRequestDetailsPreset] = useState<OpsRequestDetailsPreset>({
+    title: '',
+    kind: 'all',
+    sort: 'created_at_desc'
+  })
+
+  // 记录单条错误详情来自哪个列表，便于"返回列表"时重新打开对应弹窗并保留状态。
+  const [detailReturnTarget, setDetailReturnTarget] = useState<DetailReturnTarget>(null)
+
+  // 从详情返回时，列表弹窗应保留上一次的筛选/分页状态而非重置。
+  const [resumeListState, setResumeListState] = useState(false)
+
+  const [showSettingsDialog, setShowSettingsDialog] = useState(false)
+  const [showAlertRulesCard, setShowAlertRulesCard] = useState(initialRoute.showAlertRulesCard)
+
+  // Auto refresh settings
+  const [showAlertEvents, setShowAlertEvents] = useState(true)
+  const [showOpenAITokenStats, setShowOpenAITokenStats] = useState(false)
+  const [autoRefreshEnabled, setAutoRefreshEnabled] = useState(false)
+  const autoRefreshEnabledRef = useRef(false)
+  const [autoRefreshIntervalMs, setAutoRefreshIntervalMs] = useState(30000) // default 30 seconds
+  const autoRefreshIntervalMsRef = useRef(30000)
+  const [autoRefreshCountdown, setAutoRefreshCountdown] = useState(0)
+  const autoRefreshCountdownRef = useRef(0)
+
+  function updateCountdown(value: number) {
+    autoRefreshCountdownRef.current = value
+    setAutoRefreshCountdown(value)
+  }
+
+  // Used to trigger child component refreshes in a single shared cadence.
+  const [dashboardRefreshToken, setDashboardRefreshToken] = useState(0)
+
+  const countdownTimer = useRef<ReturnType<typeof setInterval> | null>(null)
+  const fetchDataRef = useRef<() => Promise<void>>(async () => {})
+
+  function startCountdown() {
+    if (countdownTimer.current) return
+    countdownTimer.current = setInterval(() => {
+      if (!autoRefreshEnabledRef.current) return
+      if (!opsEnabledRef.current) return
+      if (loadingRef.current) return
+
+      if (autoRefreshCountdownRef.current <= 0) {
+        // Fetch immediately when the countdown reaches 0.
+        // fetchData() will reset the countdown to the full interval.
+        void fetchDataRef.current()
+        return
+      }
+
+      updateCountdown(autoRefreshCountdownRef.current - 1)
+    }, 1000)
+  }
+
+  function stopCountdown() {
+    if (countdownTimer.current) {
+      clearInterval(countdownTimer.current)
+      countdownTimer.current = null
+    }
+  }
+
+  function applyAutoRefreshEnabled(enabled: boolean) {
+    autoRefreshEnabledRef.current = enabled
+    setAutoRefreshEnabled(enabled)
+    if (enabled) {
+      const seconds = Math.floor(autoRefreshIntervalMsRef.current / 1000)
+      updateCountdown(seconds)
+      startCountdown()
+    } else {
+      stopCountdown()
+      updateCountdown(0)
+    }
+  }
+
+  // Load ops dashboard presentation settings from backend.
+  async function loadDashboardAdvancedSettings() {
+    try {
+      const settings = await opsAPI.getAdvancedSettings()
+      setShowAlertEvents(settings.display_alert_events)
+      setShowOpenAITokenStats(settings.display_openai_token_stats)
+      autoRefreshIntervalMsRef.current = settings.auto_refresh_interval_seconds * 1000
+      setAutoRefreshIntervalMs(settings.auto_refresh_interval_seconds * 1000)
+      updateCountdown(settings.auto_refresh_interval_seconds)
+      applyAutoRefreshEnabled(settings.auto_refresh_enabled)
+    } catch (err) {
+      console.error('[OpsDashboard] Failed to load dashboard advanced settings', err)
+      setShowAlertEvents(true)
+      setShowOpenAITokenStats(false)
+      autoRefreshIntervalMsRef.current = 30000
+      setAutoRefreshIntervalMs(30000)
+      applyAutoRefreshEnabled(false)
+    }
+  }
+
+  function handleThroughputSelectPlatform(nextPlatform: string) {
+    updatePlatform(nextPlatform || '')
+    updateGroupId(null)
+  }
+
+  function handleThroughputSelectGroup(nextGroupId: number) {
+    const id = Number.isFinite(nextGroupId) && nextGroupId > 0 ? nextGroupId : null
+    updateGroupId(id)
+  }
+
+  function handleOpenRequestDetails(preset?: OpsRequestDetailsPreset) {
+    const basePreset: OpsRequestDetailsPreset = {
+      title: t('admin.ops.requestDetails.title'),
       kind: 'all',
       sort: 'created_at_desc'
-    })
-
-    // 记录单条错误详情来自哪个列表，便于"返回列表"时重新打开对应弹窗并保留状态。
-
-    const detailReturnTarget = ref<DetailReturnTarget>(null)
-
-    // 从详情返回时，列表弹窗应保留上一次的筛选/分页状态而非重置。
-    const resumeListState = ref(false)
-
-    const showSettingsDialog = ref(false)
-    const showAlertRulesCard = ref(false)
-
-    applyRouteQueryToState()
-
-    // Auto refresh settings
-    const showAlertEvents = ref(true)
-    const showOpenAITokenStats = ref(false)
-    const autoRefreshEnabled = ref(false)
-    const autoRefreshIntervalMs = ref(30000) // default 30 seconds
-    const autoRefreshCountdown = ref(0)
-
-    // Used to trigger child component refreshes in a single shared cadence.
-    const dashboardRefreshToken = ref(0)
-
-    // Countdown timer (drives auto refresh; updates every second)
-    const { pause: pauseCountdown, resume: resumeCountdown } = useIntervalFn(
-      () => {
-        if (!autoRefreshEnabled.value) return
-        if (!opsEnabled.value) return
-        if (loading.value) return
-
-        if (autoRefreshCountdown.value <= 0) {
-          // Fetch immediately when the countdown reaches 0.
-          // fetchData() will reset the countdown to the full interval.
-          fetchData()
-          return
-        }
-
-        autoRefreshCountdown.value -= 1
-      },
-      1000,
-      false
-    )
-
-    // Load ops dashboard presentation settings from backend.
-    async function loadDashboardAdvancedSettings() {
-      try {
-        const settings = await opsAPI.getAdvancedSettings()
-        showAlertEvents.value = settings.display_alert_events
-        showOpenAITokenStats.value = settings.display_openai_token_stats
-        autoRefreshEnabled.value = settings.auto_refresh_enabled
-        autoRefreshIntervalMs.value = settings.auto_refresh_interval_seconds * 1000
-        autoRefreshCountdown.value = settings.auto_refresh_interval_seconds
-        if (autoRefreshEnabled.value) resumeCountdown()
-        else pauseCountdown()
-      } catch (err) {
-        console.error('[OpsDashboard] Failed to load dashboard advanced settings', err)
-        showAlertEvents.value = true
-        showOpenAITokenStats.value = false
-        autoRefreshEnabled.value = false
-        autoRefreshIntervalMs.value = 30000
-        autoRefreshCountdown.value = 0
-        pauseCountdown()
-      }
     }
 
-    function handleThroughputSelectPlatform(nextPlatform: string) {
-      platform.value = nextPlatform || ''
-      groupId.value = null
+    const nextPreset = { ...basePreset, ...(preset ?? {}) }
+    if (!nextPreset.title) nextPreset.title = basePreset.title
+    setRequestDetailsPreset(nextPreset)
+    // Ensure only one modal visible at a time.
+    setShowErrorDetails(false)
+    setShowErrorModal(false)
+    setShowRequestDetails(true)
+  }
+
+  function openErrorDetails(kind: 'request' | 'upstream') {
+    setErrorDetailsType(kind)
+    // Ensure only one modal visible at a time.
+    setShowRequestDetails(false)
+    setShowErrorModal(false)
+    setShowErrorDetails(true)
+  }
+
+  function onTimeRangeChange(v: string | number | boolean | null) {
+    if (typeof v !== 'string') return
+    if (!allowedTimeRanges.has(v as TimeRange)) return
+    updateTimeRange(v as TimeRange)
+  }
+
+  function onCustomTimeRangeChange(startTime: string, endTime: string) {
+    updateCustomStartTime(startTime)
+    updateCustomEndTime(endTime)
+  }
+
+  async function onSettingsSaved() {
+    await loadDashboardAdvancedSettings()
+    void loadThresholds()
+    await fetchData()
+  }
+
+  function onPlatformChange(v: string | number | boolean | null) {
+    updatePlatform(typeof v === 'string' ? v : '')
+  }
+
+  function onGroupChange(v: string | number | boolean | null) {
+    if (v === null) {
+      updateGroupId(null)
+      return
+    }
+    if (typeof v === 'number') {
+      updateGroupId(v > 0 ? v : null)
+      return
+    }
+    if (typeof v === 'string') {
+      const n = Number.parseInt(v, 10)
+      updateGroupId(Number.isFinite(n) && n > 0 ? n : null)
+    }
+  }
+
+  function onQueryModeChange(v: string | number | boolean | null) {
+    if (typeof v !== 'string') return
+    if (!allowedQueryModes.has(v as QueryMode)) return
+    updateQueryMode(v as QueryMode)
+  }
+
+  function openError(id: number) {
+    setSelectedErrorId(id)
+    // 记录来源列表，便于详情页"返回列表"。
+    setDetailReturnTarget(showRequestDetails ? 'requestList' : showErrorDetails ? 'errorList' : null)
+    // Ensure only one modal visible at a time.
+    setShowErrorDetails(false)
+    setShowRequestDetails(false)
+    setShowErrorModal(true)
+  }
+
+  // 从单条错误详情返回其来源列表，重新打开关联弹窗（保留筛选/分页状态）。
+  function handleBackToList() {
+    const target = detailReturnTarget
+    setResumeListState(true)
+    if (target === 'requestList') {
+      setShowErrorModal(false)
+      setShowErrorDetails(false)
+      setShowRequestDetails(true)
+    } else if (target === 'errorList') {
+      setShowErrorModal(false)
+      setShowRequestDetails(false)
+      setShowErrorDetails(true)
+    }
+    setDetailReturnTarget(null)
+    // 子组件 watch 在本次 show 变化中消费 resumeState 后复位，保证下次手动打开仍会重置筛选。
+    window.setTimeout(() => {
+      setResumeListState(false)
+    }, 0)
+  }
+
+  function buildApiParams() {
+    const params: any = {
+      platform: platformRef.current || undefined,
+      group_id: groupIdRef.current ?? undefined,
+      mode: queryModeRef.current
     }
 
-    function handleThroughputSelectGroup(nextGroupId: number) {
-      const id = Number.isFinite(nextGroupId) && nextGroupId > 0 ? nextGroupId : null
-      groupId.value = id
-    }
-
-    function handleOpenRequestDetails(preset?: OpsRequestDetailsPreset) {
-      const basePreset: OpsRequestDetailsPreset = {
-        title: t('admin.ops.requestDetails.title'),
-        kind: 'all',
-        sort: 'created_at_desc'
-      }
-
-      requestDetailsPreset.value = { ...basePreset, ...(preset ?? {}) }
-      if (!requestDetailsPreset.value.title) requestDetailsPreset.value.title = basePreset.title
-      // Ensure only one modal visible at a time.
-      showErrorDetails.value = false
-      showErrorModal.value = false
-      showRequestDetails.value = true
-    }
-
-    function openErrorDetails(kind: 'request' | 'upstream') {
-      errorDetailsType.value = kind
-      // Ensure only one modal visible at a time.
-      showRequestDetails.value = false
-      showErrorModal.value = false
-      showErrorDetails.value = true
-    }
-
-    function onTimeRangeChange(v: string | number | boolean | null) {
-      if (typeof v !== 'string') return
-      if (!allowedTimeRanges.has(v as TimeRange)) return
-      timeRange.value = v as TimeRange
-    }
-
-    function onCustomTimeRangeChange(startTime: string, endTime: string) {
-      customStartTime.value = startTime
-      customEndTime.value = endTime
-    }
-
-    async function onSettingsSaved() {
-      await loadDashboardAdvancedSettings()
-      loadThresholds()
-      fetchData()
-    }
-
-    function onPlatformChange(v: string | number | boolean | null) {
-      platform.value = typeof v === 'string' ? v : ''
-    }
-
-    function onGroupChange(v: string | number | boolean | null) {
-      if (v === null) {
-        groupId.value = null
-        return
-      }
-      if (typeof v === 'number') {
-        groupId.value = v > 0 ? v : null
-        return
-      }
-      if (typeof v === 'string') {
-        const n = Number.parseInt(v, 10)
-        groupId.value = Number.isFinite(n) && n > 0 ? n : null
-      }
-    }
-
-    function onQueryModeChange(v: string | number | boolean | null) {
-      if (typeof v !== 'string') return
-      if (!allowedQueryModes.has(v as QueryMode)) return
-      queryMode.value = v as QueryMode
-    }
-
-    function openError(id: number) {
-      selectedErrorId.value = id
-      // 记录来源列表，便于详情页"返回列表"。
-      detailReturnTarget.value = showRequestDetails.value ? 'requestList' : showErrorDetails.value ? 'errorList' : null
-      // Ensure only one modal visible at a time.
-      showErrorDetails.value = false
-      showRequestDetails.value = false
-      showErrorModal.value = true
-    }
-
-    // 从单条错误详情返回其来源列表，重新打开关联弹窗（保留筛选/分页状态）。
-    function handleBackToList() {
-      const target = detailReturnTarget.value
-      resumeListState.value = true
-      if (target === 'requestList') {
-        showErrorModal.value = false
-        showErrorDetails.value = false
-        showRequestDetails.value = true
-      } else if (target === 'errorList') {
-        showErrorModal.value = false
-        showRequestDetails.value = false
-        showErrorDetails.value = true
-      }
-      detailReturnTarget.value = null
-      // 子组件 watch 在本次 show 变化中消费 resumeState 后复位，保证下次手动打开仍会重置筛选。
-      window.setTimeout(() => {
-        resumeListState.value = false
-      }, 0)
-    }
-
-    function buildApiParams() {
-      const params: any = {
-        platform: platform.value || undefined,
-        group_id: groupId.value ?? undefined,
-        mode: queryMode.value
-      }
-
-      if (timeRange.value === 'custom') {
-        if (customStartTime.value && customEndTime.value) {
-          params.start_time = customStartTime.value
-          params.end_time = customEndTime.value
-        } else {
-          // Safety fallback: avoid sending time_range=custom (backend may not support it)
-          params.time_range = '1h'
-        }
+    if (timeRangeRef.current === 'custom') {
+      if (customStartTimeRef.current && customEndTimeRef.current) {
+        params.start_time = customStartTimeRef.current
+        params.end_time = customEndTimeRef.current
       } else {
-        params.time_range = timeRange.value
+        // Safety fallback: avoid sending time_range=custom (backend may not support it)
+        params.time_range = '1h'
       }
-
-      return params
+    } else {
+      params.time_range = timeRangeRef.current
     }
 
-    function buildSwitchTrendParams() {
-      const params: any = {
-        platform: platform.value || undefined,
-        group_id: groupId.value ?? undefined,
-        mode: queryMode.value
-      }
-      const endTime = new Date()
-      const startTime = new Date(endTime.getTime() - switchTrendWindowMs)
-      params.start_time = startTime.toISOString()
-      params.end_time = endTime.toISOString()
-      return params
-    }
+    return params
+  }
 
-    async function refreshOverviewWithCancel(fetchSeq: number, signal: AbortSignal) {
-      if (!opsEnabled.value) return
-      try {
-        const data = await opsAPI.getDashboardOverview(buildApiParams(), { signal })
-        if (fetchSeq !== dashboardFetchSeq) return
-        overview.value = data
-      } catch (err: any) {
-        if (fetchSeq !== dashboardFetchSeq || isCanceledRequest(err)) return
-        overview.value = null
-        appStore.showError(err?.message || t('admin.ops.failedToLoadOverview'))
-      }
+  function buildSwitchTrendParams() {
+    const params: any = {
+      platform: platformRef.current || undefined,
+      group_id: groupIdRef.current ?? undefined,
+      mode: queryModeRef.current
     }
+    const endTime = new Date()
+    const startTime = new Date(endTime.getTime() - switchTrendWindowMs)
+    params.start_time = startTime.toISOString()
+    params.end_time = endTime.toISOString()
+    return params
+  }
 
-    async function refreshSwitchTrendWithCancel(fetchSeq: number, signal: AbortSignal) {
-      if (!opsEnabled.value) return
-      loadingSwitchTrend.value = true
-      try {
-        const data = await opsAPI.getThroughputTrend(buildSwitchTrendParams(), { signal })
-        if (fetchSeq !== dashboardFetchSeq) return
-        switchTrend.value = data
-      } catch (err: any) {
-        if (fetchSeq !== dashboardFetchSeq || isCanceledRequest(err)) return
-        switchTrend.value = null
-        appStore.showError(err?.message || t('admin.ops.failedToLoadSwitchTrend'))
-      } finally {
-        if (fetchSeq === dashboardFetchSeq) {
-          loadingSwitchTrend.value = false
-        }
-      }
+  async function refreshOverviewWithCancel(fetchSeq: number, signal: AbortSignal) {
+    if (!opsEnabledRef.current) return
+    try {
+      const data = await opsAPI.getDashboardOverview(buildApiParams(), { signal })
+      if (fetchSeq !== dashboardFetchSeq.current) return
+      setOverview(data)
+    } catch (err: any) {
+      if (fetchSeq !== dashboardFetchSeq.current || isCanceledRequest(err)) return
+      setOverview(null)
+      useAppStore.getState().showError(err?.message || tRef.current('admin.ops.failedToLoadOverview'))
     }
+  }
 
-    async function refreshThroughputTrendWithCancel(fetchSeq: number, signal: AbortSignal) {
-      if (!opsEnabled.value) return
-      loadingTrend.value = true
-      try {
-        const data = await opsAPI.getThroughputTrend(buildApiParams(), { signal })
-        if (fetchSeq !== dashboardFetchSeq) return
-        throughputTrend.value = data
-      } catch (err: any) {
-        if (fetchSeq !== dashboardFetchSeq || isCanceledRequest(err)) return
-        throughputTrend.value = null
-        appStore.showError(err?.message || t('admin.ops.failedToLoadThroughputTrend'))
-      } finally {
-        if (fetchSeq === dashboardFetchSeq) {
-          loadingTrend.value = false
-        }
+  async function refreshSwitchTrendWithCancel(fetchSeq: number, signal: AbortSignal) {
+    if (!opsEnabledRef.current) return
+    setLoadingSwitchTrend(true)
+    try {
+      const data = await opsAPI.getThroughputTrend(buildSwitchTrendParams(), { signal })
+      if (fetchSeq !== dashboardFetchSeq.current) return
+      setSwitchTrend(data)
+    } catch (err: any) {
+      if (fetchSeq !== dashboardFetchSeq.current || isCanceledRequest(err)) return
+      setSwitchTrend(null)
+      useAppStore.getState().showError(err?.message || tRef.current('admin.ops.failedToLoadSwitchTrend'))
+    } finally {
+      if (fetchSeq === dashboardFetchSeq.current) {
+        setLoadingSwitchTrend(false)
       }
     }
+  }
 
-    async function refreshCoreSnapshotWithCancel(fetchSeq: number, signal: AbortSignal) {
-      if (!opsEnabled.value) return
-      loadingTrend.value = true
-      loadingErrorTrend.value = true
-      try {
-        const data = await opsAPI.getDashboardSnapshotV2(buildApiParams(), { signal })
-        if (fetchSeq !== dashboardFetchSeq) return
-        overview.value = data.overview
-        throughputTrend.value = data.throughput_trend
-        errorTrend.value = data.error_trend
-      } catch (err: any) {
-        if (fetchSeq !== dashboardFetchSeq || isCanceledRequest(err)) return
-        // Fallback to legacy split endpoints when snapshot endpoint is unavailable.
-        await Promise.all([
-          refreshOverviewWithCancel(fetchSeq, signal),
-          refreshThroughputTrendWithCancel(fetchSeq, signal),
-          refreshErrorTrendWithCancel(fetchSeq, signal)
-        ])
-      } finally {
-        if (fetchSeq === dashboardFetchSeq) {
-          loadingTrend.value = false
-          loadingErrorTrend.value = false
-        }
+  async function refreshThroughputTrendWithCancel(fetchSeq: number, signal: AbortSignal) {
+    if (!opsEnabledRef.current) return
+    setLoadingTrend(true)
+    try {
+      const data = await opsAPI.getThroughputTrend(buildApiParams(), { signal })
+      if (fetchSeq !== dashboardFetchSeq.current) return
+      setThroughputTrend(data)
+    } catch (err: any) {
+      if (fetchSeq !== dashboardFetchSeq.current || isCanceledRequest(err)) return
+      setThroughputTrend(null)
+      useAppStore.getState().showError(err?.message || tRef.current('admin.ops.failedToLoadThroughputTrend'))
+    } finally {
+      if (fetchSeq === dashboardFetchSeq.current) {
+        setLoadingTrend(false)
       }
     }
+  }
 
-    async function refreshLatencyHistogramWithCancel(fetchSeq: number, signal: AbortSignal) {
-      if (!opsEnabled.value) return
-      loadingLatency.value = true
-      try {
-        const data = await opsAPI.getLatencyHistogram(buildApiParams(), { signal })
-        if (fetchSeq !== dashboardFetchSeq) return
-        latencyHistogram.value = data
-      } catch (err: any) {
-        if (fetchSeq !== dashboardFetchSeq || isCanceledRequest(err)) return
-        latencyHistogram.value = null
-        appStore.showError(err?.message || t('admin.ops.failedToLoadLatencyHistogram'))
-      } finally {
-        if (fetchSeq === dashboardFetchSeq) {
-          loadingLatency.value = false
-        }
-      }
-    }
-
-    async function refreshErrorTrendWithCancel(fetchSeq: number, signal: AbortSignal) {
-      if (!opsEnabled.value) return
-      loadingErrorTrend.value = true
-      try {
-        const data = await opsAPI.getErrorTrend(buildApiParams(), { signal })
-        if (fetchSeq !== dashboardFetchSeq) return
-        errorTrend.value = data
-      } catch (err: any) {
-        if (fetchSeq !== dashboardFetchSeq || isCanceledRequest(err)) return
-        errorTrend.value = null
-        appStore.showError(err?.message || t('admin.ops.failedToLoadErrorTrend'))
-      } finally {
-        if (fetchSeq === dashboardFetchSeq) {
-          loadingErrorTrend.value = false
-        }
-      }
-    }
-
-    async function refreshErrorDistributionWithCancel(fetchSeq: number, signal: AbortSignal) {
-      if (!opsEnabled.value) return
-      loadingErrorDistribution.value = true
-      try {
-        const data = await opsAPI.getErrorDistribution(buildApiParams(), { signal })
-        if (fetchSeq !== dashboardFetchSeq) return
-        errorDistribution.value = data
-      } catch (err: any) {
-        if (fetchSeq !== dashboardFetchSeq || isCanceledRequest(err)) return
-        errorDistribution.value = null
-        appStore.showError(err?.message || t('admin.ops.failedToLoadErrorDistribution'))
-      } finally {
-        if (fetchSeq === dashboardFetchSeq) {
-          loadingErrorDistribution.value = false
-        }
-      }
-    }
-
-    async function refreshDeferredPanels(fetchSeq: number, signal: AbortSignal) {
-      if (!opsEnabled.value) return
+  async function refreshCoreSnapshotWithCancel(fetchSeq: number, signal: AbortSignal) {
+    if (!opsEnabledRef.current) return
+    setLoadingTrend(true)
+    setLoadingErrorTrend(true)
+    try {
+      const data = await opsAPI.getDashboardSnapshotV2(buildApiParams(), { signal })
+      if (fetchSeq !== dashboardFetchSeq.current) return
+      setOverview(data.overview)
+      setThroughputTrend(data.throughput_trend)
+      setErrorTrend(data.error_trend)
+    } catch (err) {
+      if (fetchSeq !== dashboardFetchSeq.current || isCanceledRequest(err)) return
+      // Fallback to legacy split endpoints when snapshot endpoint is unavailable.
       await Promise.all([
-        refreshLatencyHistogramWithCancel(fetchSeq, signal),
-        refreshErrorDistributionWithCancel(fetchSeq, signal)
+        refreshOverviewWithCancel(fetchSeq, signal),
+        refreshThroughputTrendWithCancel(fetchSeq, signal),
+        refreshErrorTrendWithCancel(fetchSeq, signal)
       ])
-    }
-
-    function isOpsDisabledError(err: unknown): boolean {
-      return (
-        !!err &&
-        typeof err === 'object' &&
-        'code' in err &&
-        typeof (err as Record<string, unknown>).code === 'string' &&
-        (err as Record<string, unknown>).code === 'OPS_DISABLED'
-      )
-    }
-
-    async function fetchData() {
-      if (!opsEnabled.value) return
-
-      abortDashboardFetch()
-      dashboardFetchSeq += 1
-      const fetchSeq = dashboardFetchSeq
-      dashboardFetchController = new AbortController()
-
-      loading.value = true
-      errorMessage.value = ''
-      // Trigger child component refreshes using the same cadence as the header,
-      // even when the core snapshot is still pending.
-      dashboardRefreshToken.value += 1
-      try {
-        await Promise.all([
-          refreshCoreSnapshotWithCancel(fetchSeq, dashboardFetchController.signal),
-          refreshSwitchTrendWithCancel(fetchSeq, dashboardFetchController.signal),
-        ])
-        if (fetchSeq !== dashboardFetchSeq) return
-
-        lastUpdated.value = new Date()
-
-        // Reset auto refresh countdown after successful fetch
-        if (autoRefreshEnabled.value) {
-          autoRefreshCountdown.value = Math.floor(autoRefreshIntervalMs.value / 1000)
-        }
-
-        // Defer non-core visual panels to reduce initial blocking.
-        void refreshDeferredPanels(fetchSeq, dashboardFetchController.signal)
-      } catch (err) {
-        if (!isOpsDisabledError(err)) {
-          console.error('[ops] failed to fetch dashboard data', err)
-          errorMessage.value = t('admin.ops.failedToLoadData')
-        }
-      } finally {
-        if (fetchSeq === dashboardFetchSeq) {
-          loading.value = false
-          hasLoadedOnce.value = true
-        }
+    } finally {
+      if (fetchSeq === dashboardFetchSeq.current) {
+        setLoadingTrend(false)
+        setLoadingErrorTrend(false)
       }
     }
+  }
 
-    watch(
-      () => [timeRange.value, platform.value, groupId.value, queryMode.value] as const,
-      () => {
-        if (isApplyingRouteQuery.value) return
-        if (opsEnabled.value) {
-          fetchData()
-        }
-        syncQueryToRoute()
+  async function refreshLatencyHistogramWithCancel(fetchSeq: number, signal: AbortSignal) {
+    if (!opsEnabledRef.current) return
+    setLoadingLatency(true)
+    try {
+      const data = await opsAPI.getLatencyHistogram(buildApiParams(), { signal })
+      if (fetchSeq !== dashboardFetchSeq.current) return
+      setLatencyHistogram(data)
+    } catch (err: any) {
+      if (fetchSeq !== dashboardFetchSeq.current || isCanceledRequest(err)) return
+      setLatencyHistogram(null)
+      useAppStore.getState().showError(err?.message || tRef.current('admin.ops.failedToLoadLatencyHistogram'))
+    } finally {
+      if (fetchSeq === dashboardFetchSeq.current) {
+        setLoadingLatency(false)
       }
-    )
+    }
+  }
 
-    watch(
-      () => route.query,
-      () => {
-        if (isSyncingRouteQuery.value) return
-
-        const prevTimeRange = timeRange.value
-        const prevPlatform = platform.value
-        const prevGroupId = groupId.value
-
-        isApplyingRouteQuery.value = true
-        applyRouteQueryToState()
-        isApplyingRouteQuery.value = false
-
-        const changed =
-          prevTimeRange !== timeRange.value || prevPlatform !== platform.value || prevGroupId !== groupId.value
-        if (changed) {
-          if (opsEnabled.value) {
-            fetchData()
-          }
-        }
+  async function refreshErrorTrendWithCancel(fetchSeq: number, signal: AbortSignal) {
+    if (!opsEnabledRef.current) return
+    setLoadingErrorTrend(true)
+    try {
+      const data = await opsAPI.getErrorTrend(buildApiParams(), { signal })
+      if (fetchSeq !== dashboardFetchSeq.current) return
+      setErrorTrend(data)
+    } catch (err: any) {
+      if (fetchSeq !== dashboardFetchSeq.current || isCanceledRequest(err)) return
+      setErrorTrend(null)
+      useAppStore.getState().showError(err?.message || tRef.current('admin.ops.failedToLoadErrorTrend'))
+    } finally {
+      if (fetchSeq === dashboardFetchSeq.current) {
+        setLoadingErrorTrend(false)
       }
-    )
+    }
+  }
 
-    onMounted(async () => {
-      // Fullscreen mode: listen for ESC key
-      window.addEventListener('keydown', handleKeydown)
+  async function refreshErrorDistributionWithCancel(fetchSeq: number, signal: AbortSignal) {
+    if (!opsEnabledRef.current) return
+    setLoadingErrorDistribution(true)
+    try {
+      const data = await opsAPI.getErrorDistribution(buildApiParams(), { signal })
+      if (fetchSeq !== dashboardFetchSeq.current) return
+      setErrorDistribution(data)
+    } catch (err: any) {
+      if (fetchSeq !== dashboardFetchSeq.current || isCanceledRequest(err)) return
+      setErrorDistribution(null)
+      useAppStore.getState().showError(err?.message || tRef.current('admin.ops.failedToLoadErrorDistribution'))
+    } finally {
+      if (fetchSeq === dashboardFetchSeq.current) {
+        setLoadingErrorDistribution(false)
+      }
+    }
+  }
 
-      await adminSettingsStore.fetch()
-      if (!adminSettingsStore.opsMonitoringEnabled) {
-        await router.replace('/admin/settings')
+  async function refreshDeferredPanels(fetchSeq: number, signal: AbortSignal) {
+    if (!opsEnabledRef.current) return
+    await Promise.all([
+      refreshLatencyHistogramWithCancel(fetchSeq, signal),
+      refreshErrorDistributionWithCancel(fetchSeq, signal)
+    ])
+  }
+
+  async function fetchData() {
+    if (!opsEnabledRef.current) return
+
+    abortDashboardFetch()
+    dashboardFetchSeq.current += 1
+    const fetchSeq = dashboardFetchSeq.current
+    dashboardFetchController.current = new AbortController()
+
+    loadingRef.current = true
+    setLoading(true)
+    setErrorMessage('')
+    // Trigger child component refreshes using the same cadence as the header,
+    // even when the core snapshot is still pending.
+    setDashboardRefreshToken(v => v + 1)
+    try {
+      await Promise.all([
+        refreshCoreSnapshotWithCancel(fetchSeq, dashboardFetchController.current.signal),
+        refreshSwitchTrendWithCancel(fetchSeq, dashboardFetchController.current.signal),
+      ])
+      if (fetchSeq !== dashboardFetchSeq.current) return
+
+      setLastUpdated(new Date())
+
+      // Reset auto refresh countdown after successful fetch
+      if (autoRefreshEnabledRef.current) {
+        updateCountdown(Math.floor(autoRefreshIntervalMsRef.current / 1000))
+      }
+
+      // Defer non-core visual panels to reduce initial blocking.
+      void refreshDeferredPanels(fetchSeq, dashboardFetchController.current.signal)
+    } catch (err) {
+      if (!isOpsDisabledError(err)) {
+        console.error('[ops] failed to fetch dashboard data', err)
+        setErrorMessage(tRef.current('admin.ops.failedToLoadData'))
+      }
+    } finally {
+      if (fetchSeq === dashboardFetchSeq.current) {
+        loadingRef.current = false
+        setLoading(false)
+        setHasLoadedOnce(true)
+      }
+    }
+  }
+  fetchDataRef.current = fetchData
+
+  // Filter changes: refetch and sync the route (debounced).
+  const previousFilterKey = useRef(JSON.stringify([initialRoute.timeRange, initialRoute.platform, initialRoute.groupId, initialRoute.queryMode]))
+  useEffect(() => {
+    const key = JSON.stringify([timeRange, platform, groupId, queryMode])
+    if (previousFilterKey.current === key) return
+    previousFilterKey.current = key
+    if (skipNextFilterSync.current) {
+      skipNextFilterSync.current = false
+      return
+    }
+    if (opsEnabledRef.current) {
+      void fetchData()
+    }
+    scheduleSyncQueryToRoute()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timeRange, platform, groupId, queryMode])
+
+  // Route query changes: apply to state and refetch when the filters changed.
+  const previousSearch = useRef(location.search)
+  useEffect(() => {
+    const prevSearch = previousSearch.current
+    previousSearch.current = location.search
+    if (prevSearch === location.search) return
+    if (isSyncingRouteQuery.current) return
+
+    isApplyingRouteQuery.current = true
+    const changed = applyRouteQueryToState(queryRef.current)
+    isApplyingRouteQuery.current = false
+
+    if (changed) {
+      skipNextFilterSync.current = true
+      if (opsEnabledRef.current) {
+        void fetchData()
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.search])
+
+  useEffect(() => {
+    // Fullscreen mode: listen for ESC key
+    window.addEventListener('keydown', handleKeydown)
+
+    void (async () => {
+      await fetchAdminSettings()
+      if (!opsEnabledRef.current) {
+        await navigate('/admin/settings', { replace: true })
         return
       }
 
       // Load thresholds configuration
-      loadThresholds()
+      void loadThresholds()
 
       // Load auto refresh settings
       await loadDashboardAdvancedSettings()
 
-      if (opsEnabled.value) {
+      if (opsEnabledRef.current) {
         await fetchData()
       }
 
       // Start auto refresh if enabled
-      if (autoRefreshEnabled.value) {
-        resumeCountdown()
+      if (autoRefreshEnabledRef.current) {
+        startCountdown()
       }
-    })
+    })()
 
-    async function loadThresholds() {
-      try {
-        const thresholds = await opsAPI.getMetricThresholds()
-        metricThresholds.value = thresholds || null
-      } catch (err) {
-        console.warn('[OpsDashboard] Failed to load thresholds', err)
-        metricThresholds.value = null
-      }
-    }
-
-    onUnmounted(() => {
+    return () => {
       window.removeEventListener('keydown', handleKeydown)
       abortDashboardFetch()
-      pauseCountdown()
-    })
-
-    // Watch auto refresh settings changes
-    watch(autoRefreshEnabled, (enabled) => {
-      if (enabled) {
-        autoRefreshCountdown.value = Math.floor(autoRefreshIntervalMs.value / 1000)
-        resumeCountdown()
-      } else {
-        pauseCountdown()
-        autoRefreshCountdown.value = 0
+      stopCountdown()
+      if (syncTimer.current) {
+        clearTimeout(syncTimer.current)
+        syncTimer.current = null
       }
-    })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
-    // Reload auto refresh settings after settings dialog is closed
-    watch(showSettingsDialog, async (show) => {
-      if (!show) {
-        await loadDashboardAdvancedSettings()
-      }
-    })
+  async function loadThresholds() {
+    try {
+      const thresholds = await opsAPI.getMetricThresholds()
+      setMetricThresholds(thresholds || null)
+    } catch (err) {
+      console.warn('[OpsDashboard] Failed to load thresholds', err)
+      setMetricThresholds(null)
+    }
+  }
 
-    return { onTimeRangeChange, onPlatformChange, onGroupChange, onQueryModeChange, onCustomTimeRangeChange, fetchData, handleOpenRequestDetails, openErrorDetails, enterFullscreen, exitFullscreen, t, switchTrendTimeRange, handleThroughputSelectPlatform, handleThroughputSelectGroup, onSettingsSaved, openError, handleBackToList, isFullscreen, errorMessage, loading, hasLoadedOnce, activeTab, overview, platform, groupId, timeRange, queryMode, lastUpdated, metricThresholds, autoRefreshEnabled, autoRefreshCountdown, customStartTime, customEndTime, showSettingsDialog, showAlertRulesCard, workspaceTabs, dashboardRefreshToken, switchTrend, loadingSwitchTrend, throughputTrend, loadingTrend, opsEnabled, latencyHistogram, loadingLatency, errorDistribution, loadingErrorDistribution, errorTrend, loadingErrorTrend, showOpenAITokenStats, showAlertEvents, showErrorDetails, errorDetailsType, resumeListState, selectedErrorId, detailReturnTarget, showErrorModal, requestDetailsPreset, showRequestDetails }
-  })
-  const { onTimeRangeChange, onPlatformChange, onGroupChange, onQueryModeChange, onCustomTimeRangeChange, fetchData, handleOpenRequestDetails, openErrorDetails, enterFullscreen, exitFullscreen, t, switchTrendTimeRange, handleThroughputSelectPlatform, handleThroughputSelectGroup, onSettingsSaved, openError, handleBackToList, isFullscreen, errorMessage, loading, hasLoadedOnce, activeTab, overview, platform, groupId, timeRange, queryMode, lastUpdated, metricThresholds, autoRefreshEnabled, autoRefreshCountdown, customStartTime, customEndTime, showSettingsDialog, showAlertRulesCard, workspaceTabs, dashboardRefreshToken, switchTrend, loadingSwitchTrend, throughputTrend, loadingTrend, opsEnabled, latencyHistogram, loadingLatency, errorDistribution, loadingErrorDistribution, errorTrend, loadingErrorTrend, showOpenAITokenStats, showAlertEvents, showErrorDetails, errorDetailsType, resumeListState, selectedErrorId, detailReturnTarget, showErrorModal, requestDetailsPreset, showRequestDetails } = $s
+  // Reload auto refresh settings after settings dialog is closed
+  const previousShowSettings = useRef(showSettingsDialog)
+  useEffect(() => {
+    const prev = previousShowSettings.current
+    previousShowSettings.current = showSettingsDialog
+    if (prev === showSettingsDialog) return
+    if (!showSettingsDialog) {
+      void loadDashboardAdvancedSettings()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showSettingsDialog])
+
   return (
     <>
-      <div className={cls(isFullscreen.value ? 'flex min-h-screen flex-col justify-center bg-[var(--console-canvas)] text-[var(--surface-text)]' : '')}
-              style={isFullscreen.value ? undefined : { display: 'contents' }}>
-              <div className={cls([isFullscreen.value ? 'space-y-6 p-4 md:p-6' : 'workspace-page'])}>
-                {errorMessage.value ? <div className="workspace-fixed rounded-lg border border-red-200/70 bg-red-50/[0.15] p-4 text-sm text-red-600 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-400">{errorMessage.value}</div> : null}
-                {loading.value && !hasLoadedOnce.value ? <OpsDashboardSkeleton fullscreen={isFullscreen.value} /> : opsEnabled.value ? <OpsDashboardHeader workspace={!isFullscreen.value}
-                    showOverview={activeTab.value === 'overview'}
-                    overview={overview.value}
-                    platform={platform.value}
-                    groupId={groupId.value}
-                    timeRange={timeRange.value}
-                    queryMode={queryMode.value}
-                    loading={loading.value}
-                    lastUpdated={lastUpdated.value}
-                    thresholds={metricThresholds.value}
-                    autoRefreshEnabled={autoRefreshEnabled.value}
-                    autoRefreshCountdown={autoRefreshCountdown.value}
-                    fullscreen={isFullscreen.value}
-                    customStartTime={customStartTime.value}
-                    customEndTime={customEndTime.value}
+      <div className={cls(isFullscreen ? 'flex min-h-screen flex-col justify-center bg-[var(--console-canvas)] text-[var(--surface-text)]' : '')}
+              style={isFullscreen ? undefined : { display: 'contents' }}>
+              <div className={cls([isFullscreen ? 'space-y-6 p-4 md:p-6' : 'workspace-page'])}>
+                {errorMessage ? <div className="workspace-fixed rounded-lg border border-red-200/70 bg-red-50/[0.15] p-4 text-sm text-red-600 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-400">{errorMessage}</div> : null}
+                {loading && !hasLoadedOnce ? <OpsDashboardSkeleton fullscreen={isFullscreen} /> : opsEnabled ? <OpsDashboardHeader workspace={!isFullscreen}
+                    showOverview={activeTab === 'overview'}
+                    overview={overview}
+                    platform={platform}
+                    groupId={groupId}
+                    timeRange={timeRange}
+                    queryMode={queryMode}
+                    loading={loading}
+                    lastUpdated={lastUpdated}
+                    thresholds={metricThresholds}
+                    autoRefreshEnabled={autoRefreshEnabled}
+                    autoRefreshCountdown={autoRefreshCountdown}
+                    fullscreen={isFullscreen}
+                    customStartTime={customStartTime}
+                    customEndTime={customEndTime}
                     onUpdateTimeRange={onTimeRangeChange}
                     onUpdatePlatform={onPlatformChange}
                     onUpdateGroup={onGroupChange}
@@ -774,90 +918,90 @@ export default function OpsDashboard() {
                     onRefresh={fetchData}
                     onOpenRequestDetails={handleOpenRequestDetails}
                     onOpenErrorDetails={openErrorDetails}
-                    onOpenSettings={() => showSettingsDialog.value = true}
-                    onOpenAlertRules={() => showAlertRulesCard.value = true}
+                    onOpenSettings={() => setShowSettingsDialog(true)}
+                    onOpenAlertRules={() => setShowAlertRulesCard(true)}
                     onEnterFullscreen={enterFullscreen}
                     onExitFullscreen={exitFullscreen}
                     navigation={<Fragment><WorkspaceTabs embedded
-                        tabs={workspaceTabs.value}
+                        tabs={workspaceTabs}
                         label={t('admin.ops.title')}
-                        value={activeTab.value}
-                        onChange={(v: any) => { activeTab.value = v }} /></Fragment>}
-                    panels={<Fragment><div className={cls(isFullscreen.value ? '' : 'workspace-body')}
+                        value={activeTab}
+                        onChange={(v: any) => { setActiveTab(v) }} /></Fragment>}
+                    panels={<Fragment><div className={cls(isFullscreen ? '' : 'workspace-body')}
                         id="ops-panel-alerts"
                         data-testid="ops-panel-alerts"
                         role="tabpanel"
                         aria-label={t('workspace.alerts')}
-                        style={sty({ display: (activeTab.value === 'alerts') ? undefined : 'none' })}>
-                        {showAlertEvents.value ? <OpsAlertEventsCard workspace={!isFullscreen.value} /> : <p className="card p-6 text-sm surface-muted">{t('workspace.alerts')}{" · "}{t('common.disabled')}</p>}
-                      </div><div className={cls(isFullscreen.value ? '' : 'workspace-shell workspace-body workspace-scroll')}
+                        style={sty({ display: (activeTab === 'alerts') ? undefined : 'none' })}>
+                        {showAlertEvents ? <OpsAlertEventsCard workspace={!isFullscreen} /> : <p className="card p-6 text-sm surface-muted">{t('workspace.alerts')}{" · "}{t('common.disabled')}</p>}
+                      </div><div className={cls(isFullscreen ? '' : 'workspace-shell workspace-body workspace-scroll')}
                         id="ops-panel-logs"
                         data-testid="ops-panel-logs"
                         role="tabpanel"
                         aria-label={t('workspace.systemLogs')}
-                        style={sty({ display: (activeTab.value === 'logs') ? undefined : 'none' })}>
-                        <OpsSystemLogTable className="workspace-shell" platformFilter={platform.value} refreshToken={dashboardRefreshToken.value} />
+                        style={sty({ display: (activeTab === 'logs') ? undefined : 'none' })}>
+                        <OpsSystemLogTable className="workspace-shell" platformFilter={platform} refreshToken={dashboardRefreshToken} />
                       </div></Fragment>}>
-                    {opsEnabled.value && !(loading.value && !hasLoadedOnce.value) ? <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
+                    {opsEnabled && !(loading && !hasLoadedOnce) ? <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
                           <div className="lg:col-span-1 h-[360px]" data-testid="ops-concurrency-card">
-                            <OpsConcurrencyCard platformFilter={platform.value} groupIdFilter={groupId.value} refreshToken={dashboardRefreshToken.value} />
+                            <OpsConcurrencyCard platformFilter={platform} groupIdFilter={groupId} refreshToken={dashboardRefreshToken} />
                           </div>
                           <div className="lg:col-span-1 h-[360px]">
-                            <OpsSwitchRateTrendChart points={switchTrend.value?.points ?? []}
-                              loading={loadingSwitchTrend.value}
+                            <OpsSwitchRateTrendChart points={switchTrend?.points ?? []}
+                              loading={loadingSwitchTrend}
                               timeRange={switchTrendTimeRange}
-                              fullscreen={isFullscreen.value} />
+                              fullscreen={isFullscreen} />
                           </div>
                           <div className="lg:col-span-2 h-[360px]">
-                            <OpsThroughputTrendChart points={throughputTrend.value?.points ?? []}
-                              byPlatform={throughputTrend.value?.by_platform ?? []}
-                              topGroups={throughputTrend.value?.top_groups ?? []}
-                              loading={loadingTrend.value}
-                              timeRange={timeRange.value}
-                              fullscreen={isFullscreen.value}
+                            <OpsThroughputTrendChart points={throughputTrend?.points ?? []}
+                              byPlatform={throughputTrend?.by_platform ?? []}
+                              topGroups={throughputTrend?.top_groups ?? []}
+                              loading={loadingTrend}
+                              timeRange={timeRange}
+                              fullscreen={isFullscreen}
                               onSelectPlatform={handleThroughputSelectPlatform}
                               onSelectGroup={handleThroughputSelectGroup}
                               onOpenDetails={handleOpenRequestDetails} />
                           </div>
-                        </div> : null}{opsEnabled.value && !(loading.value && !hasLoadedOnce.value) ? <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-                          <OpsLatencyChart latencyData={latencyHistogram.value} loading={loadingLatency.value} />
-                          <OpsErrorDistributionChart data={errorDistribution.value}
-                            loading={loadingErrorDistribution.value}
+                        </div> : null}{opsEnabled && !(loading && !hasLoadedOnce) ? <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+                          <OpsLatencyChart latencyData={latencyHistogram} loading={loadingLatency} />
+                          <OpsErrorDistributionChart data={errorDistribution}
+                            loading={loadingErrorDistribution}
                             onOpenDetails={() => openErrorDetails('request')} />
-                          <OpsErrorTrendChart points={errorTrend.value?.points ?? []}
-                            loading={loadingErrorTrend.value}
-                            timeRange={timeRange.value}
+                          <OpsErrorTrendChart points={errorTrend?.points ?? []}
+                            loading={loadingErrorTrend}
+                            timeRange={timeRange}
                             onOpenRequestErrors={() => openErrorDetails('request')}
                             onOpenUpstreamErrors={() => openErrorDetails('upstream')} />
-                        </div> : null}{opsEnabled.value && showOpenAITokenStats.value && !(loading.value && !hasLoadedOnce.value) ? <div className="grid grid-cols-1 gap-6">
-                          <OpsOpenAITokenStatsCard platformFilter={platform.value} groupIdFilter={groupId.value} refreshToken={dashboardRefreshToken.value} />
+                        </div> : null}{opsEnabled && showOpenAITokenStats && !(loading && !hasLoadedOnce) ? <div className="grid grid-cols-1 gap-6">
+                          <OpsOpenAITokenStatsCard platformFilter={platform} groupIdFilter={groupId} refreshToken={dashboardRefreshToken} />
                         </div> : null}
                   </OpsDashboardHeader> : null}
-                {!isFullscreen.value ? <Fragment><OpsSettingsDialog show={showSettingsDialog.value} onClose={() => showSettingsDialog.value = false} onSaved={onSettingsSaved} /><BaseDialog open={showAlertRulesCard.value}
+                {!isFullscreen ? <Fragment><OpsSettingsDialog show={showSettingsDialog} onClose={() => setShowSettingsDialog(false)} onSaved={onSettingsSaved} /><BaseDialog open={showAlertRulesCard}
                       title={t('admin.ops.alertRules.title')}
                       width="extra-wide"
-                      onClose={() => showAlertRulesCard.value = false}><OpsAlertRulesCard /></BaseDialog><OpsErrorDetailsModal show={showErrorDetails.value}
-                      timeRange={timeRange.value}
-                      customStartTime={customStartTime.value}
-                      customEndTime={customEndTime.value}
-                      platform={platform.value}
-                      groupId={groupId.value}
-                      errorType={errorDetailsType.value}
-                      resumeState={resumeListState.value}
-                      onUpdateShow={($event: any) => showErrorDetails.value = $event}
-                      onOpenErrorDetail={openError} /><OpsErrorDetailModal errorId={selectedErrorId.value}
-                      errorType={errorDetailsType.value}
-                      backToList={detailReturnTarget.value !== null}
+                      onClose={() => setShowAlertRulesCard(false)}><OpsAlertRulesCard /></BaseDialog><OpsErrorDetailsModal show={showErrorDetails}
+                      timeRange={timeRange}
+                      customStartTime={customStartTime}
+                      customEndTime={customEndTime}
+                      platform={platform}
+                      groupId={groupId}
+                      errorType={errorDetailsType}
+                      resumeState={resumeListState}
+                      onUpdateShow={($event: any) => setShowErrorDetails($event)}
+                      onOpenErrorDetail={openError} /><OpsErrorDetailModal errorId={selectedErrorId}
+                      errorType={errorDetailsType}
+                      backToList={detailReturnTarget !== null}
                       onBack={handleBackToList}
-                      show={showErrorModal.value}
-                      onUpdateShow={(v: any) => { showErrorModal.value = v }} /><OpsRequestDetailsModal timeRange={timeRange.value}
-                      preset={requestDetailsPreset.value}
-                      platform={platform.value}
-                      groupId={groupId.value}
-                      resumeState={resumeListState.value}
+                      show={showErrorModal}
+                      onUpdateShow={(v: any) => { setShowErrorModal(v) }} /><OpsRequestDetailsModal timeRange={timeRange}
+                      preset={requestDetailsPreset}
+                      platform={platform}
+                      groupId={groupId}
+                      resumeState={resumeListState}
                       onOpenErrorDetail={openError}
-                      modelValue={showRequestDetails.value}
-                      onUpdateModelValue={(v: any) => { showRequestDetails.value = v }} /></Fragment> : null}
+                      modelValue={showRequestDetails}
+                      onUpdateModelValue={(v: any) => { setShowRequestDetails(v) }} /></Fragment> : null}
               </div>
             </div>
     </>

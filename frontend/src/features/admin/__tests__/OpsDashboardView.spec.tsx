@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from '@/lib/compatRuntime'
 import OpsDashboardView from '../OpsDashboardView'
 import { deferred } from '@/features/user/__tests__/helpers'
 
@@ -10,11 +9,17 @@ const api = vi.hoisted(() => ({
   snapshot: vi.fn(), overview: vi.fn(), throughput: vi.fn(), errorTrend: vi.fn(), latency: vi.fn(), distribution: vi.fn(), advanced: vi.fn(), thresholds: vi.fn(),
 }))
 const runtime = vi.hoisted(() => ({
-  route: { query: {} as Record<string, string> }, replace: vi.fn(), fetch: vi.fn(), enabled: true, realtime: false,
+  replace: vi.fn(), fetch: vi.fn(), enabled: true, realtime: false,
 }))
 const notices = vi.hoisted(() => ({ showError: vi.fn() }))
-const routeQuery = ref<Record<string, string>>({})
-Object.defineProperty(runtime.route, 'query', { get: () => routeQuery.value })
+const routeStore = vi.hoisted(() => {
+  const state = { query: {} as Record<string, string>, listeners: new Set<() => void>() }
+  return {
+    set(query: Record<string, string>) { state.query = query; state.listeners.forEach(listener => listener()) },
+    subscribe(listener: () => void) { state.listeners.add(listener); return () => { state.listeners.delete(listener) } },
+    get() { return state.query },
+  }
+})
 vi.mock('@/api/admin/ops', () => ({ default: {
   getDashboardSnapshotV2: api.snapshot, getDashboardOverview: api.overview, getThroughputTrend: api.throughput,
   getErrorTrend: api.errorTrend, getLatencyHistogram: api.latency, getErrorDistribution: api.distribution,
@@ -24,14 +29,28 @@ vi.mock('@/api/admin/ops', () => ({ default: {
   getErrorTrend: api.errorTrend, getLatencyHistogram: api.latency, getErrorDistribution: api.distribution,
   getAdvancedSettings: api.advanced, getMetricThresholds: api.thresholds,
 } }))
-vi.mock('@/lib/compatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
-  useRoute: () => runtime.route,
-  useRouter: () => ({ replace: runtime.replace }),
-  useAdminSettingsStore: () => ({ opsMonitoringEnabled: runtime.enabled, opsQueryModeDefault: 'auto', fetch: runtime.fetch }),
-  useAppStore: () => notices,
-  useIntervalFn: () => ({ pause: vi.fn(), resume: vi.fn() }),
-}))
+vi.mock('react-router-dom', async importOriginal => {
+  const actual = await importOriginal<typeof import('react-router-dom')>()
+  const React = await import('react')
+  return {
+    ...actual,
+    useLocation: () => {
+      const query = React.useSyncExternalStore(routeStore.subscribe, routeStore.get, routeStore.get)
+      const search = new URLSearchParams(query).toString()
+      return { pathname: '/admin/ops', search: search ? `?${search}` : '', hash: '', state: null, key: 'default' }
+    },
+    useNavigate: () => runtime.replace,
+  }
+})
+vi.mock('@/stores/adminSettings', () => {
+  const state = () => ({ opsMonitoringEnabled: runtime.enabled, opsQueryModeDefault: 'auto', fetch: runtime.fetch })
+  const useAdminSettingsStore = Object.assign((selector: (s: ReturnType<typeof state>) => unknown) => selector(state()), { getState: state })
+  return { useAdminSettingsStore }
+})
+vi.mock('@/stores/app', () => {
+  const state = { showError: notices.showError }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
+})
 vi.mock('@/views/admin/ops/components/OpsDashboardSkeleton', () => ({ default: () => <div>dashboard skeleton</div> }))
 vi.mock('@/views/admin/ops/components/OpsDashboardHeader', () => ({ default: (props: { loading: boolean; overview?: { health_score?: number }; onRefresh: () => void; onOpenRequestDetails: (preset?: Record<string, unknown>) => void; onOpenErrorDetails: (kind: string) => void; onUpdatePlatform: (v: unknown) => void; onUpdateTimeRange: (v: unknown) => void; onUpdateGroup: (v: unknown) => void; onUpdateQueryMode: (v: unknown) => void; onUpdateCustomTimeRange: (start: string, end: string) => void; onOpenSettings: () => void; onOpenAlertRules: () => void; onEnterFullscreen: () => void; onExitFullscreen: () => void; children?: React.ReactNode; navigation?: React.ReactNode; panels?: React.ReactNode }) => <div data-testid="dashboard-header">
   <div>header loading:{String(props.loading)} health:{props.overview?.health_score ?? 'none'}</div>
@@ -98,7 +117,7 @@ const throughput = { bucket: '1m', points: [] }
 const errorTrend = { bucket: '1m', points: [] }
 
 beforeEach(() => {
-  vi.clearAllMocks(); routeQuery.value = {}; runtime.enabled = true
+  vi.clearAllMocks(); routeStore.set({}); runtime.enabled = true
   runtime.fetch.mockResolvedValue(undefined); runtime.replace.mockResolvedValue(undefined)
   api.snapshot.mockResolvedValue({ generated_at: '', overview, throughput_trend: throughput, error_trend: errorTrend })
   api.overview.mockResolvedValue(overview); api.throughput.mockResolvedValue(throughput); api.errorTrend.mockResolvedValue(errorTrend)
@@ -117,14 +136,14 @@ describe('OpsDashboardView lifecycle', () => {
   it('redirects to settings and performs no dashboard reads when Ops monitoring is disabled', async () => {
     runtime.enabled = false
     render(<OpsDashboardView />)
-    await waitFor(() => expect(runtime.replace).toHaveBeenCalledWith('/admin/settings'))
+    await waitFor(() => expect(runtime.replace).toHaveBeenCalledWith('/admin/settings', { replace: true }))
     expect(api.snapshot).not.toHaveBeenCalled()
     expect(api.overview).not.toHaveBeenCalled()
     expect(api.advanced).not.toHaveBeenCalled()
   })
 
   it('applies deep-link filters and mode before the initial snapshot request', async () => {
-    routeQuery.value = { tr: '30m', platform: 'openai', group_id: '3', mode: 'raw', open_error_details: '1', error_type: 'upstream' }
+    routeStore.set({ tr: '30m', platform: 'openai', group_id: '3', mode: 'raw', open_error_details: '1', error_type: 'upstream' })
     render(<OpsDashboardView />)
     await waitFor(() => expect(api.snapshot).toHaveBeenCalledWith(expect.objectContaining({ time_range: '30m', platform: 'openai', group_id: 3, mode: 'raw' }), expect.objectContaining({ signal: expect.any(AbortSignal) })))
     expect(screen.getByText('error list:upstream:resume:false')).toBeInTheDocument()
@@ -148,7 +167,7 @@ describe('OpsDashboardView lifecycle', () => {
     api.snapshot.mockReturnValueOnce(pending.promise)
     render(<OpsDashboardView />)
     await waitFor(() => expect(api.snapshot).toHaveBeenCalledTimes(1))
-    act(() => { routeQuery.value = { platform: 'openai' } })
+    act(() => { routeStore.set({ platform: 'openai' }) })
     await waitFor(() => expect(api.snapshot.mock.calls.length).toBeGreaterThanOrEqual(2))
     await act(async () => pending.resolve({ generated_at: '', overview: { ...overview, health_score: 1 }, throughput_trend: throughput, error_trend: errorTrend }))
     await waitFor(() => expect(screen.getByTestId('dashboard-header')).toHaveTextContent('header loading:false health:96'))
@@ -169,7 +188,7 @@ describe('OpsDashboardView lifecycle', () => {
   })
 
   it('does not send an unsupported time_range=custom when dates are incomplete', async () => {
-    routeQuery.value = { tr: 'custom' }
+    routeStore.set({ tr: 'custom' })
     render(<OpsDashboardView />)
     await waitFor(() => expect(api.snapshot).toHaveBeenCalled())
     const params = api.snapshot.mock.calls[0]![0]
@@ -189,18 +208,18 @@ describe('OpsDashboardView lifecycle', () => {
     fireEvent.click(screen.getByRole('button', { name: 'open alert rules' }))
     expect(await screen.findByText('alert rules card')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'enter fullscreen' }))
-    expect(runtime.replace).toHaveBeenCalledWith({ query: { fullscreen: '1' } })
+    expect(runtime.replace).toHaveBeenCalledWith('/admin/ops?fullscreen=1', { replace: true })
     fireEvent.click(screen.getByRole('button', { name: 'exit fullscreen' }))
-    expect(runtime.replace).toHaveBeenLastCalledWith({ query: {} })
+    expect(runtime.replace).toHaveBeenLastCalledWith('/admin/ops', { replace: true })
 
     fireEvent.click(screen.getByRole('button', { name: 'platform openai' }))
-    await waitFor(() => expect(runtime.replace).toHaveBeenLastCalledWith({ query: { platform: 'openai' } }), { timeout: 1500 })
-    act(() => { routeQuery.value = { ...routeQuery.value, platform: 'gemini' } })
+    await waitFor(() => expect(runtime.replace).toHaveBeenLastCalledWith('/admin/ops?platform=openai', { replace: true }), { timeout: 1500 })
+    act(() => { routeStore.set({ ...routeStore.get(), platform: 'gemini' }) })
     await waitFor(() => expect(api.snapshot).toHaveBeenLastCalledWith(expect.objectContaining({ platform: 'gemini' }), expect.anything()))
   })
 
   it('exits fullscreen with Escape, switches workspace tabs and reports deferred panel failures', async () => {
-    routeQuery.value = { fullscreen: '1' }
+    routeStore.set({ fullscreen: '1' })
     api.latency.mockRejectedValueOnce(new Error('latency down'))
     api.distribution.mockRejectedValueOnce(new Error('distribution down'))
     api.thresholds.mockRejectedValueOnce(new Error('thresholds down'))
@@ -211,7 +230,7 @@ describe('OpsDashboardView lifecycle', () => {
     await waitFor(() => expect(notices.showError).toHaveBeenCalledWith('latency down'))
     expect(notices.showError).toHaveBeenCalledWith('distribution down')
     fireEvent.keyDown(window, { key: 'Escape' })
-    expect(runtime.replace).toHaveBeenCalledWith({ query: {} })
+    expect(runtime.replace).toHaveBeenCalledWith('/admin/ops', { replace: true })
     expect(screen.queryByText('settings dialog')).toBeNull()
 
     const alertsTab = screen.getByRole('tab', { name: 'workspace.alerts' })
@@ -229,7 +248,7 @@ describe('OpsDashboardView lifecycle', () => {
     await screen.findByTestId('dashboard-header')
     expect(api.snapshot).toHaveBeenCalled()
     expect(api.thresholds).toHaveBeenCalled()
-    routeQuery.value = { open_alert_rules: '1', open_error_details: 'true', error_type: 'upstream' }
+    routeStore.set({ open_alert_rules: '1', open_error_details: 'true', error_type: 'upstream' })
     await waitFor(() => expect(screen.getByText('error list:upstream:resume:false')).toBeInTheDocument())
   })
 
@@ -302,13 +321,13 @@ describe('OpsDashboardView lifecycle', () => {
     const view = render(<OpsDashboardView />)
     await screen.findByTestId('dashboard-header')
     expect(document.documentElement.hasAttribute('data-product-ui')).toBe(true)
-    act(() => { routeQuery.value = { fullscreen: '1' } })
+    act(() => { routeStore.set({ fullscreen: '1' }) })
     await waitFor(() => expect(containerFullscreen(view.container)).toBe(true))
     expect(document.documentElement.hasAttribute('data-product-ui')).toBe(true)
-    act(() => { routeQuery.value = {} })
+    act(() => { routeStore.set({}) })
     await waitFor(() => expect(containerFullscreen(view.container)).toBe(false))
     expect(document.documentElement.hasAttribute('data-product-ui')).toBe(true)
-    act(() => { routeQuery.value = { fullscreen: '1' } })
+    act(() => { routeStore.set({ fullscreen: '1' }) })
     view.unmount()
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
     expect(document.documentElement.hasAttribute('data-product-ui')).toBe(false)
