@@ -754,7 +754,7 @@ export default function ChannelStatusV2View() {
                         className: 'cursor-pointer',
                         onClick: () => drillModel(row),
                         cells: [
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2" key="model">
                             <span className={statusDot(row.health)} aria-hidden="true"></span>
                             <div>
                               <span className="block text-xs surface-muted">{row.platform}</span>
@@ -769,7 +769,7 @@ export default function ChannelStatusV2View() {
                             <span className="block">{formatMs(row.metrics.ttft.p50_ms)}</span>
                             <small className="text-xs surface-muted">{latencyDetail(row.metrics.ttft)}</small>
                           </>,
-                          ...(showThroughput ? [<span title={exactTps(row.metrics.tpm)}>{formatTps(row.metrics.tpm)}</span>] : []),
+                          ...(showThroughput ? [<span title={exactTps(row.metrics.tpm)} key="tps">{formatTps(row.metrics.tpm)}</span>] : []),
                           formatPercent(row.metrics.cache_rate),
                           ...(showThroughput ? [formatRate(row.metrics.rpm)] : []),
                         ],
@@ -810,7 +810,7 @@ export default function ChannelStatusV2View() {
                       tableClassName="record-table table monitor-table min-w-[640px]"
                       viewportClassName="monitor-tab-viewport record-table-scroll table-container min-h-0 overflow-auto border-0"
                       columns={[
-                        <span className="w-16">{t('channelMonitorV2.table.rank')}</span>,
+                        <span className="w-16" key="rank">{t('channelMonitorV2.table.rank')}</span>,
                         t('channelMonitorV2.table.user'),
                         t('channelMonitorV2.metrics.successRate'),
                         t('channelMonitorV2.metrics.ttftP50'),
@@ -822,8 +822,8 @@ export default function ChannelStatusV2View() {
                         key: row.user_id || row.display_label,
                         className: row.is_self ? 'bg-primary-50/[0.15] ring-1 ring-inset ring-primary-200/80 dark:bg-primary-900/25 dark:ring-primary-700/50' : '',
                         cells: [
-                          <MonitorRankBadge rank={row.rank} />,
-                          <strong className={'font-semibold ' + (row.is_self ? 'text-primary-700 dark:text-primary-300' : 'text-gray-900 dark:text-white')}>
+                          <MonitorRankBadge rank={row.rank} key="rank" />,
+                          <strong className={'font-semibold ' + (row.is_self ? 'text-primary-700 dark:text-primary-300' : 'text-gray-900 dark:text-white')} key="user">
                             {row.display_label}{' '}
                             {row.is_self ? <span className="badge badge-primary ml-2 px-1.5! py-0! text-[10px]">{t('channelMonitorV2.currentUser')}</span> : null}
                           </strong>,
@@ -835,7 +835,7 @@ export default function ChannelStatusV2View() {
                             <span className="block">{formatMs(row.metrics.ttft.p50_ms)}</span>
                             <small className="text-xs surface-muted">{latencyDetail(row.metrics.ttft)}</small>
                           </>,
-                          ...(showThroughput ? [<span title={exactTps(row.metrics.tpm)}>{formatTps(row.metrics.tpm)}</span>] : []),
+                          ...(showThroughput ? [<span title={exactTps(row.metrics.tpm)} key="tps">{formatTps(row.metrics.tpm)}</span>] : []),
                           formatPercent(row.metrics.cache_rate),
                           ...(showThroughput ? [formatRate(row.metrics.rpm)] : []),
                         ],
