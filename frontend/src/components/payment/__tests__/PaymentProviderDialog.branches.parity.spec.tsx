@@ -269,7 +269,8 @@ describe('PaymentProviderDialog controls and validation branches', () => {
       await Promise.resolve()
     })
     expect(isSelected(screen.getByRole('button', { name: 'admin.settings.payment.modeQRCode' }))).toBe(true)
-    expect(screen.queryByText('admin.settings.payment.supportedTypes')).not.toBeInTheDocument()
+    expect(isSelected(screen.getByRole('button', { name: 'Alipay' }))).toBe(false)
+    expect(isSelected(screen.getByRole('button', { name: 'WeChat Pay' }))).toBe(false)
     expect(screen.queryAllByPlaceholderText('credit_card')).toHaveLength(0)
     expect(screen.queryByText('admin.settings.payment.limitsTitle')).not.toBeInTheDocument()
 
