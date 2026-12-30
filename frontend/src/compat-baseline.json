@@ -6,7 +6,6 @@
   "components/account/ZhipuLinkPanel.tsx",
   "components/admin/account/AccountTestModal.tsx",
   "components/admin/account/ReAuthAccountModal.tsx",
-  "components/admin/channel/PricingEntryCard.tsx",
   "components/admin/monitor/MonitorFormDialog.tsx",
   "components/keys/UseKeyModal.tsx",
   "components/payment/PaymentProviderDialog.tsx",
@@ -38,6 +37,5 @@
   "views/admin/ops/components/OpsAlertEventsCard.tsx",
   "views/admin/ops/components/OpsAlertRulesCard.tsx",
   "views/admin/ops/components/OpsDashboardHeader.tsx",
-  "views/admin/ops/components/OpsSettingsDialog.tsx",
   "views/admin/ops/components/OpsSystemLogTable.tsx"
 ]

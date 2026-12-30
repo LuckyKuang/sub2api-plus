@@ -21,10 +21,10 @@ vi.mock('@/api/admin/ops', () => {
   }
   return { default: opsAPI, opsAPI }
 })
-vi.mock('@/lib/compatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
-  useAppStore: () => notices,
-}))
+vi.mock('@/stores/app', () => {
+  const state = { showError: notices.showError, showSuccess: notices.showSuccess }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
+})
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }))
 
 function settingsFixture(overrides: Record<string, unknown> = {}) {
