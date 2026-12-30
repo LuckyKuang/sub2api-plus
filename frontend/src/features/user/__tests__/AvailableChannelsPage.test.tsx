@@ -124,6 +124,7 @@ describe('available channels user page (port parity)', () => {
 
   it('copies a model id from the list and marks the copy button as copied', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(window, 'isSecureContext', { configurable: true, value: true })
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     await page()
     await screen.findByText('first')
