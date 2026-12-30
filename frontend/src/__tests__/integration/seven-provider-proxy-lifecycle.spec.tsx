@@ -18,11 +18,6 @@ vi.mock('@/stores/app', () => ({
     { getState: () => appStoreMock.state },
   ),
 }))
-vi.mock('@/lib/compatServices', async importOriginal => ({
-  ...await importOriginal<typeof import('@/lib/compatServices')>(),
-  useAppStore: () => ({ showError: messages.error, showSuccess: messages.success, showInfo: messages.info }),
-  useAuthStore: () => ({ isSimpleMode: true }),
-}))
 vi.mock('i18next', () => ({ default: { t: (key: string, params?: { count?: number }) => key === 'admin.proxies.batchQualityDone' ? `${key}:${JSON.stringify(params)}` : key === 'admin.groups.accountsCount' ? `${key}:${params?.count}` : key, resolvedLanguage: 'en', language: 'en', exists: () => false, getResource: () => undefined, on: vi.fn(), off: vi.fn() } }))
 vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
 vi.mock('react-i18next', () => ({

@@ -13,10 +13,6 @@ vi.mock('@/api/admin', () => ({ adminAPI: { proxies: api } }))
 vi.mock('@/stores/app', () => ({
   useAppStore: Object.assign((selector?: (state: typeof notify) => unknown) => selector ? selector(notify) : notify, { getState: () => notify }),
 }))
-vi.mock('@/lib/compatServices', async importOriginal => ({
-  ...await importOriginal<typeof import('@/lib/compatServices')>(),
-  useAppStore: Object.assign((selector?: (state: typeof notify) => unknown) => selector ? selector(notify) : notify, { getState: () => notify }),
-}))
 vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
 vi.mock('i18next', () => ({ default: { t: (key: string) => key, resolvedLanguage: 'en', language: 'en' } }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))

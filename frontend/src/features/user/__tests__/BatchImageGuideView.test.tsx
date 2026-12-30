@@ -28,10 +28,6 @@ vi.mock('@/api/batchImage', async importOriginal => ({
   getBatchImageItemContent: mocks.itemContent,
   saveBlob: mocks.saveBlob,
 }))
-vi.mock('@/lib/compatServices', async importOriginal => ({
-  ...await importOriginal<typeof import('@/lib/compatServices')>(),
-  useClipboard: () => ({ copyToClipboard: vi.fn().mockResolvedValue(undefined) }),
-}))
 
 const eligibleKey = {
   id: 3, name: 'Gemini Key', key: 'sk-gemini', status: 'active',

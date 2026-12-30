@@ -15,10 +15,6 @@ vi.mock('@/api/admin', () => ({ adminAPI: { channelMonitorTemplate: {
   list: api.list, create: api.create, update: api.update, del: api.del, apply: api.apply,
   listAssociatedMonitors: api.associated,
 } } }))
-vi.mock('@/lib/compatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
-  useAppStore: () => ({ showError: api.showError, showSuccess: api.showSuccess }),
-}))
 vi.mock('@/stores/app', () => {
   const state = { showError: api.showError, showSuccess: api.showSuccess }
   return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }

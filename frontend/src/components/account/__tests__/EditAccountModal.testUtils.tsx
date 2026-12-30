@@ -15,7 +15,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
 const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 
-vi.mock('@/lib/compatServices', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/compatServices')>(), useAppStore: () => ({ showError: mocks.error, showSuccess: mocks.success, showWarning: mocks.warning, showInfo: mocks.info }), useAuthStore: () => ({ isSimpleMode: false }) }))
 vi.mock('@/stores/app', () => { const state = () => ({ showError: mocks.error, showSuccess: mocks.success, showWarning: mocks.warning, showInfo: mocks.info }); return { useAppStore: Object.assign(state, { getState: state }) } })
 vi.mock('@/stores/auth', () => { const state = () => ({ isSimpleMode: false }); return { useAuthStore: Object.assign(state, { getState: state }) } })
 vi.mock('@/api/admin', () => ({ adminAPI: {

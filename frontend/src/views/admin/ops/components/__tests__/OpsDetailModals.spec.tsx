@@ -14,11 +14,6 @@ const notices = vi.hoisted(() => ({ showError: vi.fn(), showWarning: vi.fn() }))
 const clipboard = vi.hoisted(() => ({ copy: vi.fn(), names: vi.fn() }))
 vi.mock('@/api/admin/ops', () => ({ default: api, opsAPI: api }))
 vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: typeof notices) => unknown) => selector(notices), { getState: () => notices }) }))
-vi.mock('@/lib/compatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
-  useClipboard: () => ({ copyToClipboard: clipboard.copy }),
-  useMediaQuery: () => false,
-}))
 vi.mock('@/hooks/useClipboard', () => ({ useClipboard: () => ({ copied: false, copyToClipboard: clipboard.copy }) }))
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
 vi.mock('@/views/admin/ops/utils/accountNameMap', () => ({ getAccountNameMap: clipboard.names }))

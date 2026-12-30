@@ -19,10 +19,6 @@ vi.mock('@/lib/chartShim', async () => {
 vi.mock('@/components/charts/ModelDistributionChart', () => ({ ModelDistributionChart: () => <div data-testid="model-chart" /> }))
 vi.mock('@/components/charts/EndpointDistributionChart', () => ({ EndpointDistributionChart: () => <div data-testid="endpoint-chart" /> }))
 vi.mock('@/hooks/useDocumentDarkMode', () => ({ useDocumentDarkMode: () => dark.state.value }))
-vi.mock('@/lib/compatRuntime', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/compatRuntime')>()),
-  useI18n: () => ({ t: (key: string) => key }),
-}))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
 const account = { id: 42, name: 'Primary account', status: 'active' } as Account

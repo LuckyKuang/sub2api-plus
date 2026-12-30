@@ -13,7 +13,6 @@ vi.mock('@/api/codex', async importOriginal => ({
   ...await importOriginal<typeof import('@/api/codex')>(),
   fetchCodexModelsManifest: mocks.fetchManifest,
 }))
-vi.mock('@/lib/compatServices', () => ({ useClipboard: () => ({ copyToClipboard: mocks.copy }) }))
 vi.mock('@/api/client', () => ({ apiClient: { get: mocks.nativeGet } }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }))
 vi.mock('i18next', () => ({

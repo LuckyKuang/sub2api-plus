@@ -2,7 +2,7 @@ import { RouteQueries } from '@/app/RouteQueries'
 import { accessRedirect } from './access'
 import { resolveDocumentTitle } from './title'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { createBrowserRouter, Link, Navigate, Outlet, RouterProvider, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import { createBrowserRouter, Link, Navigate, Outlet, RouterProvider, useLocation, useNavigationType } from 'react-router-dom'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { useTranslation } from 'react-i18next'
@@ -12,7 +12,6 @@ import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 import { Icon } from '@/components/common/Icon'
 import { NavigationProgress } from '@/components/common/NavigationProgress'
 import { startNavigation, endNavigation } from '@/hooks/useNavigationLoading'
-import { __setCompatLocation } from '@/lib/compatServices'
 import { SessionEffects } from '@/app/SessionEffects'
 import { AppShell } from '@/app/AppShell'
 
@@ -114,10 +113,7 @@ function NotFoundPage(): ReactNode {
 
 function RouteEffects(): null {
   const location = useLocation()
-  const navigate = useNavigate()
   const navigationType = useNavigationType()
-  __setCompatLocation(location, (to: any, options?: any) => navigate(to, options))
-  useEffect(() => { __setCompatLocation(location, (to: any, options?: any) => navigate(to, options)) }, [location, navigate])
   const { title } = usePageMeta()
   const siteName = useAppStore(state => state.siteName.trim() || 'Sub2API Plus')
   useEffect(() => { document.title = resolveDocumentTitle(title, siteName) }, [title, siteName])

@@ -27,11 +27,6 @@ vi.mock('@/api/admin', () => ({ adminAPI: {
 } }))
 vi.mock('@/api/admin/codexCliRuntime', () => ({ getCodexCLIRuntime: vi.fn().mockResolvedValue({ execution_available: false, bridge_enabled: false }) }))
 vi.mock('@/api/admin/accounts', () => ({ default: { syncUpstreamModelsPreview: vi.fn() }, getAntigravityDefaultModelMapping: vi.fn().mockResolvedValue([]) }))
-vi.mock('@/lib/compatServices', async importOriginal => ({
-  ...await importOriginal<typeof import('@/lib/compatServices')>(),
-  useAppStore: () => ({ showError: api.error, showSuccess: api.success, showWarning: api.warning, showInfo: vi.fn() }),
-  useAuthStore: () => ({ isSimpleMode: true }),
-}))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }))
 // Password auth is capability-hidden; exercise the retained parent event without claiming a visible control.
 vi.mock('@/components/account/OAuthAuthorizationFlow', async importOriginal => {

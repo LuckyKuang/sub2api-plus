@@ -5,13 +5,6 @@ import GroupReplaceModal from '../GroupReplaceModal'
 const mocks = vi.hoisted(() => ({ replaceGroup: vi.fn(), showSuccess: vi.fn(), showError: vi.fn() }))
 vi.mock('@/api/admin', () => ({ adminAPI: { users: { replaceGroup: mocks.replaceGroup } } }))
 vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: object) => unknown) => selector({ showSuccess: mocks.showSuccess, showError: mocks.showError }), { getState: () => ({ showSuccess: mocks.showSuccess, showError: mocks.showError }), subscribe: () => () => {} }) }))
-vi.mock('@/lib/compatRuntime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
-  return {
-    ...actual,
-    useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => params ? `${key}:${JSON.stringify(params)}` : key, te: () => false, locale: { value: 'en' } }),
-  }
-})
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, params?: Record<string, unknown>) => params ? `${key}:${JSON.stringify(params)}` : key, i18n: { language: 'en' } }) }))
 
 const click = async (element: Element) => { await act(async () => { fireEvent.click(element) }) }

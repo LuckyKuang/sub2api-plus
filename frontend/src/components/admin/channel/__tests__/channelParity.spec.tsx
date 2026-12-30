@@ -6,10 +6,6 @@ import { createDefaultTimePricingForm, type PricingFormEntry } from '../types'
 
 const channels = vi.hoisted(() => ({ getModelDefaultPricing: vi.fn() }))
 vi.mock('@/api/admin/channels', () => ({ default: channels }))
-vi.mock('@/lib/compatRuntime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
-  return { ...actual, useI18n: () => ({ t: (key: string) => key, te: () => false, locale: { value: 'en' } }) }
-})
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
 
 const type = async (element: Element, value: string) => { await act(async () => { fireEvent.input(element, { target: { value } }) }) }

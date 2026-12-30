@@ -35,10 +35,6 @@ vi.mock('@/api/admin', () => ({ adminAPI: { groups: {
   getGroupRPMOverrides: api.getRpm, batchSetGroupRPMOverrides: api.batchSetRpm, clearGroupRPMOverrides: api.clearRpm,
 }, users: { list: api.usersList } } }))
 vi.mock('@/api/client', () => ({ apiClient: { get: api.clientGet } }))
-vi.mock('@/lib/compatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
-  useAppStore: () => ({ showError: api.showError, showSuccess: api.showSuccess }),
-}))
 vi.mock('@/stores/app', () => {
   const state = { showError: api.showError, showSuccess: api.showSuccess }
   return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }

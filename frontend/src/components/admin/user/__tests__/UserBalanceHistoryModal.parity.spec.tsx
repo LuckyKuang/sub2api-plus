@@ -4,14 +4,6 @@ import UserBalanceHistoryModal from '../UserBalanceHistoryModal'
 
 const mocks = vi.hoisted(() => ({ getHistory: vi.fn(), showError: vi.fn() }))
 vi.mock('@/api/admin', () => ({ adminAPI: { users: { getUserBalanceHistory: mocks.getHistory } } }))
-vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showError: mocks.showError }) }))
-vi.mock('@/lib/compatRuntime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
-  return {
-    ...actual,
-    useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => params ? `${key}:${JSON.stringify(params)}` : key, te: () => false, locale: { value: 'en' } }),
-  }
-})
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: { defaultValue?: string; count?: number; days?: number }) => options?.count !== undefined ? `${key}:${options.count}` : options?.days !== undefined ? `${key}:${options.days}` : options?.defaultValue ?? key,

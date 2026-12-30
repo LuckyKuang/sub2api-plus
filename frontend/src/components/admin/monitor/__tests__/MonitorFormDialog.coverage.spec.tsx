@@ -16,17 +16,6 @@ vi.mock('@/stores/app', () => {
   Object.assign(useAppStore, { getState: snapshot })
   return { useAppStore }
 })
-vi.mock('@/lib/compatRuntime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
-  return {
-    ...actual,
-    useI18n: () => ({
-      t: (key: string, values?: Record<string, unknown>) => values && Object.keys(values).length ? `${key}:${JSON.stringify(values)}` : key,
-      te: () => false,
-      locale: { value: 'en' },
-    }),
-  }
-})
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }),
 }))

@@ -19,10 +19,6 @@ const promptAPI = vi.hoisted(() => ({
 }))
 vi.mock('@/features/prompt-audit/api', () => ({ default: promptAPI, promptAuditAPI: promptAPI }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, values?: Record<string, unknown>) => values?.count === undefined ? key : `${key}:${values.count}`, i18n: { language: 'en', resolvedLanguage: 'en' } }) }))
-vi.mock('@/lib/compatRuntime', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/compatRuntime')>()),
-  useI18n: () => ({ locale: { value: 'en' }, t: (key: string, values?: Record<string, unknown>) => values?.count === undefined ? key : `${key}:${values.count}` }),
-}))
 const config = { enabled: true, blocking_enabled: false, store_pass_events: false, effective_mode: 'async_audit', strategy: 'priority', worker_count: 4, queue_capacity: 100, scanners: [], all_groups: true, group_ids: [], endpoints: [], config_version: 3, updated_at: '', change_summary: '' }
 const event = { id: 9, snapshot: { request_id: 'req-9', user_email: 'u@example.test', model: 'gpt', full_prompt: 'bounded', redacted_preview: 'bounded', full_prompt_truncated: false }, decision: 'flag', risk_level: 'medium', action: 'Warn', categories: [], issue_summaries: [], latency_ms: 1, created_at: '2026-01-01T00:00:00Z' }
 

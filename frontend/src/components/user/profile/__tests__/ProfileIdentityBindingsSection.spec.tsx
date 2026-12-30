@@ -11,10 +11,6 @@ import { useAuthStore } from '@/stores/auth'
 import { deferred, renderUser, testSettings } from '@/features/user/__tests__/helpers'
 import type { User } from '@/types'
 
-vi.mock('@/lib/compatServices', async importOriginal => ({
-  ...await importOriginal<typeof import('@/lib/compatServices')>(),
-  useRoute: () => ({ fullPath: '/profile' }),
-}))
 
 vi.mock('@/api/user', async importOriginal => ({
   ...await importOriginal<typeof import('@/api/user')>(),

@@ -2,7 +2,7 @@ import { useAppStore } from '@/stores/app'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import SettingsPage from '../SettingsPage'
+import { SettingsPageView, useSettingsPageController } from '../SettingsPage'
 import { renderWithQuery } from '../testUtils'
 import { StepUpCancelledError } from '@/lib/stepUp'
 import i18next from 'i18next'
@@ -13,14 +13,6 @@ import zhSettings from '@/i18n/locales/zh/admin/settings'
 
 const api = vi.hoisted(() => ({ identity: vi.fn(), updateIdentity: vi.fn(), get: vi.fn(), update: vi.fn(), checkUpdates: vi.fn(), rollbackVersions: vi.fn(), list: vi.fn(), getS3: vi.fn(), getSchedule: vi.fn(), updateS3: vi.fn(), updateSchedule: vi.fn(), templates: vi.fn(), updateTemplate: vi.fn(), errorCatalog: vi.fn(), patchErrors: vi.fn(), panel: vi.fn(), updatePanel: vi.fn(), ollama: vi.fn(), updateOllama: vi.fn(), webGet: vi.fn(), webUpdate: vi.fn(), webTest: vi.fn(), webReset: vi.fn(), providers: vi.fn(), createProvider: vi.fn(), updateProvider: vi.fn(), deleteProvider: vi.fn(), affiliateUsers: vi.fn(), affiliateLookup: vi.fn(), affiliateUpdate: vi.fn(), affiliateClear: vi.fn(), affiliateBatch: vi.fn(), groups: vi.fn(), adminKey: vi.fn(), regenerateKey: vi.fn(), deleteKey: vi.fn(), smtpTest: vi.fn(), sendTestEmail: vi.fn(), overloadGet: vi.fn(), overloadUpdate: vi.fn(), rl429Get: vi.fn(), rl429Update: vi.fn(), streamGet: vi.fn(), streamUpdate: vi.fn(), rectifierGet: vi.fn(), rectifierUpdate: vi.fn(), betaGet: vi.fn(), betaUpdate: vi.fn() }))
 const setups = vi.hoisted(() => [] as Record<string, any>[])
-vi.mock('@/lib/compatRuntime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
-  return { ...actual, useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
-    const state = actual.useSetup(setup, props)
-    setups.push(state)
-    return state
-  } }
-})
 vi.mock('@/api/admin/settings', async original => ({ ...await original<typeof import('@/api/admin/settings')>(), getCodexErrorMessages: api.errorCatalog, patchCodexErrorMessages: api.patchErrors }))
 vi.mock('@/api/admin/outboundIdentity', async original => ({
   ...await original<typeof import('@/api/admin/outboundIdentity')>(),
@@ -85,7 +77,8 @@ vi.mock('@/components/auth/TotpStepUpDialog', () => ({ default: () => null }))
 describe('admin SettingsView payment visible method controls', { timeout: 30_000 }, () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    useAppStore.getState().clearAllToasts()
+    Object.defineProperty(window, 'isSecureContext', { configurable: true, value: true })
+  useAppStore.getState().clearAllToasts()
     api.get.mockResolvedValue({ site_name: 'Sub2API', future_field: { retained: true }, smtp_host: 'mail.example.test', gateway_ingress_timeouts: [] })
     api.webGet.mockResolvedValue({ enabled: true, providers: [] })
     api.webUpdate.mockResolvedValue({ enabled: true, providers: [] })
@@ -135,7 +128,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // A broken template list cannot initialize a template, but the global draft
   // must remain usable when navigating back. Switching tabs must never save.
   it('handles a missing email template list without losing the site draft', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     fireEvent.change(await screen.findByDisplayValue('Sub2API'), { target: { value: 'Draft site' } })
     fireEvent.click(screen.getByRole('tab', { name: 'admin.settings.tabs.email' }))
     expect(await screen.findByText('admin.settings.emailTemplates.empty')).toBeVisible()
@@ -144,7 +137,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     expect(api.update).not.toHaveBeenCalled()
   })
   it('retains unknown fields and fields owned by other tabs when saving', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     const input = await screen.findByLabelText('admin.settings.site.siteName')
     fireEvent.change(input, { target: { value: 'Renamed' } })
     fireEvent.click(screen.getByText('admin.settings.saveSettings'))
@@ -153,7 +146,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   })
   it('only sends a security switch when the operator changed it in this view', async () => {
     api.get.mockResolvedValue({ site_name: 'Sub2API', totp_enabled: false, passkey_enabled: true, session_binding_enabled: false, step_up_enabled: true })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await screen.findByLabelText('admin.settings.site.siteName')
     fireEvent.click(screen.getByText('admin.settings.saveSettings'))
     await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1))
@@ -161,7 +154,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     for (const key of ['totp_enabled', 'passkey_enabled', 'session_binding_enabled', 'step_up_enabled']) expect(untouched).not.toHaveProperty(key)
 
     const state = settingsState()
-    act(() => { state.form.totp_enabled = true })
+    act(() => { state.updatePath(['form', 'totp_enabled'], true)})
     await act(async () => { await state.saveSettings() })
     const changed = api.update.mock.calls[1][0]
     expect(changed).toMatchObject({ totp_enabled: true })
@@ -170,7 +163,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // Ownership: structured editors save through the global settings owner and preserve unknown fields.
   it('edits OpenAI Fast policy rules without a raw JSON editor', async () => {
     api.get.mockResolvedValue({ site_name: 'Sub2API', future_field: { retained: true }, openai_fast_policy_settings: { rules: [], future_policy: true } })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     fireEvent.click(await screen.findByRole('tab', { name: 'admin.settings.tabs.features' }))
     expect(screen.queryByLabelText('openai_fast_policy_settings')).not.toBeInTheDocument()
     fireEvent.click(screen.getByText('admin.settings.openaiFastPolicy.addRule'))
@@ -179,7 +172,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   })
   // Ownership: the backup tab has its own fetch/save surface and must not invoke global settings update.
   it('mounts the backup owner independently of global settings', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     fireEvent.click(await screen.findByRole('tab', { name: 'admin.settings.tabs.backup' }))
     expect(await screen.findByTestId('backup-page')).toBeInTheDocument()
     await waitFor(() => expect(api.list).toHaveBeenCalled())
@@ -190,7 +183,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // A failed schedule save keeps its draft. Neither operation saves the site.
   it('keeps storage and schedule drafts independent across settings tabs and failed saves', async () => {
     api.updateSchedule.mockRejectedValueOnce(new Error('unavailable'))
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     const tab = await screen.findByRole('tab', { name: 'admin.settings.tabs.backup' })
     fireEvent.click(tab)
     const bucket = await screen.findByLabelText('admin.backup.s3.bucket')
@@ -214,7 +207,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     expect(api.update).not.toHaveBeenCalled()
   })
   it('saves the retained storage draft without invoking global settings', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     const tab = await screen.findByRole('tab', { name: 'admin.settings.tabs.backup' })
     fireEvent.click(tab)
     const bucket = await screen.findByLabelText('admin.backup.s3.bucket')
@@ -233,7 +226,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // Failure: a failed save keeps the draft and surfaces an error rather than resetting fields.
   it('retains the draft after a failed save', async () => {
     api.update.mockRejectedValue(new Error('save failed'))
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     const input = await screen.findByLabelText('admin.settings.site.siteName')
     fireEvent.change(input, { target: { value: 'Draft stays' } })
     fireEvent.click(screen.getByText('admin.settings.saveSettings'))
@@ -254,8 +247,13 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   }
   const error = (message: string) => waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'error', message }))
   const settingsState = () => setups.filter(state => typeof state.removeRegistrationEmailSuffixWhitelistTag === 'function').at(-1)!
+  const Harness = (props: any) => {
+    const controller = useSettingsPageController(props)
+    setups.push(controller)
+    return <SettingsPageView props={props} controller={controller} />
+  }
   it('keeps all security and gateway sections in the scroll area while tabs and saving remain outside', async () => {
-    const { container } = renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    const { container } = renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     const first = await screen.findByRole('tab', { name: 'admin.settings.tabs.general' })
     const body = screen.getByRole('tabpanel')
     expect(body).not.toContainElement(first)
@@ -280,7 +278,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   })
   it('allows a failed load to be retried without submitting defaults', async () => {
     api.get.mockRejectedValueOnce(new Error('offline'))
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     expect(await screen.findByRole('alert')).toHaveTextContent('admin.settings.failedToLoad')
     expect(screen.queryByText('admin.settings.saveSettings')).toBeNull()
     fireEvent.click(screen.getByText('common.retry'))
@@ -291,7 +289,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // General settings: round-trip visible switches, preserve menu identity and
   // unknown metadata when reordering, validate bounds before any write.
   it('submits the compact home page toggle', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     fireEvent.click(await screen.findByTestId('compact-home-toggle'))
     await tab('agreement')
     submit()
@@ -301,7 +299,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     const first = { id: 'a', label: 'First', visibility: 'user', url: '/one', sort_order: 0, icon_svg: '', hide_open_button: true, page_slug: 'one' }
     const last = { ...first, id: 'b', label: 'Second', hide_open_button: false, sort_order: 1 }
     api.get.mockResolvedValue({ custom_menu_items: [first, last] })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     const checkboxes = await screen.findAllByTestId('custom-menu-hide-open-button')
     expect(checkboxes[0]).toBeChecked()
     expect(checkboxes[1]).not.toBeChecked()
@@ -313,14 +311,14 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     })))
   })
   it('accepts both page size limits and sorts deduplicated choices before saving', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     fireEvent.change(await screen.findByLabelText('admin.settings.site.tableDefaultPageSize'), { target: { value: '1000' } })
     fireEvent.change(screen.getByLabelText('admin.settings.site.tablePageSizeOptions'), { target: { value: '1000, 20,, 5, 20' } })
     submit()
     await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ table_default_page_size: 1000, table_page_size_options: [5, 20, 1000] })))
   })
   it.each(['', '4, 5', '10,1001', '10.5,20', '10,a'])('rejects invalid page sizes %s across tabs without overwriting the draft', async value => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     fireEvent.change(await screen.findByLabelText('admin.settings.site.tablePageSizeOptions'), { target: { value } })
     await tab('features')
     submit()
@@ -334,7 +332,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // explicitly clearing writes [], invalid rows never reach either API.
   it('replaces ingress timeout rules from the Gateway tab', async () => {
     api.get.mockResolvedValue({ gateway_ingress_timeouts: [{ domain: 'a.demo.com', timeout_seconds: 120 }] })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('gateway')
     fireEvent.change(screen.getByDisplayValue('a.demo.com'), { target: { value: ' b.demo.com ' } })
     submit()
@@ -346,7 +344,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     await waitFor(() => expect(api.update).toHaveBeenLastCalledWith(expect.objectContaining({ gateway_ingress_timeouts: [] })))
   })
   it.each([[' ', '120'], ['a.demo.com', '0'], ['a.demo.com', '1.5'], ['a.demo.com', '']])('rejects invalid timeout row %s / %s', async (domain, seconds) => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('gateway')
     fireEvent.click(screen.getByText('admin.settings.gatewayIngressTimeouts.add'))
     fireEvent.change(screen.getByPlaceholderText('a.demo.com'), { target: { value: domain } })
@@ -361,7 +359,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // and save. An enabled agreement cannot lose its last document.
   it('normalizes document routes, removes empty drafts and saves the checkbox mode', async () => {
     api.get.mockResolvedValue({ login_agreement_enabled: true, login_agreement_documents: [{ id: ' Terms__OF Service ', title: ' Terms ', content_md: '  # Hi  ' }] })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('agreement')
     expect(screen.getByText('/legal/terms-of-service')).toBeVisible()
     expect(screen.getByRole('button', { name: 'common.remove Terms' })).toBeDisabled()
@@ -378,7 +376,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     ['duplicate', [{ id: 'terms', title: 'A', content_md: '' }, { id: 'TERMS', title: 'B', content_md: '' }]],
   ] as const)('blocks invalid agreement documents with %s before submitting', async (reason, documents) => {
     api.get.mockResolvedValue({ login_agreement_enabled: true, login_agreement_documents: documents })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('agreement')
     submit()
     await error('admin.settings.agreementEditor.' + reason)
@@ -388,7 +386,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // Pending identity changes must survive navigation and a rejected save.
   // Never commit the global draft if the identity update failed.
   async function editIdentity() {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('identity')
     const fields = await screen.findAllByLabelText('admin.settings.outboundIdentity.version')
     fireEvent.change(fields[0], { target: { value: '3.9.1' } })
@@ -419,7 +417,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     let resolveIdentity!: (value: unknown) => void
     const pendingIdentity = new Promise(resolve => { resolveIdentity = resolve })
     api.updateIdentity.mockReturnValueOnce(pendingIdentity)
-    const { container } = renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    const { container } = renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('identity')
     const fields = await screen.findAllByLabelText('admin.settings.outboundIdentity.version')
     fireEvent.change(fields[0], { target: { value: '3.9.1' } })
@@ -434,7 +432,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     expect(api.update).toHaveBeenCalledTimes(1)
   })
   it('does not rewrite unchanged identity settings after visiting the identity tab', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('identity')
     await screen.findByTestId('outbound-identity-settings')
     await tab('gateway')
@@ -449,7 +447,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     const defaults = { openai: 'gpt-default' }
     api.get.mockResolvedValue({ pricing_fallback_models: { openai: 'custom', future_platform: 'keep' } })
     api.update.mockResolvedValue({ pricing_fallback_models: defaults })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('gateway')
     fireEvent.click(await screen.findByTestId('pricing-fallback-restore'))
     await act(async () => submit())
@@ -460,7 +458,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // Boundary/forbidden side effect: an unavailable structured field is omitted, not reset to defaults.
   it('omits unavailable pricing fallback settings on an unrelated save', async () => {
     api.get.mockResolvedValue({ site_name: 'Sub2API', future_field: 1 })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('gateway')
     expect(screen.getByTestId('pricing-fallback-restore')).toBeDisabled()
     await act(async () => submit())
@@ -472,7 +470,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   it('retains a rejected pricing fallback draft', async () => {
     api.get.mockResolvedValue({ pricing_fallback_models: { openai: 'custom' } })
     api.update.mockRejectedValueOnce(new Error('Pricing SKU has no system price'))
-    const { container } = renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    const { container } = renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('gateway')
     const select = container.querySelector('#pricing-fallback-model-openai')!
     expect(select).toBeVisible()
@@ -488,7 +486,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // Success/boundary: manual Codex identity remains editable without retired synchronization controls.
   it('saves the manual Codex version without retired synchronization fields', async () => {
     api.get.mockResolvedValue({ openai_codex_client_version: '', openai_codex_client_version_effective: '0.165.0', openai_codex_client_version_synced: '9.9.9', openai_codex_version_auto_sync_enabled: true })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('identity')
     const version = await screen.findByPlaceholderText('admin.settings.gatewayForwarding.openaiCodexClientVersionPlaceholder')
     fireEvent.change(version, { target: { value: '0.177.3' } })
@@ -504,7 +502,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // Success/failure boundary: WeChat legacy fields map to the mode flags and the secret is cleared after save.
   it('loads, saves, and clears WeChat Connect secrets through the backend contract', async () => {
     api.get.mockResolvedValue({ wechat_connect_enabled: true, wechat_connect_app_id: 'wx-old', wechat_connect_open_enabled: false, wechat_connect_mp_enabled: true, wechat_connect_mp_app_id: 'wx-mp', wechat_connect_mp_app_secret_configured: true, wechat_connect_redirect_url: 'https://old/callback', wechat_connect_frontend_redirect_url: '/auth/wechat/callback' })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('security')
     expect(await screen.findByTestId('wechat-connect-mp-app-id')).toHaveValue('wx-mp')
     expect(screen.getByTestId('wechat-connect-mp-enabled')).toHaveAttribute('aria-checked', 'true')
@@ -524,7 +522,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // Draft isolation: email owner survives tab switches; its Save never invokes global settings.
   it('keeps an email template draft across tabs without a global save', async () => {
     api.templates.mockResolvedValue({ events: [{ value: 'auth.verify_code' }], locales: ['en'], placeholders: ['verification_code'] })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     fireEvent.change(await screen.findByDisplayValue('Sub2API'), { target: { value: 'Site draft' } })
     await tab('email')
     const subject = await screen.findByDisplayValue('Verify')
@@ -541,7 +539,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
 
   // Owner isolation: access keys are managed on the security tab, never through global settings.
   it('keeps access-key saves independent of global settings', async () => {
-    const { container } = renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    const { container } = renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('security')
     await waitFor(() => expect(screen.getByRole('button', { name: 'adminAccessKeys.create' })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: 'adminAccessKeys.create' }))
@@ -554,7 +552,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
 
   // Owner isolation: image task persistence never invokes global settings; its local save button owns the tab.
   it('keeps image-task saves independent of global settings', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('imageTasks')
     const toggle = await screen.findByTestId('image-task-ordinary-toggle')
     fireEvent.click(toggle)
@@ -566,7 +564,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // Success/failure boundary: V1 probe timeouts default to 30/45 and require header <= total.
   it('defaults V1 probe timeouts and saves only a valid pair', async () => {
     api.get.mockResolvedValue({ channel_monitor_enabled: true, channel_monitor_mode: 'v1' })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('features')
     const header = screen.getByLabelText('admin.settings.features.channelMonitor.probeResponseHeaderTimeout')
     const total = screen.getByLabelText('admin.settings.features.channelMonitor.probeTotalTimeout')
@@ -582,7 +580,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   })
   it('retains stored V3 probe timeouts and omits them for V2', async () => {
     api.get.mockResolvedValue({ channel_monitor_enabled: true, channel_monitor_mode: 'v3', channel_monitor_v1_enabled: true, channel_monitor_probe_response_header_timeout_seconds: 75, channel_monitor_probe_total_timeout_seconds: 100 })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('features')
     expect(screen.getByLabelText('admin.settings.features.channelMonitor.probeResponseHeaderTimeout')).toHaveValue(75)
     expect(screen.getByLabelText('admin.settings.features.channelMonitor.probeTotalTimeout')).toHaveValue(100)
@@ -597,7 +595,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     const clear = vi.spyOn(store, 'clearPublicSettingsCache')
     const refresh = vi.spyOn(store, 'fetchPublicSettings').mockResolvedValue(undefined)
     api.get.mockResolvedValue({ channel_monitor_enabled: true, channel_monitor_mode: mode })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('features')
     const modes = screen.getByTestId('channel-monitor-mode')
     expect(within(modes).getAllByRole('button')).toHaveLength(3)
@@ -611,7 +609,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   })
   it('allows an existing V2 monitor configuration to switch to V3', async () => {
     api.get.mockResolvedValue({ channel_monitor_enabled: true, channel_monitor_mode: 'v2' })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('features')
     const modes = screen.getByTestId('channel-monitor-mode')
     expect(within(modes).getByRole('button', { name: 'admin.settings.features.channelMonitor.modeV2' })).toHaveAttribute('aria-pressed', 'true')
@@ -623,7 +621,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // Success/boundary: transport flags are independent; the disabled dependent preference retains its draft.
   it('saves Codex transport and safety switches independently', async () => {
     api.get.mockResolvedValue({ openai_codex_safety_buffering_suppressed: true })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('identity')
     const http = screen.getByTestId('codex-http-ws')
     expect(screen.getByTestId('codex-safety-buffering-suppressed')).toHaveAttribute('aria-checked', 'true')
@@ -639,7 +637,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
 
   // Ownership/success: the catalog is dialog-only and persists through its dedicated revisioned API.
   it('opens the error catalog dialog and saves custom mode outside global settings', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('identity')
     const panel = screen.getByTestId('codex-error-messages-panel')
     expect(within(panel).queryByTestId('codex-error-messages-save')).not.toBeInTheDocument()
@@ -655,7 +653,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     expect(api.update.mock.calls[0][0]).not.toHaveProperty('openai_error_messages_normalized')
   })
   it('filters and saves per-error auto-switch changes without enabling custom messages', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('identity')
     fireEvent.click(screen.getByTestId('codex-error-messages-open'))
     const dialog = await screen.findByRole('dialog')
@@ -683,7 +681,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
           : { ...item, auto_switch: payload.auto_switch[item.key] }),
       }
     })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('identity')
     fireEvent.click(screen.getByTestId('codex-error-messages-open'))
     const dialog = await screen.findByRole('dialog')
@@ -704,7 +702,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     expect(within(dialog).queryByTestId('codex-auto-switch')).not.toBeInTheDocument()
   })
   it('saves and enables one default-mode error edit in a single revisioned PATCH', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('identity')
     fireEvent.click(screen.getByTestId('codex-error-messages-open'))
     const dialog = await screen.findByRole('dialog')
@@ -718,7 +716,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   })
   it('retains the error draft and offers conflict reload after a 409', async () => {
     api.patchErrors.mockRejectedValueOnce({ status: 409 })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('identity')
     fireEvent.click(screen.getByTestId('codex-error-messages-open'))
     const dialog = await screen.findByRole('dialog')
@@ -732,7 +730,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     expect(useAppStore.getState().toasts.some(toast => toast.type === 'success')).toBe(false)
   })
   it('counts error editor Unicode code points rather than UTF-16 units', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('identity')
     fireEvent.click(screen.getByTestId('codex-error-messages-open'))
     const dialog = await screen.findByRole('dialog')
@@ -748,14 +746,14 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
 
   it('links the GitHub OAuth Apps guide to developer settings', async () => {
     api.get.mockResolvedValue({ github_oauth_enabled: true })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('security')
     expect(screen.getByTestId('github-oauth-apps-guide-link')).toHaveAttribute('href', 'https://github.com/settings/developers')
   })
   // Success/boundary: valid RP configuration permits sign-in changes; missing configuration blocks them.
   it.each([true, false])('renders passkey availability and persists sign-in when configured=%s', async configured => {
     api.get.mockResolvedValue({ passkey_configured: configured, passkey_enabled: configured, passkey_rp_id: configured ? 'sub3.nebula-spaces.com' : '', passkey_rp_origins: configured ? ['https://sub3.nebula-spaces.com'] : [] })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('security')
     const section = screen.getByTestId('passkey-settings')
     const toggle = within(section).getByTestId('passkey-toggle')
@@ -776,7 +774,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
 
   // Success/boundary: provider switches are exclusive, region-specific links follow the selection.
   it('saves Tencent captcha credentials with provider exclusivity and console links', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('security')
     fireEvent.click(screen.getByTestId('captcha-enabled-toggle'))
     expect(screen.getByText('admin.settings.turnstile.siteKey')).toBeVisible()
@@ -793,7 +791,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ turnstile_enabled: false, tencent_captcha_enabled: true, aliyun_captcha_enabled: false, tencent_captcha_app_id: '123456789', tencent_captcha_app_secret_key: 'app-secret', tencent_captcha_cloud_secret_id: 'cloud-id', tencent_captcha_cloud_secret_key: 'cloud-secret', tencent_captcha_region: 'cn' })))
   })
   it('saves Tencent international region and updates console links', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('security')
     fireEvent.click(screen.getByTestId('captcha-enabled-toggle'))
     fireEvent.click(screen.getByTestId('captcha-provider-tencent'))
@@ -804,7 +802,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ tencent_captcha_enabled: true, tencent_captcha_region: 'intl' })))
   })
   it('saves Aliyun captcha credentials exclusively', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('security')
     fireEvent.click(screen.getByTestId('captcha-enabled-toggle'))
     fireEvent.click(screen.getByTestId('captcha-provider-aliyun'))
@@ -819,7 +817,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   })
   it('disables every captcha provider when the master switch is turned off', async () => {
     api.get.mockResolvedValue({ tencent_captcha_enabled: true, tencent_captcha_app_id: '123456789', tencent_captcha_app_secret_key_configured: true, tencent_captcha_cloud_secret_id_configured: true, tencent_captcha_cloud_secret_key_configured: true })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('security')
     expect(screen.getByTestId('captcha-enabled-toggle')).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByText('admin.settings.tencentCaptcha.appId')).toBeVisible()
@@ -830,7 +828,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
 
   it('loads, validates, edits, and saves forwarded client-IP headers', async () => {
     api.get.mockResolvedValue({ api_key_acl_trust_forwarded_ip: true, forwarded_client_ip_headers: ['X-Client-Ip'] })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('security')
     expect(screen.getByText('X-Client-Ip')).toBeVisible()
     const input = screen.getByTestId('forwarded-client-ip-headers-input')
@@ -847,7 +845,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // Success/boundary: tiers sort, inline validation rejects duplicates and invalid discounts, incomplete rows are dropped.
   it('round-trips recharge tiers, validates duplicates and discounts, and saves the notice', async () => {
     api.get.mockResolvedValue({ payment_enabled: true, payment_recharge_bonus_tiers: [{ min_amount: 500, bonus_percent: 30 }, { min_amount: 100, bonus_percent: 20 }], payment_recharge_bonus_notice: 'Old notice' })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('payment')
     expect(screen.getAllByTestId('recharge-bonus-tier-min-input').map(input => input.getAttribute('value'))).toEqual(['100', '500'])
     expect(screen.getByTestId('recharge-bonus-notice-input')).toHaveValue('Old notice')
@@ -871,7 +869,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   })
   it('drops an incomplete recharge row and submits an empty list when cleared', async () => {
     api.get.mockResolvedValue({ payment_enabled: true, payment_recharge_bonus_tiers: [{ min_amount: 100, bonus_percent: 20 }] })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('payment')
     fireEvent.click(screen.getByTestId('recharge-bonus-tier-remove'))
     fireEvent.click(screen.getByTestId('recharge-bonus-tier-add'))
@@ -883,14 +881,14 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // Success/failure boundary: rebate settings round-trip and order rebates require a positive FX rate.
   it('submits the admin recharge affiliate rebate setting', async () => {
     api.get.mockResolvedValue({ affiliate_enabled: true, affiliate_admin_recharge_enabled: true })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('features')
     await act(async () => submit())
     await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ affiliate_admin_recharge_enabled: true })))
   })
   it('requires a positive exchange rate for enabled order rebates', async () => {
     api.get.mockResolvedValue({ affiliate_enabled: true, affiliate_order_required: true, affiliate_cny_per_usd: '' })
-    const { container } = renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    const { container } = renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await screen.findByLabelText('admin.settings.site.siteName')
     await tab('features')
     await act(async () => fireEvent.submit(container.querySelector('form')!))
@@ -914,7 +912,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
       ? { [field]: value, claude_oauth_system_prompt_blocks: '[{"type":"text","text":"custom block","cache_control":true}]' }
       : { [field]: value }
     api.get.mockResolvedValue(settings)
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('gateway')
     await act(async () => submit())
     await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ [field]: value })))
@@ -924,7 +922,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   })
   it('loads and saves the legacy Codex client profile compatibility switch', async () => {
     api.get.mockResolvedValue({ codex_legacy_client_profile_compatibility_enabled: true })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('gateway')
     const toggle = screen.getByTestId('codex-legacy-client-profile-compatibility-toggle')
     expect(toggle).toHaveAttribute('aria-checked', 'true')
@@ -935,7 +933,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
 
   // Success/boundary: scheduler modes expose different explanations and rate controls in the required order.
   it('renders experimental scheduler copy and switches rate-control explanations by mode', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('gateway')
     expect(screen.getByText('admin.settings.openaiExperimentalScheduler.title')).toBeVisible()
     expect(screen.getByText('admin.settings.openaiExperimentalScheduler.description')).toBeVisible()
@@ -963,7 +961,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   })
   it('round-trips Grok model mapping and omits retired TTFT mode', async () => {
     api.get.mockResolvedValue({ grok_default_text_model: 'grok-4.1-fast', grok_cross_client_model_map_enabled: true })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('gateway')
     const model = screen.getByTestId('grok-default-text-model')
     const toggle = screen.getByTestId('grok-cross-client-model-map-toggle')
@@ -977,7 +975,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   })
   // Owner isolation/success: Ollama refresh defaults off and writes only its account API after explicit opt-in.
   it('loads fail-safe-off Ollama refresh and saves explicit opt-in separately', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('gateway')
     const card = screen.getByTestId('ollama-cloud-usage-global-settings')
     expect(within(card).getByTestId('ollama-cloud-usage-global-enabled')).toHaveAttribute('aria-checked', 'false')
@@ -990,7 +988,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     expect(api.update).not.toHaveBeenCalled()
   })
   it('loads and saves the panel rate-limit owner without global settings', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('security')
     expect(await screen.findByTestId('panel-rate-limit-user-rpm')).toHaveValue(240)
     fireEvent.change(screen.getByTestId('panel-rate-limit-user-rpm'), { target: { value: '300' } })
@@ -1000,7 +998,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   })
   it('round-trips consecutive client disconnect ban settings', async () => {
     api.get.mockResolvedValue({ client_disconnect_consecutive_ban_enabled: true, client_disconnect_consecutive_ban_threshold: 7 })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('features')
     expect(screen.getByTestId('client-disconnect-ban-toggle')).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByTestId('client-disconnect-ban-threshold')).toHaveValue(7)
@@ -1011,7 +1009,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
 
   // Success/boundary: auth defaults stay collapsed until enabled; optional OIDC flags remain false.
   it('collapses auth source defaults until enabled', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('users')
     expect(screen.getByTestId('auth-source-email-enabled')).toHaveAttribute('aria-checked', 'false')
     expect(screen.queryByTestId('auth-source-email-panel')).not.toBeInTheDocument()
@@ -1021,7 +1019,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   })
   it('preserves optional OIDC compatibility flags on save', async () => {
     api.get.mockResolvedValue({ oidc_connect_enabled: true, oidc_connect_use_pkce: false, oidc_connect_validate_id_token: false })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('security')
     expect(screen.getByTestId('oidc-connect-use-pkce')).toHaveAttribute('aria-checked', 'false')
     expect(screen.getByTestId('oidc-connect-validate-id-token')).toHaveAttribute('aria-checked', 'false')
@@ -1033,7 +1031,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   it('round-trips all six platform quotas and preserves unknown platform rows', async () => {
     const quotas = { anthropic: { daily: 5, weekly: null, monthly: null }, openai: { daily: null, weekly: 12.5, monthly: null }, ollama_cloud: { daily: 3, weekly: 30, monthly: 300 }, kimi: { daily: 1, weekly: null, monthly: null }, future_platform: { daily: 0, weekly: null, monthly: 2 } }
     api.get.mockResolvedValue({ default_platform_quotas: quotas })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('users')
     await act(async () => submit())
     await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ default_platform_quotas: expect.objectContaining({ ...quotas, gemini: { daily: null, weekly: null, monthly: null }, antigravity: { daily: null, weekly: null, monthly: null }, typesafe: { daily: null, weekly: null, monthly: null } }) })))
@@ -1041,7 +1039,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   })
   it('keeps seven auth-source quota matrices independent and preserves zero versus blank', async () => {
     const sources = ['email', 'linuxdo', 'oidc', 'wechat', 'github', 'google', 'dingtalk']
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('users')
     for (const [index, source] of sources.entries()) {
       fireEvent.click(screen.getByTestId(`auth-source-${source}-enabled`))
@@ -1060,7 +1058,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // Web-search provider contract: a fractional quota is invalid and must not reach the provider API.
   it('rejects a fractional web-search quota without writing provider configuration', async () => {
     api.webGet.mockResolvedValue({ enabled: true, providers: [{ type: 'brave', api_key: '', api_key_configured: false, quota_limit: 0.5, quota_used: 0, subscribed_at: null, proxy_id: null, expires_at: null }] })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('features')
     expandWebProvider()
     const quota = screen.getByDisplayValue('0.5')
@@ -1075,7 +1073,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   it('serializes zero quota as unlimited and resets usage without saving global settings', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     api.webGet.mockResolvedValue({ enabled: true, providers: [{ type: 'brave', api_key: '', api_key_configured: false, quota_limit: 100, quota_used: 25, subscribed_at: null, proxy_id: null, expires_at: null }] })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('features')
     expandWebProvider()
     expect(await screen.findByPlaceholderText('∞')).toBeInTheDocument()
@@ -1092,7 +1090,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   it('does not reset web-search usage when confirmation is cancelled', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(false)
     api.webGet.mockResolvedValue({ enabled: true, providers: [{ type: 'brave', api_key: '', api_key_configured: false, quota_limit: 100, quota_used: 25, subscribed_at: null, proxy_id: null, expires_at: null }] })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('features')
     expandWebProvider()
     expect(await screen.findByPlaceholderText('∞')).toBeInTheDocument()
@@ -1105,7 +1103,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
 
   // Success/failure: a blank query uses the localized default; failures clear any prior result and do not save config.
   it('tests the default web-search query and clears results after a failed retry', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('features')
     fireEvent.click(screen.getByText('admin.settings.webSearchEmulation.addProvider'))
     fireEvent.click((await screen.findAllByText('admin.settings.webSearchEmulation.test'))[0]!)
@@ -1123,34 +1121,34 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   })
 
   it('covers web-search helper branches, provider expansion state, trimmed test queries and missing-key copy fallback', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('features')
     const state = settingsState()
-    await waitFor(() => expect(state.loading.value).toBe(false))
+    await waitFor(() => expect(state.stateRef.current.loading).toBe(false))
     await act(async () => {
-      state.webSearchConfig.providers = [{ type: 'brave', api_key: 'key', quota_limit: 100, quota_used: 25, subscribed_at: null, proxy_id: null, expires_at: null }]
+      state.updatePath(['webSearchConfig', 'providers'], [{ type: 'brave', api_key: 'key', quota_limit: 100, quota_used: 25, subscribed_at: null, proxy_id: null, expires_at: null }])
     })
     expect(state.formatSubscribedAt(null)).toBe('')
     expect(state.parseSubscribedAt('')).toBeNull()
     expect(state.parseSubscribedAt('2026-01-02')).toBe(1767312000)
-    expect(state.quotaPercentage(state.webSearchConfig.providers[0])).toBe(25)
+    expect(state.quotaPercentage(state.stateRef.current.webSearchConfig.providers[0])).toBe(25)
     expect(state.quotaPercentage({ quota_limit: 0 })).toBe(0)
     await act(async () => {
       state.toggleProviderExpand(0)
-      state.apiKeyVisible[0] = true
+      state.updatePath(['apiKeyVisible', 0], true)
       state.addWebSearchProvider()
     })
-    expect(state.webSearchConfig.providers).toHaveLength(2)
+    expect(state.stateRef.current.webSearchConfig.providers).toHaveLength(2)
     await act(async () => {
-      state.webSearchConfig.providers[1].quota_used = 25
+      state.updatePath(['webSearchConfig', 'providers', 1, 'quota_used'], 25)
       state.removeWebSearchProvider(0)
     })
-    expect(state.expandedProviders[0]).toBe(true)
+    expect(state.stateRef.current.expandedProviders[0]).toBe(true)
     api.webTest.mockResolvedValueOnce({ success: true })
-    await act(async () => { state.wsTestQuery.value = ' query ' })
+    await act(async () => { state.update({ wsTestQuery: ' query ' })})
     await act(async () => { await state.testWebSearchProvider() })
     expect(api.webTest).toHaveBeenCalledWith('query')
-    expect(state.wsTestResult.value).toEqual({ success: true })
+    expect(state.stateRef.current.wsTestResult).toEqual({ success: true })
     await act(async () => { await state.copyApiKey(99) })
     await error('admin.settings.webSearchEmulation.apiKeyPlaceholder')
     expect(api.webUpdate).not.toHaveBeenCalled()
@@ -1164,7 +1162,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // edits, reorder, removal and reset are draft-only until the single global save.
   it.each(['not json', '{}', '[]'])('recovers default Claude prompt blocks from %s and resets an edited draft', async raw => {
     api.get.mockResolvedValue({ claude_oauth_system_prompt_blocks: raw })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('gateway')
     const promptSection = screen.getByText('admin.settings.gatewayForwarding.resetSystemBlocks').closest('.card') as HTMLElement
     expect(within(promptSection).getAllByRole('textbox')).toHaveLength(3)
@@ -1184,7 +1182,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   })
 
   it('serializes Claude prompt block disable, removal and addition before saving', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('gateway')
     const cards = screen.getAllByText(/admin.settings.gatewayForwarding.systemBlockTitle/).map(node => node.closest('.rounded-lg') as HTMLElement)
     fireEvent.click(within(cards[2]!).getAllByRole('switch')[0]!)
@@ -1205,7 +1203,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   it('normalizes, deduplicates and caps forwarded client-IP headers at sixteen', async () => {
     const stored = Array.from({ length: 16 }, (_, i) => `X-Header-${i}`)
     api.get.mockResolvedValue({ forwarded_client_ip_headers: ['x-header-0', 'X-Header-0', 'Bad Header', ...stored.slice(1), 'X-Extra'] })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('security')
     const input = screen.getByTestId('forwarded-client-ip-headers-input')
     fireEvent.change(input, { target: { value: 'x-custom-ip' } })
@@ -1230,7 +1228,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // Registration suffix draft: paste normalizes and deduplicates; empty Backspace removes the last tag.
   it('commits normalized email suffix drafts by paste and keyboard without duplicates', async () => {
     api.get.mockResolvedValue({ registration_email_suffix_whitelist: ['example.com'] })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('security')
     const input = screen.getByPlaceholderText('admin.settings.registration.emailSuffixWhitelistPlaceholder')
     fireEvent.change(input, { target: { value: '@Example.COM' } })
@@ -1253,7 +1251,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
       { type: 'brave', api_key: 'secret-key', api_key_configured: true, quota_limit: 100, quota_used: 20, subscribed_at: 1767225600, proxy_id: null, expires_at: null },
       { type: 'tavily', api_key: 'tavily-key', api_key_configured: true, quota_limit: 50, quota_used: 10, subscribed_at: 1767225600, proxy_id: null, expires_at: null },
     ] })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('features')
     expandWebProvider()
     fireEvent.click(screen.getAllByTitle('admin.settings.webSearchEmulation.showApiKey')[0]!)
@@ -1281,7 +1279,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     try {
-      renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+      renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
       await tab('features')
       expandWebProvider()
       fireEvent.click(await screen.findByTitle('admin.settings.webSearchEmulation.copyApiKey'))
@@ -1310,7 +1308,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     api.get.mockResolvedValue({ affiliate_enabled: false })
     api.affiliateLookup.mockResolvedValue([{ id: 42, email: 'affiliate@example.test', username: 'affiliate' }])
     api.affiliateUpdate.mockResolvedValue({ user_id: 42 })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await openAffiliateUsers()
     fireEvent.click(screen.getByRole('button', { name: /admin.settings.features.affiliate.customUsers.addButton/ }))
     const dialog = screen.getByText('admin.settings.features.affiliate.modal.addTitle').closest('.fixed') as HTMLElement
@@ -1336,7 +1334,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     api.get.mockResolvedValue({ affiliate_enabled: false })
     api.affiliateUsers.mockResolvedValue({ items: [entry], total: 1 })
     api.affiliateUpdate.mockResolvedValue({ user_id: 7 })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await openAffiliateUsers()
     await screen.findByText('editor@example.test')
     fireEvent.click(await screen.findByRole('button', { name: 'common.edit' }))
@@ -1360,7 +1358,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     api.get.mockResolvedValue({ affiliate_enabled: false })
     api.affiliateUsers.mockResolvedValue({ items: entries, total: 2 })
     api.affiliateBatch.mockRejectedValueOnce(new Error('batch unavailable')).mockResolvedValueOnce({ affected: 2 })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await openAffiliateUsers()
     await screen.findByText('u1@example.test')
     fireEvent.click(screen.getAllByRole('checkbox')[0]!)
@@ -1382,7 +1380,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     api.get.mockResolvedValue({ affiliate_enabled: false })
     api.affiliateUsers.mockResolvedValue({ items: [entry], total: 1 })
     api.affiliateClear.mockRejectedValueOnce(new Error('reset failed')).mockResolvedValueOnce({ user_id: 9 })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await openAffiliateUsers()
     await screen.findByText('reset@example.test')
     fireEvent.click(await screen.findByRole('button', { name: 'common.delete' }))
@@ -1406,7 +1404,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     const second = { user_id: 21, email: 'second@example.test', username: 'second', aff_code: 'SECOND', aff_code_custom: false, aff_count: 0 }
     api.get.mockResolvedValue({ affiliate_enabled: false })
     api.affiliateUsers.mockResolvedValueOnce({ items: [first], total: 21 }).mockResolvedValue({ items: [second], total: 21 })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await openAffiliateUsers()
     await screen.findByText('first@example.test')
     fireEvent.click(screen.getAllByRole('checkbox')[0]!)
@@ -1426,7 +1424,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     api.get.mockResolvedValue({ payment_enabled: true, payment_enabled_types: ['alipay', 'wxpay'] })
     api.providers.mockResolvedValue({ data: [provider] })
     api.updateProvider.mockResolvedValue(provider)
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('payment')
     expect(await screen.findByText('Primary')).toBeVisible()
     const primaryCard = () => screen.getByText('Primary').closest('.group') as HTMLElement
@@ -1452,7 +1450,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     ]
     api.get.mockResolvedValue({ payment_enabled: true, payment_enabled_types: ['alipay'] })
     api.providers.mockResolvedValue({ data: providers })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('payment')
     await screen.findByText('Candidate')
     fireEvent.click(screen.getAllByRole('switch', { name: 'common.enabled' })[1]!)
@@ -1469,7 +1467,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     api.get.mockResolvedValue({ payment_enabled: true, payment_enabled_types: ['stripe'] })
     api.providers.mockResolvedValueOnce({ data: [provider] }).mockResolvedValue({ data: [] })
     api.deleteProvider.mockRejectedValueOnce(new Error('delete failed')).mockResolvedValueOnce({})
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('payment')
     await screen.findByText('Disposable')
     fireEvent.click(within(screen.getByText('Disposable').closest('.group') as HTMLElement).getByRole('button', { name: 'common.delete' }))
@@ -1491,7 +1489,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     api.groups.mockResolvedValue([{ id: 4, name: 'Default group', platform: 'openai', subscription_type: 'subscription', status: 'active', rate_multiplier: 1 }])
     let resolveSettings!: (value: unknown) => void
     api.get.mockReturnValueOnce(new Promise(resolve => { resolveSettings = resolve }))
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await waitFor(() => expect(api.groups).toHaveBeenCalled())
     await act(async () => {})
     await act(async () => resolveSettings({ default_subscriptions: [{ group_id: 4, validity_days: 30 }, { group_id: 4, validity_days: 60 }] }))
@@ -1510,7 +1508,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // Notification emails: an absent list is initialized locally and persisted as one settings payload.
   it('adds, edits and disables quota notification recipients before one save', async () => {
     api.get.mockResolvedValue({ account_quota_notify_enabled: false })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('email')
     await act(async () => {})
     const notifyToggle = screen.getByText('admin.settings.quotaNotify.enabled').closest('.flex')!.querySelector('[role="switch"]') as HTMLElement
@@ -1532,7 +1530,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     try {
-      renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+      renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
       await tab('security')
       fireEvent.click(await screen.findByText('adminAccessKeys.legacy'))
       expect(await screen.findByText('sk-***1234')).toBeVisible()
@@ -1599,7 +1597,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   it('saves cooldown, stream timeout, rectifier and Ollama owner settings independently', async () => {
     api.ollama.mockResolvedValue({ enabled: true, interval_minutes: 60, debounce_minutes: 1 })
     api.updateOllama.mockImplementation(async payload => payload)
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('gateway')
     const card = (title: string) => screen.getByText(title).closest('.card') as HTMLElement
 
@@ -1653,7 +1651,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // Success/cleanup: beta policy save sends only non-empty whitelist patterns and block fallback metadata.
   it('cleans beta policy rules before saving and preserves block fallback details', async () => {
     api.betaGet.mockResolvedValue({ rules: [{ beta_token: 'context-1m-2025-08-07', action: 'pass', scope: 'all', model_whitelist: ['claude-opus-4-6'], fallback_action: 'filter' }] })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('gateway')
     const beta = screen.getByText('admin.settings.betaPolicy.title').closest('.card') as HTMLElement
     expect(await within(beta).findByText('context-1m-2025-08-07')).toBeVisible()
@@ -1690,7 +1688,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     try {
-      renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+      renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
       fireEvent.click(await screen.findByText('admin.settings.site.customEndpoints.add'))
       const endpointNames = screen.getAllByPlaceholderText('admin.settings.site.customEndpoints.namePlaceholder')
       fireEvent.change(endpointNames[endpointNames.length - 1]!, { target: { value: 'Status' } })
@@ -1751,28 +1749,28 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
         { type: 'unknown', match: 'bad', required: false },
       ]),
     })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await screen.findByDisplayValue('Sub2API')
     const state = settingsState()
-    expect(state.codexBlacklistRows.value).toEqual([
+    expect(state.stateRef.current.codexBlacklistRows).toEqual([
       { originator: 'curl', uaContains: 'a, b', skipEngineFingerprint: true },
       { originator: '', uaContains: '', skipEngineFingerprint: false },
     ])
-    expect(state.codexWhitelistRows.value).toEqual([])
-    expect(state.codexFingerprintRows.value).toEqual([
+    expect(state.stateRef.current.codexWhitelistRows).toEqual([])
+    expect(state.stateRef.current.codexFingerprintRows).toEqual([
       { type: 'header_prefix', match: 'x-codex- / x-other-', required: true },
       { type: 'header_exact', match: '', required: false },
     ])
-    expect(state.codexFingerprintNoRequired.value).toBe(false)
+    expect(settingsState().codexFingerprintNoRequired).toBe(false)
     await act(async () => {
       state.removeCodexBlacklistRow(1)
       state.addCodexBlacklistRow()
       state.addCodexWhitelistRow()
-      state.codexWhitelistRows.value[0] = { originator: ' app ', uaContains: ' x, , y ', skipEngineFingerprint: true }
+      state.updatePath(['codexWhitelistRows', 0], { originator: ' app ', uaContains: ' x, , y ', skipEngineFingerprint: true })
       state.addCodexWhitelistRow()
       state.removeCodexWhitelistRow(1)
       state.addCodexFingerprintRow()
-      state.codexFingerprintRows.value[2].match = 'extra / field'
+      state.updatePath(['codexFingerprintRows', 2, 'match'], 'extra / field')
       state.removeCodexFingerprintRow(2)
     })
     await act(async () => { submit() })
@@ -1786,10 +1784,10 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   })
 
   it('applies Claude prompt block presets, reordering, custom detection and removal', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await screen.findByDisplayValue('Sub2API')
     const state = settingsState()
-    const blocks = state.claudeOAuthSystemPromptBlocks.value
+    const blocks = state.stateRef.current.claudeOAuthSystemPromptBlocks
     expect(blocks).toHaveLength(3)
     const initialExpanded = blocks[0].expanded
     await act(async () => {
@@ -1799,7 +1797,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
       state.moveClaudeOAuthSystemPromptBlock(2, 1)
       state.applyClaudeOAuthSystemPromptPreset(0, 'billing')
       state.applyClaudeOAuthSystemPromptPreset(1, 'system')
-      state.form.claude_oauth_system_prompt = 'Custom expansion prompt'
+      state.updatePath(['form', 'claude_oauth_system_prompt'], 'Custom expansion prompt')
       state.applyClaudeOAuthSystemPromptPreset(2, 'expansion')
       state.applyClaudeOAuthSystemPromptPreset(0, '')
       state.applyClaudeOAuthSystemPromptPreset(99, 'billing')
@@ -1812,16 +1810,16 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     await act(async () => {
       state.moveClaudeOAuthSystemPromptBlock(0, 1)
       state.addClaudeOAuthSystemPromptBlock()
-      const added = state.claudeOAuthSystemPromptBlocks.value.at(-1)!
+      const added = state.stateRef.current.claudeOAuthSystemPromptBlocks.at(-1)!
       added.text = 'Unrecognized custom block'
       state.markClaudeOAuthSystemPromptBlockCustom(added)
       expect(added.preset).toBe('custom')
-      state.removeClaudeOAuthSystemPromptBlock(state.claudeOAuthSystemPromptBlocks.value.length - 1)
+      state.removeClaudeOAuthSystemPromptBlock(state.stateRef.current.claudeOAuthSystemPromptBlocks.length - 1)
     })
     expect(blocks[0].preset).toBe('system')
     expect(blocks[1].preset).toBe('billing')
-    expect(state.claudeOAuthSystemPromptBlocks.value).toHaveLength(3)
-    const serialized = JSON.parse(state.form.claude_oauth_system_prompt_blocks)
+    expect(state.stateRef.current.claudeOAuthSystemPromptBlocks).toHaveLength(3)
+    const serialized = JSON.parse(state.stateRef.current.form.claude_oauth_system_prompt_blocks)
     expect(serialized).toHaveLength(3)
     expect(serialized[0]).toMatchObject({ enabled: true, type: 'text' })
     expect(serialized[2]).toMatchObject({ enabled: true, type: 'text', text: 'Custom expansion prompt', cache_control: { type: 'ephemeral', ttl: '5m' } })
@@ -1837,12 +1835,12 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
       { id: 11, name: 'Annual', platform: 'openai', subscription_type: 'subscription', status: 'active', rate_multiplier: 1 },
       { id: 12, name: 'Inactive', platform: 'openai', subscription_type: 'subscription', status: 'inactive', rate_multiplier: 1 },
     ])
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await screen.findByDisplayValue('Sub2API')
     await waitFor(() => expect(api.groups).toHaveBeenCalled())
     await act(async () => {})
     const state = settingsState()
-    expect(state.subscriptionGroups.value.map(group => group.id)).toEqual([10, 11])
+    expect(state.stateRef.current.subscriptionGroups.map(group => group.id)).toEqual([10, 11])
     await act(async () => {
       state.addDefaultSubscription()
       state.addDefaultSubscription()
@@ -1854,18 +1852,18 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
       state.removeAuthSourceDefaultSubscription('email', 0)
       state.selectCaptchaProvider('tencent')
       state.selectCaptchaProvider('turnstile')
-      state.form.wechat_connect_mp_enabled = true
-      state.form.wechat_connect_mobile_enabled = true
+      state.updatePath(['form', 'wechat_connect_mp_enabled'], true)
+      state.updatePath(['form', 'wechat_connect_mobile_enabled'], true)
       state.handleWeChatOpenEnabledChange(true)
       state.handleWeChatMobileEnabledChange(true)
     })
-    expect(state.form.default_subscriptions).toEqual([{ group_id: 11, validity_days: 30 }])
-    expect(state.authSourceDefaults.email.subscriptions).toEqual([{ group_id: 11, validity_days: 30 }])
-    expect(state.form.turnstile_enabled).toBe(true)
-    expect(state.form.tencent_captcha_enabled).toBe(false)
-    expect(state.form.aliyun_captcha_enabled).toBe(false)
-    expect(state.form.wechat_connect_mp_enabled).toBe(false)
-    expect(state.form.wechat_connect_mobile_enabled).toBe(true)
+    expect(state.stateRef.current.form.default_subscriptions).toEqual([{ group_id: 11, validity_days: 30 }])
+    expect(state.stateRef.current.authSourceDefaults.email.subscriptions).toEqual([{ group_id: 11, validity_days: 30 }])
+    expect(state.stateRef.current.form.turnstile_enabled).toBe(true)
+    expect(state.stateRef.current.form.tencent_captcha_enabled).toBe(false)
+    expect(state.stateRef.current.form.aliyun_captcha_enabled).toBe(false)
+    expect(state.stateRef.current.form.wechat_connect_mp_enabled).toBe(false)
+    expect(state.stateRef.current.form.wechat_connect_mobile_enabled).toBe(true)
     await act(async () => { submit() })
     await waitFor(() => expect(api.update).toHaveBeenCalledOnce())
     expect(api.update.mock.calls[0][0]).toMatchObject({
@@ -1902,23 +1900,23 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     try {
-      renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+      renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
       await screen.findByDisplayValue('Sub2API')
       const state = settingsState()
-      expect(state.form.forwarded_client_ip_headers).toEqual(['X-Client-Ip'])
-      expect(state.registrationEmailSuffixWhitelistTags.value).toEqual(['example.com'])
+      expect(state.stateRef.current.form.forwarded_client_ip_headers).toEqual(['X-Client-Ip'])
+      expect(state.stateRef.current.registrationEmailSuffixWhitelistTags).toEqual(['example.com'])
       await act(async () => {
-        state.registrationEmailSuffixWhitelistDraft.value = ' @New.Edu '
+        state.update({ registrationEmailSuffixWhitelistDraft: ' @New.Edu ' })
         state.handleRegistrationEmailSuffixWhitelistDraftInput()
-        expect(state.registrationEmailSuffixWhitelistDraft.value).toBe('new.edu')
+        expect(state.stateRef.current.registrationEmailSuffixWhitelistDraft).toBe('new.edu')
         state.commitRegistrationEmailSuffixWhitelistDraft()
         state.removeRegistrationEmailSuffixWhitelistTag('new.edu')
-        state.registrationEmailSuffixWhitelistDraft.value = ''
+        state.update({ registrationEmailSuffixWhitelistDraft: '' })
         state.handleRegistrationEmailSuffixWhitelistDraftKeydown({ nativeEvent: { isComposing: true }, key: 'Enter', preventDefault: vi.fn() } as never)
         state.handleRegistrationEmailSuffixWhitelistDraftKeydown({ nativeEvent: { isComposing: false }, key: 'Backspace', preventDefault: vi.fn() } as never)
         state.handleRegistrationEmailSuffixWhitelistPaste({ clipboardData: { getData: () => '   ' }, preventDefault: vi.fn() } as never)
 
-        state.forwardedClientIpHeaderDraft.value = ''
+        state.update({ forwardedClientIpHeaderDraft: '' })
         state.commitForwardedClientIpHeaderDraft()
         state.handleForwardedClientIpHeaderKeydown({ nativeEvent: { isComposing: true }, key: 'Enter', preventDefault: vi.fn() } as never)
         state.handleForwardedClientIpHeaderKeydown({ nativeEvent: { isComposing: false }, key: 'Backspace', preventDefault: vi.fn() } as never)
@@ -1937,18 +1935,18 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
         await state.setAndCopyOIDCRedirectUrl()
         state.handleSettingsTabKeydown({ key: 'Escape', preventDefault: vi.fn() } as never, 'general')
         state.handleSettingsTabKeydown({ key: 'End', preventDefault: vi.fn() } as never, 'general')
-        expect(state.activeTab.value).toBe('backup')
+        expect(state.stateRef.current.activeTab).toBe('backup')
         state.handleSettingsTabKeydown({ key: 'Home', preventDefault: vi.fn() } as never, 'backup')
-        expect(state.activeTab.value).toBe('general')
+        expect(state.stateRef.current.activeTab).toBe('general')
       })
-      expect(state.registrationEmailSuffixWhitelistTags.value).toEqual([])
-      expect(state.form.forwarded_client_ip_headers).toEqual([])
-      expect(state.form.custom_menu_items).toHaveLength(2)
-      expect(state.form.custom_endpoints).toHaveLength(2)
-      expect(state.form.login_agreement_documents).toHaveLength(2)
-      expect(state.form.github_oauth_redirect_url).toBe('https://api.example.test/api/v1/auth/oauth/github/callback')
-      expect(state.form.google_oauth_redirect_url).toBe('https://api.example.test/api/v1/auth/oauth/google/callback')
-      expect(state.form.oidc_connect_redirect_url).toBe('https://api.example.test/api/v1/auth/oauth/oidc/callback')
+      expect(state.stateRef.current.registrationEmailSuffixWhitelistTags).toEqual([])
+      expect(state.stateRef.current.form.forwarded_client_ip_headers).toEqual([])
+      expect(state.stateRef.current.form.custom_menu_items).toHaveLength(2)
+      expect(state.stateRef.current.form.custom_endpoints).toHaveLength(2)
+      expect(state.stateRef.current.form.login_agreement_documents).toHaveLength(2)
+      expect(state.stateRef.current.form.github_oauth_redirect_url).toBe('https://api.example.test/api/v1/auth/oauth/github/callback')
+      expect(state.stateRef.current.form.google_oauth_redirect_url).toBe('https://api.example.test/api/v1/auth/oauth/google/callback')
+      expect(state.stateRef.current.form.oidc_connect_redirect_url).toBe('https://api.example.test/api/v1/auth/oauth/oidc/callback')
       await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://api.example.test/api/v1/auth/oauth/oidc/callback'))
       expect(writeText).toHaveBeenCalledWith('https://api.example.test/api/v1/auth/oauth/github/callback')
     } finally {
@@ -1966,16 +1964,16 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     api.providers.mockResolvedValue({ data: providers })
     api.createProvider.mockResolvedValue({})
     api.updateProvider.mockResolvedValue({})
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('payment')
     await screen.findByText('Existing')
     const state = settingsState()
     await act(async () => {
       state.openCreateProvider()
-      expect(state.showProviderDialog.value).toBe(true)
-      expect(state.editingProvider.value).toBeNull()
-      state.openEditProvider(state.providers.value[1])
-      expect(state.editingProvider.value?.id).toBe(2)
+      expect(state.stateRef.current.showProviderDialog).toBe(true)
+      expect(state.stateRef.current.editingProvider).toBeNull()
+      state.openEditProvider(state.stateRef.current.providers[1])
+      expect(state.stateRef.current.editingProvider?.id).toBe(2)
     })
     await act(async () => {
       await state.handleSaveProvider({ provider_key: 'alipay', supported_types: ['alipay'], enabled: true, name: 'Conflict' })
@@ -1988,41 +1986,41 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     })
     expect(api.createProvider).toHaveBeenCalledWith({ provider_key: 'stripe', supported_types: ['stripe'], enabled: true, name: 'Stripe' })
     await act(async () => {
-      state.editingProvider.value = state.providers.value[0]
+      state.update({ editingProvider: state.stateRef.current.providers[0] })
       await state.handleSaveProvider({ enabled: false })
     })
     expect(api.updateProvider).toHaveBeenCalledWith(1, { enabled: false })
 
     await act(async () => {
-      state.providers.value = providers.map(provider => ({ ...provider, supported_types: [...provider.supported_types], enabled: provider.id === 2 ? true : provider.enabled }))
-      state.handleToggleType(state.providers.value[1], 'alipay')
+      state.update({ providers: providers.map(provider => ({ ...provider, supported_types: [...provider.supported_types], enabled: provider.id === 2 ? true : provider.enabled })) })
+      state.handleToggleType(state.stateRef.current.providers[1], 'alipay')
     })
     await error('admin.settings.payment.enableConflict')
-    expect(state.providers.value[1].supported_types).toEqual(['wxpay'])
+    expect(state.stateRef.current.providers[1].supported_types).toEqual(['wxpay'])
     await act(async () => {
-      state.handleToggleType(state.providers.value[1], 'stripe')
-      state.handleToggleType(state.providers.value[1], 'wxpay')
+      state.handleToggleType(state.stateRef.current.providers[1], 'stripe')
+      state.handleToggleType(state.stateRef.current.providers[1], 'wxpay')
     })
-    expect(state.providers.value[1].supported_types).toEqual(['stripe'])
+    expect(state.stateRef.current.providers[1].supported_types).toEqual(['stripe'])
     await act(async () => {
-      state.handleToggleField(state.providers.value[1], 'enabled')
-      state.handleToggleField(state.providers.value[1], 'enabled')
-      state.handleToggleField(state.providers.value[1], 'refund_enabled')
-      state.handleToggleField(state.providers.value[1], 'allow_user_refund')
+      state.handleToggleField(state.stateRef.current.providers[1], 'enabled')
+      state.handleToggleField(state.stateRef.current.providers[1], 'enabled')
+      state.handleToggleField(state.stateRef.current.providers[1], 'refund_enabled')
+      state.handleToggleField(state.stateRef.current.providers[1], 'allow_user_refund')
       state.handleReorderProviders([{ id: 2, sort_order: -1 }, { id: 99, sort_order: 0 }])
     })
-    expect(state.providers.value[0].id).toBe(2)
-    expect(state.providers.value[1].id).toBe(1)
-    expect(state.providers.value[0]).toMatchObject({ enabled: true, refund_enabled: false, allow_user_refund: true })
+    expect(state.stateRef.current.providers[0].id).toBe(2)
+    expect(state.stateRef.current.providers[1].id).toBe(1)
+    expect(state.stateRef.current.providers[0]).toMatchObject({ enabled: true, refund_enabled: false, allow_user_refund: true })
   })
 
   it('handles beta presets, quick patterns, fast-policy rules and affiliate helper edges', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await screen.findByDisplayValue('Sub2API')
     const state = settingsState()
     await act(async () => {
       const rule = { beta_token: 'context-1m-2025-08-07', action: 'pass', scope: 'all', error_message: '', model_whitelist: [], fallback_action: 'pass', fallback_error_message: '' }
-      state.betaPolicyForm.rules = [rule]
+      state.updatePath(['betaPolicyForm', 'rules'], [rule])
       state.applyBetaPreset(rule, state.betaPresets['context-1m-2025-08-07'][0])
       state.addQuickPattern(rule, 'claude-opus-4-6')
       state.addQuickPattern(rule, 'claude-opus-4-6')
@@ -2031,9 +2029,9 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
       expect(state.getBetaDisplayName('custom-token')).toBe('custom-token')
       expect(rule).toMatchObject({ action: 'pass', fallback_action: 'filter', model_whitelist: ['claude-opus-4-6', 'claude-sonnet-*'] })
 
-      state.openaiFastPolicyForm.rules = []
+      state.updatePath(['openaiFastPolicyForm', 'rules'], [])
       state.addOpenAIFastPolicyRule()
-      const fastRule = state.openaiFastPolicyForm.rules[0]
+      const fastRule = state.stateRef.current.openaiFastPolicyForm.rules[0]
       expect(state.hasOpenAIFastPolicyTargetModels(fastRule)).toBe(false)
       state.addOpenAIFastPolicyModelPattern(fastRule)
       fastRule.model_whitelist![0] = 'gpt-*'
@@ -2042,31 +2040,31 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
       state.removeOpenAIFastPolicyModelPattern(fastRule, 0)
       expect(fastRule.model_whitelist).toEqual([])
       state.removeOpenAIFastPolicyRule(0)
-      expect(state.openaiFastPolicyForm.rules).toEqual([])
+      expect(state.stateRef.current.openaiFastPolicyForm.rules).toEqual([])
 
-      state.affiliateState.selected = []
+      state.updatePath(['affiliateState', 'selected'], [])
       state.toggleAffiliateSelect(12)
       state.toggleAffiliateSelect(12)
-      expect(state.affiliateState.selected).toEqual([])
-      state.affiliateState.selected = [12]
+      expect(state.stateRef.current.affiliateState.selected).toEqual([])
+      state.updatePath(['affiliateState', 'selected'], [12])
       state.toggleAffiliateSelect(12)
-      expect(state.affiliateState.selected).toEqual([])
+      expect(state.stateRef.current.affiliateState.selected).toEqual([])
       state.toggleAffiliateSelect(15)
-      expect(state.affiliateState.selected).toEqual([15])
-      state.affiliateModal.selectedUser = { id: 15, email: 'u@example.test', username: 'u' }
+      expect(state.stateRef.current.affiliateState.selected).toEqual([15])
+      state.updatePath(['affiliateModal', 'selectedUser'], { id: 15, email: 'u@example.test', username: 'u' })
       state.clearSelectedAffiliateUser()
-      expect(state.affiliateModal.selectedUser).toBeNull()
-      state.affiliateModal.userQuery = '   '
+      expect(state.stateRef.current.affiliateModal.selectedUser).toBeNull()
+      state.updatePath(['affiliateModal', 'userQuery'], '   ')
       state.onAffiliateUserSearchInput()
-      expect(state.affiliateModal.userResults).toEqual([])
-      state.affiliateModal.open = true
+      expect(state.stateRef.current.affiliateModal.userResults).toEqual([])
+      state.updatePath(['affiliateModal', 'open'], true)
       state.openAffiliateModal({ user_id: 1, email: 'a@example.test', username: 'a', aff_code: 'CODE', aff_code_custom: true, aff_rebate_rate_percent: 25, aff_count: 0 })
-      expect(state.affiliateModal).toMatchObject({ open: true, mode: 'edit', code: 'CODE', rate: '25' })
+      expect(state.stateRef.current.affiliateModal).toMatchObject({ open: true, mode: 'edit', code: 'CODE', rate: '25' })
       state.closeAffiliateModal()
-      expect(state.affiliateModal.open).toBe(false)
-      const originalPage = state.affiliateState.page
+      expect(state.stateRef.current.affiliateModal.open).toBe(false)
+      const originalPage = state.stateRef.current.affiliateState.page
       state.changeAffiliatePage(0)
-      expect(state.affiliateState.page).toBe(originalPage)
+      expect(state.stateRef.current.affiliateState.page).toBe(originalPage)
     })
   })
 
@@ -2075,55 +2073,55 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
       { id: 5, name: 'Pro Monthly', platform: 'openai', status: 'active', subscription_type: 'subscription' },
       { id: 8, name: 'Pro Yearly', platform: 'openai', status: 'active', subscription_type: 'subscription' },
     ])
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await screen.findByDisplayValue('Sub2API')
     const state = settingsState()
     const submitAndSettle = async () => {
       await act(async () => { submit(); await Promise.resolve() })
-      await waitFor(() => expect(state.saving.value).toBe(false))
+      await waitFor(() => expect(state.stateRef.current.saving).toBe(false))
     }
     await act(async () => {
-      state.form.default_subscriptions = [{ group_id: 5, validity_days: 30 }, { group_id: 5, validity_days: 7 }]
+      state.updatePath(['form', 'default_subscriptions'], [{ group_id: 5, validity_days: 30 }, { group_id: 5, validity_days: 7 }])
     })
     await submitAndSettle()
     await error('admin.settings.defaults.defaultSubscriptionsDuplicate')
     expect(api.update).not.toHaveBeenCalled()
 
     await act(async () => {
-      state.form.default_subscriptions = []
-      state.authSourceDefaults.email.subscriptions = [{ group_id: 8, validity_days: 1 }, { group_id: 8, validity_days: 2 }]
+      state.updatePath(['form', 'default_subscriptions'], [])
+      state.updatePath(['authSourceDefaults', 'email', 'subscriptions'], [{ group_id: 8, validity_days: 1 }, { group_id: 8, validity_days: 2 }])
     })
     await submitAndSettle()
     await waitFor(() => expect(useAppStore.getState().toasts.at(-1)?.message).toContain('admin.settings.defaults.defaultSubscriptionsDuplicate'))
 
     await act(async () => {
-      state.authSourceDefaults.email.subscriptions = []
-      state.form.table_default_page_size = 2
+      state.updatePath(['authSourceDefaults', 'email', 'subscriptions'], [])
+      state.updatePath(['form', 'table_default_page_size'], 2)
     })
     await submitAndSettle()
     await error('admin.settings.site.tableDefaultPageSizeRangeError')
 
     await act(async () => {
-      state.form.table_default_page_size = 20
-      state.tablePageSizeOptionsInput.value = '10, nope'
+      state.updatePath(['form', 'table_default_page_size'], 20)
+      state.update({ tablePageSizeOptionsInput: '10, nope' })
     })
     await submitAndSettle()
     await error('admin.settings.site.tablePageSizeOptionsFormatError')
 
     await act(async () => {
-      state.tablePageSizeOptionsInput.value = '10, 20'
-      state.form.channel_monitor_enabled = true
-      state.form.channel_monitor_mode = 'v1'
-      state.form.channel_monitor_probe_response_header_timeout_seconds = 120
-      state.form.channel_monitor_probe_total_timeout_seconds = 30
+      state.update({ tablePageSizeOptionsInput: '10, 20' })
+      state.updatePath(['form', 'channel_monitor_enabled'], true)
+      state.updatePath(['form', 'channel_monitor_mode'], 'v1')
+      state.updatePath(['form', 'channel_monitor_probe_response_header_timeout_seconds'], 120)
+      state.updatePath(['form', 'channel_monitor_probe_total_timeout_seconds'], 30)
     })
     await submitAndSettle()
     await error('admin.settings.features.channelMonitor.probeTimeoutsError')
 
     await act(async () => {
-      state.form.channel_monitor_enabled = false
-      state.form.wechat_connect_mp_enabled = true
-      state.form.wechat_connect_mobile_enabled = true
+      state.updatePath(['form', 'channel_monitor_enabled'], false)
+      state.updatePath(['form', 'wechat_connect_mp_enabled'], true)
+      state.updatePath(['form', 'wechat_connect_mobile_enabled'], true)
     })
     await submitAndSettle()
     await waitFor(() => {
@@ -2132,12 +2130,12 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     })
 
     await act(async () => {
-      state.form.wechat_connect_mp_enabled = false
-      state.form.wechat_connect_mobile_enabled = false
-      state.form.frontend_url = 'javascript:alert(1)'
-      state.form.doc_url = 'not-a-url'
-      state.form.audit_log_retention_days = Number.NaN
-      state.registrationEmailSuffixWhitelistTags.value = ['*.example.edu', 'plain.example']
+      state.updatePath(['form', 'wechat_connect_mp_enabled'], false)
+      state.updatePath(['form', 'wechat_connect_mobile_enabled'], false)
+      state.updatePath(['form', 'frontend_url'], 'javascript:alert(1)')
+      state.updatePath(['form', 'doc_url'], 'not-a-url')
+      state.updatePath(['form', 'audit_log_retention_days'], Number.NaN)
+      state.update({ registrationEmailSuffixWhitelistTags: ['*.example.edu', 'plain.example'] })
     })
     await submitAndSettle()
     await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({
@@ -2156,22 +2154,22 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
       frontend_url: 'https://default.example.com',
       frontend_url_allowlist: ['https://mirror.example.com', 'https://sub.example.com:8443/app'],
     })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await screen.findByDisplayValue('Sub2API')
     const state = settingsState()
     const textarea = screen.getByTestId('frontend-url-allowlist-input') as HTMLTextAreaElement
     expect(textarea.value).toBe('https://mirror.example.com\nhttps://sub.example.com:8443/app')
     const submitAndSettle = async () => {
       await act(async () => { submit(); await Promise.resolve() })
-      await waitFor(() => expect(state.saving.value).toBe(false))
+      await waitFor(() => expect(state.stateRef.current.saving).toBe(false))
     }
     await act(async () => {
-      state.frontendUrlAllowlistInput.value = [
+      state.update({ frontendUrlAllowlistInput: [
         'https://mirror.example.com/',
         'https://sub.example.com:8443/app/',
         'https://mirror.example.com',
         '',
-      ].join('\n')
+      ].join('\n') })
     })
     await submitAndSettle()
     expect(api.update).toHaveBeenCalledWith(expect.objectContaining({
@@ -2181,7 +2179,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
 
     api.update.mockClear()
     await act(async () => {
-      state.frontendUrlAllowlistInput.value = 'https://bad.example.com/path?x=1'
+      state.update({ frontendUrlAllowlistInput: 'https://bad.example.com/path?x=1' })
     })
     await submitAndSettle()
     await error('admin.settings.registration.frontendUrlAllowlistInvalid')
@@ -2189,14 +2187,14 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   })
 
   it('classifies save step-up cancellation, blocking reasons and failures', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await screen.findByDisplayValue('Sub2API')
     const toastCount = useAppStore.getState().toasts.length
 
     api.update.mockRejectedValueOnce(new StepUpCancelledError())
     await act(async () => { submit() })
     await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(settingsState().saving.value).toBe(false))
+    await waitFor(() => expect(settingsState().stateRef.current.saving).toBe(false))
     expect(useAppStore.getState().toasts).toHaveLength(toastCount)
 
     api.update.mockRejectedValueOnce({ code: 'STEP_UP_ADMIN_API_KEY_FORBIDDEN' })
@@ -2217,7 +2215,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   })
 
   it('covers SMTP test, test email and admin API key step-up boundaries', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await screen.findByDisplayValue('Sub2API')
     const state = settingsState()
     await waitFor(() => expect(api.adminKey).toHaveBeenCalled())
@@ -2229,12 +2227,12 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     await act(async () => { await state.testSmtpConnection() })
     await waitFor(() => expect(useAppStore.getState().toasts.at(-1)?.message).toContain('smtp down'))
 
-    state.testEmailAddress.value = ''
+    state.update({ testEmailAddress: '' })
     await act(async () => { await state.sendTestEmail() })
     await error('admin.settings.testEmail.enterRecipientHint')
-    state.testEmailAddress.value = 'admin@example.test'
-    state.form.smtp_password = 'smtp-secret'
-    state.smtpPasswordManuallyEdited.value = true
+    state.update({ testEmailAddress: 'admin@example.test' })
+    state.updatePath(['form', 'smtp_password'], 'smtp-secret')
+    state.update({ smtpPasswordManuallyEdited: true })
     api.sendTestEmail.mockResolvedValueOnce({ message: '' })
     await act(async () => { await state.sendTestEmail() })
     expect(api.sendTestEmail).toHaveBeenCalledWith(expect.objectContaining({ email: 'admin@example.test', smtp_password: 'smtp-secret' }))
@@ -2245,14 +2243,14 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
 
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     try {
-      expect(state.adminApiKeyExists.value).toBe(false)
+      expect(state.stateRef.current.adminApiKeyExists).toBe(false)
       await act(async () => { await state.regenerateAdminApiKey() })
       expect(api.regenerateKey).not.toHaveBeenCalled()
       confirm.mockReturnValue(true)
       await act(async () => { await state.regenerateAdminApiKey() })
       expect(api.regenerateKey).not.toHaveBeenCalled()
 
-      state.adminApiKeyExists.value = true
+      state.update({ adminApiKeyExists: true })
       api.regenerateKey.mockRejectedValueOnce(new StepUpCancelledError())
       await act(async () => { await state.regenerateAdminApiKey() })
       expect(api.regenerateKey).toHaveBeenCalledTimes(1)
@@ -2288,25 +2286,25 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     })
     api.rectifierGet.mockResolvedValue({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: true, apikey_signature_patterns: null })
     api.rectifierUpdate.mockResolvedValue({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: false, apikey_signature_patterns: null })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await screen.findByDisplayValue('Sub2API')
     const state = settingsState()
-    await waitFor(() => expect(state.openaiFastPolicyForm.rules).toHaveLength(3))
-    await waitFor(() => expect(state.rectifierForm.apikey_signature_patterns).toEqual([]))
+    await waitFor(() => expect(state.stateRef.current.openaiFastPolicyForm.rules).toHaveLength(3))
+    await waitFor(() => expect(state.stateRef.current.rectifierForm.apikey_signature_patterns).toEqual([]))
 
-    state.openaiFastPolicyForm.rules[2].model_whitelist = undefined as any
-    state.addOpenAIFastPolicyModelPattern(state.openaiFastPolicyForm.rules[2])
-    expect(state.openaiFastPolicyForm.rules[2].model_whitelist).toEqual([''])
-    state.openaiFastPolicyForm.rules[2].model_whitelist = undefined as any
+    state.updatePath(['openaiFastPolicyForm', 'rules', 2, 'model_whitelist'], undefined as any)
+    state.addOpenAIFastPolicyModelPattern(state.stateRef.current.openaiFastPolicyForm.rules[2])
+    expect(state.stateRef.current.openaiFastPolicyForm.rules[2].model_whitelist).toEqual([''])
+    state.updatePath(['openaiFastPolicyForm', 'rules', 2, 'model_whitelist'], undefined as any)
 
-    state.betaPolicyForm.rules = [
+    state.updatePath(['betaPolicyForm', 'rules'], [
       { beta_token: 'context-1m-2025-08-07', action: 'pass', scope: 'all', error_message: '', model_whitelist: undefined as any, fallback_action: 'pass', fallback_error_message: '' },
       { beta_token: 'fast-mode-2026-02-01', action: 'block', scope: 'oauth', error_message: 'blocked', model_whitelist: ['claude-*', ' '], fallback_action: 'block', fallback_error_message: 'fb' },
       { beta_token: 'custom', action: 'pass', scope: 'all', error_message: '', model_whitelist: ['m'], fallback_action: '', fallback_error_message: 'never' },
       { beta_token: 'empty', action: 'pass', scope: 'all', error_message: '', model_whitelist: ['  '], fallback_action: 'block', fallback_error_message: 'ignored' },
-    ] as any
-    state.addQuickPattern(state.betaPolicyForm.rules[0], 'claude-opus-4-6')
-    expect(state.betaPolicyForm.rules[0].model_whitelist).toEqual(['claude-opus-4-6'])
+    ] as any)
+    state.addQuickPattern(state.stateRef.current.betaPolicyForm.rules[0], 'claude-opus-4-6')
+    expect(state.stateRef.current.betaPolicyForm.rules[0].model_whitelist).toEqual(['claude-opus-4-6'])
     api.betaUpdate.mockImplementation(async payload => ({ rules: payload.rules }))
     await act(async () => { await state.saveBetaPolicySettings() })
     expect(api.betaUpdate).toHaveBeenCalledWith({
@@ -2318,16 +2316,16 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
       ],
     })
 
-    state.rectifierForm.apikey_signature_patterns = [' a ', '', 'b']
+    state.updatePath(['rectifierForm', 'apikey_signature_patterns'], [' a ', '', 'b'])
     await act(async () => { await state.saveRectifierSettings() })
     expect(api.rectifierUpdate).toHaveBeenCalledWith(expect.objectContaining({ apikey_signature_patterns: [' a ', 'b'] }))
-    expect(state.rectifierForm.apikey_signature_patterns).toEqual([])
+    expect(state.stateRef.current.rectifierForm.apikey_signature_patterns).toEqual([])
 
-    state.openaiFastPolicyForm.rules = [
+    state.updatePath(['openaiFastPolicyForm', 'rules'], [
       { service_tier: 'priority', action: 'block', scope: 'all', user_ids: [5, 6], error_message: 'no', model_whitelist: [' gpt-* ', ' '], fallback_action: 'block', fallback_error_message: 'fb' },
       { service_tier: 'flex', action: 'pass', scope: 'oauth', user_ids: [], error_message: 'ignored', model_whitelist: [' '], fallback_action: '', fallback_error_message: 'never' },
       { service_tier: 'missing', action: 'filter', scope: 'apikey', model_whitelist: undefined as any },
-    ] as any
+    ] as any)
     await act(async () => { submit() })
     await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({
       openai_fast_policy_settings: {
@@ -2361,101 +2359,101 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     api.createProvider.mockResolvedValue({})
     api.updateProvider.mockResolvedValue({})
     api.deleteProvider.mockResolvedValue({})
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await screen.findByDisplayValue('Sub2API')
     await tab('payment')
     await screen.findByText('Alipay')
     const state = settingsState()
-    await waitFor(() => expect(state.providers.value).toHaveLength(2))
-    expect(state.providers.value[1].supported_types).toEqual([])
+    await waitFor(() => expect(state.stateRef.current.providers).toHaveLength(2))
+    expect(state.stateRef.current.providers[1].supported_types).toEqual([])
 
     await act(async () => { await state.handleSaveProvider({ provider_key: 'wxpay', enabled: true, name: 'WeChat New' }) })
     expect(api.createProvider).toHaveBeenCalledWith({ provider_key: 'wxpay', enabled: true, name: 'WeChat New' })
 
     await act(async () => {
-      state.providers.value[1].supported_types = undefined as any
-      state.handleToggleField(state.providers.value[1], 'enabled')
-      state.handleToggleType(state.providers.value[1], 'stripe')
+      state.updatePath(['providers', 1, 'supported_types'], undefined as any)
+      state.handleToggleField(state.stateRef.current.providers[1], 'enabled')
+      state.handleToggleType(state.stateRef.current.providers[1], 'stripe')
     })
-    expect(state.providers.value[1]).toMatchObject({ enabled: true, supported_types: ['stripe'] })
+    expect(state.stateRef.current.providers[1]).toMatchObject({ enabled: true, supported_types: ['stripe'] })
 
     api.createProvider.mockClear()
     await act(async () => { await state.handleSaveProvider({ provider_key: 'alipay', supported_types: ['alipay'], enabled: true, name: 'Conflict2' }) })
     await waitFor(() => expect(useAppStore.getState().toasts.at(-1)?.message).toContain('admin.settings.payment.enableConflict'))
     expect(api.createProvider).not.toHaveBeenCalled()
 
-    state.providers.value = [
-      { ...state.providers.value[0], enabled: false },
-      { ...state.providers.value[1], sort_order: undefined },
-    ]
+    state.update({ providers: [
+      { ...state.stateRef.current.providers[0], enabled: false },
+      { ...state.stateRef.current.providers[1], sort_order: undefined },
+    ] })
     await act(async () => { submit() })
     await waitFor(() => expect(api.updateProvider).toHaveBeenCalledWith(1, { enabled: false }))
 
     api.updateProvider.mockRejectedValueOnce(new Error('update provider failed'))
-    state.providers.value = [{ ...state.providers.value[0], refund_enabled: false }]
+    state.update({ providers: [{ ...state.stateRef.current.providers[0], refund_enabled: false }] })
     await act(async () => { submit() })
     await waitFor(() => expect(useAppStore.getState().toasts.at(-1)?.message).toContain('update provider failed'))
 
     await act(async () => { await state.handleDeleteProvider() })
     expect(api.deleteProvider).not.toHaveBeenCalled()
-    state.confirmDeleteProvider(state.providers.value[0])
+    state.confirmDeleteProvider(state.stateRef.current.providers[0])
     api.deleteProvider.mockRejectedValueOnce(new Error('delete provider failed'))
     await act(async () => { await state.handleDeleteProvider() })
     await waitFor(() => expect(useAppStore.getState().toasts.at(-1)?.message).toContain('delete provider failed'))
-    state.confirmDeleteProvider(state.providers.value[0])
+    state.confirmDeleteProvider(state.stateRef.current.providers[0])
     await act(async () => { await state.handleDeleteProvider() })
     await waitFor(() => expect(api.deleteProvider).toHaveBeenCalled())
 
-    state.providers.value = [{ ...state.providers.value[0], provider_key: 'alipay', enabled: true }]
+    state.update({ providers: [{ ...state.stateRef.current.providers[0], provider_key: 'alipay', enabled: true }] })
     await act(async () => { state.togglePaymentType('alipay') })
-    expect(state.form.payment_enabled_types).not.toContain('alipay')
-    expect(state.providers.value[0].enabled).toBe(false)
+    expect(state.stateRef.current.form.payment_enabled_types).not.toContain('alipay')
+    expect(state.stateRef.current.providers[0].enabled).toBe(false)
 
     await act(async () => {
-      state.affiliateState.selected = []
+      state.updatePath(['affiliateState', 'selected'], [])
       state.openAffiliateBatchModal()
-      expect(state.affiliateBatchModal.open).toBe(false)
-      state.affiliateState.selected = [1, 2]
+      expect(state.stateRef.current.affiliateBatchModal.open).toBe(false)
+      state.updatePath(['affiliateState', 'selected'], [1, 2])
       state.openAffiliateBatchModal()
-      state.affiliateBatchModal.rate = 'bad'
+      state.updatePath(['affiliateBatchModal', 'rate'], 'bad')
       await state.submitAffiliateBatchModal()
     })
     await error('admin.settings.features.affiliate.modal.errorBadRate')
     await act(async () => {
-      state.affiliateBatchModal.rate = ''
+      state.updatePath(['affiliateBatchModal', 'rate'], '')
       api.affiliateBatch.mockRejectedValueOnce(new Error('batch failed'))
       await state.submitAffiliateBatchModal()
     })
     await waitFor(() => expect(useAppStore.getState().toasts.at(-1)?.message).toContain('batch failed'))
     await act(async () => {
       api.affiliateBatch.mockResolvedValueOnce({})
-      state.affiliateBatchModal.rate = 15
+      state.updatePath(['affiliateBatchModal', 'rate'], 15)
       await state.submitAffiliateBatchModal()
     })
     expect(api.affiliateBatch).toHaveBeenLastCalledWith({ user_ids: [1, 2], aff_rebate_rate_percent: 15 })
 
     await act(async () => {
-      state.affiliateModal.mode = 'add'
-      state.affiliateModal.selectedUser = null
-      state.affiliateModal.code = ''
-      state.affiliateModal.rate = ''
+      state.updatePath(['affiliateModal', 'mode'], 'add')
+      state.updatePath(['affiliateModal', 'selectedUser'], null)
+      state.updatePath(['affiliateModal', 'code'], '')
+      state.updatePath(['affiliateModal', 'rate'], '')
       await state.submitAffiliateModal()
     })
     await error('admin.settings.features.affiliate.modal.errorEmpty')
     api.affiliateUpdate.mockResolvedValue({})
     await act(async () => {
-      state.affiliateModal.mode = 'add'
-      state.affiliateModal.selectedUser = { id: 5, email: 'u@example.test', username: 'u' }
-      state.affiliateModal.code = ' abcd '
-      state.affiliateModal.rate = '20'
+      state.updatePath(['affiliateModal', 'mode'], 'add')
+      state.updatePath(['affiliateModal', 'selectedUser'], { id: 5, email: 'u@example.test', username: 'u' })
+      state.updatePath(['affiliateModal', 'code'], ' abcd ')
+      state.updatePath(['affiliateModal', 'rate'], '20')
       await state.submitAffiliateModal()
     })
     expect(api.affiliateUpdate).toHaveBeenLastCalledWith(5, { aff_code: 'ABCD', aff_rebate_rate_percent: 20 })
     await act(async () => {
-      state.affiliateModal.mode = 'edit'
-      state.affiliateModal.editingEntry = { user_id: 6, email: 'e@example.test', username: 'u', aff_code_custom: true, aff_code: 'OLD', aff_rebate_rate_percent: 10, aff_count: 0 } as any
-      state.affiliateModal.code = ''
-      state.affiliateModal.rate = ''
+      state.updatePath(['affiliateModal', 'mode'], 'edit')
+      state.updatePath(['affiliateModal', 'editingEntry'], { user_id: 6, email: 'e@example.test', username: 'u', aff_code_custom: true, aff_code: 'OLD', aff_rebate_rate_percent: 10, aff_count: 0 } as any)
+      state.updatePath(['affiliateModal', 'code'], '')
+      state.updatePath(['affiliateModal', 'rate'], '')
       await state.submitAffiliateModal()
     })
     expect(api.affiliateUpdate).toHaveBeenLastCalledWith(6, { clear_rebate_rate: true })
@@ -2468,11 +2466,11 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     })
     expect(api.affiliateClear).toHaveBeenCalledWith(9)
 
-    await act(async () => { state.form.dingtalk_connect_corp_restriction_policy = 'none' })
-    await waitFor(() => expect(state.form.dingtalk_connect_bypass_registration).toBe(false))
-    expect(state.form.dingtalk_connect_sync_corp_email).toBe(false)
-    expect(state.form.dingtalk_connect_sync_display_name).toBe(false)
-    expect(state.form.dingtalk_connect_sync_dept).toBe(false)
+    await act(async () => { state.updatePath(['form', 'dingtalk_connect_corp_restriction_policy'], 'none')})
+    await waitFor(() => expect(state.stateRef.current.form.dingtalk_connect_bypass_registration).toBe(false))
+    expect(state.stateRef.current.form.dingtalk_connect_sync_corp_email).toBe(false)
+    expect(state.stateRef.current.form.dingtalk_connect_sync_display_name).toBe(false)
+    expect(state.stateRef.current.form.dingtalk_connect_sync_dept).toBe(false)
   })
 
 
@@ -2482,22 +2480,22 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     api.rl429Get.mockRejectedValue(new Error('offline'))
     api.streamGet.mockRejectedValue(new Error('offline'))
     api.streamUpdate.mockRejectedValueOnce(new Error('rejected'))
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('gateway')
     const state = settingsState()
-    await waitFor(() => expect(state.streamTimeoutLoading.value).toBe(false))
-    expect(state.overloadCooldownLoading.value).toBe(false)
-    expect(state.rateLimit429CooldownLoading.value).toBe(false)
-    expect(state.overloadCooldownForm).toMatchObject({ enabled: true, cooldown_minutes: 10 })
-    expect(state.rateLimit429CooldownForm).toMatchObject({ enabled: true, cooldown_seconds: 5 })
-    expect(state.streamTimeoutForm).toMatchObject({ enabled: true, action: 'temp_unsched', temp_unsched_minutes: 5, threshold_count: 3, threshold_window_minutes: 10 })
+    await waitFor(() => expect(state.stateRef.current.streamTimeoutLoading).toBe(false))
+    expect(state.stateRef.current.overloadCooldownLoading).toBe(false)
+    expect(state.stateRef.current.rateLimit429CooldownLoading).toBe(false)
+    expect(state.stateRef.current.overloadCooldownForm).toMatchObject({ enabled: true, cooldown_minutes: 10 })
+    expect(state.stateRef.current.rateLimit429CooldownForm).toMatchObject({ enabled: true, cooldown_seconds: 5 })
+    expect(state.stateRef.current.streamTimeoutForm).toMatchObject({ enabled: true, action: 'temp_unsched', temp_unsched_minutes: 5, threshold_count: 3, threshold_window_minutes: 10 })
     const stream = screen.getByText('admin.settings.streamTimeout.title').closest('.card') as HTMLElement
     fireEvent.click(within(stream).getByRole('combobox'))
     fireEvent.click(await screen.findByRole('option', { name: 'admin.settings.streamTimeout.actionError' }))
     fireEvent.click(within(stream).getByRole('button', { name: 'common.save' }))
     await error('rejected')
-    expect(state.streamTimeoutForm.action).toBe('error')
-    expect(state.streamTimeoutSaving.value).toBe(false)
+    expect(state.stateRef.current.streamTimeoutForm.action).toBe('error')
+    expect(state.stateRef.current.streamTimeoutSaving).toBe(false)
     fireEvent.click(within(stream).getByRole('button', { name: 'common.save' }))
     await waitFor(() => expect(api.streamUpdate).toHaveBeenLastCalledWith({ enabled: true, action: 'error', temp_unsched_minutes: 5, threshold_count: 3, threshold_window_minutes: 10 }))
     await waitFor(() => expect(useAppStore.getState().toasts.at(-1)).toMatchObject({ type: 'success', message: 'admin.settings.streamTimeout.saved' }))
@@ -2506,37 +2504,37 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // Failure/cancellation: legacy rectifier null patterns normalize and failed beta saves retain drafts.
   it('normalizes legacy rectifier patterns and preserves beta drafts when saving fails', async () => {
     api.rectifierGet.mockResolvedValue({ enabled: true, thinking_signature_enabled: true, thinking_budget_enabled: true, apikey_signature_enabled: true, apikey_signature_patterns: null })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('gateway')
     const state = settingsState()
-    await waitFor(() => expect(state.rectifierForm.apikey_signature_patterns).toEqual([]))
-    state.rectifierForm.apikey_signature_patterns = [' sk-* ', '', '  ']
+    await waitFor(() => expect(state.stateRef.current.rectifierForm.apikey_signature_patterns).toEqual([]))
+    state.updatePath(['rectifierForm', 'apikey_signature_patterns'], [' sk-* ', '', '  '])
     await act(async () => { await state.saveRectifierSettings() })
     expect(api.rectifierUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ apikey_signature_patterns: [' sk-* '] }))
-    state.betaPolicyForm.rules = [{ beta_token: 'context-1m-2025-08-07', action: 'pass', scope: 'oauth', error_message: 'No', model_whitelist: [' claude-opus-4-6 ', ''], fallback_action: 'block', fallback_error_message: 'Fallback' }] as any
+    state.updatePath(['betaPolicyForm', 'rules'], [{ beta_token: 'context-1m-2025-08-07', action: 'pass', scope: 'oauth', error_message: 'No', model_whitelist: [' claude-opus-4-6 ', ''], fallback_action: 'block', fallback_error_message: 'Fallback' }] as any)
     api.betaUpdate.mockRejectedValueOnce(new Error('rejected'))
     await act(async () => { await state.saveBetaPolicySettings() })
-    expect(state.betaPolicyForm.rules[0].model_whitelist).toEqual([' claude-opus-4-6 ', ''])
-    expect(state.betaPolicySaving.value).toBe(false)
+    expect(state.stateRef.current.betaPolicyForm.rules[0].model_whitelist).toEqual([' claude-opus-4-6 ', ''])
+    expect(state.stateRef.current.betaPolicySaving).toBe(false)
     api.betaUpdate.mockResolvedValueOnce({ rules: [] })
     await act(async () => { await state.saveBetaPolicySettings() })
     expect(api.betaUpdate).toHaveBeenLastCalledWith({ rules: [expect.objectContaining({ model_whitelist: [' claude-opus-4-6 '] })] })
-    expect(state.betaPolicyForm.rules).toEqual([])
+    expect(state.stateRef.current.betaPolicyForm.rules).toEqual([])
   })
 
   // Failure/boundary: failed web-search writes retain drafts and numeric quotas normalize on retry.
   it('keeps web-search drafts after failed saves and normalizes numeric quotas on retry', async () => {
     api.webGet.mockRejectedValueOnce(new Error('offline'))
     api.webUpdate.mockRejectedValueOnce(new Error('rejected'))
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('features')
     const state = settingsState()
-    await waitFor(() => expect(state.loading.value).toBe(false))
-    state.webSearchConfig.providers = [{ type: 'brave', api_key: ' key ', quota_limit: '100' as any, quota_used: 25, subscribed_at: '2026-01-02' as any, proxy_url: ' http://proxy.example.test:8080 ' }]
+    await waitFor(() => expect(state.stateRef.current.loading).toBe(false))
+    state.updatePath(['webSearchConfig', 'providers'], [{ type: 'brave', api_key: ' key ', quota_limit: '100' as any, quota_used: 25, subscribed_at: '2026-01-02' as any, proxy_url: ' http://proxy.example.test:8080 ' }])
     await act(async () => { submit() })
     await error('rejected')
-    expect(state.webSearchConfig.providers[0].api_key).toBe(' key ')
-    expect(state.webSearchConfig.providers[0].quota_limit).toBe('100')
+    expect(state.stateRef.current.webSearchConfig.providers[0].api_key).toBe(' key ')
+    expect(state.stateRef.current.webSearchConfig.providers[0].quota_limit).toBe('100')
     api.webUpdate.mockResolvedValueOnce({ enabled: true, providers: [] })
     await act(async () => { submit() })
     await waitFor(() => expect(api.webUpdate).toHaveBeenLastCalledWith({ enabled: false, providers: [expect.objectContaining({ type: 'brave', api_key: ' key ', quota_limit: 100, quota_used: 25, proxy_url: ' http://proxy.example.test:8080 ' })] }))
@@ -2547,26 +2545,26 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     api.get.mockResolvedValue({ site_name: 'Sub2API', payment_enabled: true, payment_enabled_types: ['alipay'] })
     api.providers.mockResolvedValue({ data: [{ id: 9, name: 'Provider', provider_key: 'alipay', enabled: true, refund_enabled: true, allow_user_refund: true, supported_types: ['alipay'], sort_order: 0 }] })
     api.updateProvider.mockRejectedValueOnce(new Error('rejected'))
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('payment')
     await screen.findByText('Provider')
     const state = settingsState()
     await act(async () => { state.handleReorderProviders([{ id: 9, sort_order: 4 }]) })
-    expect(state.providers.value[0].sort_order).toBe(4)
+    expect(state.stateRef.current.providers[0].sort_order).toBe(4)
     await act(async () => { submit() })
     await error('rejected')
     await waitFor(() => expect(api.updateProvider).toHaveBeenCalledWith(9, { sort_order: 4 }))
     await waitFor(() => expect(api.providers).toHaveBeenCalledTimes(2))
-    expect(state.providers.value[0].sort_order).toBe(0)
+    expect(state.stateRef.current.providers[0].sort_order).toBe(0)
     await act(async () => { await state.handleDeleteProvider() })
     expect(api.deleteProvider).not.toHaveBeenCalled()
-    state.confirmDeleteProvider(state.providers.value[0])
+    state.confirmDeleteProvider(state.stateRef.current.providers[0])
     api.deleteProvider.mockRejectedValueOnce(new Error('rejected'))
     await act(async () => { await state.handleDeleteProvider() })
-    expect(state.showDeleteProviderDialog.value).toBe(true)
+    expect(state.stateRef.current.showDeleteProviderDialog).toBe(true)
     api.deleteProvider.mockResolvedValueOnce({})
     await act(async () => { await state.handleDeleteProvider() })
-    expect(state.showDeleteProviderDialog.value).toBe(false)
+    expect(state.stateRef.current.showDeleteProviderDialog).toBe(false)
   })
 
   // Copy: email domain quota and empty-whitelist behavior are documented in both locales.
@@ -2587,13 +2585,13 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   it('loads and saves platform pricing fallbacks without changing routing fallbacks', async () => {
     const saved = { openai: 'gpt-6.1-sol', command_code: 'gpt-6.1-terra' }
     api.get.mockResolvedValue({ ...saved && { site_name: 'Sub2API' }, pricing_fallback_models: saved, enable_model_fallback: false, fallback_model_openai: 'gpt-4o' })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('gateway')
     const state = settingsState()
-    await waitFor(() => expect(state.pricingFallbackLoaded.value).toBe(true))
-    expect(state.form.pricing_fallback_models).toEqual(saved)
+    await waitFor(() => expect(state.stateRef.current.pricingFallbackLoaded).toBe(true))
+    expect(state.stateRef.current.form.pricing_fallback_models).toEqual(saved)
     const edited = { ...saved, openai: '', cline: 'claude-opus-4-8' }
-    await act(async () => { state.form.pricing_fallback_models = edited })
+    await act(async () => { state.updatePath(['form', 'pricing_fallback_models'], edited)})
     await act(async () => { submit() })
     await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({
       pricing_fallback_models: edited,
@@ -2604,7 +2602,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
 
   // Forbidden side effect: legacy visible payment method controls remain absent.
   it('does not render legacy visible payment method controls', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('payment')
     expect(screen.queryByText('可见方式')).toBeNull()
     expect(screen.queryByText('支付来源')).toBeNull()
@@ -2616,7 +2614,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     const originalLanguage = i18next.language
     try {
       i18next.language = 'zh'
-      const first = renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+      const first = renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
       await tab('payment')
       const zhLinks = screen.getAllByRole('link').filter(link => link.getAttribute('href')?.includes('docs/PAYMENT'))
       expect(zhLinks.map(link => link.getAttribute('href'))).toEqual([
@@ -2626,7 +2624,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
       first.unmount()
 
       i18next.language = 'en'
-      renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+      renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
       await tab('payment')
       const enLinks = screen.getAllByRole('link').filter(link => link.getAttribute('href')?.includes('docs/PAYMENT'))
       expect(enLinks.map(link => link.getAttribute('href'))).toEqual([
@@ -2640,7 +2638,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
 
   // Forbidden side effect: legacy visible payment fields are never submitted.
   it('does not submit legacy visible payment method settings', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('payment')
     await act(async () => { submit() })
     await waitFor(() => expect(api.update).toHaveBeenCalledOnce())
@@ -2653,7 +2651,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   // Success/copy: translated upload and remove labels reach the payment help image uploader.
   it('passes translated upload and remove labels to the payment help image uploader', async () => {
     api.get.mockResolvedValue({ site_name: 'Sub2API', payment_enabled: true, payment_help_image_url: 'https://example.test/help.png' })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('payment')
     const label = await screen.findByText('admin.settings.payment.helpImage')
     const container = label.parentElement as HTMLElement

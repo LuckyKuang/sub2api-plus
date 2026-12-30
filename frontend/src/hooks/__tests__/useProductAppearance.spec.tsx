@@ -1,14 +1,9 @@
-/* eslint-disable react-hooks/rules-of-hooks */
 import { act, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { useSetup, ref } from '@/lib/compatRuntime'
-import { useProductAppearance } from '@/lib/compatServices'
+import { useProductAppearance } from '@/hooks/useProductAppearance'
 
-function ThemeOwner({ active }: { active?: { value: boolean } }) {
-  useSetup(() => {
-    useProductAppearance(active ? () => active.value : undefined)
-    return {}
-  })
+function ThemeOwner({ active = true }: { active?: boolean }) {
+  useProductAppearance(() => active)
   return null
 }
 
@@ -18,8 +13,7 @@ afterEach(() => {
 
 describe('public and user presentation ownership', () => {
   it('keeps portals themed during overlapping layouts and restores admin appearance', async () => {
-    const user = ref(true)
-    const first = render(<ThemeOwner active={user} />)
+    const first = render(<ThemeOwner active />)
     const second = render(<ThemeOwner />)
     const portal = document.createElement('div')
     document.body.append(portal)
@@ -32,16 +26,11 @@ describe('public and user presentation ownership', () => {
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
       expect(document.documentElement.hasAttribute('data-product-ui')).toBe(false)
 
-      const layout = render(<ThemeOwner active={user} />)
+      const inactive = render(<ThemeOwner active={false} />)
       try {
-        user.value = false
-        await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
         expect(document.documentElement.hasAttribute('data-product-ui')).toBe(false)
-        user.value = true
-        await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
-        expect(document.documentElement.hasAttribute('data-product-ui')).toBe(true)
       } finally {
-        layout.unmount()
+        inactive.unmount()
         await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
       }
       expect(document.documentElement.hasAttribute('data-product-ui')).toBe(false)

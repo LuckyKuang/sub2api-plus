@@ -4,8 +4,6 @@ import { retryAfterSeconds, useAutoRefresh } from '../useAutoRefresh'
 import { useDocumentDarkMode } from '../useDocumentDarkMode'
 import { useKeyedDebouncedSearch } from '../useKeyedDebouncedSearch'
 import { useQuoteRefresh } from '../useQuoteRefresh'
-import { useAnchoredDropdown as createAnchoredDropdown } from '@/lib/compatServices'
-import { useSetup, ref } from '@/lib/compatRuntime'
 import { setAdminSupportContext } from '@/utils/adminSupportContext'
 import { useAuthStore } from '@/stores/auth'
 import { useAdminSupportViewStore } from '@/stores/adminSupportView'
@@ -225,42 +223,6 @@ describe('quote refresh and anchored dropdown lifecycle', () => {
     expect(refresh).toHaveBeenCalledTimes(2)
   })
 
-  it('opens upward, follows scrolling, clamps right edge, and only measures active menus', async () => {
-    const width = window.innerWidth
-    const height = window.innerHeight
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 })
-    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 768 })
-    let rect = new DOMRect(100, 700, 150, 34)
-    const measure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => rect)
-    const remove = vi.spyOn(window, 'removeEventListener')
-    function Harness({ active }: { active: boolean }) {
-      const anchor = ref<HTMLElement | null>(null)
-      const style = useSetup((props: { active: boolean }) => ({ anchor, style: createAnchoredDropdown(anchor, () => props.active) }), { active })
-      return <><button ref={element => { style.anchor.value = element }}>Trigger</button><div data-testid="menu" style={style.style.value} /></>
-    }
-    const { rerender, unmount } = render(<Harness active={false} />)
-    fireEvent(window, new Event('scroll'))
-    expect(measure).not.toHaveBeenCalled()
-    rerender(<Harness active />)
-    await flush()
-    await flush()
-    const menu = screen.getByTestId('menu')
-    expect(measure).toHaveBeenCalledTimes(1)
-    expect(menu).toHaveStyle({ position: 'fixed', bottom: '74px', maxHeight: '240px' })
-    rect = new DOMRect(980, 300, 150, 34)
-    fireEvent(window, new Event('scroll'))
-    await flush()
-    expect(menu).toHaveStyle({ left: '772px', width: '240px', top: '340px' })
-    expect(menu.style.bottom).toBe('')
-    unmount()
-    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
-    expect(remove).toHaveBeenCalledWith('resize', expect.any(Function))
-    expect(remove).toHaveBeenCalledWith('scroll', expect.any(Function), true)
-    fireEvent(window, new Event('scroll'))
-    expect(measure).toHaveBeenCalledTimes(2)
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: width })
-    Object.defineProperty(window, 'innerHeight', { configurable: true, value: height })
-  })
 })
 
 describe('presentation identity', () => {

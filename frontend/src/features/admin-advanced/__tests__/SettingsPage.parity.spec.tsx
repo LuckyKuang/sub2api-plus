@@ -2,19 +2,11 @@ import { useAppStore } from '@/stores/app'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import SettingsPage from '../SettingsPage'
+import { SettingsPageView, useSettingsPageController } from '../SettingsPage'
 import { renderWithQuery } from '../testUtils'
 
 const api = vi.hoisted(() => ({ identity: vi.fn(), updateIdentity: vi.fn(), get: vi.fn(), update: vi.fn(), checkUpdates: vi.fn(), rollbackVersions: vi.fn(), list: vi.fn(), getS3: vi.fn(), getSchedule: vi.fn(), updateS3: vi.fn(), updateSchedule: vi.fn(), templates: vi.fn(), updateTemplate: vi.fn(), errorCatalog: vi.fn(), patchErrors: vi.fn(), panel: vi.fn(), updatePanel: vi.fn(), ollama: vi.fn(), updateOllama: vi.fn(), webGet: vi.fn(), webUpdate: vi.fn(), webTest: vi.fn(), webReset: vi.fn(), providers: vi.fn(), createProvider: vi.fn(), updateProvider: vi.fn(), deleteProvider: vi.fn(), affiliateUsers: vi.fn(), affiliateLookup: vi.fn(), affiliateUpdate: vi.fn(), affiliateClear: vi.fn(), affiliateBatch: vi.fn(), groups: vi.fn(), adminKey: vi.fn(), regenerateKey: vi.fn(), deleteKey: vi.fn(), smtpTest: vi.fn(), sendTestEmail: vi.fn(), overloadGet: vi.fn(), overloadUpdate: vi.fn(), rl429Get: vi.fn(), rl429Update: vi.fn(), streamGet: vi.fn(), streamUpdate: vi.fn(), rectifierGet: vi.fn(), rectifierUpdate: vi.fn(), betaGet: vi.fn(), betaUpdate: vi.fn(), proxiesList: vi.fn() }))
 const setups = vi.hoisted(() => [] as Record<string, any>[])
-vi.mock('@/lib/compatRuntime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
-  return { ...actual, useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
-    const state = actual.useSetup(setup, props)
-    setups.push(state)
-    return state
-  } }
-})
 vi.mock('@/api/admin/settings', async original => ({ ...await original<typeof import('@/api/admin/settings')>(), getCodexErrorMessages: api.errorCatalog, patchCodexErrorMessages: api.patchErrors }))
 vi.mock('@/api/admin/outboundIdentity', async original => ({
   ...await original<typeof import('@/api/admin/outboundIdentity')>(),
@@ -71,6 +63,11 @@ vi.mock('@/lib/stepUp', async importOriginal => ({ ...(await importOriginal<type
 vi.mock('@/components/auth/TotpStepUpDialog', () => ({ default: () => null }))
 
 const state = () => setups.filter(candidate => typeof candidate.removeRegistrationEmailSuffixWhitelistTag === 'function').at(-1)!
+function Harness(props: any) {
+  const controller = useSettingsPageController(props)
+  setups.push(controller)
+  return <SettingsPageView props={props} controller={controller} />
+}
 async function tab(key: string) {
   const button = await screen.findByRole('tab', { name: 'admin.settings.tabs.' + key })
   await act(async () => { fireEvent.click(button) })
@@ -84,6 +81,7 @@ const baseGet = () => ({ site_name: 'Sub2API', future_field: { retained: true },
 beforeEach(() => {
   vi.clearAllMocks()
   setups.length = 0
+  Object.defineProperty(window, 'isSecureContext', { configurable: true, value: true })
   useAppStore.getState().clearAllToasts()
   api.get.mockResolvedValue(baseGet())
   api.webGet.mockResolvedValue({ enabled: true, providers: [] })
@@ -137,22 +135,22 @@ describe('admin SettingsView second-wave panel workflows', () => {
   it('loads web-search providers when the proxy list fails and tolerates a missing config', async () => {
     api.webGet.mockResolvedValueOnce({ enabled: true, providers: [{ type: 'brave', api_key: 'key', quota_limit: 100, quota_used: 5 }] })
     api.proxiesList.mockRejectedValueOnce(new Error('proxy offline'))
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await screen.findByDisplayValue('Sub2API')
     const s = state()
-    await waitFor(() => expect(s.webSearchConfig.enabled).toBe(true))
-    expect(s.webSearchConfig.providers).toHaveLength(1)
-    expect(s.webSearchProxies.value).toEqual([])
+    await waitFor(() => expect(s.stateRef.current.webSearchConfig.enabled).toBe(true))
+    expect(s.stateRef.current.webSearchConfig.providers).toHaveLength(1)
+    expect(s.stateRef.current.webSearchProxies).toEqual([])
 
     api.webTest.mockClear()
     api.webTest.mockResolvedValueOnce({ success: true })
-    s.wsTestQuery.value = '   '
+    s.update({ wsTestQuery: '   ' })
     await act(async () => { await s.testWebSearchProvider() })
     expect(api.webTest).toHaveBeenCalledWith('admin.settings.webSearchEmulation.testDefaultQuery')
-    expect(s.wsTestResult.value).toEqual({ success: true })
+    expect(s.stateRef.current.wsTestResult).toEqual({ success: true })
 
     await act(async () => { await s.resetWebSearchUsage(99) })
-    expect(s.webSearchConfig.providers).toHaveLength(1)
+    expect(s.stateRef.current.webSearchConfig.providers).toHaveLength(1)
 
     useAppStore.getState().clearAllToasts()
     api.webGet.mockRejectedValueOnce({ status: 404 })
@@ -180,19 +178,19 @@ describe('admin SettingsView second-wave panel workflows', () => {
       dingtalk_connect_sync_display_name: true,
       dingtalk_connect_sync_dept: true,
     })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await screen.findByDisplayValue('Sub2API')
     const s = state()
-    expect(s.form.dingtalk_connect_bypass_registration).toBe(true)
+    expect(s.stateRef.current.form.dingtalk_connect_bypass_registration).toBe(true)
 
     await tab('security')
     const policyNone = document.querySelector<HTMLInputElement>('input[type="radio"][value="none"]')!
     await act(async () => { fireEvent.click(policyNone) })
-    await waitFor(() => expect(s.form.dingtalk_connect_corp_restriction_policy).toBe('none'))
-    expect(s.form.dingtalk_connect_bypass_registration).toBe(false)
-    expect(s.form.dingtalk_connect_sync_corp_email).toBe(false)
-    expect(s.form.dingtalk_connect_sync_display_name).toBe(false)
-    expect(s.form.dingtalk_connect_sync_dept).toBe(false)
+    await waitFor(() => expect(s.stateRef.current.form.dingtalk_connect_corp_restriction_policy).toBe('none'))
+    expect(s.stateRef.current.form.dingtalk_connect_bypass_registration).toBe(false)
+    expect(s.stateRef.current.form.dingtalk_connect_sync_corp_email).toBe(false)
+    expect(s.stateRef.current.form.dingtalk_connect_sync_display_name).toBe(false)
+    expect(s.stateRef.current.form.dingtalk_connect_sync_dept).toBe(false)
 
     await act(async () => { fireEvent.submit(document.querySelector('form.settings-workspace-form')!) })
     await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1))
@@ -203,18 +201,18 @@ describe('admin SettingsView second-wave panel workflows', () => {
 
   it('updates site billing mode flags together and submits the derived switches', async () => {
     api.get.mockResolvedValueOnce({ ...baseGet(), subscription_enabled: true, payment_balance_disabled: false })
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await screen.findByDisplayValue('Sub2API')
     const s = state()
     await tab('features')
-    expect(s.siteBillingModeOptions.value.map((option: { value: string }) => option.value)).toContain('subscription_only')
+    expect(state().siteBillingModeOptions.map((option: { value: string }) => option.value)).toContain('subscription_only')
 
-    await act(async () => { s.siteBillingMode.value = 'subscription_only' })
-    expect(s.form.subscription_enabled).toBe(true)
-    expect(s.form.payment_balance_disabled).toBe(true)
-    await act(async () => { s.siteBillingMode.value = 'recharge_only' })
-    expect(s.form.subscription_enabled).toBe(false)
-    expect(s.form.payment_balance_disabled).toBe(false)
+    await act(async () => { s.setSiteBillingMode('subscription_only')})
+    expect(s.stateRef.current.form.subscription_enabled).toBe(true)
+    expect(s.stateRef.current.form.payment_balance_disabled).toBe(true)
+    await act(async () => { s.setSiteBillingMode('recharge_only')})
+    expect(s.stateRef.current.form.subscription_enabled).toBe(false)
+    expect(s.stateRef.current.form.payment_balance_disabled).toBe(false)
 
     await act(async () => { fireEvent.submit(document.querySelector('form.settings-workspace-form')!) })
     await waitFor(() => expect(api.update).toHaveBeenCalledWith(expect.objectContaining({
@@ -225,7 +223,7 @@ describe('admin SettingsView second-wave panel workflows', () => {
 
 describe('admin SettingsView interactive form coverage', () => {
   it('edits every settings control and blocks an invalid combined draft from persisting', async () => {
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await screen.findByDisplayValue('Sub2API')
     const form = document.querySelector<HTMLElement>('form.settings-workspace-form')!
     const flush = async () => { await act(async () => { await Promise.resolve() }) }
@@ -330,7 +328,7 @@ describe('admin SettingsView web search and policy interactions', () => {
     api.webTest.mockReset()
     api.webReset.mockReset().mockResolvedValue({})
     try {
-      renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+      renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
       await screen.findByDisplayValue('Sub2API')
       await tab('gateway')
       const section = screen.getByText('admin.settings.webSearchEmulation.title').closest('.card') as HTMLElement
@@ -357,7 +355,7 @@ describe('admin SettingsView web search and policy interactions', () => {
       const providerSelect = [...section.querySelectorAll<HTMLElement>('[role="combobox"]')][0]!
       fireEvent.click(providerSelect)
       fireEvent.click(await screen.findByRole('option', { name: 'Brave Search' }))
-      expect(state().webSearchConfig.providers[0].type).toBe('brave')
+      expect(state().stateRef.current.webSearchConfig.providers[0].type).toBe('brave')
       const quotaInput = [...section.querySelectorAll<HTMLInputElement>('input[type="number"]')].find(input => input.placeholder === '∞' || input.value === '1000')
       if (quotaInput) fireEvent.change(quotaInput, { target: { value: '200' } })
 
@@ -416,7 +414,7 @@ describe('admin SettingsView web search and policy interactions', () => {
 describe('admin SettingsView save validation boundaries', () => {
   it('rejects invalid settings combinations and normalizes optional values on a valid save', async () => {
     api.groups.mockResolvedValue([])
-    renderWithQuery(<MemoryRouter><SettingsPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await screen.findByDisplayValue('Sub2API')
     const s = state()
     const expectRejected = async (mutate: () => void, message?: string) => {
@@ -427,92 +425,92 @@ describe('admin SettingsView save validation boundaries', () => {
         submit()
         await new Promise(resolve => setTimeout(resolve, 0))
       })
-      await waitFor(() => expect(s.saving.value).toBe(false))
+      await waitFor(() => expect(s.stateRef.current.saving).toBe(false))
       expect(api.update).not.toHaveBeenCalled()
       expect(useAppStore.getState().toasts.some(toast => toast.type === 'error')).toBe(true)
       if (message) expect(useAppStore.getState().toasts.at(-1)?.message).toContain(message)
     }
 
     await expectRejected(() => {
-      s.form.affiliate_order_required = true
-      s.form.affiliate_cny_per_usd = 'bad'
+      s.updatePath(['form', 'affiliate_order_required'], true)
+      s.updatePath(['form', 'affiliate_cny_per_usd'], 'bad')
     }, 'admin.settings.features.affiliate.fxInvalid')
     await act(async () => {
-      s.form.affiliate_order_required = false
-      s.form.affiliate_cny_per_usd = ''
+      s.updatePath(['form', 'affiliate_order_required'], false)
+      s.updatePath(['form', 'affiliate_cny_per_usd'], '')
     })
 
-    await expectRejected(() => { s.form.gateway_ingress_timeouts = [{ domain: '', timeout_seconds: 1 }] }, 'admin.settings.gatewayIngressTimeouts.invalid')
-    await act(async () => { s.form.gateway_ingress_timeouts = [] })
+    await expectRejected(() => { s.updatePath(['form', 'gateway_ingress_timeouts'], [{ domain: '', timeout_seconds: 1 }])}, 'admin.settings.gatewayIngressTimeouts.invalid')
+    await act(async () => { s.updatePath(['form', 'gateway_ingress_timeouts'], [])})
 
     await expectRejected(() => {
-      s.form.channel_monitor_enabled = true
-      s.form.channel_monitor_mode = 'v1'
-      s.form.channel_monitor_probe_response_header_timeout_seconds = 20
-      s.form.channel_monitor_probe_total_timeout_seconds = 10
+      s.updatePath(['form', 'channel_monitor_enabled'], true)
+      s.updatePath(['form', 'channel_monitor_mode'], 'v1')
+      s.updatePath(['form', 'channel_monitor_probe_response_header_timeout_seconds'], 20)
+      s.updatePath(['form', 'channel_monitor_probe_total_timeout_seconds'], 10)
     }, 'admin.settings.features.channelMonitor.probeTimeoutsError')
     await act(async () => {
-      s.form.channel_monitor_probe_response_header_timeout_seconds = 5
-      s.form.channel_monitor_probe_total_timeout_seconds = 10
+      s.updatePath(['form', 'channel_monitor_probe_response_header_timeout_seconds'], 5)
+      s.updatePath(['form', 'channel_monitor_probe_total_timeout_seconds'], 10)
     })
 
-    await expectRejected(() => { s.form.table_default_page_size = 0 }, 'admin.settings.site.tableDefaultPageSizeRangeError')
-    await act(async () => { s.form.table_default_page_size = 20 })
+    await expectRejected(() => { s.updatePath(['form', 'table_default_page_size'], 0)}, 'admin.settings.site.tableDefaultPageSizeRangeError')
+    await act(async () => { s.updatePath(['form', 'table_default_page_size'], 20)})
 
-    await expectRejected(() => { s.tablePageSizeOptionsInput.value = 'bad' }, 'admin.settings.site.tablePageSizeOptionsFormatError')
-    await act(async () => { s.tablePageSizeOptionsInput.value = '10,20,50,100' })
+    await expectRejected(() => { s.update({ tablePageSizeOptionsInput: 'bad' })}, 'admin.settings.site.tablePageSizeOptionsFormatError')
+    await act(async () => { s.update({ tablePageSizeOptionsInput: '10,20,50,100' })})
 
-    await expectRejected(() => { s.form.login_agreement_enabled = true; s.form.login_agreement_documents = [] })
-    await expectRejected(() => { s.form.login_agreement_documents = [{ id: 'a', title: '', content_md: '' }] })
+    await expectRejected(() => { s.updatePath(['form', 'login_agreement_enabled'], true); s.updatePath(['form', 'login_agreement_documents'], [])})
+    await expectRejected(() => { s.updatePath(['form', 'login_agreement_documents'], [{ id: 'a', title: '', content_md: '' }])})
     await expectRejected(() => {
-      s.form.login_agreement_documents = [{ id: 'a', title: 'A', content_md: '' }, { id: 'a', title: 'B', content_md: '' }]
+      s.updatePath(['form', 'login_agreement_documents'], [{ id: 'a', title: 'A', content_md: '' }, { id: 'a', title: 'B', content_md: '' }])
     })
     await act(async () => {
-      s.form.login_agreement_documents = [{ id: 'a', title: 'A', content_md: '' }, { id: 'b', title: 'B', content_md: '' }]
+      s.updatePath(['form', 'login_agreement_documents'], [{ id: 'a', title: 'A', content_md: '' }, { id: 'b', title: 'B', content_md: '' }])
     })
 
     await expectRejected(() => {
-      s.form.default_subscriptions = [{ group_id: 1, validity_days: 30 }, { group_id: 1, validity_days: 30 }]
+      s.updatePath(['form', 'default_subscriptions'], [{ group_id: 1, validity_days: 30 }, { group_id: 1, validity_days: 30 }])
     }, 'admin.settings.defaults.defaultSubscriptionsDuplicate')
-    await act(async () => { s.form.default_subscriptions = [] })
+    await act(async () => { s.updatePath(['form', 'default_subscriptions'], [])})
 
     await expectRejected(() => {
-      s.authSourceDefaults.email.subscriptions = [{ group_id: 2, validity_days: 30 }, { group_id: 2, validity_days: 30 }]
+      s.updatePath(['authSourceDefaults', 'email', 'subscriptions'], [{ group_id: 2, validity_days: 30 }, { group_id: 2, validity_days: 30 }])
     })
-    await act(async () => { s.authSourceDefaults.email.subscriptions = [] })
+    await act(async () => { s.updatePath(['authSourceDefaults', 'email', 'subscriptions'], [])})
 
     await expectRejected(() => {
-      s.form.wechat_connect_mp_enabled = true
-      s.form.wechat_connect_mobile_enabled = true
+      s.updatePath(['form', 'wechat_connect_mp_enabled'], true)
+      s.updatePath(['form', 'wechat_connect_mobile_enabled'], true)
     })
-    await act(async () => { s.form.wechat_connect_mobile_enabled = false })
+    await act(async () => { s.updatePath(['form', 'wechat_connect_mobile_enabled'], false)})
 
     useAppStore.getState().clearAllToasts()
     api.update.mockClear()
     await act(async () => {
-      s.form.frontend_url = 'ftp://bad'
-      s.form.doc_url = 'not-a-url'
-      s.form.login_agreement_mode = 'checkbox'
-      s.form.audit_log_retention_days = Number.NaN
-      s.form.affiliate_rebate_rate = 0
-      s.form.grok_default_text_model = ''
-      s.form.claude_oauth_system_prompt = ''
-      s.form.codex_residency = 'us'
-      s.form.client_disconnect_consecutive_ban_threshold = 0
-      s.form.cyber_session_block_ttl_seconds = 0
-      s.form.payment_min_amount = 0
-      s.form.payment_max_amount = 0
-      s.form.payment_daily_limit = 0
-      s.form.payment_max_pending_orders = 0
-      s.form.payment_order_timeout_minutes = 0
-      s.form.payment_balance_recharge_multiplier = 0
-      s.form.payment_cancel_rate_limit_max = 0
-      s.form.payment_cancel_rate_limit_window = 0
-      s.form.account_quota_notify_emails = null as never
-      s.form.quality_inspection_quarantine_cooldown_minutes = 0
-      s.form.quality_inspection_max_requests_per_round = 0
-      s.form.quality_inspection_stability_rounds = 0
-      s.form.channel_monitor_default_interval_seconds = 0
+      s.updatePath(['form', 'frontend_url'], 'ftp://bad')
+      s.updatePath(['form', 'doc_url'], 'not-a-url')
+      s.updatePath(['form', 'login_agreement_mode'], 'checkbox')
+      s.updatePath(['form', 'audit_log_retention_days'], Number.NaN)
+      s.updatePath(['form', 'affiliate_rebate_rate'], 0)
+      s.updatePath(['form', 'grok_default_text_model'], '')
+      s.updatePath(['form', 'claude_oauth_system_prompt'], '')
+      s.updatePath(['form', 'codex_residency'], 'us')
+      s.updatePath(['form', 'client_disconnect_consecutive_ban_threshold'], 0)
+      s.updatePath(['form', 'cyber_session_block_ttl_seconds'], 0)
+      s.updatePath(['form', 'payment_min_amount'], 0)
+      s.updatePath(['form', 'payment_max_amount'], 0)
+      s.updatePath(['form', 'payment_daily_limit'], 0)
+      s.updatePath(['form', 'payment_max_pending_orders'], 0)
+      s.updatePath(['form', 'payment_order_timeout_minutes'], 0)
+      s.updatePath(['form', 'payment_balance_recharge_multiplier'], 0)
+      s.updatePath(['form', 'payment_cancel_rate_limit_max'], 0)
+      s.updatePath(['form', 'payment_cancel_rate_limit_window'], 0)
+      s.updatePath(['form', 'account_quota_notify_emails'], null as never)
+      s.updatePath(['form', 'quality_inspection_quarantine_cooldown_minutes'], 0)
+      s.updatePath(['form', 'quality_inspection_max_requests_per_round'], 0)
+      s.updatePath(['form', 'quality_inspection_stability_rounds'], 0)
+      s.updatePath(['form', 'channel_monitor_default_interval_seconds'], 0)
     })
     await act(async () => {
       submit()

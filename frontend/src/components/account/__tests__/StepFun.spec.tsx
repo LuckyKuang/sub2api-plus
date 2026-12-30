@@ -9,10 +9,6 @@ import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
 
 const request = vi.hoisted(() => vi.fn())
 vi.mock('@/api/admin/cnOAuth', () => ({ cnOAuthRequest: request }))
-vi.mock('@/lib/compatRuntime', async original => ({
-  ...await original<typeof import('@/lib/compatRuntime')>(),
-  useI18n: () => ({ t: (key: string) => key }),
-}))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }))
 
 const pending = () => ({
