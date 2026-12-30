@@ -1,8 +1,9 @@
-/* eslint-disable @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-import { useSetup, ref, reactive, computed, watch, onBeforeUnmount, useI18n, cls, vFor } from '@/lib/compatRuntime'
-import { Fragment } from 'react'
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { cls } from '@/utils/classNames'
 import { supportsStreamProbe } from '@/constants/channelMonitor'
-import { useAppStore } from '@/lib/compatServices'
+import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { adminAPI } from '@/api/admin'
 import type {
@@ -47,319 +48,312 @@ interface TemplateForm {
   body_override: Record<string, unknown> | null
 }
 
-interface Props { show: boolean
+interface Props {
+  show: boolean
   className?: string
   ref?: any
   [key: `on${string}`]: ((...args: any[]) => void) | undefined
 }
 
+function emptyForm(provider: Provider): TemplateForm {
+  return {
+    id: null,
+    name: '',
+    provider,
+    api_mode: API_MODE_CHAT_COMPLETIONS,
+    description: '',
+    extra_headers: {},
+    stream_probe: false,
+    body_override_mode: 'off',
+    body_override: null,
+  }
+}
+
+function normalizeAPIMode(mode: APIMode | undefined | null): APIMode {
+  return mode === API_MODE_RESPONSES ? API_MODE_RESPONSES : API_MODE_CHAT_COMPLETIONS
+}
+
 export default function MonitorTemplateManagerDialog(props: Props) {
-  const $s = useSetup(function useSetupState(props: Props) {
+  const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
+  const { t } = useTranslation()
+  const tRef = useRef(t)
+  tRef.current = t
+  const providerPickerClass = channelProviderPickerClass
 
-    const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
+  const providerTabs: { value: Provider; label: string }[] = [
+    { value: PROVIDER_ANTHROPIC, label: t('monitorCommon.providers.anthropic') },
+    { value: PROVIDER_OPENAI, label: t('monitorCommon.providers.openai') },
+    { value: PROVIDER_GEMINI, label: t('monitorCommon.providers.gemini') },
+    { value: PROVIDER_GROK, label: t('monitorCommon.providers.grok') },
+    { value: PROVIDER_ANTIGRAVITY, label: t('monitorCommon.providers.antigravity') },
+    { value: PROVIDER_KIMI, label: t('monitorCommon.providers.kimi') },
+    { value: PROVIDER_ZHIPU, label: t('monitorCommon.providers.zhipu') },
+    { value: PROVIDER_DEEPSEEK, label: t('monitorCommon.providers.deepseek') },
+    { value: PROVIDER_MINIMAX, label: t('monitorCommon.providers.minimax') },
+    { value: PROVIDER_STEPFUN, label: t('monitorCommon.providers.stepfun') },
+    { value: PROVIDER_OPENCODE_GO, label: t('monitorCommon.providers.opencode_go') },
+    { value: PROVIDER_OLLAMA_CLOUD, label: t('monitorCommon.providers.ollama_cloud') },
+  ]
 
-    const { t } = useI18n()
-    const appStore = useAppStore()
+  const [activeProvider, setActiveProvider] = useState<Provider>(PROVIDER_ANTHROPIC)
+  const [templates, setTemplates] = useState<ChannelMonitorTemplate[]>([])
+  const [loading, setLoading] = useState(false)
+  const listRequestId = useRef(0)
+  useEffect(() => () => { listRequestId.current += 1 }, [])
 
-    const providerTabs = computed<{ value: Provider; label: string }[]>(() => [
-      { value: PROVIDER_ANTHROPIC, label: t('monitorCommon.providers.anthropic') },
-      { value: PROVIDER_OPENAI, label: t('monitorCommon.providers.openai') },
-      { value: PROVIDER_GEMINI, label: t('monitorCommon.providers.gemini') },
-      { value: PROVIDER_GROK, label: t('monitorCommon.providers.grok') },
-      { value: PROVIDER_ANTIGRAVITY, label: t('monitorCommon.providers.antigravity') },
-      { value: PROVIDER_KIMI, label: t('monitorCommon.providers.kimi') },
-      { value: PROVIDER_ZHIPU, label: t('monitorCommon.providers.zhipu') },
-      { value: PROVIDER_DEEPSEEK, label: t('monitorCommon.providers.deepseek') },
-      { value: PROVIDER_MINIMAX, label: t('monitorCommon.providers.minimax') },
-      { value: PROVIDER_STEPFUN, label: t('monitorCommon.providers.stepfun') },
-      { value: PROVIDER_OPENCODE_GO, label: t('monitorCommon.providers.opencode_go') },
-      { value: PROVIDER_OLLAMA_CLOUD, label: t('monitorCommon.providers.ollama_cloud') },
-    ])
+  const templatesForActiveProvider = templates.filter((tpl) => tpl.provider === activeProvider)
 
-    const activeProvider = ref<Provider>(PROVIDER_ANTHROPIC)
-    const templates = ref<ChannelMonitorTemplate[]>([])
-    const loading = ref(false)
-    let listRequestId = 0
-    onBeforeUnmount(() => { listRequestId++ })
+  const countByProvider = (() => {
+    const out = Object.fromEntries(PROVIDERS.map((p) => [p, 0])) as Record<Provider, number>
+    for (const tpl of templates) out[tpl.provider]++
+    return out
+  })()
 
-    const templatesForActiveProvider = computed(() =>
-      templates.value.filter((t) => t.provider === activeProvider.value),
-    )
+  // --- form state ---
 
-    const countByProvider = computed<Record<Provider, number>>(() => {
-      const out = Object.fromEntries(PROVIDERS.map((p) => [p, 0])) as Record<Provider, number>
-      for (const t of templates.value) out[t.provider]++
-      return out
+  const [editing, setEditing] = useState<null | 'new' | number>(null) // null = list view; 'new' = create; <id> = edit
+  const [submitting, setSubmitting] = useState(false)
+  const [form, setForm] = useState<TemplateForm>(() => emptyForm(PROVIDER_ANTHROPIC))
+
+  function loadForm(tpl: ChannelMonitorTemplate) {
+    setForm({
+      id: tpl.id,
+      name: tpl.name,
+      provider: tpl.provider,
+      api_mode: tpl.provider === PROVIDER_OPENAI ? normalizeAPIMode(tpl.api_mode) : API_MODE_CHAT_COMPLETIONS,
+      description: tpl.description,
+      extra_headers: { ...(tpl.extra_headers || {}) },
+      stream_probe: supportsStreamProbe(tpl.provider) ? (tpl.stream_probe ?? false) : false,
+      body_override_mode: tpl.body_override_mode,
+      body_override: tpl.body_override ? { ...tpl.body_override } : null,
     })
+  }
 
-    // --- form state ---
+  function openCreateForm() {
+    setForm(emptyForm(activeProvider))
+    setEditing('new')
+  }
 
-    const editing = ref<null | 'new' | number>(null) // null = list view; 'new' = create; <id> = edit
-    const submitting = ref(false)
-    const form = reactive<TemplateForm>(emptyForm(PROVIDER_ANTHROPIC))
+  function openEditForm(tpl: ChannelMonitorTemplate) {
+    loadForm(tpl)
+    setEditing(tpl.id)
+  }
 
-    function emptyForm(provider: Provider): TemplateForm {
-      return {
-        id: null,
-        name: '',
-        provider,
-        api_mode: API_MODE_CHAT_COMPLETIONS,
-        description: '',
-        extra_headers: {},
-        stream_probe: false,
-        body_override_mode: 'off',
-        body_override: null,
+  function backToList() {
+    setEditing(null)
+  }
+
+  // --- data fetch ---
+  async function fetchTemplates() {
+    const requestId = ++listRequestId.current
+    setLoading(true)
+    try {
+      const { items } = await adminAPI.channelMonitorTemplate.list()
+      if (requestId !== listRequestId.current) return
+      setTemplates(items)
+    } catch (err: unknown) {
+      if (requestId !== listRequestId.current) return
+      useAppStore.getState().showError(extractApiErrorMessage(err, tRef.current('common.error')))
+    } finally {
+      if (requestId === listRequestId.current) setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (props.show) {
+      setEditing(null)
+      void fetchTemplates()
+    } else {
+      listRequestId.current++
+      setLoading(false)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.show])
+
+  // --- submit ---
+  async function handleSubmit() {
+    if (submitting) return
+    if (!form.name.trim()) {
+      useAppStore.getState().showError(tRef.current('admin.channelMonitor.template.missingName'))
+      return
+    }
+    setSubmitting(true)
+    try {
+      if (editing === 'new') {
+        await adminAPI.channelMonitorTemplate.create({
+          name: form.name.trim(),
+          provider: form.provider,
+          api_mode: form.provider === PROVIDER_OPENAI ? form.api_mode : API_MODE_CHAT_COMPLETIONS,
+          description: form.description.trim(),
+          extra_headers: form.extra_headers,
+          stream_probe: form.stream_probe && supportsStreamProbe(form.provider),
+          body_override_mode: form.body_override_mode,
+          body_override: form.body_override,
+        })
+        useAppStore.getState().showSuccess(tRef.current('admin.channelMonitor.template.createSuccess'))
+      } else if (typeof editing === 'number') {
+        await adminAPI.channelMonitorTemplate.update(editing, {
+          name: form.name.trim(),
+          api_mode: form.provider === PROVIDER_OPENAI ? form.api_mode : API_MODE_CHAT_COMPLETIONS,
+          description: form.description.trim(),
+          extra_headers: form.extra_headers,
+          stream_probe: form.stream_probe && supportsStreamProbe(form.provider),
+          body_override_mode: form.body_override_mode,
+          body_override: form.body_override,
+        })
+        useAppStore.getState().showSuccess(tRef.current('admin.channelMonitor.template.updateSuccess'))
       }
-    }
-
-    function loadForm(tpl: ChannelMonitorTemplate) {
-      form.id = tpl.id
-      form.name = tpl.name
-      form.provider = tpl.provider
-      form.api_mode = normalizeAPIMode(tpl.api_mode)
-      form.description = tpl.description
-      form.extra_headers = { ...(tpl.extra_headers || {}) }
-      form.stream_probe = tpl.stream_probe ?? false
-      form.body_override_mode = tpl.body_override_mode
-      form.body_override = tpl.body_override ? { ...tpl.body_override } : null
-    }
-
-    function openCreateForm() {
-      Object.assign(form, emptyForm(activeProvider.value))
-      editing.value = 'new'
-    }
-
-    function openEditForm(tpl: ChannelMonitorTemplate) {
-      loadForm(tpl)
-      editing.value = tpl.id
-    }
-
-    function backToList() {
-      editing.value = null
-    }
-
-    // --- data fetch ---
-    async function fetchTemplates() {
-      const requestId = ++listRequestId
-      loading.value = true
-      try {
-        const { items } = await adminAPI.channelMonitorTemplate.list()
-        if (requestId !== listRequestId) return
-        templates.value = items
-      } catch (err: unknown) {
-        if (requestId !== listRequestId) return
-        appStore.showError(extractApiErrorMessage(err, t('common.error')))
-      } finally {
-        if (requestId === listRequestId) loading.value = false
-      }
-    }
-
-    watch(
-      () => props.show,
-      (show) => {
-        if (show) {
-          editing.value = null
-          fetchTemplates()
-        } else {
-          listRequestId++
-          loading.value = false
-        }
-      },
-      { immediate: true },
-    )
-
-    // --- submit ---
-    async function handleSubmit() {
-      if (submitting.value) return
-      if (!form.name.trim()) {
-        appStore.showError(t('admin.channelMonitor.template.missingName'))
-        return
-      }
-      submitting.value = true
-      try {
-        if (editing.value === 'new') {
-          await adminAPI.channelMonitorTemplate.create({
-            name: form.name.trim(),
-            provider: form.provider,
-            api_mode: form.provider === PROVIDER_OPENAI ? form.api_mode : API_MODE_CHAT_COMPLETIONS,
-            description: form.description.trim(),
-            extra_headers: form.extra_headers,
-            stream_probe: form.stream_probe && supportsStreamProbe(form.provider),
-            body_override_mode: form.body_override_mode,
-            body_override: form.body_override,
-          })
-          appStore.showSuccess(t('admin.channelMonitor.template.createSuccess'))
-        } else if (typeof editing.value === 'number') {
-          await adminAPI.channelMonitorTemplate.update(editing.value, {
-            name: form.name.trim(),
-            api_mode: form.provider === PROVIDER_OPENAI ? form.api_mode : API_MODE_CHAT_COMPLETIONS,
-            description: form.description.trim(),
-            extra_headers: form.extra_headers,
-            stream_probe: form.stream_probe && supportsStreamProbe(form.provider),
-            body_override_mode: form.body_override_mode,
-            body_override: form.body_override,
-          })
-          appStore.showSuccess(t('admin.channelMonitor.template.updateSuccess'))
-        }
-        await fetchTemplates()
-        emit('updated')
-        editing.value = null
-      } catch (err: unknown) {
-        appStore.showError(extractApiErrorMessage(err, t('common.error')))
-      } finally {
-        submitting.value = false
-      }
-    }
-
-    // --- apply to monitors (picker 流程) ---
-    const applyPicker = reactive<{ show: boolean; tpl: ChannelMonitorTemplate | null }>({
-      show: false,
-      tpl: null,
-    })
-
-    function confirmApply(tpl: ChannelMonitorTemplate) {
-      applyPicker.tpl = tpl
-      applyPicker.show = true
-    }
-
-    // picker 提交后触发：刷新模板列表（拿最新 associated_monitors）+ 通知父组件
-    async function onApplied(_affected: number) {
       await fetchTemplates()
       emit('updated')
+      setEditing(null)
+    } catch (err: unknown) {
+      useAppStore.getState().showError(extractApiErrorMessage(err, tRef.current('common.error')))
+    } finally {
+      setSubmitting(false)
     }
+  }
 
-    // --- delete ---
-    const confirmDelete = reactive<{ show: boolean; tpl: ChannelMonitorTemplate | null }>({
-      show: false,
-      tpl: null,
+  // --- apply to monitors (picker 流程) ---
+  const [applyPicker, setApplyPicker] = useState<{ show: boolean; tpl: ChannelMonitorTemplate | null }>({
+    show: false,
+    tpl: null,
+  })
+
+  function confirmApply(tpl: ChannelMonitorTemplate) {
+    setApplyPicker({ show: true, tpl })
+  }
+
+  // picker 提交后触发：刷新模板列表（拿最新 associated_monitors）+ 通知父组件
+  async function onApplied(_affected: number) {
+    await fetchTemplates()
+    emit('updated')
+  }
+
+  // --- delete ---
+  const [confirmDelete, setConfirmDelete] = useState<{ show: boolean; tpl: ChannelMonitorTemplate | null }>({
+    show: false,
+    tpl: null,
+  })
+
+  function handleDelete(tpl: ChannelMonitorTemplate) {
+    setConfirmDelete({ show: true, tpl })
+  }
+
+  const confirmDeleteMessage = (() => {
+    const tpl = confirmDelete.tpl
+    if (!tpl) return ''
+    return t(`admin.channelMonitor.template.deleteConfirm`, {
+      name: tpl.name,
+      n: tpl.associated_monitors,
     })
+  })()
 
-    function handleDelete(tpl: ChannelMonitorTemplate) {
-      confirmDelete.tpl = tpl
-      confirmDelete.show = true
+  async function doDelete() {
+    const tpl = confirmDelete.tpl
+    setConfirmDelete((current) => ({ ...current, show: false }))
+    if (!tpl) return
+    try {
+      await adminAPI.channelMonitorTemplate.del(tpl.id)
+      useAppStore.getState().showSuccess(tRef.current('admin.channelMonitor.template.deleteSuccess'))
+      await fetchTemplates()
+      emit('updated')
+    } catch (err: unknown) {
+      useAppStore.getState().showError(extractApiErrorMessage(err, tRef.current('common.error')))
     }
+  }
 
-    const confirmDeleteMessage = computed(() => {
-      const tpl = confirmDelete.tpl
-      if (!tpl) return ''
-      return t('admin.channelMonitor.template.deleteConfirm', {
-        name: tpl.name,
-        n: tpl.associated_monitors,
-      })
-    })
-
-    async function doDelete() {
-      const tpl = confirmDelete.tpl
-      confirmDelete.show = false
-      if (!tpl) return
-      try {
-        await adminAPI.channelMonitorTemplate.del(tpl.id)
-        appStore.showSuccess(t('admin.channelMonitor.template.deleteSuccess'))
-        await fetchTemplates()
-        emit('updated')
-      } catch (err: unknown) {
-        appStore.showError(extractApiErrorMessage(err, t('common.error')))
-      }
+  // --- misc ---
+  function modeBadgeClass(mode: BodyOverrideMode): string {
+    switch (mode) {
+      case 'merge':
+        return 'bg-amber-100/[0.15] text-amber-700 dark:bg-amber-500/[0.15] dark:text-amber-300'
+      case 'replace':
+        return 'bg-purple-100/[0.15] text-purple-700 dark:bg-purple-500/[0.15] dark:text-purple-300'
+      default:
+        return 'border border-[var(--surface-edge)] surface-muted'
     }
+  }
 
-    // --- misc ---
-    function modeBadgeClass(mode: BodyOverrideMode): string {
-      switch (mode) {
-        case 'merge':
-          return 'bg-amber-100/[0.15] text-amber-700 dark:bg-amber-500/[0.15] dark:text-amber-300'
-        case 'replace':
-          return 'bg-purple-100/[0.15] text-purple-700 dark:bg-purple-500/[0.15] dark:text-purple-300'
-        default:
-          return 'border border-[var(--surface-edge)] surface-muted'
-      }
+  function modeLabel(mode: BodyOverrideMode): string {
+    return t(`admin.channelMonitor.advanced.bodyMode${mode.charAt(0).toUpperCase()}${mode.slice(1)}`)
+  }
+
+  const apiModeOptions: { value: APIMode; label: string; hint: string }[] = [
+    {
+      value: API_MODE_CHAT_COMPLETIONS,
+      label: t('admin.channelMonitor.form.apiModeChatCompletions'),
+      hint: t('admin.channelMonitor.form.apiModeChatCompletionsHint'),
+    },
+    {
+      value: API_MODE_RESPONSES,
+      label: t('admin.channelMonitor.form.apiModeResponses'),
+      hint: t('admin.channelMonitor.form.apiModeResponsesHint'),
+    },
+  ]
+
+  function updateProvider(provider: Provider) {
+    setForm((current) => ({
+      ...current,
+      provider,
+      stream_probe: supportsStreamProbe(provider) ? current.stream_probe : false,
+      api_mode: provider === PROVIDER_OPENAI ? current.api_mode : API_MODE_CHAT_COMPLETIONS,
+    }))
+  }
+
+  function apiModeButtonClass(mode: APIMode): string {
+    const active = form.api_mode === mode
+    if (active) {
+      return 'border-primary-500 bg-primary-50/[0.15] text-primary-700 shadow-sm dark:border-primary-400 dark:bg-primary-500/[0.15] dark:text-primary-300'
     }
+    return 'border-[var(--surface-edge)] surface-muted hover:border-primary-300'
+  }
 
-    function modeLabel(mode: BodyOverrideMode): string {
-      return t(`admin.channelMonitor.advanced.bodyMode${mode.charAt(0).toUpperCase()}${mode.slice(1)}`)
+  function apiModeLabel(mode: APIMode): string {
+    return normalizeAPIMode(mode) === API_MODE_RESPONSES
+      ? t('admin.channelMonitor.form.apiModeResponses')
+      : t('admin.channelMonitor.form.apiModeChatCompletions')
+  }
+
+  function apiModeBadgeClass(mode: APIMode): string {
+    if (normalizeAPIMode(mode) === API_MODE_RESPONSES) {
+      return 'bg-blue-100/[0.15] text-blue-700 dark:bg-blue-500/[0.15] dark:text-blue-300'
     }
+    return 'bg-emerald-100/[0.15] text-emerald-700 dark:bg-emerald-500/[0.15] dark:text-emerald-300'
+  }
 
-    const apiModeOptions = computed<{ value: APIMode; label: string; hint: string }[]>(() => [
-      {
-        value: API_MODE_CHAT_COMPLETIONS,
-        label: t('admin.channelMonitor.form.apiModeChatCompletions'),
-        hint: t('admin.channelMonitor.form.apiModeChatCompletionsHint'),
-      },
-      {
-        value: API_MODE_RESPONSES,
-        label: t('admin.channelMonitor.form.apiModeResponses'),
-        hint: t('admin.channelMonitor.form.apiModeResponsesHint'),
-      },
-    ])
-
-    watch(() => form.provider, (provider) => {
-      if (!supportsStreamProbe(provider)) form.stream_probe = false
-      if (provider !== PROVIDER_OPENAI) {
-        form.api_mode = API_MODE_CHAT_COMPLETIONS
-      }
-    })
-
-    function normalizeAPIMode(mode: APIMode | undefined | null): APIMode {
-      return mode === API_MODE_RESPONSES ? API_MODE_RESPONSES : API_MODE_CHAT_COMPLETIONS
-    }
-
-    function apiModeButtonClass(mode: APIMode): string {
-      const active = form.api_mode === mode
-      if (active) {
-        return 'border-primary-500 bg-primary-50/[0.15] text-primary-700 shadow-sm dark:border-primary-400 dark:bg-primary-500/[0.15] dark:text-primary-300'
-      }
-      return 'border-[var(--surface-edge)] surface-muted hover:border-primary-300'
-    }
-
-    function apiModeLabel(mode: APIMode): string {
-      return normalizeAPIMode(mode) === API_MODE_RESPONSES
-        ? t('admin.channelMonitor.form.apiModeResponses')
-        : t('admin.channelMonitor.form.apiModeChatCompletions')
-    }
-
-    function apiModeBadgeClass(mode: APIMode): string {
-      if (normalizeAPIMode(mode) === API_MODE_RESPONSES) {
-        return 'bg-blue-100/[0.15] text-blue-700 dark:bg-blue-500/[0.15] dark:text-blue-300'
-      }
-      return 'bg-emerald-100/[0.15] text-emerald-700 dark:bg-emerald-500/[0.15] dark:text-emerald-300'
-    }
-
-    return { t, backToList, handleSubmit, openCreateForm, modeBadgeClass, modeLabel, apiModeBadgeClass, apiModeLabel, confirmApply, openEditForm, handleDelete, form, providerPickerClass: channelProviderPickerClass, apiModeButtonClass, applyPicker, onApplied, confirmDelete, doDelete, editing, submitting, providerTabs, activeProvider, countByProvider, loading, templatesForActiveProvider, apiModeOptions, confirmDeleteMessage }
-  }, props)
-  const { t, backToList, handleSubmit, openCreateForm, modeBadgeClass, modeLabel, apiModeBadgeClass, apiModeLabel, confirmApply, openEditForm, handleDelete, form, providerPickerClass, apiModeButtonClass, applyPicker, onApplied, confirmDelete, doDelete, editing, submitting, providerTabs, activeProvider, countByProvider, loading, templatesForActiveProvider, apiModeOptions, confirmDeleteMessage } = $s
-  const $emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
   return (
     <>
       <BaseDialog open={props.show}
               title={t('admin.channelMonitor.template.managerTitle')}
               width="wide"
-              onClose={() => $emit('close')}
+              onClose={() => emit('close')}
               footer={<Fragment><div className="flex w-full items-center justify-between">
                   <div>
-                    {editing.value ? <button className="btn btn-secondary" onClick={backToList}>{t('common.back')}</button> : null}
+                    {editing ? <button className="btn btn-secondary" onClick={backToList}>{t('common.back')}</button> : null}
                   </div>
                   <div className="flex gap-2">
-                    <button className="btn btn-secondary" onClick={() => $emit('close')}>{t('common.close')}</button>
-                    {editing.value ? <button className="btn btn-primary" disabled={submitting.value} onClick={handleSubmit}>
-                        {submitting.value ? t('common.submitting') : editing.value === 'new' ? t('common.create') : t('common.update')}
+                    <button className="btn btn-secondary" onClick={() => emit('close')}>{t('common.close')}</button>
+                    {editing ? <button className="btn btn-primary" disabled={submitting} onClick={handleSubmit}>
+                        {submitting ? t('common.submitting') : editing === 'new' ? t('common.create') : t('common.update')}
                       </button> : null}
                   </div>
                 </div></Fragment>}>
               <div className="mb-4">
                 <div className="card-tabs" role="tablist">
-                  {vFor(providerTabs.value, (tab) => (<button className="card-tab"
+                  {providerTabs.map((tab) => (<button className="card-tab"
                       type="button"
                       role="tab"
-                      aria-selected={activeProvider.value === tab.value}
-                      onClick={() => activeProvider.value = tab.value}
+                      aria-selected={activeProvider === tab.value}
+                      onClick={() => setActiveProvider(tab.value)}
                       key={tab.value}>
                       {tab.label}
                       {" "}
-                      {countByProvider.value[tab.value] > 0 ? <span className="ml-1.5 rounded-md border border-[var(--surface-edge)] px-2 py-0.5 text-xs tabular-nums">{countByProvider.value[tab.value]}</span> : null}
+                      {countByProvider[tab.value] > 0 ? <span className="ml-1.5 rounded-md border border-[var(--surface-edge)] px-2 py-0.5 text-xs tabular-nums">{countByProvider[tab.value]}</span> : null}
                     </button>))}
                 </div>
               </div>
-              {!editing.value ? <div className="space-y-2">
+              {!editing ? <div className="space-y-2">
                   <div className="flex justify-end">
                     <button className="btn btn-primary btn-sm" onClick={openCreateForm}>
                       <Icon className="mr-1" name="plus" size="sm" />
@@ -367,7 +361,7 @@ export default function MonitorTemplateManagerDialog(props: Props) {
                       {t('admin.channelMonitor.template.createButton')}
                     </button>
                   </div>
-                  {loading.value ? <div className="py-8 text-center text-sm surface-muted">{t('common.loading')}</div> : templatesForActiveProvider.value.length === 0 ? <div className="py-8 text-center text-sm surface-muted">{t('admin.channelMonitor.template.emptyState')}</div> : vFor(templatesForActiveProvider.value, (tpl) => (<div className="surface-subcard p-4" key={tpl.id}>
+                  {loading ? <div className="py-8 text-center text-sm surface-muted">{t('common.loading')}</div> : templatesForActiveProvider.length === 0 ? <div className="py-8 text-center text-sm surface-muted">{t('admin.channelMonitor.template.emptyState')}</div> : templatesForActiveProvider.map((tpl) => (<div className="surface-subcard p-4" key={tpl.id}>
                         <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
@@ -405,23 +399,23 @@ export default function MonitorTemplateManagerDialog(props: Props) {
                       required
                       placeholder={t('admin.channelMonitor.template.form.namePlaceholder')}
                       value={form.name ?? ''}
-                      onChange={($event: any) => { form.name = $event.target.value }} />
+                      onChange={($event: any) => { setForm((current) => ({ ...current, name: $event.target.value })) }} />
                   </div>
-                  {editing.value === 'new' ? <div>
+                  {editing === 'new' ? <div>
                       <label className="input-label">{t('admin.channelMonitor.form.provider')}{" "}<span className="text-red-500">*</span></label>
                       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                        {vFor(providerTabs.value, (opt) => (<button className={cls("rounded-lg border-2 px-3 py-2 text-sm font-medium transition-colors surface-control", providerPickerClass(opt.value, form.provider === opt.value))}
+                        {providerTabs.map((opt) => (<button className={cls("rounded-lg border-2 px-3 py-2 text-sm font-medium transition-colors surface-control", providerPickerClass(opt.value, form.provider === opt.value))}
                             type="button"
-                            onClick={() => form.provider = opt.value}
+                            onClick={() => updateProvider(opt.value)}
                             key={opt.value}>{opt.label}</button>))}
                       </div>
                     </div> : null}
                   {form.provider === PROVIDER_OPENAI ? <div className="rounded-lg border border-blue-100 bg-blue-50/50 p-3 dark:border-blue-500/20 dark:bg-blue-500/10">
                       <label className="input-label">{t('admin.channelMonitor.form.apiMode')}</label>
                       <div className="grid gap-3 sm:grid-cols-2">
-                        {vFor(apiModeOptions.value, (opt) => (<button className={cls("rounded-lg border-2 px-3 py-2 text-left transition-colors surface-control", apiModeButtonClass(opt.value))}
+                        {apiModeOptions.map((opt) => (<button className={cls("rounded-lg border-2 px-3 py-2 text-left transition-colors surface-control", apiModeButtonClass(opt.value))}
                             type="button"
-                            onClick={() => form.api_mode = opt.value}
+                            onClick={() => setForm((current) => ({ ...current, api_mode: opt.value }))}
                             key={opt.value}>
                             <span className="block text-sm font-semibold">{opt.label}</span>
                             <span className="mt-0.5 block text-xs opacity-80">{opt.hint}</span>
@@ -434,33 +428,33 @@ export default function MonitorTemplateManagerDialog(props: Props) {
                       type="text"
                       placeholder={t('admin.channelMonitor.template.form.descriptionPlaceholder')}
                       value={form.description ?? ''}
-                      onChange={($event: any) => { form.description = $event.target.value }} />
+                      onChange={($event: any) => { setForm((current) => ({ ...current, description: $event.target.value })) }} />
                   </div>
                   <MonitorAdvancedRequestConfig provider={form.provider}
                     apiMode={form.api_mode}
                     extraHeaders={form.extra_headers}
                     bodyOverrideMode={form.body_override_mode}
                     bodyOverride={form.body_override}
-                    onUpdateExtraHeaders={($event: any) => form.extra_headers = $event}
-                    onUpdateBodyOverrideMode={($event: any) => form.body_override_mode = $event}
-                    onUpdateBodyOverride={($event: any) => form.body_override = $event}
+                    onUpdateExtraHeaders={($event: any) => setForm((current) => ({ ...current, extra_headers: $event }))}
+                    onUpdateBodyOverrideMode={($event: any) => setForm((current) => ({ ...current, body_override_mode: $event }))}
+                    onUpdateBodyOverride={($event: any) => setForm((current) => ({ ...current, body_override: $event }))}
                     streamProbe={form.stream_probe}
-                    onUpdateStreamProbe={(v: any) => { form.stream_probe = v }} />
+                    onUpdateStreamProbe={(v: any) => { setForm((current) => ({ ...current, stream_probe: v })) }} />
                 </div>}
             </BaseDialog>
       <MonitorTemplateApplyPickerDialog show={applyPicker.show}
               templateId={applyPicker.tpl ? applyPicker.tpl.id : null}
               templateName={applyPicker.tpl ? applyPicker.tpl.name : ''}
-              onClose={() => applyPicker.show = false}
+              onClose={() => setApplyPicker((current) => ({ ...current, show: false }))}
               onApplied={onApplied} />
       <ConfirmDialog open={confirmDelete.show}
               title={t('common.delete')}
-              message={confirmDeleteMessage.value}
+              message={confirmDeleteMessage}
               confirmText={t('common.delete')}
               cancelText={t('common.cancel')}
               danger={true}
               onConfirm={doDelete}
-              onClose={() => confirmDelete.show = false} />
+              onClose={() => setConfirmDelete((current) => ({ ...current, show: false }))} />
     </>
   )
 }

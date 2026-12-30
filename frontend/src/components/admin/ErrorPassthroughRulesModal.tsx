@@ -1,7 +1,8 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars, @typescript-eslint/ban-ts-comment, react-hooks/rules-of-hooks, react/jsx-key, no-mixed-spaces-and-tabs, no-constant-condition */
-import { useSetup, ref, reactive, computed, watch, useI18n, cls, vFor, toNumber, chkChecked, chkNext, looseEq } from '@/lib/compatRuntime'
-import { Fragment } from 'react'
-import { useAppStore } from '@/lib/compatServices'
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { cls } from '@/utils/classNames'
+import { useAppStore } from '@/stores/app'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
 import { adminAPI } from '@/api/admin'
 import type { ErrorPassthroughRule } from '@/api/admin/errorPassthrough'
@@ -18,232 +19,234 @@ interface Props {
   [key: `on${string}`]: ((...args: any[]) => void) | undefined
 }
 
+interface RuleForm {
+  name: string
+  enabled: boolean
+  priority: number
+  match_mode: 'any' | 'all'
+  platforms: string[]
+  passthrough_code: boolean
+  response_code: number | null
+  passthrough_body: boolean
+  custom_message: string | null
+  skip_monitoring: boolean
+  description: string | null
+}
+
+function emptyForm(): RuleForm {
+  return {
+    name: '',
+    enabled: true,
+    priority: 0,
+    match_mode: 'any',
+    platforms: [],
+    passthrough_code: true,
+    response_code: null,
+    passthrough_body: true,
+    custom_message: null,
+    skip_monitoring: false,
+    description: null,
+  }
+}
+
 export default function ErrorPassthroughRulesModal(props: Props) {
-  const $s = useSetup(function useSetupState(props: Props) {
+  const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
 
+  const { t } = useTranslation()
+  const tRef = useRef(t)
+  tRef.current = t
 
-    const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
+  const [rules, setRules] = useState<ErrorPassthroughRule[]>([])
+  const [loading, setLoading] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [showCreateModal, setShowCreateModal] = useState(false)
+  const [showEditModal, setShowEditModal] = useState(false)
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
+  const [editingRule, setEditingRule] = useState<ErrorPassthroughRule | null>(null)
+  const [deletingRule, setDeletingRule] = useState<ErrorPassthroughRule | null>(null)
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    void emit // suppress unused warning - emit is used via $emit in template
+  // Form inputs for arrays
+  const [errorCodesInput, setErrorCodesInput] = useState('')
+  const [keywordsInput, setKeywordsInput] = useState('')
 
-    const { t } = useI18n()
-    const appStore = useAppStore()
+  const [form, setForm] = useState<RuleForm>(emptyForm)
 
-    const rules = ref<ErrorPassthroughRule[]>([])
-    const loading = ref(false)
-    const submitting = ref(false)
-    const showCreateModal = ref(false)
-    const showEditModal = ref(false)
-    const showDeleteDialog = ref(false)
-    const editingRule = ref<ErrorPassthroughRule | null>(null)
-    const deletingRule = ref<ErrorPassthroughRule | null>(null)
+  const matchModeOptions = [
+    { value: 'any' as const, label: t('admin.errorPassthrough.matchMode.any'), description: t('admin.errorPassthrough.matchMode.anyHint') },
+    { value: 'all' as const, label: t('admin.errorPassthrough.matchMode.all'), description: t('admin.errorPassthrough.matchMode.allHint') }
+  ]
 
-    // Form inputs for arrays
-    const errorCodesInput = ref('')
-    const keywordsInput = ref('')
+  const platformOptions = CONCRETE_PLATFORM_OPTIONS
 
-    const form = reactive({
-      name: '',
-      enabled: true,
-      priority: 0,
-      match_mode: 'any' as 'any' | 'all',
-      platforms: [] as string[],
-      passthrough_code: true,
-      response_code: null as number | null,
-      passthrough_body: true,
-      custom_message: null as string | null,
-      skip_monitoring: false,
-      description: null as string | null
+  const loadRules = async () => {
+    setLoading(true)
+    try {
+      setRules(await adminAPI.errorPassthrough.list())
+    } catch (error) {
+      useAppStore.getState().showError(tRef.current('admin.errorPassthrough.failedToLoad'))
+      console.error('Error loading rules:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Load rules when dialog opens
+  useEffect(() => {
+    if (props.show) {
+      void loadRules()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.show])
+
+  const resetForm = () => {
+    setForm(emptyForm())
+    setErrorCodesInput('')
+    setKeywordsInput('')
+  }
+
+  const closeFormModal = () => {
+    setShowCreateModal(false)
+    setShowEditModal(false)
+    setEditingRule(null)
+    resetForm()
+  }
+
+  const handleEdit = (rule: ErrorPassthroughRule) => {
+    setEditingRule(rule)
+    setForm({
+      name: rule.name,
+      enabled: rule.enabled,
+      priority: rule.priority,
+      match_mode: rule.match_mode,
+      platforms: [...rule.platforms],
+      passthrough_code: rule.passthrough_code,
+      response_code: rule.response_code,
+      passthrough_body: rule.passthrough_body,
+      custom_message: rule.custom_message,
+      skip_monitoring: rule.skip_monitoring,
+      description: rule.description,
     })
+    setErrorCodesInput(rule.error_codes.join(', '))
+    setKeywordsInput(rule.keywords.join('\n'))
+    setShowEditModal(true)
+  }
 
-    const matchModeOptions = computed(() => [
-      { value: 'any' as const, label: t('admin.errorPassthrough.matchMode.any'), description: t('admin.errorPassthrough.matchMode.anyHint') },
-      { value: 'all' as const, label: t('admin.errorPassthrough.matchMode.all'), description: t('admin.errorPassthrough.matchMode.allHint') }
-    ])
+  const handleDelete = (rule: ErrorPassthroughRule) => {
+    setDeletingRule(rule)
+    setShowDeleteDialog(true)
+  }
 
-    const platformOptions = CONCRETE_PLATFORM_OPTIONS
+  const parseErrorCodes = (): number[] => {
+    if (!errorCodesInput.trim()) return []
+    return errorCodesInput
+      .split(/[,\s]+/)
+      .map(s => parseInt(s.trim(), 10))
+      .filter(n => !isNaN(n) && n > 0)
+  }
 
-    // Load rules when dialog opens
-    watch(() => props.show, (newVal) => {
-      if (newVal) {
-        loadRules()
-      }
-    })
+  const parseKeywords = (): string[] => {
+    if (!keywordsInput.trim()) return []
+    return keywordsInput
+      .split('\n')
+      .map(s => s.trim())
+      .filter(s => s.length > 0)
+  }
 
-    const loadRules = async () => {
-      loading.value = true
-      try {
-        rules.value = await adminAPI.errorPassthrough.list()
-      } catch (error) {
-        appStore.showError(t('admin.errorPassthrough.failedToLoad'))
-        console.error('Error loading rules:', error)
-      } finally {
-        loading.value = false
-      }
+  const handleSubmit = async () => {
+    if (!form.name.trim()) {
+      useAppStore.getState().showError(tRef.current('admin.errorPassthrough.nameRequired'))
+      return
     }
 
-    const resetForm = () => {
-      form.name = ''
-      form.enabled = true
-      form.priority = 0
-      form.match_mode = 'any'
-      form.platforms = []
-      form.passthrough_code = true
-      form.response_code = null
-      form.passthrough_body = true
-      form.custom_message = null
-      form.skip_monitoring = false
-      form.description = null
-      errorCodesInput.value = ''
-      keywordsInput.value = ''
+    const errorCodes = parseErrorCodes()
+    const keywords = parseKeywords()
+
+    if (errorCodes.length === 0 && keywords.length === 0) {
+      useAppStore.getState().showError(tRef.current('admin.errorPassthrough.conditionsRequired'))
+      return
     }
 
-    const closeFormModal = () => {
-      showCreateModal.value = false
-      showEditModal.value = false
-      editingRule.value = null
-      resetForm()
-    }
-
-    const handleEdit = (rule: ErrorPassthroughRule) => {
-      editingRule.value = rule
-      form.name = rule.name
-      form.enabled = rule.enabled
-      form.priority = rule.priority
-      form.match_mode = rule.match_mode
-      form.platforms = [...rule.platforms]
-      form.passthrough_code = rule.passthrough_code
-      form.response_code = rule.response_code
-      form.passthrough_body = rule.passthrough_body
-      form.custom_message = rule.custom_message
-      form.skip_monitoring = rule.skip_monitoring
-      form.description = rule.description
-      errorCodesInput.value = rule.error_codes.join(', ')
-      keywordsInput.value = rule.keywords.join('\n')
-      showEditModal.value = true
-    }
-
-    const handleDelete = (rule: ErrorPassthroughRule) => {
-      deletingRule.value = rule
-      showDeleteDialog.value = true
-    }
-
-    const parseErrorCodes = (): number[] => {
-      if (!errorCodesInput.value.trim()) return []
-      return errorCodesInput.value
-        .split(/[,\s]+/)
-        .map(s => parseInt(s.trim(), 10))
-        .filter(n => !isNaN(n) && n > 0)
-    }
-
-    const parseKeywords = (): string[] => {
-      if (!keywordsInput.value.trim()) return []
-      return keywordsInput.value
-        .split('\n')
-        .map(s => s.trim())
-        .filter(s => s.length > 0)
-    }
-
-    const handleSubmit = async () => {
-      if (!form.name.trim()) {
-        appStore.showError(t('admin.errorPassthrough.nameRequired'))
-        return
+    setSubmitting(true)
+    try {
+      const data = {
+        name: form.name.trim(),
+        enabled: form.enabled,
+        priority: form.priority,
+        error_codes: errorCodes,
+        keywords: keywords,
+        match_mode: form.match_mode,
+        platforms: form.platforms,
+        passthrough_code: form.passthrough_code,
+        response_code: form.passthrough_code ? null : form.response_code,
+        passthrough_body: form.passthrough_body,
+        custom_message: form.passthrough_body ? null : form.custom_message,
+        skip_monitoring: form.skip_monitoring,
+        // On edit, '' clears the description; null would keep the old value.
+        description: form.description?.trim() || (editingRule ? '' : null)
       }
 
-      const errorCodes = parseErrorCodes()
-      const keywords = parseKeywords()
-
-      if (errorCodes.length === 0 && keywords.length === 0) {
-        appStore.showError(t('admin.errorPassthrough.conditionsRequired'))
-        return
+      if (showEditModal && editingRule) {
+        await adminAPI.errorPassthrough.update(editingRule.id, data)
+        useAppStore.getState().showSuccess(tRef.current('admin.errorPassthrough.ruleUpdated'))
+      } else {
+        await adminAPI.errorPassthrough.create(data)
+        useAppStore.getState().showSuccess(tRef.current('admin.errorPassthrough.ruleCreated'))
       }
 
-      submitting.value = true
-      try {
-        const data = {
-          name: form.name.trim(),
-          enabled: form.enabled,
-          priority: form.priority,
-          error_codes: errorCodes,
-          keywords: keywords,
-          match_mode: form.match_mode,
-          platforms: form.platforms,
-          passthrough_code: form.passthrough_code,
-          response_code: form.passthrough_code ? null : form.response_code,
-          passthrough_body: form.passthrough_body,
-          custom_message: form.passthrough_body ? null : form.custom_message,
-          skip_monitoring: form.skip_monitoring,
-          // On edit, '' clears the description; null would keep the old value.
-          description: form.description?.trim() || (editingRule.value ? '' : null)
-        }
-
-        if (showEditModal.value && editingRule.value) {
-          await adminAPI.errorPassthrough.update(editingRule.value.id, data)
-          appStore.showSuccess(t('admin.errorPassthrough.ruleUpdated'))
-        } else {
-          await adminAPI.errorPassthrough.create(data)
-          appStore.showSuccess(t('admin.errorPassthrough.ruleCreated'))
-        }
-
-        closeFormModal()
-        loadRules()
-      } catch (error: any) {
-        appStore.showError(error.response?.data?.detail || t('admin.errorPassthrough.failedToSave'))
-        console.error('Error saving rule:', error)
-      } finally {
-        submitting.value = false
-      }
+      closeFormModal()
+      void loadRules()
+    } catch (error: any) {
+      useAppStore.getState().showError(error.response?.data?.detail || tRef.current('admin.errorPassthrough.failedToSave'))
+      console.error('Error saving rule:', error)
+    } finally {
+      setSubmitting(false)
     }
+  }
 
-    const toggleEnabled = async (rule: ErrorPassthroughRule) => {
-      try {
-        const updated = await adminAPI.errorPassthrough.toggleEnabled(rule.id, !rule.enabled)
-        rule.enabled = updated.enabled
-      } catch (error: any) {
-        appStore.showError(error.response?.data?.detail || t('admin.errorPassthrough.failedToToggle'))
-        console.error('Error toggling rule:', error)
-      }
+  const toggleEnabled = async (rule: ErrorPassthroughRule) => {
+    try {
+      const updated = await adminAPI.errorPassthrough.toggleEnabled(rule.id, !rule.enabled)
+      setRules(current => current.map(item => item.id === rule.id ? { ...item, enabled: updated.enabled } : item))
+    } catch (error: any) {
+      useAppStore.getState().showError(error.response?.data?.detail || tRef.current('admin.errorPassthrough.failedToToggle'))
+      console.error('Error toggling rule:', error)
     }
+  }
 
-    const confirmDelete = async () => {
-      if (!deletingRule.value) return
+  const confirmDelete = async () => {
+    if (!deletingRule) return
 
-      try {
-        await adminAPI.errorPassthrough.delete(deletingRule.value.id)
-        appStore.showSuccess(t('admin.errorPassthrough.ruleDeleted'))
-        showDeleteDialog.value = false
-        deletingRule.value = null
-        loadRules()
-      } catch (error: any) {
-        appStore.showError(error.response?.data?.detail || t('admin.errorPassthrough.failedToDelete'))
-        console.error('Error deleting rule:', error)
-      }
+    try {
+      await adminAPI.errorPassthrough.delete(deletingRule.id)
+      useAppStore.getState().showSuccess(tRef.current('admin.errorPassthrough.ruleDeleted'))
+      setShowDeleteDialog(false)
+      setDeletingRule(null)
+      void loadRules()
+    } catch (error: any) {
+      useAppStore.getState().showError(error.response?.data?.detail || tRef.current('admin.errorPassthrough.failedToDelete'))
+      console.error('Error deleting rule:', error)
     }
+  }
 
-    return { t, toggleEnabled, handleEdit, handleDelete, closeFormModal, handleSubmit, form, platformOptions, confirmDelete, showCreateModal, loading, rules, showEditModal, submitting, errorCodesInput, keywordsInput, matchModeOptions, showDeleteDialog, deletingRule }
-  }, props)
-  const { t, toggleEnabled, handleEdit, handleDelete, closeFormModal, handleSubmit, form, platformOptions, confirmDelete, showCreateModal, loading, rules, showEditModal, submitting, errorCodesInput, keywordsInput, matchModeOptions, showDeleteDialog, deletingRule } = $s
-  const $emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
   return (
     <>
       <BaseDialog open={props.show}
               title={t('admin.errorPassthrough.title')}
               width="extra-wide"
-              onClose={() => $emit('close')}
+              onClose={() => emit('close')}
               footer={<Fragment><div className="flex justify-end">
-                  <button className="btn btn-secondary" onClick={() => $emit('close')}>{t('common.close')}</button>
+                  <button className="btn btn-secondary" onClick={() => emit('close')}>{t('common.close')}</button>
                 </div></Fragment>}>
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <p className="text-sm surface-muted">{t('admin.errorPassthrough.description')}</p>
-                  <button className="btn btn-primary btn-sm" onClick={() => showCreateModal.value = true}>
+                  <button className="btn btn-primary btn-sm" onClick={() => setShowCreateModal(true)}>
                     <Icon className="mr-1" name="plus" size="sm" />
                     {" "}
                     {t('admin.errorPassthrough.createRule')}
                   </button>
                 </div>
-                {loading.value ? <div className="flex items-center justify-center py-8"><Icon className="animate-spin text-gray-400" name="refresh" size="lg" /></div> : rules.value.length === 0 ? <div className="py-8 text-center">
+                {loading ? <div className="flex items-center justify-center py-8"><Icon className="animate-spin text-gray-400" name="refresh" size="lg" /></div> : rules.length === 0 ? <div className="py-8 text-center">
                     <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full surface-inset"><Icon className="text-gray-400" name="shield" size="lg" /></div>
                     <h4 className="mb-1 text-sm font-medium text-gray-900 dark:text-white">{t('admin.errorPassthrough.noRules')}</h4>
                     <p className="text-sm surface-muted">{t('admin.errorPassthrough.createFirstRule')}</p>
@@ -261,7 +264,7 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[var(--surface-edge)]">
-                        {vFor(rules.value, (rule) => (<tr className="hover:surface-hover" key={rule.id}>
+                        {rules.map((rule) => (<tr className="hover:surface-hover" key={rule.id}>
                             <td className="whitespace-nowrap px-3 py-2">
                               <span className="inline-flex h-5 w-5 items-center justify-center rounded surface-inset text-xs font-medium surface-muted">{rule.priority}</span>
                             </td>
@@ -271,16 +274,16 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                             </td>
                             <td className="px-3 py-2">
                               <div className="flex flex-wrap gap-1 max-w-48">
-                                {vFor(rule.error_codes.slice(0, 3), (code) => (<span className="badge badge-danger text-xs" key={code}>{code}</span>))}
+                                {rule.error_codes.slice(0, 3).map((code) => (<span className="badge badge-danger text-xs" key={code}>{code}</span>))}
                                 {rule.error_codes.length > 3 ? <span className="text-xs surface-muted">{" +"}{rule.error_codes.length - 3}</span> : null}
-                                {vFor(rule.keywords.slice(0, 1), (keyword) => (<span className="badge badge-gray text-xs" key={keyword}>{" \""}{keyword.length > 10 ? keyword.substring(0, 10) + '...' : keyword}{"\" "}</span>))}
+                                {rule.keywords.slice(0, 1).map((keyword) => (<span className="badge badge-gray text-xs" key={keyword}>{" \""}{keyword.length > 10 ? keyword.substring(0, 10) + '...' : keyword}{"\" "}</span>))}
                                 {rule.keywords.length > 1 ? <span className="text-xs surface-muted">{" +"}{rule.keywords.length - 1}</span> : null}
                               </div>
                               <div className="mt-0.5 text-xs surface-muted">{t('admin.errorPassthrough.matchMode.' + rule.match_mode)}</div>
                             </td>
                             <td className="px-3 py-2">
                               {rule.platforms.length === 0 ? <div className="text-xs surface-muted">{t('admin.errorPassthrough.allPlatforms')}</div> : <div className="flex flex-wrap gap-1">
-                                  {vFor(rule.platforms.slice(0, 2), (platform) => (<span className="badge badge-primary text-xs" key={platform}>{platform}</span>))}
+                                  {rule.platforms.slice(0, 2).map((platform) => (<span className="badge badge-primary text-xs" key={platform}>{platform}</span>))}
                                   {rule.platforms.length > 2 ? <span className="text-xs surface-muted">{" +"}{rule.platforms.length - 2}</span> : null}
                                 </div>}
                             </td>
@@ -330,15 +333,15 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                     </table>
                   </div>}
               </div>
-              <BaseDialog open={showCreateModal.value || showEditModal.value}
-                title={showEditModal.value ? t('admin.errorPassthrough.editRule') : t('admin.errorPassthrough.createRule')}
+              <BaseDialog open={showCreateModal || showEditModal}
+                title={showEditModal ? t('admin.errorPassthrough.editRule') : t('admin.errorPassthrough.createRule')}
                 width="wide"
                 onClose={closeFormModal}
                 footer={<Fragment><div className="flex justify-end gap-3">
                     <button className="btn btn-secondary" onClick={closeFormModal} type="button">{t('common.cancel')}</button>
-                    <button className="btn btn-primary" onClick={handleSubmit} disabled={submitting.value}>
-                      {submitting.value ? <Icon className="mr-1 animate-spin" name="refresh" size="sm" /> : null}
-                      {showEditModal.value ? t('common.update') : t('common.create')}
+                    <button className="btn btn-primary" onClick={handleSubmit} disabled={submitting}>
+                      {submitting ? <Icon className="mr-1 animate-spin" name="refresh" size="sm" /> : null}
+                      {showEditModal ? t('common.update') : t('common.create')}
                     </button>
                   </div></Fragment>}>
                 <form className="space-y-4" onSubmit={($event: any) => { $event.preventDefault(); handleSubmit() }}>
@@ -350,7 +353,7 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                         required
                         placeholder={t('admin.errorPassthrough.form.namePlaceholder')}
                         value={form.name ?? ''}
-                        onChange={($event: any) => { form.name = $event.target.value }} />
+                        onChange={($event: any) => { setForm((current) => ({ ...current, name: $event.target.value })) }} />
                     </div>
                     <div>
                       <label className="input-label">{t('admin.errorPassthrough.form.priority')}</label>
@@ -358,7 +361,7 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                         type="number"
                         min="0"
                         value={form.priority ?? ''}
-                        onChange={($event: any) => { form.priority = toNumber($event.target.value) }} />
+                        onChange={($event: any) => { setForm((current) => ({ ...current, priority: Number($event.target.value) })) }} />
                       <p className="input-hint">{t('admin.errorPassthrough.form.priorityHint')}</p>
                     </div>
                   </div>
@@ -368,7 +371,7 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                       type="text"
                       placeholder={t('admin.errorPassthrough.form.descriptionPlaceholder')}
                       value={form.description ?? ''}
-                      onChange={($event: any) => { form.description = $event.target.value }} />
+                      onChange={($event: any) => { setForm((current) => ({ ...current, description: $event.target.value })) }} />
                   </div>
                   <div className="rounded-lg border border-[var(--surface-edge)] p-3">
                     <h4 className="mb-2 text-sm font-medium text-gray-900 dark:text-white">{t('admin.errorPassthrough.form.matchConditions')}</h4>
@@ -378,8 +381,8 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                         <input className="input text-sm"
                           type="text"
                           placeholder={t('admin.errorPassthrough.form.errorCodesPlaceholder')}
-                          value={errorCodesInput.value ?? ''}
-                          onChange={($event: any) => { errorCodesInput.value = $event.target.value }} />
+                          value={errorCodesInput ?? ''}
+                          onChange={($event: any) => { setErrorCodesInput($event.target.value) }} />
                         <p className="input-hint text-xs">{t('admin.errorPassthrough.form.errorCodesHint')}</p>
                       </div>
                       <div>
@@ -387,20 +390,20 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                         <textarea className="input font-mono text-xs"
                           rows={2}
                           placeholder={t('admin.errorPassthrough.form.keywordsPlaceholder')}
-                          value={keywordsInput.value ?? ''}
-                          onChange={($event: any) => { keywordsInput.value = $event.target.value }}></textarea>
+                          value={keywordsInput ?? ''}
+                          onChange={($event: any) => { setKeywordsInput($event.target.value) }}></textarea>
                         <p className="input-hint text-xs">{t('admin.errorPassthrough.form.keywordsHint')}</p>
                       </div>
                     </div>
                     <div className="mt-3">
                       <label className="input-label text-xs">{t('admin.errorPassthrough.form.matchMode')}</label>
                       <div className="mt-1 space-y-2">
-                        {vFor(matchModeOptions.value, (option) => (<label className="flex items-start gap-2 cursor-pointer" key={option.value}>
+                        {matchModeOptions.map((option) => (<label className="flex items-start gap-2 cursor-pointer" key={option.value}>
                             <input className="mt-0.5 h-3.5 w-3.5 border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                               type="radio"
                               value={option.value}
-                              checked={looseEq(form.match_mode, option.value)}
-                              onChange={() => { form.match_mode = option.value }} />
+                              checked={form.match_mode === option.value}
+                              onChange={() => { setForm((current) => ({ ...current, match_mode: option.value })) }} />
                             <div className="flex-1">
                               <span className="text-xs font-medium surface-muted">{option.label}</span>
                               <p className="text-xs surface-muted">{option.description}</p>
@@ -411,12 +414,12 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                     <div className="mt-3">
                       <label className="input-label text-xs">{t('admin.errorPassthrough.form.platforms')}</label>
                       <div className="flex flex-wrap gap-3">
-                        {vFor(platformOptions, (platform) => (<label className="inline-flex items-center gap-1.5" key={platform.value}>
+                        {platformOptions.map((platform) => (<label className="inline-flex items-center gap-1.5" key={platform.value}>
                             <input className="h-3.5 w-3.5 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                               type="checkbox"
                               value={platform.value}
                               checked={form.platforms.includes(platform.value)}
-                              onChange={($event: any) => { form.platforms = $event.target.checked ? [...form.platforms, platform.value] : form.platforms.filter((value: string) => value !== platform.value) }} />
+                              onChange={($event: any) => { setForm((current) => ({ ...current, platforms: $event.target.checked ? [...current.platforms, platform.value] : current.platforms.filter((value: string) => value !== platform.value) })) }} />
                             <span className="text-xs surface-muted">{platform.label}</span>
                           </label>))}
                       </div>
@@ -430,8 +433,8 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                         <label className="flex items-center gap-1.5">
                           <input className="h-3.5 w-3.5 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                             type="checkbox"
-                            checked={chkChecked(form.passthrough_code, undefined, undefined)}
-                            onChange={($event: any) => { form.passthrough_code = chkNext(form.passthrough_code, undefined, $event.target.checked, undefined, undefined) as any }} />
+                            checked={form.passthrough_code}
+                            onChange={($event: any) => { setForm((current) => ({ ...current, passthrough_code: $event.target.checked })) }} />
                           <span className="text-xs font-medium surface-muted">{t('admin.errorPassthrough.form.passthroughCode')}</span>
                         </label>
                         {!form.passthrough_code ? <div className="mt-2">
@@ -442,15 +445,15 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                               max="599"
                               placeholder="422"
                               value={form.response_code ?? ''}
-                              onChange={($event: any) => { form.response_code = toNumber($event.target.value) }} />
+                              onChange={($event: any) => { setForm((current) => ({ ...current, response_code: Number($event.target.value) })) }} />
                           </div> : null}
                       </div>
                       <div>
                         <label className="flex items-center gap-1.5">
                           <input className="h-3.5 w-3.5 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                             type="checkbox"
-                            checked={chkChecked(form.passthrough_body, undefined, undefined)}
-                            onChange={($event: any) => { form.passthrough_body = chkNext(form.passthrough_body, undefined, $event.target.checked, undefined, undefined) as any }} />
+                            checked={form.passthrough_body}
+                            onChange={($event: any) => { setForm((current) => ({ ...current, passthrough_body: $event.target.checked })) }} />
                           <span className="text-xs font-medium surface-muted">{t('admin.errorPassthrough.form.passthroughBody')}</span>
                         </label>
                         {!form.passthrough_body ? <div className="mt-2">
@@ -459,7 +462,7 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                               type="text"
                               placeholder={t('admin.errorPassthrough.form.customMessagePlaceholder')}
                               value={form.custom_message ?? ''}
-                              onChange={($event: any) => { form.custom_message = $event.target.value }} />
+                              onChange={($event: any) => { setForm((current) => ({ ...current, custom_message: $event.target.value })) }} />
                           </div> : null}
                       </div>
                     </div>
@@ -467,28 +470,28 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                   <div className="flex items-center gap-1.5">
                     <input className="h-3.5 w-3.5 rounded border-[var(--surface-edge)] text-yellow-600 focus:ring-yellow-500"
                       type="checkbox"
-                      checked={chkChecked(form.skip_monitoring, undefined, undefined)}
-                      onChange={($event: any) => { form.skip_monitoring = chkNext(form.skip_monitoring, undefined, $event.target.checked, undefined, undefined) as any }} />
+                      checked={form.skip_monitoring}
+                      onChange={($event: any) => { setForm((current) => ({ ...current, skip_monitoring: $event.target.checked })) }} />
                     <span className="text-xs font-medium surface-muted">{t('admin.errorPassthrough.form.skipMonitoring')}</span>
                   </div>
                   <p className="input-hint text-xs -mt-3">{t('admin.errorPassthrough.form.skipMonitoringHint')}</p>
                   <div className="flex items-center gap-1.5">
                     <input className="h-3.5 w-3.5 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                       type="checkbox"
-                      checked={chkChecked(form.enabled, undefined, undefined)}
-                      onChange={($event: any) => { form.enabled = chkNext(form.enabled, undefined, $event.target.checked, undefined, undefined) as any }} />
+                      checked={form.enabled}
+                      onChange={($event: any) => { setForm((current) => ({ ...current, enabled: $event.target.checked })) }} />
                     <span className="text-xs font-medium surface-muted">{t('admin.errorPassthrough.form.enabled')}</span>
                   </div>
                 </form>
               </BaseDialog>
-              <ConfirmDialog open={showDeleteDialog.value}
+              <ConfirmDialog open={showDeleteDialog}
                 title={t('admin.errorPassthrough.deleteRule')}
-                message={t('admin.errorPassthrough.deleteConfirm', { name: deletingRule.value?.name })}
+                message={t('admin.errorPassthrough.deleteConfirm', { name: deletingRule?.name })}
                 confirmText={t('common.delete')}
                 cancelText={t('common.cancel')}
                 danger={true}
                 onConfirm={confirmDelete}
-                onClose={() => showDeleteDialog.value = false} />
+                onClose={() => setShowDeleteDialog(false)} />
             </BaseDialog>
     </>
   )

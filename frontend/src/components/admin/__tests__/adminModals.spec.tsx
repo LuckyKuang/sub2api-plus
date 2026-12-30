@@ -12,10 +12,10 @@ vi.mock('@/api/admin', () => ({ adminAPI: {
   tlsFingerprintProfiles: { list: api.tlsList, create: api.tlsCreate, update: api.tlsUpdate, delete: api.tlsDelete },
   errorPassthrough: { list: api.ruleList, create: api.ruleCreate, update: api.ruleUpdate, delete: api.ruleDelete, toggleEnabled: api.ruleToggle },
 } }))
-vi.mock('@/lib/compatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
-  useAppStore: () => ({ showError: api.showError, showSuccess: api.showSuccess }),
-}))
+vi.mock('@/stores/app', () => {
+  const state = { showError: api.showError, showSuccess: api.showSuccess }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
+})
 
 const click = async (element: Element) => { await act(async () => { fireEvent.click(element) }) }
 const change = async (element: Element, value: string) => { await act(async () => { fireEvent.change(element, { target: { value } }) }) }
