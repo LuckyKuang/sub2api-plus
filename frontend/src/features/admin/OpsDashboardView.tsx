@@ -393,7 +393,6 @@ export default function OpsDashboard() {
   const [showOpenAITokenStats, setShowOpenAITokenStats] = useState(false)
   const [autoRefreshEnabled, setAutoRefreshEnabled] = useState(false)
   const autoRefreshEnabledRef = useRef(false)
-  const [autoRefreshIntervalMs, setAutoRefreshIntervalMs] = useState(30000) // default 30 seconds
   const autoRefreshIntervalMsRef = useRef(30000)
   const [autoRefreshCountdown, setAutoRefreshCountdown] = useState(0)
   const autoRefreshCountdownRef = useRef(0)
@@ -454,7 +453,6 @@ export default function OpsDashboard() {
       setShowAlertEvents(settings.display_alert_events)
       setShowOpenAITokenStats(settings.display_openai_token_stats)
       autoRefreshIntervalMsRef.current = settings.auto_refresh_interval_seconds * 1000
-      setAutoRefreshIntervalMs(settings.auto_refresh_interval_seconds * 1000)
       updateCountdown(settings.auto_refresh_interval_seconds)
       applyAutoRefreshEnabled(settings.auto_refresh_enabled)
     } catch (err) {
@@ -462,7 +460,6 @@ export default function OpsDashboard() {
       setShowAlertEvents(true)
       setShowOpenAITokenStats(false)
       autoRefreshIntervalMsRef.current = 30000
-      setAutoRefreshIntervalMs(30000)
       applyAutoRefreshEnabled(false)
     }
   }
