@@ -26893,7 +26893,7 @@
       "source": {
         "caseId": "0c91831f1a06e7ca8e5b",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
@@ -29333,13 +29333,13 @@
       "source": {
         "caseId": "e29950f6ab4251006432",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
           "caseId": "9bf93ac3fa3ff00ebe97",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
       "scenario": "ccswitchImport utils > defaults OpenAI CC Switch imports to the current Codex model",
@@ -29354,13 +29354,13 @@
       "source": {
         "caseId": "0e872738001b93f105ae",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
           "caseId": "297a7cdb894a94146958",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
       "scenario": "ccswitchImport utils > defaults Grok Build imports to the current Grok model",
@@ -29373,18 +29373,18 @@
     },
     {
       "source": {
-        "caseId": "b43fe8ad5830a1d14caf",
+        "caseId": "e26cc94275005b22fe4a",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
-          "caseId": "6b5793061a833ae2d528",
+          "caseId": "f894e3f650fcc94c038c",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
-      "scenario": "ccswitchImport utils > keeps Codex imports on the configured endpoint for base URL https://api.example.com",
+      "scenario": "ccswitchImport utils > normalizes Codex CC Switch imports to one /v1 endpoint for base URL https://api.example.com",
       "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
       "evidence": [
         "Byte-identical Vue and React test files (SHA256 afcec2eb5b876fe45fe596cf35c92851c3b610b395deb59046c38ac05fd0dd69); the case asserts the same inputs, expected values, and side effects.",
@@ -29394,18 +29394,18 @@
     },
     {
       "source": {
-        "caseId": "9c3228196c9ed20ca208",
+        "caseId": "774e29347ba2702954d2",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
-          "caseId": "38b67618233d392a3961",
+          "caseId": "0a901f7e2964c802c197",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
-      "scenario": "ccswitchImport utils > keeps Codex imports on the configured endpoint for base URL https://api.example.com/",
+      "scenario": "ccswitchImport utils > normalizes Codex CC Switch imports to one /v1 endpoint for base URL https://api.example.com/",
       "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
       "evidence": [
         "Byte-identical Vue and React test files (SHA256 afcec2eb5b876fe45fe596cf35c92851c3b610b395deb59046c38ac05fd0dd69); the case asserts the same inputs, expected values, and side effects.",
@@ -29415,18 +29415,18 @@
     },
     {
       "source": {
-        "caseId": "af38ba11bdd4adabb517",
+        "caseId": "4f2099d1b53cc28130fd",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
-          "caseId": "902f6181288c22bbefb4",
+          "caseId": "24bd23482e5f823047d6",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
-      "scenario": "ccswitchImport utils > keeps Codex imports on the configured endpoint for base URL https://api.example.com/v1",
+      "scenario": "ccswitchImport utils > normalizes Codex CC Switch imports to one /v1 endpoint for base URL https://api.example.com/v1",
       "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
       "evidence": [
         "Byte-identical Vue and React test files (SHA256 afcec2eb5b876fe45fe596cf35c92851c3b610b395deb59046c38ac05fd0dd69); the case asserts the same inputs, expected values, and side effects.",
@@ -29436,18 +29436,18 @@
     },
     {
       "source": {
-        "caseId": "fd8c6e390d7e34f0e502",
+        "caseId": "df499719617958f8ae15",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
-          "caseId": "78fca4d60f0327d9be82",
+          "caseId": "8d34f0c2e864d9c9ab8e",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
-      "scenario": "ccswitchImport utils > keeps Codex imports on the configured endpoint for base URL https://api.example.com/v1/",
+      "scenario": "ccswitchImport utils > normalizes Codex CC Switch imports to one /v1 endpoint for base URL https://api.example.com/v1/",
       "reviewer": "Claude semantic review 2026-12-17; main-merge re-review 2026-12-22",
       "evidence": [
         "Byte-identical Vue and React test files (SHA256 afcec2eb5b876fe45fe596cf35c92851c3b610b395deb59046c38ac05fd0dd69); the case asserts the same inputs, expected values, and side effects.",
@@ -29459,13 +29459,13 @@
       "source": {
         "caseId": "fe8368f7ea9712dbc680",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
           "caseId": "9bc0ac3150ff9642434c",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
       "scenario": "ccswitchImport utils > encodes embedded Codex configuration as UTF-8 and escapes TOML strings",
@@ -29480,13 +29480,13 @@
       "source": {
         "caseId": "ea4d07faa9dc936447fd",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
           "caseId": "97a963c09f1976c70318",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
       "scenario": "ccswitchImport utils > imports Grok Build with one /v1 suffix for base URL https://api.example.com",
@@ -29501,13 +29501,13 @@
       "source": {
         "caseId": "bc805f6a821d6e33eaac",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
           "caseId": "9ad14bbf85461b4990f4",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
       "scenario": "ccswitchImport utils > imports Grok Build with one /v1 suffix for base URL https://api.example.com/",
@@ -29522,13 +29522,13 @@
       "source": {
         "caseId": "06eaa55ee7da2e533ab8",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
           "caseId": "2e2b43249570245ca765",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
       "scenario": "ccswitchImport utils > imports Grok Build with one /v1 suffix for base URL https://api.example.com/v1",
@@ -29543,13 +29543,13 @@
       "source": {
         "caseId": "1c1d17b9c00603c09181",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
           "caseId": "675509ff1fed10f70a36",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
       "scenario": "ccswitchImport utils > imports Grok Build with one /v1 suffix for base URL https://api.example.com/v1/",
@@ -29564,13 +29564,13 @@
       "source": {
         "caseId": "c8613838646d3c325bfd",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
           "caseId": "de0012e25bc47d7736d6",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
       "scenario": "ccswitchImport utils > does not add a model parameter for 'anthropic' imports",
@@ -29585,13 +29585,13 @@
       "source": {
         "caseId": "78ace7af244229585356",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
           "caseId": "5abfb4fb842e52407113",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
       "scenario": "ccswitchImport utils > does not add a model parameter for 'gemini' imports",
@@ -29606,13 +29606,13 @@
       "source": {
         "caseId": "7aaf1d9dbefea0eb7efc",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
           "caseId": "978be35297d41a28dd3d",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
       "scenario": "ccswitchImport utils > keeps Antigravity imports on the selected client endpoint without a model parameter",
@@ -29627,13 +29627,13 @@
       "source": {
         "caseId": "9fda52b6926aa55629ff",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
           "caseId": "89be5c22b943019a0c0b",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
       "scenario": "CC Switch usage script > queries exactly one /v1/usage for base URL https://api.example.com",
@@ -29648,13 +29648,13 @@
       "source": {
         "caseId": "53a62b2f1fadb4630932",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
           "caseId": "7137495d3dd1fa1f2b0d",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
       "scenario": "CC Switch usage script > queries exactly one /v1/usage for base URL https://api.example.com/",
@@ -29669,13 +29669,13 @@
       "source": {
         "caseId": "50319ef2abc5e8c5cac3",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
           "caseId": "a8879e3b34b6da1ecfc1",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
       "scenario": "CC Switch usage script > queries exactly one /v1/usage for base URL https://api.example.com/v1",
@@ -29690,13 +29690,13 @@
       "source": {
         "caseId": "ba06d3a1dd8a0ad06dba",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
           "caseId": "5736eea7cd99951f84e8",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
       "scenario": "CC Switch usage script > queries exactly one /v1/usage for base URL https://api.example.com/v1/",
@@ -29711,13 +29711,13 @@
       "source": {
         "caseId": "c1448adefefc5055f82b",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
           "caseId": "4afbf22aa8f40b54fd07",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
       "scenario": "CC Switch usage script > works against the endpoint every platform import stores",
@@ -107926,7 +107926,7 @@
       "source": {
         "caseId": "e7eb223c2a85560c5567",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
@@ -110494,7 +110494,7 @@
       "source": {
         "caseId": "eca6829b1a54cef8df46",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
@@ -110516,7 +110516,7 @@
       "source": {
         "caseId": "dd0a0329bbbe4c346b45",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
@@ -110538,7 +110538,7 @@
       "source": {
         "caseId": "67327414f8a17696c710",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
@@ -110581,7 +110581,7 @@
       "source": {
         "caseId": "2834723b1c43bed019e7",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
@@ -110602,7 +110602,7 @@
       "source": {
         "caseId": "b19788498b2b6429edfb",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
@@ -110624,7 +110624,7 @@
       "source": {
         "caseId": "a824699bf8a60d41303d",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
@@ -110646,7 +110646,7 @@
       "source": {
         "caseId": "26e2e8e5fc670e6416fe",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
@@ -110667,7 +110667,7 @@
       "source": {
         "caseId": "9ca8c97379b7f5e7142d",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
@@ -110688,7 +110688,7 @@
       "source": {
         "caseId": "aa5694e59db471caf023",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
@@ -110709,7 +110709,7 @@
       "source": {
         "caseId": "68a6d75797091c9bd6a8",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
@@ -110736,7 +110736,7 @@
       "source": {
         "caseId": "262280b91267bec8c8d3",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
@@ -110758,7 +110758,7 @@
       "source": {
         "caseId": "b3773fa7db4a73724706",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
@@ -110779,7 +110779,7 @@
       "source": {
         "caseId": "bccb3abb59744e205094",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
@@ -111206,13 +111206,13 @@
       "source": {
         "caseId": "b3332fb85b0061784923",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "5a7f8e642c5ca2b3e748",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > imports a 'openai' key to CC Switch after choosing 'codexWebSocket'",
@@ -111229,13 +111229,13 @@
       "source": {
         "caseId": "10c4ef03e1d5fa67a300",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "da4e8873aa87ebd9f696",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > syncs quota reset from 'quota_exhausted' to 'active' with form status 'active'",
@@ -111252,13 +111252,13 @@
       "source": {
         "caseId": "8c794c753eed31cfeaa3",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "d37586978447081050b1",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > clears selection on filter changes",
@@ -111275,13 +111275,13 @@
       "source": {
         "caseId": "ca148648b39398d66d1b",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "adc5fbd8f96f4bc7f06b",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > shows a hidden column when toggled and persists the preference",
@@ -111298,13 +111298,13 @@
       "source": {
         "caseId": "d471b8a6ab0d9fc412f0",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "7b1b4ed5a6760d058d65",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > renders the current concurrency value",
@@ -111321,13 +111321,13 @@
       "source": {
         "caseId": "9c58af5422cb8ce8336d",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "5aa2c70e211f5fc9fdbd",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > creates an independent aggregate key with dynamic all scope by default",
@@ -111344,13 +111344,13 @@
       "source": {
         "caseId": "e1f340c2662d7f4ac938",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "b5c0bb35f990d2262e4d",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > blocks editing custom keys if the stored scope cannot be loaded",
@@ -111367,13 +111367,13 @@
       "source": {
         "caseId": "b7e3b39b4e705b53aa3c",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "afab7801005dc1899d0f",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > defaults to a provider with available groups and disables empty categories",
@@ -111390,13 +111390,13 @@
       "source": {
         "caseId": "df5e2771a90bc974c184",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "31837702200a81722958",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > validates custom keys and submits IP restrictions, quota, rate limits, and expiration",
@@ -111413,18 +111413,18 @@
       "source": {
         "caseId": "39584c47de0e68bbd03f",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "9974e51b30b480c3e2d3",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         },
         {
           "caseId": "3a1ff8b18c8f8b7cbed7",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > copies keys with a timed indicator and handles row status, delete, and rate-limit reset errors",
@@ -111443,13 +111443,13 @@
       "source": {
         "caseId": "e0c53094271a05f6d16c",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "7d1407457794079a68ee",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > searches and changes groups inline, closes dropdowns on outside clicks, and reports change errors",
@@ -111466,18 +111466,18 @@
       "source": {
         "caseId": "5f506971a32d43539990",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "7562b7bba766044c3263",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         },
         {
           "caseId": "aa27c2916b3e913f10aa",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > recovers from invalid column storage and reports load failures without crashing",
@@ -112925,13 +112925,13 @@
       "source": {
         "caseId": "65d2ea843fc0914f9096",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "efe8658cb8ace4585edd",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > enables authenticated discovery only in remote mode for anthropic / keys.useKeyModal.cliTabs.codexCli",
@@ -112946,13 +112946,13 @@
       "source": {
         "caseId": "fc031278ef8c4b32bc9d",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "943321635295b096f0b6",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > enables authenticated discovery only in remote mode for kimi / keys.useKeyModal.cliTabs.codexCli",
@@ -112967,13 +112967,13 @@
       "source": {
         "caseId": "2c3cfbe8c464d36c7a25",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "97db97a4bb5412699d84",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > enables authenticated discovery only in remote mode for zhipu / keys.useKeyModal.cliTabs.codexCli",
@@ -112988,13 +112988,13 @@
       "source": {
         "caseId": "348663a02256530b6f3c",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "b68b7d5a4b9da977fc4d",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > enables authenticated discovery only in remote mode for stepfun / keys.useKeyModal.cliTabs.codexCli",
@@ -113009,13 +113009,13 @@
       "source": {
         "caseId": "d408378b5e37d05ed6b1",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "9205d6645d640c365f48",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > enables authenticated discovery only in remote mode for opencode_go / keys.useKeyModal.cliTabs.codexCli",
@@ -113030,13 +113030,13 @@
       "source": {
         "caseId": "87c5378786bb6a5cd656",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "2e5e05bcf1014ccc5ba9",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > omits the attribution override from every standard Claude Code setup form",
@@ -113051,13 +113051,13 @@
       "source": {
         "caseId": "42dfbfc9c5f01afd905f",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "3e5689734d49f3a8f840",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > normalizes OpenAI Codex and Claude base URLs independently",
@@ -113072,13 +113072,13 @@
       "source": {
         "caseId": "2c48a2833d7c65c58331",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "e3bc7a88f473731bc1f9",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > preserves API Key Mode when switching to OpenAI Codex WebSocket config",
@@ -113093,13 +113093,13 @@
       "source": {
         "caseId": "b1503d34ada3deefd04a",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "fa90c9615c8379f34acf",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > renders GPT-5.4 mini entry in OpenCode config",
@@ -113114,13 +113114,13 @@
       "source": {
         "caseId": "535fb1e9a510dd35e78b",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "0bd73a216ee1c4b878ed",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > renders GPT-5.6 alias and max variants in OpenCode config",
@@ -113135,13 +113135,13 @@
       "source": {
         "caseId": "177554146115110f6005",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "8ddf26660252541296a3",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > exports claude-fable-5-2 on Anthropic with adaptive thinking and all supported effort levels",
@@ -113156,13 +113156,13 @@
       "source": {
         "caseId": "26b0f28806aa0f38fb00",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "363672e829ee7e16e463",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > exports claude-mythos-5-2 on Anthropic with adaptive thinking and all supported effort levels",
@@ -113177,13 +113177,13 @@
       "source": {
         "caseId": "c4bed20093629d60b9ae",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "10aae8552f29a18050c4",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > renders Claude Fable 5 OpenCode config with adaptive thinking",
@@ -113198,13 +113198,13 @@
       "source": {
         "caseId": "a936173691a54084f454",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "1a6c5529232761008b41",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > shows every converted model and keeps a saved Composite endpoint read-only",
@@ -113219,13 +113219,13 @@
       "source": {
         "caseId": "935443fc9e6d272f331e",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "3d0b17734706ea101b75",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > offers Codex catalog configuration for the anthropic routed group",
@@ -113240,13 +113240,13 @@
       "source": {
         "caseId": "ec2d761b19fa527d54cb",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "3410e47217af94fe42cb",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > offers Codex catalog configuration for the kimi routed group",
@@ -113261,13 +113261,13 @@
       "source": {
         "caseId": "fe98b3fa31ec7efffe0a",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "ee7efafaf93d2fc7f226",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > offers Codex catalog configuration for the zhipu routed group",
@@ -113282,13 +113282,13 @@
       "source": {
         "caseId": "9e9c3827cc840b7252ca",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "8ba8b7ba1e0a6eb67e24",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > offers Codex catalog configuration for the stepfun routed group",
@@ -113303,13 +113303,13 @@
       "source": {
         "caseId": "5b450c9ab4582a15b9db",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "850244bbae2861c2db96",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > offers Codex catalog configuration for the opencode_go routed group",
@@ -113324,13 +113324,13 @@
       "source": {
         "caseId": "cdd59106f4346c36b5b5",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "3b392f92c0b44bd9857e",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > uses file mode only when the manifest exceeds the remote byte limit (1048575 bytes)",
@@ -113345,13 +113345,13 @@
       "source": {
         "caseId": "048119eae0a601d60b37",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "5bf7c8fae55f4d736e6f",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > uses file mode only when the manifest exceeds the remote byte limit (1048576 bytes)",
@@ -113366,13 +113366,13 @@
       "source": {
         "caseId": "eb2d666f58873f2ecd2f",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "4171ff6b80ab03c79341",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "UseKeyModal > generates only config keys supported by current Codex clients",
@@ -116519,13 +116519,13 @@
       "source": {
         "caseId": "6c606b92dab2c20ea1bd",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "4f131c483f3480ea23a3",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > refreshes translated groups and keys while preserving an open create draft",
@@ -116542,13 +116542,13 @@
       "source": {
         "caseId": "2d88de63466d1f55b0a1",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "6bb2aac9447b2aaf343d",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > syncs quota reset from 'inactive' to 'inactive' with form status 'inactive'",
@@ -116565,13 +116565,13 @@
       "source": {
         "caseId": "2ff84f8e672d8131e4a7",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "abadebf39fab4a10ee7a",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > syncs quota reset from 'active' to 'active' with form status 'inactive'",
@@ -116588,13 +116588,13 @@
       "source": {
         "caseId": "956cc80d8aa9c95182eb",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "a6a4075dd3d2c4322a6f",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > uses the default API key columns with low-frequency columns hidden",
@@ -116611,13 +116611,13 @@
       "source": {
         "caseId": "b471c1dfeafa74a4c434",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "93889a41af5af1c986f4",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > removes successful keys from the selection and refreshes the table",
@@ -116634,13 +116634,13 @@
       "source": {
         "caseId": "bd72fbb6534e0127106c",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "b7e273e9af1e0717e72a",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > drops keys that are no longer visible after a refresh",
@@ -116657,13 +116657,13 @@
       "source": {
         "caseId": "1d7ae942fdd091503a80",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "ddae614d1a21d6e39f29",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > shows the API key ID column when toggled",
@@ -116680,13 +116680,13 @@
       "source": {
         "caseId": "f9e6dd62d8ab782f5b94",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "00015fb725cf37d471cf",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > shows the last used IP column when toggled",
@@ -116703,13 +116703,13 @@
       "source": {
         "caseId": "ac0599cb8871686f6ce6",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "37bd409ba1ddb2c58849",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > does not include always-visible columns in the toggleable menu",
@@ -116726,13 +116726,13 @@
       "source": {
         "caseId": "f0f4c116d426970469de",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "0ec43fc939211af10d55",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > marks current concurrency as sortable",
@@ -116749,13 +116749,13 @@
       "source": {
         "caseId": "d243863366e5f58fcd39",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "4b79d84eef5d858daae1",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > keeps filters and resets pagination and selection when sorting 'current_concurrency' 'asc'",
@@ -116772,13 +116772,13 @@
       "source": {
         "caseId": "caee52fc3bc932cfdc98",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "9f1369a3f1ef9e47e89c",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > keeps filters and resets pagination and selection when sorting 'group' 'asc'",
@@ -116795,13 +116795,13 @@
       "source": {
         "caseId": "1411a0ade51b4f216368",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "3140f7517db04b85ceee",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > keeps filters and resets pagination and selection when sorting 'group' 'desc'",
@@ -116818,13 +116818,13 @@
       "source": {
         "caseId": "e2b8c627235ed78250e8",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "70e5c58943673f115da1",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > requires a custom selection and excludes Composite and subscription groups",
@@ -116841,13 +116841,13 @@
       "source": {
         "caseId": "33db9e0200ef5c4e0e2a",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "c19baf5dc38f18f34c2a",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > edits aggregate scope without introducing Composite conversion or a single binding",
@@ -116864,13 +116864,13 @@
       "source": {
         "caseId": "8d7913bed711fe6a25ea",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "230ebb8503673eed1d03",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > keeps a late detail response for another key out of the active edit",
@@ -116887,13 +116887,13 @@
       "source": {
         "caseId": "0ff549a6484bc42f6f5d",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "16d80a5f4b7ea5a27973",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > shows the 'API_KEY_COUNT_EXCEEDED' save rejection in 'en' and preserves the draft",
@@ -116910,13 +116910,13 @@
       "source": {
         "caseId": "867bc81e4c54bd546603",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "59b6c00129cb8e819123",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > shows the 'API_KEY_COUNT_EXCEEDED' save rejection in 'zh' and preserves the draft",
@@ -116933,13 +116933,13 @@
       "source": {
         "caseId": "81bce93798c249958dfc",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "d5e830644044b32c1a93",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > shows the 'API_KEY_CREATE_RATE_LIMITED' save rejection in 'zh' and preserves the draft",
@@ -116956,13 +116956,13 @@
       "source": {
         "caseId": "8ad761cb89d8042be4a6",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "dae73158a41f435c0ebb",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > persists Composite native defaults and only saves conversion after explicit opt-in",
@@ -116979,13 +116979,13 @@
       "source": {
         "caseId": "457395113e311f09f8ba",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "d98149088709e4e1c7a8",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > shows supplier and model quote details for the selected mixed group and on editing a key",
@@ -117002,13 +117002,13 @@
       "source": {
         "caseId": "8266526f20b49730f9d0",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "209dee9a8194713ee8c3",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > expands same-named supplier models with independent rates and charges when creating and editing a mixed-group key",
@@ -117025,13 +117025,13 @@
       "source": {
         "caseId": "c07f40c1e7d2ede00190",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "8ef2f781048b03d0f5a1",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > classifies all configured platforms and retains the complete table filter",
@@ -117048,13 +117048,13 @@
       "source": {
         "caseId": "c2476c8d510b4c652dd6",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "8b8beca42c9793783022",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > clears the previous group on provider change and submits only the newly selected group",
@@ -117071,13 +117071,13 @@
       "source": {
         "caseId": "27b99ace618c1658bf46",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "b1a0e8454ba462ae8ed2",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > shows the empty state when no groups are available",
@@ -117094,13 +117094,13 @@
       "source": {
         "caseId": "3d24353bb90829652c11",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "adfc7161ae78165fce31",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > selects an available provider when groups arrive after opening",
@@ -117117,13 +117117,13 @@
       "source": {
         "caseId": "4930b9660ea264885418",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "c2ad48b03715f0982919",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > create provider selection > resets provider and group when reopening create, and preserves edit options",
@@ -117140,13 +117140,13 @@
       "source": {
         "caseId": "857a8497d8942a6665c1",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "e44adf842f8a16b4eb42",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > usage stats loading > renders the key list without waiting for slow usage stats",
@@ -117163,13 +117163,13 @@
       "source": {
         "caseId": "4b0b0d2aad8764a17fc0",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "cf27850fde71a7656639",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > usage stats loading > stops showing usage placeholders when the usage request fails",
@@ -117186,13 +117186,13 @@
       "source": {
         "caseId": "7185bdddbad5daaf0d0a",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "29df0cda43243711458e",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > usage stats loading > ignores aborted usage requests without logging or surfacing an error",
@@ -117209,13 +117209,13 @@
       "source": {
         "caseId": "ca9d2f8bd381eceb0128",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "e24d9c2bf558b34b71c4",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView modal and reset coverage > closes use/test dialogs, opens reset-rate-limit confirmation and handles reset outcomes",
@@ -129121,13 +129121,13 @@
       "source": {
         "caseId": "3e6e711480c32acdc8ca",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "ae8fad496e910d3fc8f9",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "Registers a 60000ms interval that updates the reset countdown clock, renders bulk selection label mapping for keys, and clears selected keys through the clear action.",
@@ -132633,7 +132633,7 @@
         {
           "caseId": "609d64561ee677e9d1d9",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.platforms.spec.tsx",
-          "sha256": "a5db2365c2cda7305bb80dd44f7c3914949de486c4d7f04350727fdd5bbc85c0"
+          "sha256": "9c92e5e061e99b38ffe4ccac6da5c8f2fcab5fb7bf4f7ef7d96a012ec70464a6"
         }
       ],
       "scenario": "UseKeyModal platform configuration surfaces > shows the no-group warning, close event, and native access fields for composite or aggregate keys",
@@ -132649,7 +132649,7 @@
         {
           "caseId": "d7723db2b9cadc1e39d6",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.platforms.spec.tsx",
-          "sha256": "a5db2365c2cda7305bb80dd44f7c3914949de486c4d7f04350727fdd5bbc85c0"
+          "sha256": "9c92e5e061e99b38ffe4ccac6da5c8f2fcab5fb7bf4f7ef7d96a012ec70464a6"
         }
       ],
       "scenario": "UseKeyModal platform configuration surfaces > switches OpenAI client and shell tabs with auth modes and generated files",
@@ -132665,7 +132665,7 @@
         {
           "caseId": "7544406c96eee357caa6",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.platforms.spec.tsx",
-          "sha256": "a5db2365c2cda7305bb80dd44f7c3914949de486c4d7f04350727fdd5bbc85c0"
+          "sha256": "9c92e5e061e99b38ffe4ccac6da5c8f2fcab5fb7bf4f7ef7d96a012ec70464a6"
         }
       ],
       "scenario": "UseKeyModal platform configuration surfaces > restricts claudeCodeOnly groups to the Claude client",
@@ -132681,7 +132681,7 @@
         {
           "caseId": "dc27123ee3651b24d1a0",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.platforms.spec.tsx",
-          "sha256": "a5db2365c2cda7305bb80dd44f7c3914949de486c4d7f04350727fdd5bbc85c0"
+          "sha256": "9c92e5e061e99b38ffe4ccac6da5c8f2fcab5fb7bf4f7ef7d96a012ec70464a6"
         }
       ],
       "scenario": "UseKeyModal platform configuration surfaces > generates Gemini and Antigravity client files across shell and OpenCode modes",
@@ -132697,7 +132697,7 @@
         {
           "caseId": "d5370061a85b6f84868c",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.platforms.spec.tsx",
-          "sha256": "a5db2365c2cda7305bb80dd44f7c3914949de486c4d7f04350727fdd5bbc85c0"
+          "sha256": "9c92e5e061e99b38ffe4ccac6da5c8f2fcab5fb7bf4f7ef7d96a012ec70464a6"
         }
       ],
       "scenario": "UseKeyModal platform configuration surfaces > generates Grok CLI, Claude, Codex and OpenCode files across shells",
@@ -132713,7 +132713,7 @@
         {
           "caseId": "b2cca05df967c0c77e85",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.platforms.spec.tsx",
-          "sha256": "a5db2365c2cda7305bb80dd44f7c3914949de486c4d7f04350727fdd5bbc85c0"
+          "sha256": "9c92e5e061e99b38ffe4ccac6da5c8f2fcab5fb7bf4f7ef7d96a012ec70464a6"
         }
       ],
       "scenario": "UseKeyModal platform configuration surfaces > generates DeepSeek, MiniMax, TypeSafe and generic platform configurations",
@@ -132729,7 +132729,7 @@
         {
           "caseId": "3ae285518a8e05c2453b",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.platforms.spec.tsx",
-          "sha256": "a5db2365c2cda7305bb80dd44f7c3914949de486c4d7f04350727fdd5bbc85c0"
+          "sha256": "9c92e5e061e99b38ffe4ccac6da5c8f2fcab5fb7bf4f7ef7d96a012ec70464a6"
         }
       ],
       "scenario": "UseKeyModal platform configuration surfaces > copies the active file content and emits the copied message",
@@ -132745,7 +132745,7 @@
         {
           "caseId": "0756af3a1f1acaedfbbb",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.platforms.spec.tsx",
-          "sha256": "a5db2365c2cda7305bb80dd44f7c3914949de486c4d7f04350727fdd5bbc85c0"
+          "sha256": "9c92e5e061e99b38ffe4ccac6da5c8f2fcab5fb7bf4f7ef7d96a012ec70464a6"
         }
       ],
       "scenario": "UseKeyModal Codex model catalog > loads a catalog, downloads it, and switches between remote and local catalog modes",
@@ -132761,7 +132761,7 @@
         {
           "caseId": "4148709fe14ce2736696",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.platforms.spec.tsx",
-          "sha256": "a5db2365c2cda7305bb80dd44f7c3914949de486c4d7f04350727fdd5bbc85c0"
+          "sha256": "9c92e5e061e99b38ffe4ccac6da5c8f2fcab5fb7bf4f7ef7d96a012ec70464a6"
         }
       ],
       "scenario": "UseKeyModal Codex model catalog > forces local mode for oversized manifests and disables remote selection",
@@ -132777,7 +132777,7 @@
         {
           "caseId": "600b5a9a2fc4af6569f9",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.platforms.spec.tsx",
-          "sha256": "a5db2365c2cda7305bb80dd44f7c3914949de486c4d7f04350727fdd5bbc85c0"
+          "sha256": "9c92e5e061e99b38ffe4ccac6da5c8f2fcab5fb7bf4f7ef7d96a012ec70464a6"
         }
       ],
       "scenario": "UseKeyModal Codex model catalog > shows retry after non-object fetch failures and skips exporting empty manifests",
@@ -132793,7 +132793,7 @@
         {
           "caseId": "b8f46c1a1e0aaff0812c",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.platforms.spec.tsx",
-          "sha256": "a5db2365c2cda7305bb80dd44f7c3914949de486c4d7f04350727fdd5bbc85c0"
+          "sha256": "9c92e5e061e99b38ffe4ccac6da5c8f2fcab5fb7bf4f7ef7d96a012ec70464a6"
         }
       ],
       "scenario": "UseKeyModal Codex model catalog > applies remote and local catalog settings to WS and routed Codex configs",
@@ -137708,7 +137708,7 @@
         {
           "caseId": "0b753f375a07ad9b5489",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "KeysPage edit form > omits status for non-active original keys, serializes active status and clears expiration",
@@ -137726,7 +137726,7 @@
         {
           "caseId": "816aeb814c90f657eb88",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "KeysPage edit form > resets rate limit usage from the edit modal and refreshes the selected key",
@@ -137744,7 +137744,7 @@
         {
           "caseId": "a6d348c9fdf30d8d631e",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "KeysPage group selector and CC-Switch import > reports a missing protocol handler after focus probing and hides the import action when configured",
@@ -137762,7 +137762,7 @@
         {
           "caseId": "77faa9f8c2969434f1ce",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "KeysPage use-key modal, custom dates, bulk selection and quote retry > selects the first available provider when the default provider has no groups",
@@ -137780,7 +137780,7 @@
         {
           "caseId": "b5f0b104cea5502b3ecc",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "KeysPage use-key modal, custom dates, bulk selection and quote retry > retries failed group rate quotes from the create form summary",
@@ -137798,7 +137798,7 @@
         {
           "caseId": "ae98e854e48d97324ecb",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "KeysPage use-key modal, custom dates, bulk selection and quote retry > opens creation from the empty state and cancels reset/delete dialogs without writes",
@@ -137816,7 +137816,7 @@
         {
           "caseId": "04100503bdf7cb01ffe4",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "KeysPage use-key modal, custom dates, bulk selection and quote retry > shows and retries failed quotes from the inline group selector",
@@ -141654,7 +141654,7 @@
         {
           "caseId": "0ea8be58177eb7eda3e9",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "KeysPage row cells, copy and quota/rate-limit display > resets rate limit usage from the table and reports a rejected reset",
@@ -141813,13 +141813,13 @@
       "source": {
         "caseId": "7dea08a6fd28bf0a1cc3",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
           "caseId": "91cb70cf34923f07a34f",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
       "scenario": "ccswitchImport utils > maps a Composite key selected as 'claude' to 'claude' without enabling WebSocket",
@@ -141835,13 +141835,13 @@
       "source": {
         "caseId": "0ab6786b390853eae5bf",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
           "caseId": "1214b77ce7568147d655",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
       "scenario": "ccswitchImport utils > maps a Composite key selected as 'codex-http' to 'codex' without enabling WebSocket",
@@ -141857,13 +141857,13 @@
       "source": {
         "caseId": "2a97ebd46850de10bf43",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
           "caseId": "40e9e17a6caa8862762d",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
       "scenario": "ccswitchImport utils > maps a Composite key selected as 'codex-websocket' to 'codex' without enabling WebSocket",
@@ -141879,13 +141879,13 @@
       "source": {
         "caseId": "d9188f32a51fa089fbc4",
         "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
-        "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
       },
       "targets": [
         {
           "caseId": "94e5ed6eebff54e413b6",
           "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
-          "sha256": "476079a15f97ee31141f83d290fc0754862ae213981e2d10dc9ec0db70d17dd9"
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
         }
       ],
       "scenario": "ccswitchImport utils > maps a Composite key selected as 'gemini' to 'gemini' without enabling WebSocket",
@@ -142398,13 +142398,13 @@
       "source": {
         "caseId": "4d197597018f4bf3c137",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "1b62792582a2aa1f489b",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > imports a Composite key as 'claude' after choosing 'claudeCode'",
@@ -142421,13 +142421,13 @@
       "source": {
         "caseId": "4af51533da6bb6c555c4",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "ba78a98f3f6794bb3ee6",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > imports a Composite key as 'codex' after choosing 'codexHttp'",
@@ -142444,13 +142444,13 @@
       "source": {
         "caseId": "caafb78adb68beb30df1",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "e15e373bb69911d17091",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > imports a Composite key as 'gemini' after choosing 'geminiCli'",
@@ -142467,13 +142467,13 @@
       "source": {
         "caseId": "2658d80b032c5509473c",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
           "caseId": "fbe8bcc155e2295c3dde",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "user KeysView column settings > does not dispatch a cancelled Composite import or reuse its stale key for another row",
@@ -143107,7 +143107,7 @@
         {
           "caseId": "bdd0b674317bff1ed314",
           "file": "frontend-react/src/features/user/__tests__/KeysPage.behavior.test.tsx",
-          "sha256": "44c887cf80978e98ed327ee88d598a061bdad97c45832deaa305f31c33f8823b"
+          "sha256": "4c5c21968166e8e1775465e60f461dbe55f69ed8457086be33618eeecf1dfd5e"
         }
       ],
       "scenario": "React-only additional coverage: KeysPage group selector and CC-Switch import > offers Claude, Codex HTTP and Gemini for Composite keys and forces Codex HTTP",
@@ -145913,13 +145913,13 @@
       "source": {
         "caseId": "640ea74ca0231ba72e9f",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "efe8658cb8ace4585edd",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -145934,13 +145934,13 @@
       "source": {
         "caseId": "580ed803c13dce56c08b",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "efe8658cb8ace4585edd",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -145955,13 +145955,13 @@
       "source": {
         "caseId": "a073a85e5d420c3a9e08",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "efe8658cb8ace4585edd",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -145976,13 +145976,13 @@
       "source": {
         "caseId": "1aa4ab91b32bc32b1a6f",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "efe8658cb8ace4585edd",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -145997,13 +145997,13 @@
       "source": {
         "caseId": "8ef259612bd8b7f73b1f",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "efe8658cb8ace4585edd",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -146018,13 +146018,13 @@
       "source": {
         "caseId": "53235e9597be8bfaccd3",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "efe8658cb8ace4585edd",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -146039,13 +146039,13 @@
       "source": {
         "caseId": "e3e9e08c71ad95b5497c",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "efe8658cb8ace4585edd",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -146060,13 +146060,13 @@
       "source": {
         "caseId": "607bca0a6a62e6c8d8ac",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "efe8658cb8ace4585edd",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -146081,13 +146081,13 @@
       "source": {
         "caseId": "34fedfd989b6fd5f7011",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "efe8658cb8ace4585edd",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -146102,13 +146102,13 @@
       "source": {
         "caseId": "f2b9268c5a95cfe0de71",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "efe8658cb8ace4585edd",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -146123,13 +146123,13 @@
       "source": {
         "caseId": "4f6f51c49e17317f4616",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "efe8658cb8ace4585edd",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -146144,13 +146144,13 @@
       "source": {
         "caseId": "ecd6fd37f2849eed164c",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "efe8658cb8ace4585edd",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -146165,13 +146165,13 @@
       "source": {
         "caseId": "244a2fc8beb74fae6249",
         "file": "frontend/src/components/keys/__tests__/UseKeyModal.spec.ts",
-        "sha256": "655ee61c265cc46913c868b3bd930ccc8a3269228561db14ddf65a590f4914c4"
+        "sha256": "378c1e7ede390e2185f1528af5f1a8add322d5181bb926daed6e22491a386a03"
       },
       "targets": [
         {
           "caseId": "efe8658cb8ace4585edd",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -146270,7 +146270,7 @@
       "source": {
         "caseId": "cb2b5020add7238339aa",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
@@ -146291,7 +146291,7 @@
       "source": {
         "caseId": "425c98bca7ad9922fb26",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
@@ -146312,7 +146312,7 @@
       "source": {
         "caseId": "c41f8a4fe042ca1721d0",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
@@ -146333,7 +146333,7 @@
       "source": {
         "caseId": "b5415bc169ddfb242642",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
@@ -146354,7 +146354,7 @@
       "source": {
         "caseId": "a8b20da778472aa1d70d",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
@@ -146375,7 +146375,7 @@
       "source": {
         "caseId": "e3700132c566d1c20bc6",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
@@ -146396,7 +146396,7 @@
       "source": {
         "caseId": "ca8edcdd96a3f01b1bba",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
@@ -146417,7 +146417,7 @@
       "source": {
         "caseId": "ef81f80d5c78fbb3e059",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
@@ -146438,7 +146438,7 @@
       "source": {
         "caseId": "de054673e6f85d15deec",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
@@ -146459,7 +146459,7 @@
       "source": {
         "caseId": "a2a4d2fcbe15e3be9a94",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
@@ -146480,7 +146480,7 @@
       "source": {
         "caseId": "30fed1417a92ffe249ce",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
@@ -146501,7 +146501,7 @@
       "source": {
         "caseId": "d9154e0871ff5bc86952",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
@@ -146522,7 +146522,7 @@
       "source": {
         "caseId": "c30cd860c05fbc4e9e76",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
@@ -146543,7 +146543,7 @@
       "source": {
         "caseId": "2aa2db5b3ace7334e89e",
         "file": "frontend/src/views/user/__tests__/KeysView.spec.ts",
-        "sha256": "5bda929359afe352adb3e86a790be319879453ffd10168006c8f2efc249b97b5"
+        "sha256": "0a571120cd9a54f27df9834c398008779105cb8062cc8e768ea2bfb55f9c62b9"
       },
       "targets": [
         {
@@ -147237,7 +147237,7 @@
         {
           "caseId": "a609e93fd2b345b31642",
           "file": "frontend-react/src/components/keys/__tests__/UseKeyModal.parity.test.tsx",
-          "sha256": "07c8291ccf31c39f15c8f5bf7a8e9e8fca260cabe16c6ae86981a76b8cf13419"
+          "sha256": "7aef5989f27dce06ea6a62c6cee4bb218955277ff8136323627b10ce8fb978c5"
         }
       ],
       "scenario": "v0.2.32 synchronization: title/file-mapped parity",
@@ -161023,6 +161023,46 @@
       "reviewer": "WorkBuddy semantic review 2026-12-30",
       "evidence": [
         "Vue frontend/src/views/admin/__tests__/UsersViewGroupBalances.spec.ts 与 React frontend-react/src/features/admin/__tests__/UsersViewGroupBalances.spec.tsx 同名场景断言一致，且两端测试执行均通过"
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "3168ce25c96cf5f9d425",
+        "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
+      },
+      "targets": [
+        {
+          "caseId": "527977180245975e5c3f",
+          "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
+        }
+      ],
+      "scenario": "CC Switch usage script > queries exactly one /v1/usage for base URL https://api.example.com/v1/v1",
+      "reviewer": "WorkBuddy semantic review 2026-12-30",
+      "evidence": [
+        "Vue 与 React 同名参数化断言一致（覆盖多段 /v1 前缀去重），且两端测试执行均通过"
+      ],
+      "status": "approved"
+    },
+    {
+      "source": {
+        "caseId": "2c7c5d48a6592c73f99a",
+        "file": "frontend/src/utils/__tests__/ccswitchImport.spec.ts",
+        "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
+      },
+      "targets": [
+        {
+          "caseId": "57773945ebbae6cd0fd0",
+          "file": "frontend-react/src/utils/__tests__/ccswitchImport.spec.ts",
+          "sha256": "c81900a11185cd18e13f737b5abc24365370c93343f802c8df85c1130900c94f"
+        }
+      ],
+      "scenario": "CC Switch usage script > queries exactly one /v1/usage for base URL https://api.example.com/v1/v1/",
+      "reviewer": "WorkBuddy semantic review 2026-12-30",
+      "evidence": [
+        "Vue 与 React 同名参数化断言一致（覆盖多段 /v1 前缀去重），且两端测试执行均通过"
       ],
       "status": "approved"
     }

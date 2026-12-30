@@ -441,7 +441,7 @@ describe('user KeysView column settings', () => {
         const { config } = JSON.parse(atob(params.get('config') || '')) as { config: string }
         const [, provider] = config.split('[model_providers.sub2api]\n')
         expect(provider).toContain(`\nsupports_websockets = ${webSocket}\n`)
-        expect(provider).toContain(`base_url = "${window.location.origin}"`)
+        expect(provider).toContain(`base_url = "${window.location.origin}/v1"`)
         expect(provider).toContain('experimental_bearer_token = "sk-test-key"')
       }
     } finally {
@@ -481,13 +481,13 @@ describe('user KeysView column settings', () => {
       expect(open).toHaveBeenCalledWith(expect.stringMatching(/^ccswitch:\/\/v1\/import\?/), '_self')
       const params = new URL(open.mock.calls[0][0] as string).searchParams
       expect(params.get('app')).toBe(app)
-      expect(params.get('endpoint')).toBe(window.location.origin)
+      expect(params.get('endpoint')).toBe(app === 'codex' ? `${window.location.origin}/v1` : window.location.origin)
       expect(params.get('apiKey')).toBe('sk-test-key')
       if (app === 'codex') {
         expect(params.get('model')).toBe('gpt-6.1-sol')
         const { config } = JSON.parse(atob(params.get('config') || '')) as { config: string }
         expect(config).toContain('\nsupports_websockets = false\n')
-        expect(config).toContain(`base_url = "${window.location.origin}"`)
+        expect(config).toContain(`base_url = "${window.location.origin}/v1"`)
         expect(config).toContain('wire_api = "responses"')
       } else {
         expect(params.has('config')).toBe(false)

@@ -499,7 +499,7 @@ describe('UseKeyModal', () => {
       props: {
         show: true,
         apiKey: 'sk-test',
-        baseUrl: 'https://example.com',
+        baseUrl: 'https://example.com/v1/',
         platform: 'openai',
         allowMessagesDispatch: true
       },
