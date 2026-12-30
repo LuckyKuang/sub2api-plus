@@ -30,9 +30,10 @@ const { messages, translate, notices } = vi.hoisted(() => {
   }
   return { messages, translate, notices: { showError: vi.fn() } }
 })
-vi.mock('@/lib/compatServices', () => ({
-  useAppStore: () => notices,
-}))
+vi.mock('@/stores/app', () => {
+  const state = { showError: notices.showError }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
+})
 vi.mock('i18next', () => ({
   default: {
     t: (key: string, params?: Record<string, string>) => translate(key, params),

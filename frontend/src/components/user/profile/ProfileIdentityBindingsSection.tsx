@@ -1,6 +1,9 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-import { useSetup, ref, reactive, computed, watch, useI18n, cls, vFor, withDefaults } from '@/lib/compatRuntime'
-import { useRoute } from '@/lib/compatServices'
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { cls } from '@/utils/classNames'
+import { adminSupportContext } from '@/utils/adminSupportContext'
 import {
   hasExplicitWeChatOAuthCapabilities,
   resolveWeChatOAuthStartStrict,
@@ -12,8 +15,8 @@ import {
   startOAuthBinding,
   unbindAuthIdentity,
 } from '@/api/user'
-import { useAppStore } from '@/lib/compatServices'
-import { useUserView as useAuthStore } from '@/lib/compatServices'
+import { useAppStore } from '@/stores/app'
+import { useAuthStore } from '@/stores/auth'
 import type { User, UserAuthBindingStatus, UserAuthProvider } from '@/types'
 import { Icon } from '@/components/common/Icon'
 
@@ -36,452 +39,441 @@ interface Props {
   [key: `on${string}`]: ((...args: any[]) => void) | undefined
 }
 
+const legacyBindingNoteKeys: Record<string, string> = {
+  'Primary account email is managed from the profile form.':
+    'profile.authBindings.notes.emailManagedFromProfile',
+  'You can unbind this sign-in method.': 'profile.authBindings.notes.canUnbind',
+  'Bind another sign-in method before unbinding.':
+    'profile.authBindings.notes.bindAnotherBeforeUnbind',
+}
+
+function resolveLegacyCompatibleWeChatSettings(
+  settings: WeChatOAuthPublicSettings | null | undefined
+): (WeChatOAuthPublicSettings & {
+  wechat_oauth_open_enabled: boolean
+  wechat_oauth_mp_enabled: boolean
+}) | null {
+  if (!settings) {
+    return null
+  }
+
+  if (hasExplicitWeChatOAuthCapabilities(settings)) {
+    return settings
+  }
+
+  if (typeof settings.wechat_oauth_enabled !== 'boolean') {
+    return null
+  }
+
+  return {
+    ...settings,
+    wechat_oauth_open_enabled: settings.wechat_oauth_enabled,
+    wechat_oauth_mp_enabled: settings.wechat_oauth_enabled,
+  }
+}
+
+function normalizeBindingStatus(binding: boolean | UserAuthBindingStatus | undefined): boolean | null {
+  if (typeof binding === 'boolean') {
+    return binding
+  }
+  if (!binding) {
+    return null
+  }
+  if (typeof binding.bound === 'boolean') {
+    return binding.bound
+  }
+  return Boolean(binding.provider_subject || binding.issuer || binding.provider_key)
+}
+
+function getBindingStatusForUser(user: User | null | undefined, provider: UserAuthProvider): boolean {
+  if (provider === 'email') {
+    if (typeof user?.email_bound === 'boolean') {
+      return user.email_bound
+    }
+    const nested = user?.auth_bindings?.email ?? user?.identity_bindings?.email
+    const normalized = normalizeBindingStatus(nested)
+    return normalized ?? false
+  }
+
+  const directFlag = user?.[`${provider}_bound` as keyof User]
+  if (typeof directFlag === 'boolean') {
+    return directFlag
+  }
+
+  const nested = user?.auth_bindings?.[provider] ?? user?.identity_bindings?.[provider]
+  const normalized = normalizeBindingStatus(nested)
+  return normalized ?? false
+}
+
+function getDisplayableEmail(user: User | null | undefined): string {
+  const email = user?.email?.trim() || ''
+  if (!email) {
+    return ''
+  }
+  if (email.endsWith('.invalid') && !getBindingStatusForUser(user, 'email')) {
+    return ''
+  }
+  return email
+}
+
+function providerInitial(provider: UserAuthProvider): string {
+  if (provider === 'linuxdo') {
+    return 'L'
+  }
+  if (provider === 'dingtalk') {
+    return 'D'
+  }
+  if (provider === 'wechat') {
+    return 'W'
+  }
+  if (provider === 'oidc') {
+    return 'O'
+  }
+  return 'E'
+}
+
+function providerIconClass(provider: UserAuthProvider): string {
+  if (provider === 'linuxdo') {
+    return 'bg-orange-100/[0.15] text-orange-600 dark:bg-orange-900/20 dark:text-orange-300'
+  }
+  if (provider === 'dingtalk') {
+    return 'bg-blue-100/[0.15] text-blue-600 dark:bg-blue-900/20 dark:text-blue-300'
+  }
+  if (provider === 'wechat') {
+    return 'bg-green-100/[0.15] text-green-600 dark:bg-green-900/20 dark:text-green-300'
+  }
+  if (provider === 'oidc') {
+    return 'bg-sky-100/[0.15] text-sky-600 dark:bg-sky-900/20 dark:text-sky-300'
+  }
+  return 'bg-primary-100/[0.15] text-primary-600 dark:bg-primary-900/20 dark:text-primary-300'
+}
+
 export default function ProfileIdentityBindingsSection(rawProps: Props) {
-  const props = withDefaults(rawProps, {
-    linuxdoEnabled: false,
-    dingtalkEnabled: false,
-    oidcEnabled: false,
-    oidcProviderName: 'OIDC',
-    wechatEnabled: false,
-    wechatOpenEnabled: undefined,
-    wechatMpEnabled: undefined,
-    embedded: false,
-    compact: false,
+  const props = {
+    ...rawProps,
+    linuxdoEnabled: rawProps.linuxdoEnabled ?? false,
+    dingtalkEnabled: rawProps.dingtalkEnabled ?? false,
+    oidcEnabled: rawProps.oidcEnabled ?? false,
+    oidcProviderName: rawProps.oidcProviderName ?? 'OIDC',
+    wechatEnabled: rawProps.wechatEnabled ?? false,
+    wechatOpenEnabled: rawProps.wechatOpenEnabled,
+    wechatMpEnabled: rawProps.wechatMpEnabled,
+    embedded: rawProps.embedded ?? false,
+    compact: rawProps.compact ?? false,
+  }
+  const { t } = useTranslation()
+  const location = useLocation()
+  const cachedPublicSettings = useAppStore(state => state.cachedPublicSettings)
+
+  const [localUser, setLocalUser] = useState<User | null>(null)
+  const [isSendingEmailCode, setIsSendingEmailCode] = useState(false)
+  const [isBindingEmail, setIsBindingEmail] = useState(false)
+  const isEmailBindingFormDirty = useRef(false)
+  const [isEmailFormExpanded, setIsEmailFormExpanded] = useState(!props.compact)
+  const [unbindingProvider, setUnbindingProvider] = useState<BindableProvider | null>(null)
+  const [emailBindingForm, setEmailBindingForm] = useState({
+    email: '',
+    verifyCode: '',
+    password: '',
   })
-  const $s = useSetup(function useSetupState(props: Props) {
 
-
-    const { t } = useI18n()
-    const route = useRoute()
-    const appStore = useAppStore()
-    const authStore = useAuthStore()
-
-    const localUser = ref<User | null>(null)
-    const isSendingEmailCode = ref(false)
-    const isBindingEmail = ref(false)
-    const isEmailBindingFormDirty = ref(false)
-    const isEmailFormExpanded = ref(!props.compact)
-    const unbindingProvider = ref<BindableProvider | null>(null)
-    const emailBindingForm = reactive({
-      email: '',
+  function resetEmailBindingForm(user: User | null): void {
+    setEmailBindingForm({
+      email: typeof user?.email === 'string' && !user.email.endsWith('.invalid') ? user.email : '',
       verifyCode: '',
       password: '',
     })
+    isEmailBindingFormDirty.current = false
+  }
 
-    function resetEmailBindingForm(user: User | null): void {
-      emailBindingForm.email =
-        typeof user?.email === 'string' && !user.email.endsWith('.invalid') ? user.email : ''
-      emailBindingForm.verifyCode = ''
-      emailBindingForm.password = ''
-      isEmailBindingFormDirty.value = false
+  const previousUser = useRef<User | null | undefined>(undefined)
+  useEffect(() => {
+    const user = props.user
+    const previous = previousUser.current
+    previousUser.current = user
+    setLocalUser(null)
+    // Profile polling must not overwrite an in-progress email verification flow.
+    if (user?.id !== previous?.id || !isEmailBindingFormDirty.current) {
+      resetEmailBindingForm(user)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.user])
+
+  useEffect(() => {
+    if (!props.compact) {
+      setIsEmailFormExpanded(true)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.compact])
+
+  const currentUser = localUser ?? props.user
+  const compact = props.compact
+  const rowClass = props.embedded
+    ? 'surface-subcard p-4'
+    : 'px-6 py-5'
+
+  const wechatOAuthSettings = (() => {
+    const cachedSettings = resolveLegacyCompatibleWeChatSettings(cachedPublicSettings)
+    if (cachedSettings) {
+      return cachedSettings
     }
 
-    watch(
-      () => props.user,
-      (user, previousUser) => {
-        localUser.value = null
-        // Profile polling must not overwrite an in-progress email verification flow.
-        if (user?.id !== previousUser?.id || !isEmailBindingFormDirty.value) {
-          resetEmailBindingForm(user)
-        }
-      },
-      { immediate: true }
-    )
-
-    watch(
-      () => props.compact,
-      (value) => {
-        if (!value) {
-          isEmailFormExpanded.value = true
-        }
-      },
-      { immediate: true }
-    )
-
-    const currentUser = computed(() => localUser.value ?? props.user)
-    const compact = computed(() => props.compact)
-    const rowClass = computed(() =>
-      props.embedded
-        ? 'surface-subcard p-4'
-        : 'px-6 py-5'
-    )
-    const emailBound = computed(() => getBindingStatus('email'))
-    const showEmailForm = computed(() => !compact.value || isEmailFormExpanded.value)
-    const emailPasswordPlaceholder = computed(() =>
-      emailBound.value
-        ? t('profile.authBindings.replaceEmailPasswordPlaceholder')
-        : t('profile.authBindings.passwordPlaceholder')
-    )
-    const emailSubmitActionLabel = computed(() =>
-      emailBound.value
-        ? t('profile.authBindings.confirmEmailReplaceAction')
-        : t('profile.authBindings.confirmEmailBindAction')
-    )
-    const legacyBindingNoteKeys: Record<string, string> = {
-      'Primary account email is managed from the profile form.':
-        'profile.authBindings.notes.emailManagedFromProfile',
-      'You can unbind this sign-in method.': 'profile.authBindings.notes.canUnbind',
-      'Bind another sign-in method before unbinding.':
-        'profile.authBindings.notes.bindAnotherBeforeUnbind',
-    }
-
-    function resolveLegacyCompatibleWeChatSettings(
-      settings: WeChatOAuthPublicSettings | null | undefined
-    ): (WeChatOAuthPublicSettings & {
-      wechat_oauth_open_enabled: boolean
-      wechat_oauth_mp_enabled: boolean
-    }) | null {
-      if (!settings) {
-        return null
-      }
-
-      if (hasExplicitWeChatOAuthCapabilities(settings)) {
-        return settings
-      }
-
-      if (typeof settings.wechat_oauth_enabled !== 'boolean') {
-        return null
-      }
-
-      return {
-        ...settings,
-        wechat_oauth_open_enabled: settings.wechat_oauth_enabled,
-        wechat_oauth_mp_enabled: settings.wechat_oauth_enabled,
-      }
-    }
-
-    const wechatOAuthSettings = computed<WeChatOAuthPublicSettings | null>(() => {
-      const cachedSettings = resolveLegacyCompatibleWeChatSettings(appStore.cachedPublicSettings)
-      if (cachedSettings) {
-        return cachedSettings
-      }
-
-      return resolveLegacyCompatibleWeChatSettings({
-        wechat_oauth_enabled: props.wechatEnabled,
-        wechat_oauth_open_enabled: props.wechatOpenEnabled,
-        wechat_oauth_mp_enabled: props.wechatMpEnabled,
-      })
+    return resolveLegacyCompatibleWeChatSettings({
+      wechat_oauth_enabled: props.wechatEnabled,
+      wechat_oauth_open_enabled: props.wechatOpenEnabled,
+      wechat_oauth_mp_enabled: props.wechatMpEnabled,
     })
+  })()
+  const resolvedWeChatBinding = resolveWeChatOAuthStartStrict(wechatOAuthSettings)
 
-    const resolvedWeChatBinding = computed(() => resolveWeChatOAuthStartStrict(wechatOAuthSettings.value))
+  function getBindingStatus(provider: UserAuthProvider): boolean {
+    return getBindingStatusForUser(currentUser, provider)
+  }
 
-    function normalizeBindingStatus(binding: boolean | UserAuthBindingStatus | undefined): boolean | null {
-      if (typeof binding === 'boolean') {
-        return binding
-      }
-      if (!binding) {
-        return null
-      }
-      if (typeof binding.bound === 'boolean') {
-        return binding.bound
-      }
-      return Boolean(binding.provider_subject || binding.issuer || binding.provider_key)
+  function getBindingDetails(provider: UserAuthProvider): UserAuthBindingStatus | null {
+    const binding = currentUser?.auth_bindings?.[provider] ?? currentUser?.identity_bindings?.[provider]
+    if (!binding || typeof binding === 'boolean') {
+      return null
     }
+    return binding
+  }
 
-    function getBindingStatus(provider: UserAuthProvider): boolean {
-      return getBindingStatusForUser(currentUser.value, provider)
+  function isProviderEnabledForBinding(provider: BindableProvider): boolean {
+    if (provider === 'linuxdo') {
+      return props.linuxdoEnabled ?? false
     }
-
-    function getBindingStatusForUser(user: User | null | undefined, provider: UserAuthProvider): boolean {
-      if (provider === 'email') {
-        if (typeof user?.email_bound === 'boolean') {
-          return user.email_bound
-        }
-        const nested = user?.auth_bindings?.email ?? user?.identity_bindings?.email
-        const normalized = normalizeBindingStatus(nested)
-        return normalized ?? false
-      }
-
-      const directFlag = user?.[`${provider}_bound` as keyof User]
-      if (typeof directFlag === 'boolean') {
-        return directFlag
-      }
-
-      const nested = user?.auth_bindings?.[provider] ?? user?.identity_bindings?.[provider]
-      const normalized = normalizeBindingStatus(nested)
-      return normalized ?? false
+    if (provider === 'dingtalk') {
+      return props.dingtalkEnabled ?? false
     }
-
-    function getBindingDetails(provider: UserAuthProvider): UserAuthBindingStatus | null {
-      const binding = currentUser.value?.auth_bindings?.[provider] ?? currentUser.value?.identity_bindings?.[provider]
-      if (!binding || typeof binding === 'boolean') {
-        return null
-      }
-      return binding
+    if (provider === 'oidc') {
+      return props.oidcEnabled ?? false
     }
+    return resolvedWeChatBinding.mode !== null
+  }
 
-    function getDisplayableEmail(user: User | null | undefined): string {
-      const email = user?.email?.trim() || ''
-      if (!email) {
-        return ''
-      }
-      if (email.endsWith('.invalid') && !getBindingStatusForUser(user, 'email')) {
-        return ''
-      }
-      return email
+  const emailBound = getBindingStatus('email')
+  const showEmailForm = !compact || isEmailFormExpanded
+  const emailPasswordPlaceholder = emailBound
+    ? t('profile.authBindings.replaceEmailPasswordPlaceholder')
+    : t('profile.authBindings.passwordPlaceholder')
+  const emailSubmitActionLabel = emailBound
+    ? t('profile.authBindings.confirmEmailReplaceAction')
+    : t('profile.authBindings.confirmEmailBindAction')
+
+  const providerItems = [
+    {
+      provider: 'email' as const,
+      label: t('profile.authBindings.providers.email'),
+      bound: getBindingStatus('email'),
+      canBind: false,
+      canUnbind: false,
+      details: getBindingDetails('email'),
+    },
+    {
+      provider: 'linuxdo' as const,
+      label: t('profile.authBindings.providers.linuxdo'),
+      bound: getBindingStatus('linuxdo'),
+      canBind:
+        !getBindingStatus('linuxdo') &&
+        isProviderEnabledForBinding('linuxdo') &&
+        (getBindingDetails('linuxdo')?.can_bind ?? true),
+      canUnbind: Boolean(getBindingStatus('linuxdo') && getBindingDetails('linuxdo')?.can_unbind),
+      details: getBindingDetails('linuxdo'),
+    },
+    {
+      provider: 'dingtalk' as const,
+      label: t('profile.authBindings.providers.dingtalk'),
+      bound: getBindingStatus('dingtalk'),
+      canBind:
+        !getBindingStatus('dingtalk') &&
+        isProviderEnabledForBinding('dingtalk') &&
+        (getBindingDetails('dingtalk')?.can_bind ?? true),
+      canUnbind: Boolean(getBindingStatus('dingtalk') && getBindingDetails('dingtalk')?.can_unbind),
+      details: getBindingDetails('dingtalk'),
+    },
+    {
+      provider: 'oidc' as const,
+      label: t('profile.authBindings.providers.oidc', { providerName: props.oidcProviderName }),
+      bound: getBindingStatus('oidc'),
+      canBind:
+        !getBindingStatus('oidc') &&
+        isProviderEnabledForBinding('oidc') &&
+        (getBindingDetails('oidc')?.can_bind ?? true),
+      canUnbind: Boolean(getBindingStatus('oidc') && getBindingDetails('oidc')?.can_unbind),
+      details: getBindingDetails('oidc'),
+    },
+    {
+      provider: 'wechat' as const,
+      label: t('profile.authBindings.providers.wechat'),
+      bound: getBindingStatus('wechat'),
+      canBind:
+        !getBindingStatus('wechat') &&
+        isProviderEnabledForBinding('wechat') &&
+        (getBindingDetails('wechat')?.can_bind ?? true),
+      canUnbind: Boolean(getBindingStatus('wechat') && getBindingDetails('wechat')?.can_unbind),
+      details: getBindingDetails('wechat'),
+    },
+  ]
+
+  function providerSummary(provider: UserAuthProvider): string {
+    if (provider === 'email') {
+      return getDisplayableEmail(currentUser)
     }
+    return ''
+  }
 
-    function isProviderEnabledForBinding(provider: BindableProvider): boolean {
-      if (provider === 'linuxdo') {
-        return props.linuxdoEnabled ?? false
-      }
-      if (provider === 'dingtalk') {
-        return props.dingtalkEnabled ?? false
-      }
-      if (provider === 'oidc') {
-        return props.oidcEnabled ?? false
-      }
-      return resolvedWeChatBinding.value.mode !== null
+  function bindingCountLabel(details: UserAuthBindingStatus | null): string {
+    if (!details || typeof details.bound_count !== 'number' || details.bound_count <= 1) {
+      return ''
     }
+    return t('profile.authBindings.boundCount', { count: details.bound_count })
+  }
 
-    const providerItems = computed(() => [
-      {
-        provider: 'email' as const,
-        label: t('profile.authBindings.providers.email'),
-        bound: getBindingStatus('email'),
-        canBind: false,
-        canUnbind: false,
-        details: getBindingDetails('email'),
-      },
-      {
-        provider: 'linuxdo' as const,
-        label: t('profile.authBindings.providers.linuxdo'),
-        bound: getBindingStatus('linuxdo'),
-        canBind:
-          !getBindingStatus('linuxdo') &&
-          isProviderEnabledForBinding('linuxdo') &&
-          (getBindingDetails('linuxdo')?.can_bind ?? true),
-        canUnbind: Boolean(getBindingStatus('linuxdo') && getBindingDetails('linuxdo')?.can_unbind),
-        details: getBindingDetails('linuxdo'),
-      },
-      {
-        provider: 'dingtalk' as const,
-        label: t('profile.authBindings.providers.dingtalk'),
-        bound: getBindingStatus('dingtalk'),
-        canBind:
-          !getBindingStatus('dingtalk') &&
-          isProviderEnabledForBinding('dingtalk') &&
-          (getBindingDetails('dingtalk')?.can_bind ?? true),
-        canUnbind: Boolean(getBindingStatus('dingtalk') && getBindingDetails('dingtalk')?.can_unbind),
-        details: getBindingDetails('dingtalk'),
-      },
-      {
-        provider: 'oidc' as const,
-        label: t('profile.authBindings.providers.oidc', { providerName: props.oidcProviderName }),
-        bound: getBindingStatus('oidc'),
-        canBind:
-          !getBindingStatus('oidc') &&
-          isProviderEnabledForBinding('oidc') &&
-          (getBindingDetails('oidc')?.can_bind ?? true),
-        canUnbind: Boolean(getBindingStatus('oidc') && getBindingDetails('oidc')?.can_unbind),
-        details: getBindingDetails('oidc'),
-      },
-      {
-        provider: 'wechat' as const,
-        label: t('profile.authBindings.providers.wechat'),
-        bound: getBindingStatus('wechat'),
-        canBind:
-          !getBindingStatus('wechat') &&
-          isProviderEnabledForBinding('wechat') &&
-          (getBindingDetails('wechat')?.can_bind ?? true),
-        canUnbind: Boolean(getBindingStatus('wechat') && getBindingDetails('wechat')?.can_unbind),
-        details: getBindingDetails('wechat'),
-      },
-    ])
-
-    function providerInitial(provider: UserAuthProvider): string {
-      if (provider === 'linuxdo') {
-        return 'L'
-      }
-      if (provider === 'dingtalk') {
-        return 'D'
-      }
-      if (provider === 'wechat') {
-        return 'W'
-      }
-      if (provider === 'oidc') {
-        return 'O'
-      }
-      return 'E'
-    }
-
-    function providerIconClass(provider: UserAuthProvider): string {
-      if (provider === 'linuxdo') {
-        return 'bg-orange-100/[0.15] text-orange-600 dark:bg-orange-900/20 dark:text-orange-300'
-      }
-      if (provider === 'dingtalk') {
-        return 'bg-blue-100/[0.15] text-blue-600 dark:bg-blue-900/20 dark:text-blue-300'
-      }
-      if (provider === 'wechat') {
-        return 'bg-green-100/[0.15] text-green-600 dark:bg-green-900/20 dark:text-green-300'
-      }
-      if (provider === 'oidc') {
-        return 'bg-sky-100/[0.15] text-sky-600 dark:bg-sky-900/20 dark:text-sky-300'
-      }
-      return 'bg-primary-100/[0.15] text-primary-600 dark:bg-primary-900/20 dark:text-primary-300'
-    }
-
-    function providerSummary(provider: UserAuthProvider): string {
-      if (provider === 'email') {
-        return getDisplayableEmail(currentUser.value)
-      }
+  function bindingNote(details: UserAuthBindingStatus | null): string {
+    if (!details) {
       return ''
     }
 
-    function bindingCountLabel(details: UserAuthBindingStatus | null): string {
-      if (!details || typeof details.bound_count !== 'number' || details.bound_count <= 1) {
-        return ''
+    const noteKey = details.note_key?.trim() || legacyBindingNoteKeys[details.note?.trim() || ''] || ''
+    if (noteKey) {
+      const translated = t(noteKey)
+      if (translated !== noteKey) {
+        return translated
       }
-      return t('profile.authBindings.boundCount', { count: details.bound_count })
     }
 
-    function bindingNote(details: UserAuthBindingStatus | null): string {
-      if (!details) {
-        return ''
-      }
+    return details.note?.trim() || ''
+  }
 
-      const noteKey = details.note_key?.trim() || legacyBindingNoteKeys[details.note?.trim() || ''] || ''
-      if (noteKey) {
-        const translated = t(noteKey)
-        if (translated !== noteKey) {
-          return translated
-        }
-      }
-
-      return details.note?.trim() || ''
+  function hasBindingDetails(
+    provider: UserAuthProvider,
+    details: UserAuthBindingStatus | null
+  ): boolean {
+    if (!details) {
+      return false
     }
 
-    function hasBindingDetails(
-      provider: UserAuthProvider,
-      details: UserAuthBindingStatus | null
-    ): boolean {
-      if (!details) {
-        return false
-      }
+    const showsProviderIdentityDetails =
+      provider !== 'email' && Boolean(details.display_name || details.subject_hint)
 
-      const showsProviderIdentityDetails =
-        provider !== 'email' && Boolean(details.display_name || details.subject_hint)
+    return Boolean(showsProviderIdentityDetails || bindingCountLabel(details) || bindingNote(details))
+  }
 
-      return Boolean(showsProviderIdentityDetails || bindingCountLabel(details) || bindingNote(details))
+  function toggleEmailForm(): void {
+    setIsEmailFormExpanded(v => !v)
+  }
+
+  function startBinding(provider: UserAuthProvider): void {
+    if (provider === 'email') {
+      return
+    }
+    const fullPath = location.pathname + location.search + location.hash
+    startOAuthBinding(provider, {
+      redirectTo: fullPath || '/profile',
+      wechatOAuthSettings: provider === 'wechat' ? wechatOAuthSettings : null,
+    })
+  }
+
+  function applyUpdatedUser(user: User): void {
+    setLocalUser(user)
+    if (!adminSupportContext.value) useAuthStore.setState({ user })
+  }
+
+  async function handleUnbind(provider: BindableProvider, providerLabel: string): Promise<void> {
+    setUnbindingProvider(provider)
+    try {
+      const user = await unbindAuthIdentity(provider)
+      applyUpdatedUser(user)
+      useAppStore.getState().showSuccess(t('profile.authBindings.unbindSuccess', { providerName: providerLabel }))
+    } catch (error) {
+      useAppStore.getState().showError((error as { message?: string }).message || t('common.tryAgain'))
+    } finally {
+      setUnbindingProvider(null)
+    }
+  }
+
+  function handleUnbindForItem(provider: UserAuthProvider, providerLabel: string): void {
+    if (provider === 'email') {
+      return
+    }
+    void handleUnbind(provider, providerLabel)
+  }
+
+  function validateEmailBindingForm(requireCode: boolean): boolean {
+    if (!emailBindingForm.email) {
+      useAppStore.getState().showError(t('auth.emailRequired'))
+      return false
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailBindingForm.email)) {
+      useAppStore.getState().showError(t('auth.invalidEmail'))
+      return false
+    }
+    if (requireCode && !emailBindingForm.verifyCode) {
+      useAppStore.getState().showError(t('auth.codeRequired'))
+      return false
+    }
+    if (requireCode && !emailBindingForm.password) {
+      useAppStore.getState().showError(t('auth.passwordRequired'))
+      return false
+    }
+    if (requireCode && !emailBound && emailBindingForm.password.length < 6) {
+      useAppStore.getState().showError(t('auth.passwordMinLength'))
+      return false
+    }
+    return true
+  }
+
+  async function sendEmailCode(): Promise<void> {
+    if (!validateEmailBindingForm(false)) {
+      return
     }
 
-    function toggleEmailForm(): void {
-      isEmailFormExpanded.value = !isEmailFormExpanded.value
+    isEmailBindingFormDirty.current = true
+    setIsSendingEmailCode(true)
+    try {
+      await sendEmailBindingCode(emailBindingForm.email)
+      useAppStore.getState().showSuccess(t('profile.authBindings.codeSentTo', { email: emailBindingForm.email }))
+    } catch (error) {
+      useAppStore.getState().showError((error as { message?: string }).message || t('auth.sendCodeFailed'))
+    } finally {
+      setIsSendingEmailCode(false)
+    }
+  }
+
+  async function bindEmail(): Promise<void> {
+    if (!validateEmailBindingForm(true)) {
+      return
     }
 
-    function startBinding(provider: UserAuthProvider): void {
-      if (provider === 'email') {
-        return
-      }
-      startOAuthBinding(provider, {
-        redirectTo: route.fullPath || '/profile',
-        wechatOAuthSettings: provider === 'wechat' ? wechatOAuthSettings.value : null,
+    isEmailBindingFormDirty.current = true
+    setIsBindingEmail(true)
+    try {
+      const user = await bindEmailIdentity({
+        email: emailBindingForm.email,
+        verify_code: emailBindingForm.verifyCode,
+        password: emailBindingForm.password,
       })
+      const replacingBoundEmail = emailBound
+      applyUpdatedUser(user)
+      resetEmailBindingForm(user)
+      if (compact) {
+        setIsEmailFormExpanded(false)
+      }
+      useAppStore.getState().showSuccess(
+        replacingBoundEmail
+          ? t('profile.authBindings.replaceSuccess')
+          : t('profile.authBindings.bindSuccess')
+      )
+    } catch (error) {
+      useAppStore.getState().showError((error as { message?: string }).message || t('common.tryAgain'))
+    } finally {
+      setIsBindingEmail(false)
     }
+  }
 
-    function applyUpdatedUser(user: User): void {
-      localUser.value = user
-      authStore.user = user
-    }
-
-    async function handleUnbind(provider: BindableProvider, providerLabel: string): Promise<void> {
-      unbindingProvider.value = provider
-      try {
-        const user = await unbindAuthIdentity(provider)
-        applyUpdatedUser(user)
-        appStore.showSuccess(t('profile.authBindings.unbindSuccess', { providerName: providerLabel }))
-      } catch (error) {
-        appStore.showError((error as { message?: string }).message || t('common.tryAgain'))
-      } finally {
-        unbindingProvider.value = null
-      }
-    }
-
-    function handleUnbindForItem(provider: UserAuthProvider, providerLabel: string): void {
-      if (provider === 'email') {
-        return
-      }
-      void handleUnbind(provider, providerLabel)
-    }
-
-    function validateEmailBindingForm(requireCode: boolean): boolean {
-      if (!emailBindingForm.email) {
-        appStore.showError(t('auth.emailRequired'))
-        return false
-      }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailBindingForm.email)) {
-        appStore.showError(t('auth.invalidEmail'))
-        return false
-      }
-      if (requireCode && !emailBindingForm.verifyCode) {
-        appStore.showError(t('auth.codeRequired'))
-        return false
-      }
-      if (requireCode && !emailBindingForm.password) {
-        appStore.showError(t('auth.passwordRequired'))
-        return false
-      }
-      if (requireCode && !emailBound.value && emailBindingForm.password.length < 6) {
-        appStore.showError(t('auth.passwordMinLength'))
-        return false
-      }
-      return true
-    }
-
-    async function sendEmailCode(): Promise<void> {
-      if (!validateEmailBindingForm(false)) {
-        return
-      }
-
-      isEmailBindingFormDirty.value = true
-      isSendingEmailCode.value = true
-      try {
-        await sendEmailBindingCode(emailBindingForm.email)
-        appStore.showSuccess(t('profile.authBindings.codeSentTo', { email: emailBindingForm.email }))
-      } catch (error) {
-        appStore.showError((error as { message?: string }).message || t('auth.sendCodeFailed'))
-      } finally {
-        isSendingEmailCode.value = false
-      }
-    }
-
-    async function bindEmail(): Promise<void> {
-      if (!validateEmailBindingForm(true)) {
-        return
-      }
-
-      isEmailBindingFormDirty.value = true
-      isBindingEmail.value = true
-      try {
-        const user = await bindEmailIdentity({
-          email: emailBindingForm.email,
-          verify_code: emailBindingForm.verifyCode,
-          password: emailBindingForm.password,
-        })
-        const replacingBoundEmail = emailBound.value
-        applyUpdatedUser(user)
-        resetEmailBindingForm(user)
-        if (compact.value) {
-          isEmailFormExpanded.value = false
-        }
-        appStore.showSuccess(
-          replacingBoundEmail
-            ? t('profile.authBindings.replaceSuccess')
-            : t('profile.authBindings.bindSuccess')
-        )
-      } catch (error) {
-        appStore.showError((error as { message?: string }).message || t('common.tryAgain'))
-      } finally {
-        isBindingEmail.value = false
-      }
-    }
-
-    return { t, providerIconClass, providerInitial, providerSummary, bindingCountLabel, bindingNote, hasBindingDetails, emailBindingForm, sendEmailCode, bindEmail, toggleEmailForm, startBinding, handleUnbindForItem, providerItems, rowClass, isSendingEmailCode, isBindingEmail, isEmailBindingFormDirty, emailPasswordPlaceholder, emailSubmitActionLabel, showEmailForm, compact, unbindingProvider }
-  }, props)
-  const { t, providerIconClass, providerInitial, providerSummary, bindingCountLabel, bindingNote, hasBindingDetails, emailBindingForm, sendEmailCode, bindEmail, toggleEmailForm, startBinding, handleUnbindForItem, providerItems, rowClass, isSendingEmailCode, isBindingEmail, isEmailBindingFormDirty, emailPasswordPlaceholder, emailSubmitActionLabel, showEmailForm, compact, unbindingProvider } = $s
   return (
     <>
-      <div data-support-readonly="" className={cls(props.embedded ? 'space-y-4' : 'card overflow-hidden', props.className)}>
+      <div data-support-readonly="" className={cls(props.embedded ? 'space-y-4' : 'card overflow-hidden', rawProps.className)}>
               {!props.embedded ? <div className="border-b border-[var(--surface-edge)] px-6 py-4">
                   <h2 className="text-lg font-medium text-gray-900 dark:text-white">{t('profile.authBindings.title')}</h2>
                   <p className="mt-1 text-sm surface-muted">{t('profile.authBindings.description')}</p>
@@ -491,7 +483,7 @@ export default function ProfileIdentityBindingsSection(rawProps: Props) {
                     <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('profile.authBindings.title')}</p>
                     <p className="mt-1 text-sm surface-muted">{t('profile.authBindings.description')}</p>
                   </div> : null}
-                {vFor(providerItems.value, (item) => (<div className={cls(rowClass.value)} key={item.provider}>
+                {providerItems.map((item) => (<div className={cls(rowClass)} key={item.provider}>
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                       <div className="flex min-w-0 flex-1 items-start gap-4">
                         <div className={cls("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-semibold", providerIconClass(item.provider))}>
@@ -514,21 +506,21 @@ export default function ProfileIdentityBindingsSection(rawProps: Props) {
                               {bindingCountLabel(item.details) ? <p>{bindingCountLabel(item.details)}</p> : null}
                               {bindingNote(item.details) ? <p>{bindingNote(item.details)}</p> : null}
                             </div> : null}
-                          {item.provider === 'email' && showEmailForm.value ? <div className="grid gap-2 sm:grid-cols-[minmax(0,1.4fr)_auto]" data-testid="profile-binding-email-form">
+                          {item.provider === 'email' && showEmailForm ? <div className="grid gap-2 sm:grid-cols-[minmax(0,1.4fr)_auto]" data-testid="profile-binding-email-form">
                               <input className="input"
                                 data-testid="profile-binding-email-input"
                                 type="email"
                                 placeholder={t('profile.authBindings.emailPlaceholder')}
-                                disabled={isSendingEmailCode.value || isBindingEmail.value}
-                                onInput={() => isEmailBindingFormDirty.value = true}
+                                disabled={isSendingEmailCode || isBindingEmail}
+                                onInput={() => { isEmailBindingFormDirty.current = true }}
                                 value={emailBindingForm.email ?? ''}
-                                onChange={($event: any) => { emailBindingForm.email = $event.target.value.trim() }} />
+                                onChange={($event: any) => { isEmailBindingFormDirty.current = true; const value = $event.target.value.trim(); setEmailBindingForm(current => ({ ...current, email: value })) }} />
                               <button className="btn btn-secondary btn-sm"
                                 data-testid="profile-binding-email-send-code"
                                 type="button"
-                                disabled={isSendingEmailCode.value || isBindingEmail.value}
+                                disabled={isSendingEmailCode || isBindingEmail}
                                 onClick={sendEmailCode}>
-                                {isSendingEmailCode.value
+                                {isSendingEmailCode
                             ? t('common.loading')
                             : t('profile.authBindings.sendCodeAction')}
                               </button>
@@ -538,33 +530,33 @@ export default function ProfileIdentityBindingsSection(rawProps: Props) {
                                 inputMode="numeric"
                                 maxLength={6}
                                 placeholder={t('profile.authBindings.codePlaceholder')}
-                                disabled={isBindingEmail.value}
-                                onInput={() => isEmailBindingFormDirty.value = true}
+                                disabled={isBindingEmail}
+                                onInput={() => { isEmailBindingFormDirty.current = true }}
                                 value={emailBindingForm.verifyCode ?? ''}
-                                onChange={($event: any) => { emailBindingForm.verifyCode = $event.target.value.trim() }} />
+                                onChange={($event: any) => { isEmailBindingFormDirty.current = true; const value = $event.target.value.trim(); setEmailBindingForm(current => ({ ...current, verifyCode: value })) }} />
                               <input className="input"
                                 data-testid="profile-binding-email-password-input"
                                 type="password"
-                                placeholder={emailPasswordPlaceholder.value}
-                                disabled={isBindingEmail.value}
-                                onInput={() => isEmailBindingFormDirty.value = true}
+                                placeholder={emailPasswordPlaceholder}
+                                disabled={isBindingEmail}
+                                onInput={() => { isEmailBindingFormDirty.current = true }}
                                 value={emailBindingForm.password ?? ''}
-                                onChange={($event: any) => { emailBindingForm.password = $event.target.value }} />
+                                onChange={($event: any) => { isEmailBindingFormDirty.current = true; const value = $event.target.value; setEmailBindingForm(current => ({ ...current, password: value })) }} />
                               <button className="btn btn-primary btn-sm sm:col-span-2"
                                 data-testid="profile-binding-email-submit"
                                 type="button"
-                                disabled={isBindingEmail.value}
+                                disabled={isBindingEmail}
                                 onClick={bindEmail}>
-                                {isBindingEmail.value
+                                {isBindingEmail
                             ? t('common.loading')
-                            : emailSubmitActionLabel.value}
+                            : emailSubmitActionLabel}
                               </button>
                             </div> : null}
                         </div>
                       </div>
                       <div className="flex shrink-0 flex-wrap items-center gap-3">
-                        {item.provider === 'email' && compact.value ? <button className="btn btn-secondary btn-sm" data-testid="profile-binding-email-toggle" type="button" onClick={toggleEmailForm}>
-                            {showEmailForm.value
+                        {item.provider === 'email' && compact ? <button className="btn btn-secondary btn-sm" data-testid="profile-binding-email-toggle" type="button" onClick={toggleEmailForm}>
+                            {showEmailForm
                         ? t('profile.authBindings.hideEmailFormAction')
                         : t('profile.authBindings.manageEmailAction')}
                           </button> : null}
@@ -575,9 +567,9 @@ export default function ProfileIdentityBindingsSection(rawProps: Props) {
                         {item.canUnbind ? <button className="btn btn-secondary btn-sm"
                             data-testid={`profile-binding-${item.provider}-unbind`}
                             type="button"
-                            disabled={unbindingProvider.value === item.provider}
+                            disabled={unbindingProvider === item.provider}
                             onClick={() => handleUnbindForItem(item.provider, item.label)}>
-                            {unbindingProvider.value === item.provider
+                            {unbindingProvider === item.provider
                         ? t('common.loading')
                         : t('profile.authBindings.unbindAction')}
                           </button> : null}

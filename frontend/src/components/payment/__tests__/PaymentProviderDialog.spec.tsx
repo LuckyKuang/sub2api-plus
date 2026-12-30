@@ -7,7 +7,10 @@ import type { ProviderInstance } from '@/types/payment'
 // Requirement: provider writes require complete configuration, preserve stored secrets when
 // fields are untouched, serialize only positive limits, and cannot enable user refunds alone.
 const notices = vi.hoisted(() => ({ showError: vi.fn() }))
-vi.mock('@/lib/compatServices', () => ({ useAppStore: () => notices }))
+vi.mock('@/stores/app', () => {
+  const state = { showError: notices.showError }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
+})
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
 type DialogHandle = { reset: (key: string) => void; loadProvider: (provider: ProviderInstance) => void }

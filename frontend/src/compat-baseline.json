@@ -8,8 +8,6 @@
   "components/admin/account/ReAuthAccountModal.tsx",
   "components/admin/monitor/MonitorFormDialog.tsx",
   "components/keys/UseKeyModal.tsx",
-  "components/payment/PaymentProviderDialog.tsx",
-  "components/user/profile/ProfileIdentityBindingsSection.tsx",
   "features/admin-advanced/RiskControlPage.tsx",
   "features/admin-advanced/SettingsPage.tsx",
   "features/admin/ChannelsView.tsx",
