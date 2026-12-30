@@ -124,14 +124,10 @@
   "views/admin/ops/components/OpsDashboardHeader.tsx",
   "views/admin/ops/components/OpsErrorDetailModal.tsx",
   "views/admin/ops/components/OpsErrorDetailsModal.tsx",
-  "views/admin/ops/components/OpsErrorDistributionChart.tsx",
   "views/admin/ops/components/OpsErrorLogTable.tsx",
-  "views/admin/ops/components/OpsErrorTrendChart.tsx",
-  "views/admin/ops/components/OpsLatencyChart.tsx",
   "views/admin/ops/components/OpsOpenAITokenStatsCard.tsx",
   "views/admin/ops/components/OpsRequestDetailsModal.tsx",
   "views/admin/ops/components/OpsSettingsDialog.tsx",
-  "views/admin/ops/components/OpsSwitchRateTrendChart.tsx",
   "views/admin/ops/components/OpsSystemLogTable.tsx",
   "views/admin/ops/components/OpsThroughputTrendChart.tsx"
 ]
