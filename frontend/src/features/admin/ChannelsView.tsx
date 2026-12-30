@@ -230,7 +230,6 @@ export default function ChannelsView() {
 
   // ── Platform config ──
   // 平台清单中的全部具体平台（展示顺序）。
-  const compositeSection = compositeSectionFor(state.form.platforms)
   const compositeOnly = compositeOnlyFor(state.form.platforms)
   const supplierOptions = listPlatformIds().map(value => ({ value, label: catalogPlatformLabel(value) }))
   function selectCompositeSupplier(value: string | number | boolean | null) {
