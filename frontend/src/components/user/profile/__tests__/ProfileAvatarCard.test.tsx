@@ -3,42 +3,43 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ProfileAvatarCard from '../ProfileAvatarCard'
 import type { User } from '@/types'
 
-const { updateProfile, showSuccess, showError, authState } = vi.hoisted(() => ({
+const { updateProfile, showSuccess, showError, authState, translate } = vi.hoisted(() => ({
   updateProfile: vi.fn(), showSuccess: vi.fn(), showError: vi.fn(),
   authState: { user: null as User | null },
+  translate: (key: string, params?: Record<string, string>) =>
+    ({
+      'profile.avatar.title': 'Profile avatar',
+      'profile.avatar.description': 'Upload and manage your avatar',
+      'profile.avatar.uploadAction': 'Upload image',
+      'profile.avatar.uploadHint': 'Uploaded images are compressed to 20KB when possible',
+      'profile.avatar.saveSuccess': 'Avatar updated',
+      'profile.avatar.deleteSuccess': 'Avatar removed',
+      'profile.avatar.invalidType': 'Please choose an image file',
+      'profile.avatar.gifTooLarge': 'GIF avatars must already be 20KB or smaller',
+      'profile.avatar.compressTooLarge': 'Unable to compress this image below 20KB',
+      'profile.avatar.compressFailed': 'Failed to compress the selected image',
+      'profile.avatar.readFailed': 'Failed to read the selected image',
+      'common.save': 'Save',
+      'common.delete': 'Delete',
+      'profile.avatar.compressedReady': `Compressed from ${params?.from} to ${params?.to}`,
+      'profile.avatar.sizeReady': `Ready: ${params?.size}`,
+    } as Record<string, string>)[key] ?? key,
 }))
 vi.mock('@/api', () => ({ userAPI: { updateProfile } }))
-vi.mock('@/lib/compatServices', () => ({
-  useAppStore: () => ({ showSuccess, showError }),
-  useUserView: () => ({
-    get user() { return authState.user },
-    set user(value: User) { authState.user = value },
-    isAdmin: false,
-  }),
+vi.mock('@/stores/app', () => {
+  const state = { showSuccess, showError }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
+})
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: Object.assign(
+    (selector?: (state: { user: User | null }) => unknown) => selector ? selector({ user: authState.user }) : { user: authState.user },
+    { getState: () => ({ user: authState.user }), setState: (patch: { user?: User | null }) => { if ('user' in patch) authState.user = patch.user ?? null }, subscribe: () => () => {} },
+  ),
 }))
 vi.mock('i18next', () => ({
-  default: {
-    t: (key: string, params?: Record<string, string>) =>
-      ({
-        'profile.avatar.title': 'Profile avatar',
-        'profile.avatar.description': 'Upload and manage your avatar',
-        'profile.avatar.uploadAction': 'Upload image',
-        'profile.avatar.uploadHint': 'Uploaded images are compressed to 20KB when possible',
-        'profile.avatar.saveSuccess': 'Avatar updated',
-        'profile.avatar.deleteSuccess': 'Avatar removed',
-        'profile.avatar.invalidType': 'Please choose an image file',
-        'profile.avatar.gifTooLarge': 'GIF avatars must already be 20KB or smaller',
-        'profile.avatar.compressTooLarge': 'Unable to compress this image below 20KB',
-        'profile.avatar.compressFailed': 'Failed to compress the selected image',
-        'profile.avatar.readFailed': 'Failed to read the selected image',
-        'common.save': 'Save',
-        'common.delete': 'Delete',
-        'profile.avatar.compressedReady': `Compressed from ${params?.from} to ${params?.to}`,
-        'profile.avatar.sizeReady': `Ready: ${params?.size}`,
-      } as Record<string, string>)[key] ?? key,
-    resolvedLanguage: 'en', language: 'en', on: vi.fn(), off: vi.fn(),
-  },
+  default: { t: translate, resolvedLanguage: 'en', language: 'en', on: vi.fn(), off: vi.fn() },
 }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: translate, i18n: { resolvedLanguage: 'en', language: 'en' } }) }))
 
 function createUser(overrides: Partial<User> = {}): User {
   return {
