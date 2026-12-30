@@ -1788,13 +1788,13 @@ export default function RiskControlView(props: any) {
                         data-test="risk-records-filters">
                         <Select options={resultOptions}
                           value={filters.result}
-                          onChange={(v: any) => updateFilters({ result: v; reloadLogsFromFirstPage() })} />
+                          onChange={(v: any) => { updateFilters({ result: v }); reloadLogsFromFirstPage() }} />
                         <Select options={groupFilterOptions}
                           value={filters.group_id}
-                          onChange={(v: any) => updateFilters({ group_id: v; reloadLogsFromFirstPage() })} />
+                          onChange={(v: any) => { updateFilters({ group_id: v }); reloadLogsFromFirstPage() }} />
                         <Select options={endpointOptions}
                           value={filters.endpoint}
-                          onChange={(v: any) => updateFilters({ endpoint: v; reloadLogsFromFirstPage() })} />
+                          onChange={(v: any) => { updateFilters({ endpoint: v }); reloadLogsFromFirstPage() }} />
                         <input className="input"
                           type="search"
                           aria-label={t('admin.riskControl.filters.search')}
@@ -1807,13 +1807,13 @@ export default function RiskControlView(props: any) {
                           type="datetime-local"
                           title={t('admin.riskControl.filters.from')}
                           value={filters.from}
-                          onChange={(v: any) => updateFilters({ from: v; reloadLogsFromFirstPage() })} />
+                          onChange={(v: any) => { updateFilters({ from: v }); reloadLogsFromFirstPage() }} />
                         <DateTimePicker className="input"
                           aria-label={t('admin.riskControl.filters.to')}
                           type="datetime-local"
                           title={t('admin.riskControl.filters.to')}
                           value={filters.to}
-                          onChange={(v: any) => updateFilters({ to: v; reloadLogsFromFirstPage() })} />
+                          onChange={(v: any) => { updateFilters({ to: v }); reloadLogsFromFirstPage() }} />
                       </div>
                     </div>
                     <div className="record-table-scroll table-container workspace-table-viewport" data-test="risk-records-scroll">
