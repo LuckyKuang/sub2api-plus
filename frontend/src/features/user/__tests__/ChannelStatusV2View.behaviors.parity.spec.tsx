@@ -110,6 +110,7 @@ describe('ChannelStatusV2 behavior branches', () => {
       intervals.push({ cb: cb as () => void, ms: ms ?? 0 })
       return 4321
     }) as unknown as typeof window.setInterval)
+    const refreshTimer = () => intervals.filter(interval => interval.ms >= 1000).at(-1)!
     const clearIntervalSpy = vi.spyOn(window, 'clearInterval').mockImplementation((() => {}) as unknown as typeof window.clearInterval)
     const snapshotPending = deferred<any>()
     const matrixPending = deferred<any>()
@@ -161,7 +162,7 @@ describe('ChannelStatusV2 behavior branches', () => {
     expect(ttftCard.getAttribute('title')).toContain('P90 200ms')
     expect(ttftCard.textContent).toContain('AVG 150ms')
     expect(ttftCard.textContent).toContain('P90 200ms')
-    expect(intervals.at(-1)!.ms).toBe(10000)
+    expect(refreshTimer().ms).toBe(10000)
 
     fireEvent.click(screen.getByRole('button', { name: 'Line chart' }))
     expect(screen.getByTestId('trend-chart')).toBeInTheDocument()
@@ -224,7 +225,7 @@ describe('ChannelStatusV2 behavior branches', () => {
 
     const calls = mocks.snapshot.mock.calls.length
     await act(async () => {
-      intervals.at(-1)!.cb()
+      refreshTimer().cb()
       for (let i = 0; i < 6; i += 1) await Promise.resolve()
     })
     await waitFor(() => expect(mocks.snapshot.mock.calls.length).toBe(calls + 1))
@@ -235,7 +236,7 @@ describe('ChannelStatusV2 behavior branches', () => {
     fireEvent.click(screen.getByTitle('Refresh'))
     await waitFor(() => expect(mocks.snapshot.mock.calls.length).toBe(calls + 2))
     await act(async () => {
-      intervals.at(-1)!.cb()
+      refreshTimer().cb()
       await Promise.resolve()
     })
     expect(mocks.snapshot.mock.calls.length).toBe(calls + 2)
