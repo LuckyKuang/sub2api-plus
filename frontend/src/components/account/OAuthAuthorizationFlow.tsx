@@ -401,7 +401,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
         showHelpDialog: false
       })
     }
-  }))
+  }), [])
 
   return (
     <>
