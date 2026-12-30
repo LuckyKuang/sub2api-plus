@@ -326,19 +326,19 @@ describe('native OAuth login lifecycle', () => {
   })
 
   it('polls Step cloud and stops as soon as the server grant is ready', async () => {
-    const { result } = renderHook(() => useSetup(() => useCNOAuth('stepfun')))
+    const { result } = renderHook(() => useCNOAuth('stepfun'))
     await act(async () => { await result.current.start({ region: 'global' }) })
     api.cnOAuthRequest.mockResolvedValueOnce({ ...cnPending(), status: 'ready' })
     await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
     expect(api.cnOAuthRequest).toHaveBeenLastCalledWith('stepfun', 'poll', { session_id: 'session' })
-    expect(result.current.session.value?.status).toBe('ready')
+    expect(result.current.session?.status).toBe('ready')
     const calls = api.cnOAuthRequest.mock.calls.length
     await act(async () => { await vi.advanceTimersByTimeAsync(10000) })
     expect(api.cnOAuthRequest).toHaveBeenCalledTimes(calls)
   })
 
   it('uses server slow-down intervals and completes without exposing secrets', async () => {
-    const { result } = renderHook(() => useSetup(() => useCNOAuth('kimi')))
+    const { result } = renderHook(() => useCNOAuth('kimi'))
     await act(async () => { await result.current.start({ region: 'global', proxy_id: 3 }) })
     api.cnOAuthRequest.mockResolvedValueOnce({ ...cnPending(), interval_seconds: 7 })
     await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
@@ -350,27 +350,27 @@ describe('native OAuth login lifecycle', () => {
     api.cnOAuthRequest.mockResolvedValueOnce({ ...cnPending(), status: 'completed', account_id: 42 })
     await act(async () => { expect(await result.current.complete({ name: 'Kimi', group_ids: [2] })).toBe(42) })
     expect(api.cnOAuthRequest).toHaveBeenLastCalledWith('kimi', 'complete', { session_id: 'session', name: 'Kimi', group_ids: [2] })
-    expect(JSON.stringify(result.current.session.value)).not.toContain('token')
+    expect(JSON.stringify(result.current.session)).not.toContain('token')
     expect(api.cnOAuthRequest).not.toHaveBeenCalledWith('kimi', 'cancel', expect.anything())
   })
 
   it('cancels a late start after disposal and ignores late cancelled polls', async () => {
     let resolve!: (value: ReturnType<typeof cnPending>) => void
     api.cnOAuthRequest.mockImplementationOnce(() => new Promise(done => { resolve = done }))
-    const { result, unmount } = renderHook(() => useSetup(() => useCNOAuth('kimi')))
+    const { result, unmount } = renderHook(() => useCNOAuth('kimi'))
     let starting!: ReturnType<typeof result.current.start>
     act(() => { starting = result.current.start({ region: 'cn' }) })
     unmount()
     await act(async () => { await vi.advanceTimersByTimeAsync(0) })
     await act(async () => { resolve(cnPending()); await starting })
-    expect(result.current.session.value).toBeNull()
+    expect(result.current.session).toBeNull()
     expect(api.cnOAuthRequest).toHaveBeenLastCalledWith('kimi', 'cancel', { session_id: 'session' })
     await act(async () => { await vi.advanceTimersByTimeAsync(10000) })
     expect(api.cnOAuthRequest).toHaveBeenCalledTimes(2)
   })
 
   it('ignores cancelled poll results and stops at expiry', async () => {
-    const { result } = renderHook(() => useSetup(() => useCNOAuth('minimax')))
+    const { result } = renderHook(() => useCNOAuth('minimax'))
     await act(async () => { await result.current.start({ region: 'cn' }) })
     let resolve!: (value: ReturnType<typeof cnPending>) => void
     api.cnOAuthRequest.mockImplementationOnce(() => new Promise(done => { resolve = done }))
@@ -378,17 +378,17 @@ describe('native OAuth login lifecycle', () => {
     act(() => { polling = result.current.advance() })
     act(() => result.current.cancel())
     await act(async () => { resolve({ ...cnPending(), status: 'ready' }); await polling })
-    expect(result.current.session.value).toBeNull()
+    expect(result.current.session).toBeNull()
     api.cnOAuthRequest.mockResolvedValueOnce({ ...cnPending(), expires_at: new Date(Date.now() + 1000).toISOString() })
     await act(async () => { await result.current.start({ region: 'cn' }) })
     const count = api.cnOAuthRequest.mock.calls.length
     await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
-    expect(result.current.expired.value).toBe(true)
+    expect(result.current.expired).toBe(true)
     expect(api.cnOAuthRequest).toHaveBeenCalledTimes(count)
   })
 
   it('exchanges DeepSeek callbacks explicitly without polling and surfaces denial', async () => {
-    const { result } = renderHook(() => useSetup(() => useCNOAuth('deepseek')))
+    const { result } = renderHook(() => useCNOAuth('deepseek'))
     await act(async () => { await result.current.start({ region: 'cn', account_id: 42 }) })
     const callsAfterStart = api.cnOAuthRequest.mock.calls.length
     await act(async () => { await vi.advanceTimersByTimeAsync(10000) })
@@ -397,6 +397,6 @@ describe('native OAuth login lifecycle', () => {
     api.cnOAuthRequest.mockResolvedValueOnce({ ...cnPending(), status: 'cancelled' })
     await act(async () => { await result.current.advance('http://127.0.0.1:53682/oauth/callback?code=c&state=s') })
     expect(api.cnOAuthRequest).toHaveBeenLastCalledWith('deepseek', 'exchange', { session_id: 'session', callback: 'http://127.0.0.1:53682/oauth/callback?code=c&state=s' })
-    expect(result.current.failed.value).toBe(true)
+    expect(result.current.failed).toBe(true)
   })
 })
