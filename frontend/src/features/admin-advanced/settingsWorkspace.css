@@ -56,7 +56,9 @@
   .settings-tabs {
     width: 100%;
     min-width: 0;
-    justify-content: space-between;
+    /* Wrapped rows keep trailing tabs visible; the scroller hides its scrollbar. */
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 2px;
   }
 

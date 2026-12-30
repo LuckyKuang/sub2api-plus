@@ -225,6 +225,33 @@ test('settings keep the first panel and save dock in the workspace at the deskto
   expect(writes).toEqual([])
 })
 
+// The desktop tab bar used to clip trailing tabs inside its hidden-scrollbar
+// scroller at every desktop width in both locales. Wrapped rows must keep every
+// tab inside the visible scroller without widening the document.
+for (const [locale, general] of [['en', 'General'], ['zh', '通用设置']] as const) {
+  test(`settings tabs stay fully visible at desktop widths in ${locale}`, async ({ page }) => {
+    await fixture(page, 'admin')
+    await page.addInitScript(value => localStorage.setItem('sub2api_locale', value), locale)
+    await page.goto('/admin/settings')
+    await expect(page.locator('#settings-tab-general')).toContainText(general)
+    expect(await page.locator('.settings-tab').count()).toBeGreaterThan(0)
+    for (const width of [1024, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 })
+      const clipped = await page.evaluate(() => {
+        const scroller = document.querySelector('.settings-tabs-scroll')!.getBoundingClientRect()
+        return [...document.querySelectorAll<HTMLElement>('.settings-tab')]
+          .filter(tab => {
+            const rect = tab.getBoundingClientRect()
+            return rect.left < scroller.left - 0.5 || rect.right > scroller.right + 0.5
+          })
+          .map(tab => tab.textContent?.trim())
+      })
+      expect(clipped, `clipped tabs at ${width}px (${locale})`).toEqual([])
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    }
+  })
+}
+
 // Both backup controls remain visible on narrow screens. A failed storage
 // read must not hide the schedule or offer to overwrite storage with defaults.
 // Retrying, changing a draft and switching tabs do not submit any changes.
