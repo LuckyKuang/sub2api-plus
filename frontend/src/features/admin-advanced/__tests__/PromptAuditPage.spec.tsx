@@ -18,7 +18,7 @@ const promptAPI = vi.hoisted(() => ({
   listGroups: api.all,
 }))
 vi.mock('@/features/prompt-audit/api', () => ({ default: promptAPI, promptAuditAPI: promptAPI }))
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, values?: Record<string, unknown>) => values?.count === undefined ? key : `${key}:${values.count}` }) }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, values?: Record<string, unknown>) => values?.count === undefined ? key : `${key}:${values.count}`, i18n: { language: 'en', resolvedLanguage: 'en' } }) }))
 vi.mock('@/lib/compatRuntime', async importOriginal => ({
   ...(await importOriginal<typeof import('@/lib/compatRuntime')>()),
   useI18n: () => ({ locale: { value: 'en' }, t: (key: string, values?: Record<string, unknown>) => values?.count === undefined ? key : `${key}:${values.count}` }),
