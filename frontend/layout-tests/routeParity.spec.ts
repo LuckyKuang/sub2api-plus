@@ -226,10 +226,10 @@ test('settings keep the first panel and save dock in the workspace at the deskto
 })
 
 // The desktop tab bar used to clip trailing tabs inside its hidden-scrollbar
-// scroller at every desktop width in both locales. Wrapped rows must keep every
-// tab inside the visible scroller without widening the document.
+// scroller at every desktop width in both locales. Tabs now share one row and
+// adapt their width to the scroller; wide desktops keep full labels.
 for (const [locale, general] of [['en', 'General'], ['zh', '通用设置']] as const) {
-  test(`settings tabs stay fully visible at desktop widths in ${locale}`, async ({ page }) => {
+  test(`settings tabs fit one row at desktop widths in ${locale}`, async ({ page }) => {
     await fixture(page, 'admin')
     await page.addInitScript(value => localStorage.setItem('sub2api_locale', value), locale)
     await page.goto('/admin/settings')
@@ -237,16 +237,23 @@ for (const [locale, general] of [['en', 'General'], ['zh', '通用设置']] as c
     expect(await page.locator('.settings-tab').count()).toBeGreaterThan(0)
     for (const width of [1024, 1280, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 })
-      const clipped = await page.evaluate(() => {
-        const scroller = document.querySelector('.settings-tabs-scroll')!.getBoundingClientRect()
-        return Array.from(document.querySelectorAll<HTMLElement>('.settings-tab'))
-          .filter(tab => {
-            const rect = tab.getBoundingClientRect()
-            return rect.left < scroller.left - 0.5 || rect.right > scroller.right + 0.5
-          })
-          .map(tab => tab.textContent?.trim())
+      const state = await page.evaluate(() => {
+        const scroller = document.querySelector('.settings-tabs-scroll')!
+        const bounds = scroller.getBoundingClientRect()
+        const tabs = Array.from(document.querySelectorAll<HTMLElement>('.settings-tab'))
+        const rects = tabs.map(tab => tab.getBoundingClientRect())
+        const labels = Array.from(document.querySelectorAll<HTMLElement>('.settings-tab-label'))
+        return {
+          clipped: rects.filter(rect => rect.left < bounds.left - 0.5 || rect.right > bounds.right + 0.5).length,
+          rows: new Set(rects.map(rect => Math.round(rect.top))).size,
+          scrollOverflow: scroller.scrollWidth - scroller.clientWidth,
+          truncated: labels.filter(label => label.scrollWidth > label.clientWidth + 1).length,
+        }
       })
-      expect(clipped, `clipped tabs at ${width}px (${locale})`).toEqual([])
+      expect(state.clipped, `clipped tabs at ${width}px (${locale})`).toBe(0)
+      expect(state.rows, `wrapped tabs at ${width}px (${locale})`).toBe(1)
+      expect(state.scrollOverflow, `scrollable tabs at ${width}px (${locale})`).toBe(0)
+      if (width >= 1440) expect(state.truncated, `truncated labels at ${width}px (${locale})`).toBe(0)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
     }
   })

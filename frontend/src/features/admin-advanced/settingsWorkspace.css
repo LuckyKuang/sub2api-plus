@@ -53,24 +53,25 @@
     margin-inline: auto;
   }
 
+  /* One row: tabs share the available width and shrink their labels before
+     the hidden-scrollbar scroller would clip them. */
   .settings-tabs {
     width: 100%;
     min-width: 0;
-    /* Wrapped rows keep trailing tabs visible; the scroller hides its scrollbar. */
-    flex-wrap: wrap;
-    justify-content: center;
     gap: 2px;
   }
 
   .settings-tab {
-    min-width: auto;
-    padding-inline: 8px;
-    gap: 5px;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: 4px;
+    gap: 4px;
+    font-size: 12px;
   }
 
   .settings-tab-icon {
-    height: 20px;
-    width: 20px;
+    height: 18px;
+    width: 18px;
   }
 }
 
