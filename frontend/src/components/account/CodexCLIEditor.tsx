@@ -45,7 +45,7 @@ export default function CodexCLIEditor(props: Props) {
   const tRef = useRef(t)
   tRef.current = t
   const propsRef = useRef(props)
-  propsRef.current = props
+  propsRef.current = { ...props, active: props.active ?? true, disabled: props.disabled ?? false }
   const active = props.active ?? true
   const disabled = props.disabled ?? false
 
