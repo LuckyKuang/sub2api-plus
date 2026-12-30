@@ -5,10 +5,7 @@ import OpsErrorLogTable from '../OpsErrorLogTable'
 
 const notices = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn() }))
 const geo = vi.hoisted(() => ({ fetchBatch: vi.fn() }))
-vi.mock('@/lib/compatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
-  useAppStore: () => notices,
-}))
+vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: object) => unknown) => selector(notices), { getState: () => notices, subscribe: () => () => {} }) }))
 vi.mock('@/utils/ipGeoLookup', async importOriginal => ({
   ...(await importOriginal<typeof import('@/utils/ipGeoLookup')>()),
   fetchBatch: geo.fetchBatch,

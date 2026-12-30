@@ -6,24 +6,25 @@ const { changePassword, showSuccess, showError } = vi.hoisted(() => ({
   changePassword: vi.fn(), showSuccess: vi.fn(), showError: vi.fn(),
 }))
 vi.mock('@/api', () => ({ userAPI: { changePassword } }))
-vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showSuccess, showError }) }))
-vi.mock('i18next', () => ({
-  default: {
-    t: (key: string) => ({
-      'profile.changePassword': 'Change Password',
-      'profile.currentPassword': 'Current Password',
-      'profile.newPassword': 'New Password',
-      'profile.confirmNewPassword': 'Confirm New Password',
-      'profile.passwordHint': 'Password must be at least 8 characters long',
-      'profile.changingPassword': 'Changing...',
-      'profile.changePasswordButton': 'Change Password',
-      'profile.passwordsNotMatch': 'New passwords do not match',
-      'profile.passwordTooShort': 'Password must be at least 8 characters long',
-      'profile.passwordChangeSuccess': 'Password changed successfully',
-      'profile.passwordChangeFailed': 'Failed to change password',
-    } as Record<string, string>)[key] ?? key,
-    resolvedLanguage: 'en', language: 'en', on: vi.fn(), off: vi.fn(),
-  },
+vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: object) => unknown) => selector({ showSuccess, showError }), { getState: () => ({ showSuccess, showError }), subscribe: () => () => {} }) }))
+const translations = {
+  'profile.changePassword': 'Change Password',
+  'profile.currentPassword': 'Current Password',
+  'profile.newPassword': 'New Password',
+  'profile.confirmNewPassword': 'Confirm New Password',
+  'profile.passwordHint': 'Password must be at least 8 characters long',
+  'profile.changingPassword': 'Changing...',
+  'profile.changePasswordButton': 'Change Password',
+  'profile.passwordsNotMatch': 'New passwords do not match',
+  'profile.passwordTooShort': 'Password must be at least 8 characters long',
+  'profile.passwordChangeSuccess': 'Password changed successfully',
+  'profile.passwordChangeFailed': 'Failed to change password',
+} as Record<string, string>
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string) => translations[key] ?? key,
+    i18n: { language: 'en', resolvedLanguage: 'en' },
+  }),
 }))
 
 beforeEach(() => { vi.clearAllMocks() })
