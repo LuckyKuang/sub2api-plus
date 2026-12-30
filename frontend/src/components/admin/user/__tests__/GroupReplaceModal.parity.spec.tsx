@@ -4,7 +4,7 @@ import GroupReplaceModal from '../GroupReplaceModal'
 
 const mocks = vi.hoisted(() => ({ replaceGroup: vi.fn(), showSuccess: vi.fn(), showError: vi.fn() }))
 vi.mock('@/api/admin', () => ({ adminAPI: { users: { replaceGroup: mocks.replaceGroup } } }))
-vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showSuccess: mocks.showSuccess, showError: mocks.showError }) }))
+vi.mock('@/stores/app', () => ({ useAppStore: Object.assign((selector: (state: object) => unknown) => selector({ showSuccess: mocks.showSuccess, showError: mocks.showError }), { getState: () => ({ showSuccess: mocks.showSuccess, showError: mocks.showError }), subscribe: () => () => {} }) }))
 vi.mock('@/lib/compatRuntime', async importOriginal => {
   const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
   return {
