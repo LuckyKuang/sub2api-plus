@@ -2,15 +2,11 @@ import { render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import MonitorRankBadge from '../MonitorRankBadge'
 
-vi.mock('@/lib/compatRuntime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
-  return {
-    ...actual,
-    useI18n: () => ({
-      t: (key: string, params?: { n: number }) => params ? `${key}:${params.n}` : key,
-    }),
-  }
-})
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, params?: { n: number }) => params ? `${key}:${params.n}` : key,
+  }),
+}))
 
 function renderBadge(rank: number | null | undefined) {
   return render(<MonitorRankBadge rank={rank} />)

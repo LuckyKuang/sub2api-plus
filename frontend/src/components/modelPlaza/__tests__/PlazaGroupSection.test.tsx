@@ -4,9 +4,8 @@ import PlazaGroupSection from '../PlazaGroupSection'
 import type { ModelPlazaGroup, PlazaModel } from '@/api/modelPlaza'
 
 const captured = vi.hoisted(() => ({ props: null as Record<string, unknown> | null }))
-vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ cachedPublicSettings: null }) }))
-vi.mock('i18next', () => ({
-  default: { t: (key: string) => key, resolvedLanguage: 'en', language: 'en', on: vi.fn(), off: vi.fn() },
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
 }))
 vi.mock('@/components/common/GroupBadge', () => ({ GroupBadge: () => null }))
 vi.mock('@/components/common/Icon', () => ({ Icon: () => null }))
