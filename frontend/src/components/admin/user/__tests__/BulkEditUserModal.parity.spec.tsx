@@ -4,13 +4,9 @@ import BulkEditUserModal from '../BulkEditUserModal'
 
 const mocks = vi.hoisted(() => ({ batchUpdateLimits: vi.fn(), showSuccess: vi.fn(), showError: vi.fn() }))
 vi.mock('@/api/admin', () => ({ adminAPI: { users: { batchUpdateLimits: mocks.batchUpdateLimits } } }))
-vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showSuccess: mocks.showSuccess, showError: mocks.showError }) }))
-vi.mock('@/lib/compatRuntime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
-  return {
-    ...actual,
-    useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => params ? `${key}:${JSON.stringify(params)}` : key, te: () => false, locale: { value: 'en' } }),
-  }
+vi.mock('@/stores/app', () => {
+  const state = { showSuccess: mocks.showSuccess, showError: mocks.showError }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
 })
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
 

@@ -8,16 +8,15 @@ const mocks = vi.hoisted(() => ({
   isStepUpBlocked: vi.fn(() => false), isStepUpCancelled: vi.fn(() => false), stepUpBlockReason: vi.fn(() => ''),
 }))
 vi.mock('@/api/admin', () => ({ adminAPI: { users: { create: mocks.createUser } } }))
-vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showSuccess: mocks.showSuccess, showError: mocks.showError }) }))
+vi.mock('@/stores/app', () => {
+  const state = { showSuccess: mocks.showSuccess, showError: mocks.showError }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
+})
 vi.mock('@/lib/stepUp', () => ({
   useStepUp: () => ({ run: mocks.stepUpRun, visible: { value: false }, blockedReason: { value: '' } }),
   isStepUpBlocked: mocks.isStepUpBlocked, isStepUpCancelled: mocks.isStepUpCancelled, stepUpBlockReason: mocks.stepUpBlockReason,
 }))
 vi.mock('@/components/auth/TotpStepUpDialog', () => ({ default: () => null }))
-vi.mock('@/lib/compatRuntime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
-  return { ...actual, useI18n: () => ({ t: (key: string) => key, te: () => false, locale: { value: 'en' } }) }
-})
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
 
 const change = async (element: Element, value: string) => { await act(async () => { fireEvent.change(element, { target: { value } }) }) }

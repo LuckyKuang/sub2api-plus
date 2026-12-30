@@ -6,20 +6,17 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(), updateUserAttributeValues: vi.fn(), showSuccess: vi.fn(), showError: vi.fn(),
 }))
 vi.mock('@/api/admin', () => ({ adminAPI: { users: { update: mocks.update }, userAttributes: { updateUserAttributeValues: mocks.updateUserAttributeValues } } }))
-vi.mock('@/lib/compatServices', () => ({
-  useAppStore: () => ({ showSuccess: mocks.showSuccess, showError: mocks.showError }),
-  useClipboard: () => ({ copyToClipboard: vi.fn() }),
-}))
+vi.mock('@/stores/app', () => {
+  const state = { showSuccess: mocks.showSuccess, showError: mocks.showError }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
+})
+vi.mock('@/hooks/useClipboard', () => ({ useClipboard: () => ({ copied: false, copyToClipboard: vi.fn() }) }))
 vi.mock('@/lib/stepUp', () => ({
   useStepUp: () => ({ run: (fn: () => unknown) => fn(), visible: { value: false }, blockedReason: { value: '' } }),
   isStepUpBlocked: () => false, isStepUpCancelled: () => false, stepUpBlockReason: () => '',
 }))
 vi.mock('@/components/auth/TotpStepUpDialog', () => ({ default: () => null }))
 vi.mock('@/components/user/UserAttributeForm', () => ({ default: () => null }))
-vi.mock('@/lib/compatRuntime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
-  return { ...actual, useI18n: () => ({ t: (key: string) => key, te: () => false, locale: { value: 'en' } }) }
-})
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
 
 const mountModal = (concurrency: number, props: Record<string, unknown> = {}) => render(
