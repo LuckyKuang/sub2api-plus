@@ -11,7 +11,7 @@ vi.mock('@/stores/adminSettings', () => {
   const useAdminSettingsStore = Object.assign((selector?: (state: typeof settings) => unknown) => selector ? selector(settings) : settings, { getState: () => settings })
   return { useAdminSettingsStore }
 })
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }) }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string; count?: unknown }) => key === 'admin.ops.outputTpsSamples' ? `${key}:${options?.count}` : options?.defaultValue ?? key }) }))
 vi.mock('i18next', () => ({ default: { t: (key: string, options?: { count?: unknown }) => key === 'admin.ops.outputTpsSamples' ? `${key}:${options?.count}` : key, resolvedLanguage: 'en', language: 'en', exists: () => true, getResource: () => undefined } }))
 
 const richOverview: OpsDashboardOverview = {
