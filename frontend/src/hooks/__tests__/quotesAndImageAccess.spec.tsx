@@ -67,35 +67,35 @@ describe('image mode capability identity isolation', () => {
   it('rejects a late response from the previous signed-in user', async () => {
     let previous!: (value: typeof allowed) => void
     api.getImageTaskModes.mockReturnValueOnce(new Promise(resolve => { previous = resolve })).mockResolvedValueOnce(denied)
-    const { result } = renderHook(() => useSetup(() => useImageTaskModes()))
+    const { result } = renderHook(() => useImageTaskModes())
     act(() => useAuthStore.setState({ user: { id: 8 } as never }))
     await flush()
-    expect(result.current.modes.value).toEqual(denied)
+    expect(result.current.modes).toEqual(denied)
     await act(async () => { previous(allowed); await Promise.resolve() })
-    expect(result.current.modes.value).toEqual(denied)
+    expect(result.current.modes).toEqual(denied)
   })
 
   it('clears cached capabilities on logout and makes no anonymous request', async () => {
     api.getImageTaskModes.mockResolvedValue(allowed)
-    const { result } = renderHook(() => useSetup(() => useImageTaskModes()))
+    const { result } = renderHook(() => useImageTaskModes())
     await flush()
-    expect(result.current.anyAvailable.value).toBe(true)
+    expect(result.current.anyAvailable).toBe(true)
     act(() => useAuthStore.setState({ isAuthenticated: false, token: null }))
-    expect(result.current.modes.value).toBeNull()
+    expect(result.current.modes).toBeNull()
     await act(async () => { await result.current.refreshImageTaskModes(true) })
     expect(api.getImageTaskModes).toHaveBeenCalledTimes(1)
   })
 
   it('clears the previous scope when entering administrator assistance', async () => {
     api.getImageTaskModes.mockResolvedValueOnce(allowed).mockResolvedValueOnce(denied)
-    const { result } = renderHook(() => useSetup(() => useImageTaskModes()))
+    const { result } = renderHook(() => useImageTaskModes())
     await flush()
-    const original = result.current.scopeKey.value
+    const original = result.current.scopeKey
     act(() => setAdminSupportContext({ actorId: identity, userId: 789 }))
-    expect(result.current.modes.value).toBeNull()
-    expect(result.current.scopeKey.value).not.toBe(original)
+    expect(result.current.modes).toBeNull()
+    expect(result.current.scopeKey).not.toBe(original)
     await flush()
-    expect(result.current.anyAvailable.value).toBe(false)
+    expect(result.current.anyAvailable).toBe(false)
   })
 })
 

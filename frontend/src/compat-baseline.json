@@ -1,6 +1,5 @@
 [
   "components/account/BulkEditAccountModal.tsx",
-  "components/account/CNOAuthPanel.tsx",
   "components/account/CodexCLICreateSettings.tsx",
   "components/account/CodexCLIEditor.tsx",
   "components/account/CreateAccountModal.tsx",
@@ -16,7 +15,6 @@
   "components/account/TempUnschedStatusModal.tsx",
   "components/account/ZhipuLinkPanel.tsx",
   "components/admin/ErrorPassthroughRulesModal.tsx",
-  "components/admin/ImageTaskSettings.tsx",
   "components/admin/TLSFingerprintProfilesModal.tsx",
   "components/admin/account/AccountStatsModal.tsx",
   "components/admin/account/AccountTestModal.tsx",
@@ -97,8 +95,6 @@
   "hooks/useSwipeSelect.ts",
   "lib/adminAccessKeyPermissions.ts",
   "lib/autoRefresh.ts",
-  "lib/cnOAuth.ts",
-  "lib/imageTaskModes.ts",
   "lib/localeRefreshCompat.ts",
   "lib/quotaNotifyState.ts",
   "lib/quoteState.ts",

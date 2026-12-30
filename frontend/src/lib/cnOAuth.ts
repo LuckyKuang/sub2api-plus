@@ -1,79 +1,92 @@
-import { onBeforeUnmount, ref } from '@/lib/compatRuntime'
+import { useEffect, useRef, useState } from 'react'
 import { cnOAuthRequest, type CNOAuthAccountInput, type CNOAuthPlatform, type CNOAuthSession } from '@/api/admin/cnOAuth'
 
 export function useCNOAuth(platform: CNOAuthPlatform) {
-  const session = ref<CNOAuthSession | null>(null)
-  const busy = ref(false)
-  const failed = ref(false)
-  const expired = ref(false)
-  let generation = 0
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const clearTimer = () => { if (timer) clearTimeout(timer); timer = undefined }
+  const [session, setSessionState] = useState<CNOAuthSession | null>(null)
+  const [busy, setBusyState] = useState(false)
+  const [failed, setFailedState] = useState(false)
+  const [expired, setExpiredState] = useState(false)
+  const sessionRef = useRef<CNOAuthSession | null>(null)
+  const busyRef = useRef(false)
+  const expiredRef = useRef(false)
+  const generation = useRef(0)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const setSession = (value: CNOAuthSession | null) => { sessionRef.current = value; setSessionState(value) }
+  const setBusy = (value: boolean) => { busyRef.current = value; setBusyState(value) }
+  const setFailed = (value: boolean) => { setFailedState(value) }
+  const setExpired = (value: boolean) => { expiredRef.current = value; setExpiredState(value) }
+  const clearTimer = () => { if (timer.current) clearTimeout(timer.current); timer.current = undefined }
   const discard = (id: string) => { void cnOAuthRequest(platform, 'cancel', { session_id: id }).catch(() => {}) }
 
   function cancel() {
-    generation++
+    generation.current++
     clearTimer()
-    if (session.value && session.value.status !== 'completed') discard(session.value.session_id)
-    session.value = null
-    busy.value = false
-    failed.value = false
-    expired.value = false
+    const current = sessionRef.current
+    if (current && current.status !== 'completed') discard(current.session_id)
+    setSession(null)
+    setBusy(false)
+    setFailed(false)
+    setExpired(false)
   }
   function schedule() {
     clearTimer()
-    const current = session.value
+    const current = sessionRef.current
     if (!current || (current.status !== 'pending' && current.status !== 'ready')) return
     const remaining = Date.parse(current.expires_at) - Date.now()
-    if (remaining <= 0) { expired.value = true; return }
-    timer = setTimeout(() => {
-      if (Date.now() >= Date.parse(current.expires_at)) { expired.value = true; return }
+    if (remaining <= 0) { setExpired(true); return }
+    timer.current = setTimeout(() => {
+      if (Date.now() >= Date.parse(current.expires_at)) { setExpired(true); return }
       if (platform === 'deepseek' || current.status === 'ready') schedule()
       else void advance()
     }, Math.min(remaining, Math.max(1, current.interval_seconds) * 1000))
   }
   async function start(input: { region: string; proxy_id?: number; account_id?: number }) {
     cancel()
-    const run = generation
-    busy.value = true
+    const run = generation.current
+    setBusy(true)
     try {
       const result = await cnOAuthRequest(platform, 'start', input)
-      if (run !== generation) { discard(result.session_id); return }
-      session.value = result
+      if (run !== generation.current) { discard(result.session_id); return }
+      setSession(result)
       schedule()
-    } catch { if (run === generation) failed.value = true }
-    finally { if (run === generation) busy.value = false }
+    } catch { if (run === generation.current) setFailed(true) }
+    finally { if (run === generation.current) setBusy(false) }
   }
   async function advance(callback?: string) {
-    if (!session.value || busy.value || expired.value) return
-    const run = generation
+    const current = sessionRef.current
+    if (!current || busyRef.current || expiredRef.current) return
+    const run = generation.current
     clearTimer()
-    busy.value = true
-    failed.value = false
+    setBusy(true)
+    setFailed(false)
     try {
       const result = await cnOAuthRequest(platform, callback ? 'exchange' : 'poll', {
-        session_id: session.value.session_id, ...(callback ? { callback } : {})
+        session_id: current.session_id, ...(callback ? { callback } : {})
       })
-      if (run !== generation) return
-      session.value = result
-      if (result.status === 'cancelled') failed.value = true
-    } catch { if (run === generation) failed.value = true }
-    finally { if (run === generation) { busy.value = false; schedule() } }
+      if (run !== generation.current) return
+      setSession(result)
+      if (result.status === 'cancelled') setFailed(true)
+    } catch { if (run === generation.current) setFailed(true) }
+    finally { if (run === generation.current) { setBusy(false); schedule() } }
   }
   async function complete(input: CNOAuthAccountInput): Promise<number | undefined> {
-    if (!session.value || session.value.status !== 'ready' || busy.value || expired.value) return
-    const run = generation
-    busy.value = true
-    failed.value = false
+    const current = sessionRef.current
+    if (!current || current.status !== 'ready' || busyRef.current || expiredRef.current) return
+    const run = generation.current
+    setBusy(true)
+    setFailed(false)
     try {
-      const result = await cnOAuthRequest(platform, 'complete', { ...input, session_id: session.value.session_id })
-      if (run !== generation) return
-      session.value = result
+      const result = await cnOAuthRequest(platform, 'complete', { ...input, session_id: current.session_id })
+      if (run !== generation.current) return
+      setSession(result)
       clearTimer()
       return result.account_id
-    } catch { if (run === generation) failed.value = true }
-    finally { if (run === generation) busy.value = false }
+    } catch { if (run === generation.current) setFailed(true) }
+    finally { if (run === generation.current) setBusy(false) }
   }
-  onBeforeUnmount(cancel)
+  useEffect(() => {
+    return () => { cancel() }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   return { session, busy, failed, expired, start, advance, complete, cancel }
 }
