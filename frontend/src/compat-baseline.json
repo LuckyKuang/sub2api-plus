@@ -6,7 +6,6 @@
   "components/keys/UseKeyModal.tsx",
   "features/admin-advanced/RiskControlPage.tsx",
   "features/admin-advanced/SettingsPage.tsx",
-  "features/admin/ChannelsView.tsx",
   "features/admin/GroupsView.tsx",
   "features/admin/ProxiesPage.tsx",
   "features/user/BatchImageGuideView.tsx",

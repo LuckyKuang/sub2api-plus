@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
@@ -10,19 +10,10 @@ const channelsAPI = vi.hoisted(() => ({ list: vi.fn(), getById: vi.fn(), create:
 const groupsAPI = vi.hoisted(() => ({ getAll: vi.fn(), getAllIncludingInactive: vi.fn() }))
 const accountsAPI = vi.hoisted(() => ({ list: vi.fn(), getById: vi.fn() }))
 const webConfig = vi.hoisted(() => ({ get: vi.fn() }))
-const setups = vi.hoisted(() => [] as Record<string, any>[])
 vi.mock('@/api/admin/channels', () => ({ default: channelsAPI }))
 vi.mock('@/api/admin/groups', () => ({ default: groupsAPI }))
 vi.mock('@/api/admin/accounts', () => ({ default: accountsAPI }))
 vi.mock('@/api/admin/settings', () => ({ default: { getWebSearchEmulationConfig: webConfig.get } }))
-vi.mock('@/lib/compatRuntime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
-  return { ...actual, useSetup: (setup: Parameters<typeof actual.useSetup>[0], props: unknown) => {
-    const state = actual.useSetup(setup, props)
-    setups.push(state)
-    return state
-  } }
-})
 vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: { getState: () => ({ user: { id: 99 } }) } }))
 const toast = vi.hoisted(() => vi.fn())
@@ -32,7 +23,6 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, opti
 function wrapper({ children }: { children: ReactNode }) {
   return <MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider></MemoryRouter>
 }
-const state = () => setups.filter(candidate => typeof candidate.loadChannels === 'function').at(-1)!
 const groups = [
   { id: 11, name: 'Anthropic group', platform: 'anthropic', rate_multiplier: 1 },
   { id: 22, name: 'OpenAI group', platform: 'openai', rate_multiplier: 1 },
@@ -76,7 +66,6 @@ async function openDialog(platform?: string) {
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
-  setups.length = 0
   channelsAPI.list.mockResolvedValue({ items: [], total: 0 })
   channelsAPI.getById.mockResolvedValue(makeChannel({}))
   channelsAPI.create.mockResolvedValue({})
@@ -148,15 +137,16 @@ describe('ChannelsView pricing sync and platform requirements', () => {
     await waitFor(() => expect(channelsAPI.list).toHaveBeenCalled())
     let resolveOlder!: (value: unknown) => void
     channelsAPI.list.mockReturnValueOnce(new Promise(resolve => { resolveOlder = resolve })).mockResolvedValueOnce({ items: [{ ...makeChannel({}), id: 2, name: 'newest channel' }], total: 1 })
-    const st = state()
-    const older = st.loadChannels()
-    await st.loadChannels()
-    expect(st.channels.value.map((channel: any) => channel.name)).toEqual(['newest channel'])
+    fireEvent.click(screen.getByTitle('Refresh'))
+    await waitFor(() => expect(channelsAPI.list).toHaveBeenCalledTimes(2))
+    const search = screen.getByPlaceholderText('admin.channels.searchChannels')
+    fireEvent.input(search, { target: { value: 'newest' } })
+    await screen.findByText('newest channel', {}, { timeout: 1500 })
     expect(channelsAPI.list.mock.calls[1]![3].signal.aborted).toBe(true)
-    await act(async () => { resolveOlder({ items: [{ ...makeChannel({}), id: 1, name: 'obsolete channel' }], total: 1 }); await older })
-    expect(st.channels.value.map((channel: any) => channel.name)).toEqual(['newest channel'])
-    expect(st.pagination.total).toBe(1)
-    expect(st.loading.value).toBe(false)
+    await act(async () => { resolveOlder({ items: [{ ...makeChannel({}), id: 1, name: 'obsolete channel' }], total: 1 }); await Promise.resolve() })
+    expect(screen.getByText('newest channel')).toBeInTheDocument()
+    expect(screen.queryByText('obsolete channel')).not.toBeInTheDocument()
+    expect(screen.getByTitle('Refresh')).toBeEnabled()
   })
 
   // Boundary: search debounces and pagination resets on page-size, page and sort changes.
@@ -164,18 +154,18 @@ describe('ChannelsView pricing sync and platform requirements', () => {
     channelsAPI.list.mockResolvedValue({ items: [], total: 45 })
     render(<ChannelsView />, { wrapper })
     await waitFor(() => expect(channelsAPI.list).toHaveBeenCalledTimes(1))
-    const st = state()
     const search = screen.getByPlaceholderText('admin.channels.searchChannels')
     fireEvent.input(search, { target: { value: '  relay  ' } })
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 250)) })
     expect(channelsAPI.list).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(channelsAPI.list.mock.calls.at(-1)?.[2]).toMatchObject({ search: '  relay  ', sort_by: 'created_at', sort_order: 'desc' }), { timeout: 1500 })
-    await act(async () => { st.handlePageChange(3); await Promise.resolve() })
+    fireEvent.click(within(document.querySelector<HTMLElement>('.pagination-pages')!).getByRole('button', { name: 'Go to page 3' }))
     await waitFor(() => expect(channelsAPI.list.mock.calls.at(-1)?.[0]).toBe(3))
-    await act(async () => { st.handlePageSizeChange(50); await Promise.resolve() })
+    fireEvent.click(screen.getByRole('combobox', { name: 'Rows per page' }))
+    fireEvent.click(await screen.findByRole('option', { name: '50' }))
     await waitFor(() => expect(channelsAPI.list.mock.calls.at(-1)?.[0]).toBe(1))
     expect(channelsAPI.list.mock.calls.at(-1)?.[1]).toBe(50)
-    await act(async () => { st.handleSort('name', 'asc'); await Promise.resolve() })
+    fireEvent.click(within(document.querySelector('thead')!).getByRole('button', { name: 'Name' }))
     await waitFor(() => expect(channelsAPI.list.mock.calls.at(-1)?.[2]).toMatchObject({ sort_by: 'name', sort_order: 'asc' }))
   })
 })
