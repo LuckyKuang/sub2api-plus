@@ -1,11 +1,13 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-import { useSetup, ref, reactive, computed, watch, onMounted, onBeforeUnmount, useI18n, cls, sty, vFor, withDefaults } from '@/lib/compatRuntime'
-import { Fragment, type ChangeEvent } from 'react'
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { Fragment, useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { cls, sty } from '@/utils/classNames'
 import { Portal } from '@/components/common/overlay'
-import { useClipboard } from '@/lib/compatServices'
+import { useClipboard } from '@/hooks/useClipboard'
 import { getPersistedPageSize, setPersistedPageSize } from '@/hooks/usePersistedPageSize'
-import { useAppStore } from '@/lib/compatServices'
+import { useAppStore } from '@/stores/app'
 import { adminSupportContext } from '@/utils/adminSupportContext'
+import { useSignal } from '@/lib/useSignal'
 import { keysAPI } from '@/api'
 import {
   cancelBatchImageJob,
@@ -138,256 +140,308 @@ interface Props { embedded?: boolean; canSubmit?: boolean
   [key: `on${string}`]: ((...args: any[]) => void) | undefined
 }
 
+const TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled', 'output_deleted'])
+const PREVIEW_CACHE_DB_NAME = 'sub2api-batch-image-preview-cache'
+const PREVIEW_CACHE_STORE_NAME = 'thumbnails'
+const PREVIEW_THUMBNAIL_MAX_EDGE = 360
+const PREVIEW_THUMBNAIL_QUALITY = 0.72
+const PREVIEW_CACHE_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000
+const PREVIEW_CACHE_MAX_ENTRIES = 120
+const PREVIEW_CACHE_MAX_BYTES = 48 * 1024 * 1024
+const BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM = 4
+const BATCH_IMAGE_MAX_OUTPUTS_PER_JOB = 200
+const outputCountOptions = Array.from({ length: BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM }, (_, index) => index + 1)
+
+interface BatchImageGuideState {
+  apiKeys: ApiKey[]
+  loadingKeys: boolean
+  loadingJobs: boolean
+  submitting: boolean
+  refreshing: boolean
+  cancelling: boolean
+  downloading: boolean
+  downloadingBatchId: string
+  retryingBatchId: string
+  bulkDownloading: boolean
+  bulkDeleting: boolean
+  deletingBatchId: string
+  loadingItems: boolean
+  loadingModels: boolean
+  showCreateModal: boolean
+  showGuideModal: boolean
+  currentJob: BatchImageJob | null
+  selectedBatchId: string
+  selectedBatchApiKeyId: number
+  items: BatchImageDetailItem[]
+  batchJobs: BatchImageJobRow[]
+  selectedJobIds: Set<string>
+  expandedParentIds: Set<string>
+  promptRows: PromptRow[]
+  promptDraft: string
+  customIdDraft: string
+  outputCountDraft: number
+  referenceImageDrafts: ReferenceImageDraft[]
+  itemPreviewUrls: Record<string, string>
+  previewLoadingIds: Set<string>
+  previewErrorIds: Set<string>
+  previewImageItem: BatchImageItem | null
+  availableBatchImageModels: Array<{ value: string; label: string }>
+  modelLoadError: string
+  openMoreJobId: string
+  moreMenuStyle: Record<string, string>
+  promptPopover: { visible: boolean; text: string; style: Record<string, string> }
+  form: { apiKeyId: number; taskName: string; model: string; responseMimeType: string }
+  filters: { taskName: string; apiKeyId: string; status: string; downloaded: string }
+  pagination: { page: number; page_size: number; has_more: boolean }
+}
+
+function createInitialState(): BatchImageGuideState {
+  return {
+    apiKeys: [],
+    loadingKeys: false,
+    loadingJobs: false,
+    submitting: false,
+    refreshing: false,
+    cancelling: false,
+    downloading: false,
+    downloadingBatchId: '',
+    retryingBatchId: '',
+    bulkDownloading: false,
+    bulkDeleting: false,
+    deletingBatchId: '',
+    loadingItems: false,
+    loadingModels: false,
+    showCreateModal: false,
+    showGuideModal: false,
+    currentJob: null,
+    selectedBatchId: '',
+    selectedBatchApiKeyId: 0,
+    items: [],
+    batchJobs: [],
+    selectedJobIds: new Set(),
+    expandedParentIds: new Set(),
+    promptRows: [],
+    promptDraft: '',
+    customIdDraft: '',
+    outputCountDraft: 1,
+    referenceImageDrafts: [],
+    itemPreviewUrls: {},
+    previewLoadingIds: new Set(),
+    previewErrorIds: new Set(),
+    previewImageItem: null,
+    availableBatchImageModels: [],
+    modelLoadError: '',
+    openMoreJobId: '',
+    moreMenuStyle: {},
+    promptPopover: { visible: false, text: '', style: {} },
+    form: { apiKeyId: 0, taskName: '', model: '', responseMimeType: 'image/png' },
+    filters: { taskName: '', apiKeyId: '', status: '', downloaded: '' },
+    pagination: { page: 1, page_size: Math.min(getPersistedPageSize(20), 100), has_more: false },
+  }
+}
+
 export default function BatchImageGuideView(rawProps: Props) {
-  const props = withDefaults(rawProps, { canSubmit: false })
-  const $s = useSetup(function useSetupState(props: Props) {
+  const props = { ...rawProps, canSubmit: rawProps.canSubmit ?? false }
+  const { t, i18n } = useTranslation()
+  const locale = i18n?.resolvedLanguage || i18n?.language || 'zh'
+  const support = useSignal(adminSupportContext)
+  const supportMode = support !== null
+  const [state, setState] = useState<BatchImageGuideState>(createInitialState)
+  const stateRef = useRef(state)
+  stateRef.current = state
+  const update = (patch: Partial<BatchImageGuideState>) => {
+    const next = { ...stateRef.current, ...patch }
+    stateRef.current = next
+    setState(next)
+  }
+  const updateForm = (patch: Partial<BatchImageGuideState['form']>) => {
+    update({ form: { ...stateRef.current.form, ...patch } })
+  }
+  const updateFilters = (patch: Partial<BatchImageGuideState['filters']>) => {
+    update({ filters: { ...stateRef.current.filters, ...patch } })
+  }
+  const updatePagination = (patch: Partial<BatchImageGuideState['pagination']>) => {
+    update({ pagination: { ...stateRef.current.pagination, ...patch } })
+  }
+  const setItemPreviewUrl = (key: string, url: string) => {
+    update({ itemPreviewUrls: { ...stateRef.current.itemPreviewUrls, [key]: url } })
+  }
+  const removeItemPreviewUrl = (key: string) => {
+    const next = { ...stateRef.current.itemPreviewUrls }
+    delete next[key]
+    update({ itemPreviewUrls: next })
+  }
+  const { copyToClipboard } = useClipboard()
+  const {
+    apiKeys,
+    loadingKeys,
+    loadingJobs,
+    submitting,
+    refreshing,
+    cancelling,
+    downloading,
+    downloadingBatchId,
+    retryingBatchId,
+    bulkDownloading,
+    bulkDeleting,
+    deletingBatchId,
+    loadingItems,
+    loadingModels,
+    showCreateModal,
+    showGuideModal,
+    currentJob,
+    selectedBatchId,
+    selectedBatchApiKeyId,
+    items,
+    batchJobs,
+    selectedJobIds,
+    expandedParentIds,
+    promptRows,
+    promptDraft,
+    customIdDraft,
+    outputCountDraft,
+    referenceImageDrafts,
+    itemPreviewUrls,
+    previewLoadingIds,
+    previewErrorIds,
+    previewImageItem,
+    availableBatchImageModels,
+    modelLoadError,
+    openMoreJobId,
+    moreMenuStyle,
+    promptPopover,
+    form,
+    filters,
+    pagination,
+  } = state
 
+  const modelRequestSeq = useRef(0)
+  const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null)
+  const previewCacheDBPromise = useRef<Promise<IDBDatabase | null> | null>(null)
+  const previewCacheCleanupTimer = useRef<ReturnType<typeof setInterval> | null>(null)
+  const promptPopoverCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const promptPopoverOpenTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const activePromptPopoverTarget = useRef<HTMLElement | null>(null)
 
-    const TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled', 'output_deleted'])
-    const PREVIEW_CACHE_DB_NAME = 'sub2api-batch-image-preview-cache'
-    const PREVIEW_CACHE_STORE_NAME = 'thumbnails'
-    const PREVIEW_THUMBNAIL_MAX_EDGE = 360
-    const PREVIEW_THUMBNAIL_QUALITY = 0.72
-    const PREVIEW_CACHE_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000
-    const PREVIEW_CACHE_MAX_ENTRIES = 120
-    const PREVIEW_CACHE_MAX_BYTES = 48 * 1024 * 1024
-    const BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM = 4
-    const BATCH_IMAGE_MAX_OUTPUTS_PER_JOB = 200
-    const outputCountOptions = Array.from({ length: BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM }, (_, index) => index + 1)
+  const columns: DataColumn<BatchImageJobRow>[] = [
+    { key: 'select', label: '', sortable: false, className: 'w-12 text-center' },
+    { key: 'id', label: t('batchImage.columns.taskName'), sortable: false, className: 'w-[240px] max-w-[240px]' },
+    { key: 'model', label: t('batchImage.columns.model'), sortable: false, className: 'w-[180px] max-w-[180px] text-center' },
+    { key: 'api_key_name', label: t('batchImage.columns.apiKey'), sortable: false, className: 'w-40 max-w-40 text-center' },
+    { key: 'status', label: t('common.status'), sortable: false, className: 'w-28 text-center' },
+    { key: 'counts', label: t('batchImage.columns.result'), sortable: false, className: 'w-32 text-center' },
+    { key: 'cost', label: t('batchImage.columns.cost'), sortable: false, className: 'w-36 text-center' },
+    { key: 'downloaded', label: t('batchImage.columns.downloadStatus'), sortable: false, className: 'w-40 text-center' },
+    { key: 'actions', label: t('common.actions'), sortable: false, className: 'w-40 text-center' },
+  ]
+  const statusFilterOptions: SelectOption[] = [
+    { value: '', label: t('batchImage.filters.allStatuses') },
+    { value: 'queued', label: t('batchImage.status.queued') },
+    { value: 'running', label: t('batchImage.status.running') },
+    { value: 'processing_results', label: t('batchImage.status.processingResults') },
+    { value: 'settling', label: t('batchImage.status.settling') },
+    { value: 'completed', label: t('batchImage.status.completed') },
+    { value: 'failed', label: t('batchImage.status.failed') },
+    { value: 'cancelled', label: t('batchImage.status.cancelled') },
+    { value: 'output_deleted', label: t('batchImage.status.outputDeleted') },
+  ]
+  const downloadFilterOptions: SelectOption[] = [
+    { value: '', label: t('batchImage.filters.allDownloadStates') },
+    { value: 'true', label: t('batchImage.filters.downloaded') },
+    { value: 'false', label: t('batchImage.filters.notDownloaded') },
+  ]
 
-    // One table row per job at every desktop width, matching the ordinary panel.
-
-    const appStore = useAppStore()
-    const { copyToClipboard } = useClipboard()
-    const { t, locale } = useI18n()
-
-    const columns = computed<DataColumn<BatchImageJobRow>[]>(() => [
-      { key: 'select', label: '', sortable: false, className: 'w-12 text-center' },
-      { key: 'id', label: t('batchImage.columns.taskName'), sortable: false, className: 'w-[240px] max-w-[240px]' },
-      { key: 'model', label: t('batchImage.columns.model'), sortable: false, className: 'w-[180px] max-w-[180px] text-center' },
-      { key: 'api_key_name', label: t('batchImage.columns.apiKey'), sortable: false, className: 'w-40 max-w-40 text-center' },
-      { key: 'status', label: t('common.status'), sortable: false, className: 'w-28 text-center' },
-      { key: 'counts', label: t('batchImage.columns.result'), sortable: false, className: 'w-32 text-center' },
-      { key: 'cost', label: t('batchImage.columns.cost'), sortable: false, className: 'w-36 text-center' },
-      { key: 'downloaded', label: t('batchImage.columns.downloadStatus'), sortable: false, className: 'w-40 text-center' },
-      { key: 'actions', label: t('common.actions'), sortable: false, className: 'w-40 text-center' },
-    ])
-
-    const statusFilterOptions = computed<SelectOption[]>(() => [
-      { value: '', label: t('batchImage.filters.allStatuses') },
-      { value: 'queued', label: t('batchImage.status.queued') },
-      { value: 'running', label: t('batchImage.status.running') },
-      { value: 'processing_results', label: t('batchImage.status.processingResults') },
-      { value: 'settling', label: t('batchImage.status.settling') },
-      { value: 'completed', label: t('batchImage.status.completed') },
-      { value: 'failed', label: t('batchImage.status.failed') },
-      { value: 'cancelled', label: t('batchImage.status.cancelled') },
-      { value: 'output_deleted', label: t('batchImage.status.outputDeleted') },
-    ])
-
-    const downloadFilterOptions = computed<SelectOption[]>(() => [
-      { value: '', label: t('batchImage.filters.allDownloadStates') },
-      { value: 'true', label: t('batchImage.filters.downloaded') },
-      { value: 'false', label: t('batchImage.filters.notDownloaded') },
-    ])
-
-    const form = reactive({
-      apiKeyId: 0,
-      taskName: '',
-      model: '',
-      responseMimeType: 'image/png',
-    })
-
-    const filters = reactive({
-      taskName: '',
-      apiKeyId: '',
-      status: '',
-      downloaded: '',
-    })
-
-    const pagination = reactive({
-      page: 1,
-      page_size: Math.min(getPersistedPageSize(20), 100),
-      has_more: false,
-    })
-
-    const apiKeys = ref<ApiKey[]>([])
-    const loadingKeys = ref(false)
-    const loadingJobs = ref(false)
-    const submitting = ref(false)
-    const refreshing = ref(false)
-    const cancelling = ref(false)
-    const downloading = ref(false)
-    const downloadingBatchId = ref('')
-    const retryingBatchId = ref('')
-    const bulkDownloading = ref(false)
-    const bulkDeleting = ref(false)
-    const deletingBatchId = ref('')
-    const loadingItems = ref(false)
-    const loadingModels = ref(false)
-    const showCreateModal = ref(false)
-    const showGuideModal = ref(false)
-    const supportMode = computed(() => adminSupportContext.value !== null)
-    const currentJob = ref<BatchImageJob | null>(null)
-    const selectedBatchId = ref('')
-    const selectedBatchApiKeyId = ref(0)
-    const items = ref<BatchImageDetailItem[]>([])
-    const batchJobs = ref<BatchImageJobRow[]>([])
-    const selectedJobIds = ref(new Set<string>())
-    const expandedParentIds = ref(new Set<string>())
-    const promptRows = ref<PromptRow[]>([])
-    const promptDraft = ref('')
-    const customIdDraft = ref('')
-    const outputCountDraft = ref(1)
-    const referenceImageDrafts = ref<ReferenceImageDraft[]>([])
-    const itemPreviewUrls = reactive<Record<string, string>>({})
-    const previewLoadingIds = ref(new Set<string>())
-    const previewErrorIds = ref(new Set<string>())
-    const previewImageItem = ref<BatchImageItem | null>(null)
-    const availableBatchImageModels = ref<Array<{ value: string; label: string }>>([])
-    const modelLoadError = ref('')
-    const openMoreJobId = ref('')
-    const moreMenuStyle = ref<Record<string, string>>({})
-    const promptPopover = reactive({
-      visible: false,
-      text: '',
-      style: {} as Record<string, string>,
-    })
-    let modelRequestSeq = 0
-    let pollTimer: ReturnType<typeof setInterval> | null = null
-    let previewCacheDBPromise: Promise<IDBDatabase | null> | null = null
-    let previewCacheCleanupTimer: ReturnType<typeof setInterval> | null = null
-    let promptPopoverCloseTimer: ReturnType<typeof setTimeout> | null = null
-    let promptPopoverOpenTimer: ReturnType<typeof setTimeout> | null = null
-    let activePromptPopoverTarget: HTMLElement | null = null
-
-    const geminiApiKeys = computed(() =>
-      apiKeys.value.filter((key) =>
-        key.status === 'active' &&
-        key.group?.platform === 'gemini' &&
-        key.group?.allow_batch_image_generation === true,
-      ),
-    )
-
-    const selectedApiKey = computed(() =>
-      geminiApiKeys.value.find((key) => key.id === Number(form.apiKeyId)) || null,
-    )
-
-    const filteredApiKeys = computed(() => {
-      const selectedFilterID = Number(filters.apiKeyId || 0)
-      if (!selectedFilterID) return geminiApiKeys.value
-      return geminiApiKeys.value.filter(key => key.id === selectedFilterID)
-    })
-
-    const apiKeyFilterOptions = computed<SelectOption[]>(() => [
-      { value: '', label: t('batchImage.filters.allApiKeys') },
-      ...geminiApiKeys.value.map(key => ({
-        value: String(key.id),
-        label: key.name || `API Key #${key.id}`,
-      })),
-    ])
-
-    const selectedRows = computed(() =>
-      batchJobs.value.filter(job => selectedJobIds.value.has(job.id)),
-    )
-
-    const childrenByParent = computed(() => {
-      const groups = new Map<string, BatchImageJobRow[]>()
-      for (const job of batchJobs.value) {
-        if (!job.parent_batch_id) continue
-        const rows = groups.get(job.parent_batch_id) || []
-        rows.push(job)
-        groups.set(job.parent_batch_id, rows)
-      }
-      for (const rows of groups.values()) {
-        rows.sort((a, b) => a.created_at - b.created_at)
-      }
-      return groups
-    })
-
-    const visibleBatchJobs = computed(() => {
-      const rows: BatchImageJobRow[] = []
-      for (const job of batchJobs.value.filter(item => !item.parent_batch_id)) {
-        rows.push(job)
-        if (expandedParentIds.value.has(job.id)) {
-          rows.push(...(childrenByParent.value.get(job.id) || []).map(child => ({ ...child, is_child: true })))
-        }
-      }
-      return rows
-    })
-
-    const selectedDownloadableRows = computed(() =>
-      selectedRows.value.filter(job => canDownload(job)),
-    )
-
-    const allVisibleSelected = computed(() =>
-      visibleBatchJobs.value.length > 0 && visibleBatchJobs.value.every(job => selectedJobIds.value.has(job.id)),
-    )
-
-    const someVisibleSelected = computed(() =>
-      visibleBatchJobs.value.some(job => selectedJobIds.value.has(job.id)) && !allVisibleSelected.value,
-    )
-
-    const previewImageUrl = computed(() => {
-      const item = previewImageItem.value
-      if (!item) return ''
-      return itemPreviewUrls[itemPreviewKey(item)] || ''
-    })
-
-    const recoveredOriginalCustomIds = computed(() => {
-      const rootBatchId = detailRootBatchId()
-      if (!rootBatchId) return new Set<string>()
-      const ids = new Set<string>()
-      for (const item of items.value) {
-        if (!isChildDetailItem(item) || !isSuccessfulImageItem(item)) continue
-        const sourceCustomID = retrySourceCustomID(item.custom_id)
-        if (sourceCustomID) ids.add(sourceCustomID)
-      }
-      return ids
-    })
-
-    const currentDisplayJob = computed(() => {
-      if (!currentJob.value) return null
-      return displayJob(currentJob.value)
-    })
-
-    const endpointBase = computed(() => {
-      if (typeof window !== 'undefined') return window.location.origin.replace(/\/+$/, '')
-      return '<你的 Sub2API Plus API 端点>'
-    })
-
-    const selectedModelReferenceLimit = computed(() => referenceImageLimitForModel(form.model))
-
-    const estimatedOutputCount = computed(() =>
-      promptRows.value.reduce((sum, row) => sum + normalizeOutputCount(row.output_count), 0),
-    )
-
-    const parsedItems = computed<BatchImageSubmitItem[]>(() => {
-      const used = new Set<string>()
-      return promptRows.value
-        .map((row, index) => {
-          const customID = uniqueCustomID(row.custom_id || `img_${String(index + 1).padStart(3, '0')}`, used, index)
-          const item: BatchImageSubmitItem = { custom_id: customID, prompt: row.prompt.trim() }
-          const outputCount = normalizeOutputCount(row.output_count)
-          if (outputCount > 1) {
-            item.output_count = outputCount
-          }
-          if (row.reference_images.length) {
-            item.reference_images = row.reference_images
-          }
-          return item
-        })
-        .filter(item => item.prompt)
-    })
-
-    function referenceImageLimitForModel(model: string) {
-      const normalized = String(model || '').toLowerCase()
-      if (normalized.includes('pro-image')) return 14
-      if (normalized.includes('flash-image')) return 3
-      return 0
+  const geminiApiKeys = apiKeys.filter((key) =>
+    key.status === 'active' &&
+    key.group?.platform === 'gemini' &&
+    key.group?.allow_batch_image_generation === true,
+  )
+  const selectedApiKey = geminiApiKeys.find((key) => key.id === Number(form.apiKeyId)) || null
+  const filteredApiKeys = (() => {
+    const selectedFilterID = Number(filters.apiKeyId || 0)
+    if (!selectedFilterID) return geminiApiKeys
+    return geminiApiKeys.filter(key => key.id === selectedFilterID)
+  })()
+  const apiKeyFilterOptions: SelectOption[] = [
+    { value: '', label: t('batchImage.filters.allApiKeys') },
+    ...geminiApiKeys.map(key => ({
+      value: String(key.id),
+      label: key.name || `API Key #${key.id}`,
+    })),
+  ]
+  const selectedRows = batchJobs.filter(job => selectedJobIds.has(job.id))
+  const childrenByParentFor = (rows: BatchImageJobRow[]) => {
+    const groups = new Map<string, BatchImageJobRow[]>()
+    for (const job of rows) {
+      if (!job.parent_batch_id) continue
+      const groupRows = groups.get(job.parent_batch_id) || []
+      groupRows.push(job)
+      groups.set(job.parent_batch_id, groupRows)
     }
-
-    const agentInstruction = computed(() => `---
+    for (const groupRows of groups.values()) {
+      groupRows.sort((a, b) => a.created_at - b.created_at)
+    }
+    return groups
+  }
+  const childrenByParent = childrenByParentFor(batchJobs)
+  const visibleBatchJobsFor = (rows: BatchImageJobRow[], expanded = expandedParentIds) => {
+    const childMap = childrenByParentFor(rows)
+    const result: BatchImageJobRow[] = []
+    for (const job of rows.filter(item => !item.parent_batch_id)) {
+      result.push(job)
+      if (expanded.has(job.id)) {
+        result.push(...(childMap.get(job.id) || []).map(child => ({ ...child, is_child: true })))
+      }
+    }
+    return result
+  }
+  const visibleBatchJobs = visibleBatchJobsFor(batchJobs)
+  const selectedDownloadableRows = selectedRows.filter(job => canDownload(job))
+  const allVisibleSelected = visibleBatchJobs.length > 0 && visibleBatchJobs.every(job => selectedJobIds.has(job.id))
+  const someVisibleSelected = visibleBatchJobs.some(job => selectedJobIds.has(job.id)) && !allVisibleSelected
+  const previewImageUrl = (() => {
+    const item = previewImageItem
+    if (!item) return ''
+    return itemPreviewUrls[itemPreviewKey(item)] || ''
+  })()
+  const recoveredOriginalCustomIds = (() => {
+    const rootBatchId = detailRootBatchId()
+    if (!rootBatchId) return new Set<string>()
+    const ids = new Set<string>()
+    for (const item of items) {
+      if (!isChildDetailItem(item) || !isSuccessfulImageItem(item)) continue
+      const sourceCustomID = retrySourceCustomID(item.custom_id)
+      if (sourceCustomID) ids.add(sourceCustomID)
+    }
+    return ids
+  })()
+  const currentDisplayJob = currentJob ? displayJob(currentJob) : null
+  const endpointBase = (() => {
+    if (typeof window !== 'undefined') return window.location.origin.replace(/\/+$/, '')
+    return '<你的 Sub2API Plus API 端点>'
+  })()
+  const selectedModelReferenceLimit = referenceImageLimitForModel(form.model)
+  const estimatedOutputCount = promptRows.reduce((sum, row) => sum + normalizeOutputCount(row.output_count), 0)
+  const parsedItems: BatchImageSubmitItem[] = (() => {
+    const used = new Set<string>()
+    return promptRows
+      .map((row, index) => {
+        const customID = uniqueCustomID(row.custom_id || `img_${String(index + 1).padStart(3, '0')}`, used, index)
+        const item: BatchImageSubmitItem = { custom_id: customID, prompt: row.prompt.trim() }
+        const outputCount = normalizeOutputCount(row.output_count)
+        if (outputCount > 1) {
+          item.output_count = outputCount
+        }
+        if (row.reference_images.length) {
+          item.reference_images = row.reference_images
+        }
+        return item
+      })
+      .filter(item => item.prompt)
+  })()
+  const agentInstruction = (() => {
+    const base = endpointBase
+    return `---
 name: sub2api-batch-image
 description: 当用户希望用 Gemini/Vertex 批量生成图片、批量跑提示词、下载批量生图结果、重试失败图片时使用。
 ---
@@ -395,7 +449,7 @@ description: 当用户希望用 Gemini/Vertex 批量生成图片、批量跑提�
 你是 Codex 中的批量生图执行 Agent。用户不需要手动填写页面表单；你应从当前聊天、用户给的文件、目录或上下文中整理任务名称、prompt 列表和输出目录，只有缺少关键决策时才向用户提问。
 
 默认端点：
-${endpointBase.value}
+${base}
 
 你需要自己完成：
 1. 从用户聊天或附件中提取 prompt。每条 prompt 保留完整文本，按顺序生成稳定 custom_id，例如 img_001、img_002。
@@ -408,12 +462,12 @@ ${endpointBase.value}
 8. 调用批量生图 API 提交、轮询、下载，不要求用户去页面里手填。
 
 API 调用规范：
-- 模型：GET ${joinEndpointPath(endpointBase.value, '/v1/images/batches/models')}
-- 提交：POST ${joinEndpointPath(endpointBase.value, '/v1/images/batches')}
-- 查询：GET ${joinEndpointPath(endpointBase.value, '/v1/images/batches/{id}')}
-- 明细：GET ${joinEndpointPath(endpointBase.value, '/v1/images/batches/{id}/items')}
-- 下载：GET ${joinEndpointPath(endpointBase.value, '/v1/images/batches/{id}/download')}
-- 取消：POST ${joinEndpointPath(endpointBase.value, '/v1/images/batches/{id}/cancel')}
+- 模型：GET ${joinEndpointPath(base, '/v1/images/batches/models')}
+- 提交：POST ${joinEndpointPath(base, '/v1/images/batches')}
+- 查询：GET ${joinEndpointPath(base, '/v1/images/batches/{id}')}
+- 明细：GET ${joinEndpointPath(base, '/v1/images/batches/{id}/items')}
+- 下载：GET ${joinEndpointPath(base, '/v1/images/batches/{id}/download')}
+- 取消：POST ${joinEndpointPath(base, '/v1/images/batches/{id}/cancel')}
 
 提交请求体：
 {
@@ -452,7 +506,8 @@ API 调用规范：
 - 只下载成功图片。部分失败时，先展示失败 custom_id、错误码、错误来源和简要原因。
 - 重试只能重试失败项，不能重复提交已成功项。若历史任务没有保存失败项 prompt，必须告诉用户无法自动重试，并询问用户是否提供原 prompt。
 - 取消任务前必须提醒：已被系统索引为成功的图片仍会按成功项结算扣费，其余冻结金额会释放。
-- 图片预览按需加载；不要为了查看列表自动批量加载图片内容。`)
+- 图片预览按需加载；不要为了查看列表自动批量加载图片内容。`
+  })()
 
     function joinEndpointPath(base: string, path: string): string {
       return `${base.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`
@@ -477,33 +532,35 @@ API 调用规范：
     }
 
     function addPromptRow() {
-      const prompt = promptDraft.value.trim()
+      const prompt = promptDraft.trim()
       if (!prompt) return
-      const outputCount = normalizeOutputCount(outputCountDraft.value)
-      const used = new Set(promptRows.value.map(row => row.custom_id))
-      const customID = uniqueCustomID(customIdDraft.value || `img_${String(promptRows.value.length + 1).padStart(3, '0')}`, used, promptRows.value.length)
-      promptRows.value = [
-        ...promptRows.value,
-        {
-          localId: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-          custom_id: customID,
-          prompt,
-          output_count: outputCount,
-          reference_images: referenceImageDrafts.value.map(({ name: _name, size: _size, ...ref }) => ref),
-        },
-      ]
-      promptDraft.value = ''
-      customIdDraft.value = ''
-      outputCountDraft.value = 1
-      referenceImageDrafts.value = []
+      const outputCount = normalizeOutputCount(outputCountDraft)
+      const used = new Set(promptRows.map(row => row.custom_id))
+      const customID = uniqueCustomID(customIdDraft || `img_${String(promptRows.length + 1).padStart(3, '0')}`, used, promptRows.length)
+      update({
+        promptRows: [
+          ...stateRef.current.promptRows,
+          {
+            localId: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            custom_id: customID,
+            prompt,
+            output_count: outputCount,
+            reference_images: stateRef.current.referenceImageDrafts.map(({ name: _name, size: _size, ...ref }) => ref),
+          },
+        ],
+        promptDraft: '',
+        customIdDraft: '',
+        outputCountDraft: 1,
+        referenceImageDrafts: [],
+      })
     }
 
     function removePromptRow(index: number) {
-      promptRows.value = promptRows.value.filter((_, currentIndex) => currentIndex !== index)
+      update({ promptRows: promptRows.filter((_, currentIndex) => currentIndex !== index) })
     }
 
     function removeReferenceImageDraft(index: number) {
-      referenceImageDrafts.value = referenceImageDrafts.value.filter((_, currentIndex) => currentIndex !== index)
+      update({ referenceImageDrafts: referenceImageDrafts.filter((_, currentIndex) => currentIndex !== index) })
     }
 
     async function handleReferenceImageFiles(event: ChangeEvent<HTMLInputElement>) {
@@ -511,28 +568,28 @@ API 调用规范：
       const files = Array.from(input.files || [])
       input.value = ''
       if (files.length === 0) return
-      const limit = selectedModelReferenceLimit.value
+      const limit = selectedModelReferenceLimit
       if (limit <= 0) {
-        appStore.showError(t('batchImage.create.modelNoReferenceImages'))
+        useAppStore.getState().showError(t('batchImage.create.modelNoReferenceImages'))
         return
       }
-      const slots = Math.max(0, limit - referenceImageDrafts.value.length)
+      const slots = Math.max(0, limit - referenceImageDrafts.length)
       if (slots <= 0) {
-        appStore.showError(t('batchImage.create.refLimitReached', { limit }))
+        useAppStore.getState().showError(t('batchImage.create.refLimitReached', { limit }))
         return
       }
       const accepted = files.slice(0, slots)
       if (accepted.length < files.length) {
-        appStore.showError(t('batchImage.create.refLimitExceededIgnored', { limit }))
+        useAppStore.getState().showError(t('batchImage.create.refLimitExceededIgnored', { limit }))
       }
       const next: ReferenceImageDraft[] = []
       for (const file of accepted) {
         if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-          appStore.showError(t('batchImage.create.refFormatUnsupported'))
+          useAppStore.getState().showError(t('batchImage.create.refFormatUnsupported'))
           continue
         }
         if (file.size > 10 * 1024 * 1024) {
-          appStore.showError(t('batchImage.create.refFileTooLarge', { name: file.name }))
+          useAppStore.getState().showError(t('batchImage.create.refFileTooLarge', { name: file.name }))
           continue
         }
         const data = await readFileAsBase64(file)
@@ -545,7 +602,7 @@ API 调用规范：
           size: file.size,
         })
       }
-      referenceImageDrafts.value = [...referenceImageDrafts.value, ...next]
+      update({ referenceImageDrafts: [...referenceImageDrafts, ...next] })
     }
 
     function readFileAsBase64(file: File): Promise<string> {
@@ -561,41 +618,41 @@ API 调用规范：
     }
 
     async function loadApiKeys() {
-      loadingKeys.value = true
+      update({ loadingKeys: true })
       try {
         const response = await keysAPI.list(1, 100, { status: 'active', sort_by: 'created_at', sort_order: 'desc' })
-        apiKeys.value = response.items || []
-        if (!selectedApiKey.value && geminiApiKeys.value.length > 0) {
-          form.apiKeyId = geminiApiKeys.value[0].id
+        update({ apiKeys: response.items || [] })
+        if (!selectedApiKey && geminiApiKeys.length > 0) {
+          updateForm({ apiKeyId: geminiApiKeys[0].id })
         }
-        if (filters.apiKeyId && !geminiApiKeys.value.some(key => String(key.id) === filters.apiKeyId)) {
-          filters.apiKeyId = ''
+        if (filters.apiKeyId && !geminiApiKeys.some(key => String(key.id) === filters.apiKeyId)) {
+          updateFilters({ apiKeyId: '' })
         }
-        if (!selectedApiKey.value) {
-          availableBatchImageModels.value = []
-          form.model = ''
+        if (!selectedApiKey) {
+          update({ availableBatchImageModels: [] })
+          updateForm({ model: '' })
         }
       } catch (error: any) {
-        appStore.showError(batchImageErrorMessage(error, batchImageText('loadKeysFailed')))
+        useAppStore.getState().showError(batchImageErrorMessage(error, batchImageText('loadKeysFailed')))
       } finally {
-        loadingKeys.value = false
+        update({ loadingKeys: false })
       }
     }
 
     async function loadAvailableModels() {
-      const key = selectedApiKey.value
-      const requestID = ++modelRequestSeq
-      modelLoadError.value = ''
-      availableBatchImageModels.value = []
-      form.model = ''
+      const key = selectedApiKey
+      const requestID = ++modelRequestSeq.current
+      update({ modelLoadError: '' })
+      update({ availableBatchImageModels: [] })
+      updateForm({ model: '' })
       if (!key) return
 
-      loadingModels.value = true
+      update({ loadingModels: true })
       try {
         const result = await listBatchImageModels(key.key)
-        if (requestID !== modelRequestSeq) return
+        if (requestID !== modelRequestSeq.current) return
         const seen = new Set<string>()
-        availableBatchImageModels.value = (result.data || [])
+        const models = (result.data || [])
           .map(model => String(model.id || '').trim())
           .filter((model) => {
             if (!model || seen.has(model)) return false
@@ -603,13 +660,16 @@ API 调用规范：
             return true
           })
           .map(model => ({ value: model, label: model }))
-        form.model = availableBatchImageModels.value[0]?.value || ''
+        update({
+          availableBatchImageModels: models,
+          form: { ...stateRef.current.form, model: models[0]?.value || '' },
+        })
       } catch (error: any) {
-        if (requestID !== modelRequestSeq) return
-        modelLoadError.value = batchImageErrorMessage(error, batchImageText('loadModelsFailed'))
+        if (requestID !== modelRequestSeq.current) return
+        update({ modelLoadError: batchImageErrorMessage(error, batchImageText('loadModelsFailed')) })
       } finally {
-        if (requestID === modelRequestSeq) {
-          loadingModels.value = false
+        if (requestID === modelRequestSeq.current) {
+          update({ loadingModels: false })
         }
       }
     }
@@ -620,16 +680,12 @@ API 调用规范：
     }
 
     function applyFilters() {
-      pagination.page = 1
-      selectedJobIds.value = new Set()
+      update({ pagination: { ...stateRef.current.pagination, page: 1 }, selectedJobIds: new Set() })
       void loadBatchJobs()
     }
 
     function resetFilters() {
-      filters.taskName = ''
-      filters.apiKeyId = ''
-      filters.status = ''
-      filters.downloaded = ''
+      update({ filters: { taskName: '', apiKeyId: '', status: '', downloaded: '' } })
       applyFilters()
     }
 
@@ -644,7 +700,7 @@ API 调用规范：
       return options
     }
 
-    function toJobRow(job: BatchImageJob, key = selectedApiKey.value): BatchImageJobRow {
+    function toJobRow(job: BatchImageJob, key = selectedApiKey): BatchImageJobRow {
       return {
         id: job.id,
         task_name: job.task_name || defaultTaskName(job.created_at),
@@ -677,7 +733,7 @@ API 调用规范：
 
     function displayJob<T extends Pick<BatchImageJob, 'id' | 'parent_batch_id' | 'status' | 'item_count' | 'success_count' | 'fail_count' | 'estimated_cost' | 'hold_amount' | 'actual_cost'>>(job: T): T {
       if (job.parent_batch_id) return job
-      const children = childrenByParent.value.get(job.id) || []
+      const children = childrenByParent.get(job.id) || []
       if (!children.length) return job
 
       const childSuccess = children.reduce((sum, child) => sum + child.success_count, 0)
@@ -703,22 +759,22 @@ API 调用规范：
     }
 
     function hasChildJobs(batchId: string) {
-      return (childrenByParent.value.get(batchId) || []).length > 0
+      return (childrenByParent.get(batchId) || []).length > 0
     }
 
     function toggleChildRows(batchId: string) {
-      const next = new Set(expandedParentIds.value)
+      const next = new Set(stateRef.current.expandedParentIds)
       if (next.has(batchId)) next.delete(batchId)
       else next.add(batchId)
-      expandedParentIds.value = next
+      update({ expandedParentIds: next })
     }
 
     function closeMoreMenu() {
-      openMoreJobId.value = ''
+      update({ openMoreJobId: '' })
     }
 
     function toggleMoreMenu(job: BatchImageJobRow, event: MouseEvent) {
-      if (openMoreJobId.value === job.id) {
+      if (openMoreJobId === job.id) {
         closeMoreMenu()
         return
       }
@@ -729,38 +785,38 @@ API 调用规范：
       const margin = 8
       const left = Math.max(margin, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - margin))
       const top = Math.min(rect.bottom + margin, window.innerHeight - 96)
-      moreMenuStyle.value = {
-        left: `${left}px`,
-        top: `${Math.max(margin, top)}px`,
-      }
-      openMoreJobId.value = job.id
+      update({
+        moreMenuStyle: {
+          left: `${left}px`,
+          top: `${Math.max(margin, top)}px`,
+        },
+        openMoreJobId: job.id,
+      })
     }
 
     function cancelPromptPopoverClose() {
-      if (!promptPopoverCloseTimer) return
-      clearTimeout(promptPopoverCloseTimer)
-      promptPopoverCloseTimer = null
+      if (!promptPopoverCloseTimer.current) return
+      clearTimeout(promptPopoverCloseTimer.current)
+      promptPopoverCloseTimer.current = null
     }
 
     function cancelPromptPopoverOpen() {
-      if (!promptPopoverOpenTimer) return
-      clearTimeout(promptPopoverOpenTimer)
-      promptPopoverOpenTimer = null
+      if (!promptPopoverOpenTimer.current) return
+      clearTimeout(promptPopoverOpenTimer.current)
+      promptPopoverOpenTimer.current = null
     }
 
     function closePromptPopover() {
       cancelPromptPopoverOpen()
       cancelPromptPopoverClose()
-      promptPopover.visible = false
-      promptPopover.text = ''
-      promptPopover.style = {}
-      activePromptPopoverTarget = null
+      update({ promptPopover: { visible: false, text: '', style: {} } })
+      activePromptPopoverTarget.current = null
     }
 
     function schedulePromptPopoverClose() {
       cancelPromptPopoverOpen()
       cancelPromptPopoverClose()
-      promptPopoverCloseTimer = setTimeout(() => {
+      promptPopoverCloseTimer.current = setTimeout(() => {
         closePromptPopover()
       }, 180)
     }
@@ -770,11 +826,11 @@ API 调用规范：
       if (!target) return
       const value = String(text || '').trim()
       if (!value || value === '-') return
-      activePromptPopoverTarget = target
+      activePromptPopoverTarget.current = target
       cancelPromptPopoverOpen()
       cancelPromptPopoverClose()
-      promptPopoverOpenTimer = setTimeout(() => {
-        if (activePromptPopoverTarget !== target || !document.body.contains(target)) return
+      promptPopoverOpenTimer.current = setTimeout(() => {
+        if (activePromptPopoverTarget.current !== target || !document.body.contains(target)) return
         openPromptPopover(target, value)
       }, 520)
     }
@@ -786,7 +842,7 @@ API 调用规范：
       cancelPromptPopoverClose()
       cancelPromptPopoverOpen()
       if (!target) return
-      activePromptPopoverTarget = target
+      activePromptPopoverTarget.current = target
       openPromptPopover(target, value)
     }
 
@@ -802,13 +858,17 @@ API 调用规范：
       const top = preferredTop + estimatedHeight > viewportHeight
         ? Math.max(16, rect.top - estimatedHeight - 8)
         : preferredTop
-      promptPopover.text = value
-      promptPopover.style = {
-        left: `${left}px`,
-        top: `${top}px`,
-        width: `${width}px`,
-      }
-      promptPopover.visible = true
+      update({
+        promptPopover: {
+          visible: true,
+          text: value,
+          style: {
+            left: `${left}px`,
+            top: `${top}px`,
+            width: `${width}px`,
+          },
+        },
+      })
     }
 
     function copyPromptPopover() {
@@ -817,13 +877,13 @@ API 调用规范：
     }
 
     async function loadBatchJobs() {
-      const keys = filteredApiKeys.value
+      const keys = filteredApiKeys
       if (!keys.length) {
-        batchJobs.value = []
-        pagination.has_more = false
+        update({ batchJobs: [] })
+        updatePagination({ has_more: false })
         return
       }
-      loadingJobs.value = true
+      update({ loadingJobs: true })
       closeMoreMenu()
       try {
         const options = listOptions()
@@ -834,126 +894,127 @@ API 调用规范：
             rows: (result.data || []).map(job => toJobRow(job, key)),
           }
         }))
-        batchJobs.value = applyChildCounts(results
+        const rows = applyChildCounts(results
           .flatMap(result => result.rows)
           .sort((a, b) => b.created_at - a.created_at)
           .slice(0, pagination.page_size))
-        pagination.has_more = results.some(result => result.hasMore)
-        selectedJobIds.value = new Set([...selectedJobIds.value].filter(id => visibleBatchJobs.value.some(job => job.id === id)))
+        update({
+          batchJobs: rows,
+          pagination: { ...stateRef.current.pagination, has_more: results.some(result => result.hasMore) },
+          selectedJobIds: new Set([...stateRef.current.selectedJobIds].filter(id => visibleBatchJobsFor(rows).some(job => job.id === id))),
+        })
       } catch (error: any) {
-        appStore.showError(batchImageErrorMessage(error, batchImageText('loadJobsFailed')))
+        useAppStore.getState().showError(batchImageErrorMessage(error, batchImageText('loadJobsFailed')))
       } finally {
-        loadingJobs.value = false
+        update({ loadingJobs: false })
       }
     }
 
     function upsertJob(job: BatchImageJob) {
       const next = toJobRow(job)
-      const index = batchJobs.value.findIndex(item => item.id === job.id)
+      const index = batchJobs.findIndex(item => item.id === job.id)
       if (index >= 0) {
-        const rows = [...batchJobs.value]
+        const rows = [...batchJobs]
         rows[index] = { ...next, is_child: rows[index].is_child }
-        batchJobs.value = applyChildCounts(rows)
+        update({ batchJobs: applyChildCounts(rows) })
         return
       }
-      batchJobs.value = applyChildCounts([next, ...batchJobs.value].slice(0, pagination.page_size))
+      update({ batchJobs: applyChildCounts([next, ...batchJobs].slice(0, pagination.page_size)) })
     }
 
     function handlePageChange(page: number) {
       if (page < 1 || page === pagination.page) return
-      pagination.page = page
-      selectedJobIds.value = new Set()
+      updatePagination({ page: page })
+      update({ selectedJobIds: new Set() })
       void loadBatchJobs()
     }
 
     function handlePageSizeChange(value: string | number | boolean | null) {
       if (value === null || typeof value === 'boolean') return
       const nextSize = Math.min(Math.max(Number(value) || 20, 1), 100)
-      pagination.page_size = nextSize
-      pagination.page = 1
+      updatePagination({ page_size: nextSize })
+      updatePagination({ page: 1 })
       setPersistedPageSize(nextSize)
-      selectedJobIds.value = new Set()
+      update({ selectedJobIds: new Set() })
       void loadBatchJobs()
     }
 
     function openCreateModal() {
-      if (!props.canSubmit || supportMode.value) return
-      showCreateModal.value = true
-      if (!apiKeys.value.length) {
+      if (!props.canSubmit || supportMode) return
+      update({ showCreateModal: true })
+      if (!apiKeys.length) {
         void loadApiKeys()
       }
     }
 
     function closeCreateModal() {
-      if (submitting.value) return
-      showCreateModal.value = false
+      if (submitting) return
+      update({ showCreateModal: false })
       resetCreateDraft()
     }
 
     function resetCreateDraft() {
-      form.taskName = ''
-      form.responseMimeType = 'image/png'
-      promptRows.value = []
-      promptDraft.value = ''
-      customIdDraft.value = ''
-      outputCountDraft.value = 1
-      referenceImageDrafts.value = []
+      update({
+        form: { ...stateRef.current.form, taskName: '', responseMimeType: 'image/png' },
+        promptRows: [],
+        promptDraft: '',
+        customIdDraft: '',
+        outputCountDraft: 1,
+        referenceImageDrafts: [],
+      })
     }
 
     function closeDetail() {
       closePromptPopover()
-      currentJob.value = null
-      selectedBatchId.value = ''
-      selectedBatchApiKeyId.value = 0
-      items.value = []
+      update({ currentJob: null, selectedBatchId: '', selectedBatchApiKeyId: 0, items: [] })
       clearItemPreviews()
     }
 
     function keyForSelectedBatch(): ApiKey | null {
-      if (selectedBatchApiKeyId.value) {
-        const key = geminiApiKeys.value.find(item => item.id === selectedBatchApiKeyId.value)
+      if (selectedBatchApiKeyId) {
+        const key = geminiApiKeys.find(item => item.id === selectedBatchApiKeyId)
         if (key) return key
       }
-      return selectedApiKey.value
+      return selectedApiKey
     }
 
     function requireApiKey(): ApiKey | null {
-      if (!selectedApiKey.value) {
-        appStore.showError(batchImageText('selectApiKey'))
+      if (!selectedApiKey) {
+        useAppStore.getState().showError(batchImageText('selectApiKey'))
         return null
       }
-      return selectedApiKey.value
+      return selectedApiKey
     }
 
     function validateForm(): boolean {
       if (!requireApiKey()) return false
       if (!form.model) {
-        appStore.showError(availableBatchImageModels.value.length === 0 ? batchImageText('noModelsForKey') : batchImageText('selectModel'))
+        useAppStore.getState().showError(availableBatchImageModels.length === 0 ? batchImageText('noModelsForKey') : batchImageText('selectModel'))
         return false
       }
-      if (parsedItems.value.length === 0) {
-        appStore.showError(batchImageText('promptRequired'))
+      if (parsedItems.length === 0) {
+        useAppStore.getState().showError(batchImageText('promptRequired'))
         return false
       }
-      if (estimatedOutputCount.value > BATCH_IMAGE_MAX_OUTPUTS_PER_JOB) {
-        appStore.showError(batchImageText('tooManyOutputImages'))
+      if (estimatedOutputCount > BATCH_IMAGE_MAX_OUTPUTS_PER_JOB) {
+        useAppStore.getState().showError(batchImageText('tooManyOutputImages'))
         return false
       }
-      const refLimit = selectedModelReferenceLimit.value
-      if (promptRows.value.some(row => row.reference_images.length > refLimit)) {
-        appStore.showError(batchImageText('tooManyReferenceImages'))
+      const refLimit = selectedModelReferenceLimit
+      if (promptRows.some(row => row.reference_images.length > refLimit)) {
+        useAppStore.getState().showError(batchImageText('tooManyReferenceImages'))
         return false
       }
       return true
     }
 
     async function submitJob() {
-      if (!props.canSubmit || submitting.value || supportMode.value) return
-      if (promptDraft.value.trim()) addPromptRow()
+      if (!props.canSubmit || submitting || supportMode) return
+      if (promptDraft.trim()) addPromptRow()
       if (!validateForm()) return
       const key = requireApiKey()
       if (!key) return
-        submitting.value = true
+        update({ submitting: true })
         try {
           const job = await submitBatchImageJob(
             key.key,
@@ -962,41 +1023,41 @@ API 调用规范：
             task_name: form.taskName.trim() || defaultTaskName(),
             image_size: '1K',
             response_mime_type: form.responseMimeType,
-            items: parsedItems.value,
+            items: parsedItems,
             },
             `sub2api-ui-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
           )
-          currentJob.value = job
-          selectedBatchId.value = job.id
-          selectedBatchApiKeyId.value = key.id
-          items.value = []
+          update({ currentJob: job })
+          update({ selectedBatchId: job.id })
+          update({ selectedBatchApiKeyId: key.id })
+          update({ items: [] })
           upsertJob(job)
-          showCreateModal.value = false
+          update({ showCreateModal: false })
           resetCreateDraft()
-          appStore.showSuccess(batchImageText('submitted'))
+          useAppStore.getState().showSuccess(batchImageText('submitted'))
           void loadItems()
           startPolling()
       } catch (error: any) {
-        appStore.showError(batchImageErrorMessage(error, batchImageText('submitFailed')))
+        useAppStore.getState().showError(batchImageErrorMessage(error, batchImageText('submitFailed')))
       } finally {
-        submitting.value = false
+        update({ submitting: false })
       }
     }
 
     async function refreshSelected() {
-      if (!selectedBatchId.value) return
+      if (!selectedBatchId) return
       const key = keyForSelectedBatch() || requireApiKey()
       if (!key) return
-      refreshing.value = true
+      update({ refreshing: true })
       try {
-        const job = await getBatchImageJob(key.key, selectedBatchId.value)
-        currentJob.value = job
+        const job = await getBatchImageJob(key.key, selectedBatchId)
+        update({ currentJob: job })
         upsertJob(job)
         if (TERMINAL_STATUSES.has(job.status)) stopPolling()
       } catch (error: any) {
-        appStore.showError(batchImageErrorMessage(error, batchImageText('refreshFailed')))
+        useAppStore.getState().showError(batchImageErrorMessage(error, batchImageText('refreshFailed')))
       } finally {
-        refreshing.value = false
+        update({ refreshing: false })
       }
     }
 
@@ -1008,24 +1069,24 @@ API 调用规范：
     }
 
     function selectJob(batchId: string) {
-      const row = batchJobs.value.find(job => job.id === batchId)
-      if (row?.api_key_id && geminiApiKeys.value.some(key => key.id === row.api_key_id)) {
-        form.apiKeyId = row.api_key_id
-        selectedBatchApiKeyId.value = row.api_key_id
+      const row = batchJobs.find(job => job.id === batchId)
+      if (row?.api_key_id && geminiApiKeys.some(key => key.id === row.api_key_id)) {
+        updateForm({ apiKeyId: row.api_key_id })
+        update({ selectedBatchApiKeyId: row.api_key_id })
       } else {
-        selectedBatchApiKeyId.value = 0
+        update({ selectedBatchApiKeyId: 0 })
       }
-      selectedBatchId.value = batchId
-      currentJob.value = null
-      items.value = []
+      update({ selectedBatchId: batchId })
+      update({ currentJob: null })
+      update({ items: [] })
       void refreshSelected()
       void loadItems()
     }
 
     function startPolling() {
       stopPolling()
-      pollTimer = setInterval(() => {
-        if (!currentJob.value || TERMINAL_STATUSES.has(currentJob.value.status)) {
+      pollTimer.current = setInterval(() => {
+        if (!currentJob || TERMINAL_STATUSES.has(currentJob.status)) {
           stopPolling()
           return
         }
@@ -1034,9 +1095,9 @@ API 调用规范：
     }
 
     function stopPolling() {
-      if (pollTimer) {
-        clearInterval(pollTimer)
-        pollTimer = null
+      if (pollTimer.current) {
+        clearInterval(pollTimer.current)
+        pollTimer.current = null
       }
     }
 
@@ -1050,80 +1111,80 @@ API 调用规范：
 
     function canRetry(job: Pick<BatchImageJob, 'status' | 'fail_count'>) {
       const display = 'id' in job ? displayJob(job as BatchImageJob) : job
-      return props.canSubmit && !supportMode.value && TERMINAL_STATUSES.has(display.status) && display.fail_count > 0
+      return props.canSubmit && !supportMode && TERMINAL_STATUSES.has(display.status) && display.fail_count > 0
     }
 
     function isDownloadingJob(batchId: string) {
-      return downloading.value && downloadingBatchId.value === batchId
+      return downloading && downloadingBatchId === batchId
     }
 
     function applyJobApiKey(job: BatchImageJobRow | Pick<BatchImageJob, 'id'>) {
-      if ('api_key_id' in job && job.api_key_id && geminiApiKeys.value.some(key => key.id === job.api_key_id)) {
-        form.apiKeyId = job.api_key_id
+      if ('api_key_id' in job && job.api_key_id && geminiApiKeys.some(key => key.id === job.api_key_id)) {
+        updateForm({ apiKeyId: job.api_key_id })
       }
     }
 
     function apiKeyForJob(job: BatchImageJobRow | Pick<BatchImageJob, 'id'>): ApiKey | null {
       if ('api_key_id' in job && job.api_key_id) {
-        return geminiApiKeys.value.find(key => key.id === job.api_key_id) || null
+        return geminiApiKeys.find(key => key.id === job.api_key_id) || null
       }
-      return selectedApiKey.value
+      return selectedApiKey
     }
 
     function toggleJobSelection(batchId: string, checked: boolean) {
-      const next = new Set(selectedJobIds.value)
+      const next = new Set(stateRef.current.selectedJobIds)
       if (checked) next.add(batchId)
       else next.delete(batchId)
-      selectedJobIds.value = next
+      update({ selectedJobIds: next })
     }
 
     function toggleAllVisible(checked: boolean) {
-      const next = new Set(selectedJobIds.value)
-      for (const job of visibleBatchJobs.value) {
+      const next = new Set(stateRef.current.selectedJobIds)
+      for (const job of visibleBatchJobs) {
         if (checked) next.add(job.id)
         else next.delete(job.id)
       }
-      selectedJobIds.value = next
+      update({ selectedJobIds: next })
     }
 
     function canDeleteRecord(job: Pick<BatchImageJob, 'status'>) {
-      return TERMINAL_STATUSES.has(job.status) && !supportMode.value
+      return TERMINAL_STATUSES.has(job.status) && !supportMode
     }
 
     async function cancelSelected() {
-      if (!currentJob.value || supportMode.value) return
+      if (!currentJob || supportMode) return
       const key = keyForSelectedBatch() || requireApiKey()
       if (!key) return
       if (!window.confirm(batchImageText('cancelConfirm'))) return
-      cancelling.value = true
+      update({ cancelling: true })
       try {
-        const job = await cancelBatchImageJob(key.key, currentJob.value.id)
-        currentJob.value = job
+        const job = await cancelBatchImageJob(key.key, currentJob.id)
+        update({ currentJob: job })
         upsertJob(job)
-        appStore.showSuccess(batchImageText('cancelled'))
+        useAppStore.getState().showSuccess(batchImageText('cancelled'))
       } catch (error: any) {
-        appStore.showError(batchImageErrorMessage(error, batchImageText('cancelFailed')))
+        useAppStore.getState().showError(batchImageErrorMessage(error, batchImageText('cancelFailed')))
       } finally {
-        cancelling.value = false
+        update({ cancelling: false })
       }
     }
 
     async function downloadSelected() {
-      if (!currentJob.value) return
-      await downloadJob(currentJob.value)
+      if (!currentJob) return
+      await downloadJob(currentJob)
     }
 
     async function retrySelected() {
-      if (!currentJob.value) return
-      await retryFailedJob(currentJob.value)
+      if (!currentJob) return
+      await retryFailedJob(currentJob)
     }
 
     async function retryFailedJob(job: BatchImageJobRow | BatchImageJob) {
-      if (!canRetry(job) || retryingBatchId.value) return
+      if (!canRetry(job) || retryingBatchId) return
       closeMoreMenu()
       const key = apiKeyForJob(job) || keyForSelectedBatch() || requireApiKey()
       if (!key) return
-      retryingBatchId.value = job.id
+      update({ retryingBatchId: job.id })
       try {
         const sourceItems = await ensureItemsForRetry(key.key, job.id)
         const failedItems = sourceItems
@@ -1131,7 +1192,7 @@ API 调用规范：
           .map(item => ({ custom_id: retryCustomID(item.custom_id), prompt: String(item.prompt_preview || '').trim() }))
           .filter(item => item.prompt)
         if (failedItems.length === 0) {
-          appStore.showError(batchImageText('retryMissingPrompts'))
+          useAppStore.getState().showError(batchImageText('retryMissingPrompts'))
           return
         }
         const retryJob = await submitBatchImageJob(
@@ -1147,27 +1208,27 @@ API 调用规范：
           },
           `sub2api-ui-retry-${job.id}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
         )
-        currentJob.value = retryJob
-        selectedBatchId.value = retryJob.id
-        selectedBatchApiKeyId.value = key.id
-        items.value = []
+        update({ currentJob: retryJob })
+        update({ selectedBatchId: retryJob.id })
+        update({ selectedBatchApiKeyId: key.id })
+        update({ items: [] })
         upsertJob(retryJob)
         if (retryJob.parent_batch_id) {
-          expandedParentIds.value = new Set([...expandedParentIds.value, retryJob.parent_batch_id])
+          update({ expandedParentIds: new Set([...stateRef.current.expandedParentIds, retryJob.parent_batch_id]) })
         }
-        appStore.showSuccess(batchImageText('retrySubmitted'))
+        useAppStore.getState().showSuccess(batchImageText('retrySubmitted'))
         void loadItems()
         startPolling()
       } catch (error: any) {
-        appStore.showError(batchImageErrorMessage(error, batchImageText('retryFailed')))
+        useAppStore.getState().showError(batchImageErrorMessage(error, batchImageText('retryFailed')))
       } finally {
-        retryingBatchId.value = ''
+        update({ retryingBatchId: '' })
       }
     }
 
     async function ensureItemsForRetry(apiKey: string, batchId: string) {
-      if (selectedBatchId.value === batchId && items.value.length > 0) {
-        return items.value
+      if (selectedBatchId === batchId && items.length > 0) {
+        return items
       }
       const result = await listBatchImageItems(apiKey, batchId)
       return result.data || []
@@ -1183,100 +1244,103 @@ API 调用规范：
     }
 
     async function downloadJob(job: (BatchImageJobRow | Pick<BatchImageJob, 'id'>)) {
-      if (downloading.value) return
+      if (downloading) return
       closeMoreMenu()
       applyJobApiKey(job)
       const key = apiKeyForJob(job) || requireApiKey()
       if (!key) return
-      downloading.value = true
-      downloadingBatchId.value = job.id
+      update({ downloading: true })
+      update({ downloadingBatchId: job.id })
       try {
         const blob = await downloadBatchImageZip(key.key, job.id)
         saveBlob(blob, `${job.id}.zip`)
         markJobDownloaded(job.id)
       } catch (error: any) {
-        appStore.showError(batchImageErrorMessage(error, batchImageText('downloadFailed')))
+        useAppStore.getState().showError(batchImageErrorMessage(error, batchImageText('downloadFailed')))
       } finally {
-        downloading.value = false
-        downloadingBatchId.value = ''
+        update({ downloading: false })
+        update({ downloadingBatchId: '' })
       }
     }
 
     async function downloadSelectedJobs() {
-      if (bulkDownloading.value || selectedDownloadableRows.value.length === 0) return
-      bulkDownloading.value = true
+      if (bulkDownloading || selectedDownloadableRows.length === 0) return
+      update({ bulkDownloading: true })
       try {
-        for (const row of selectedDownloadableRows.value) {
+        for (const row of selectedDownloadableRows) {
           const key = apiKeyForJob(row)
           if (!key) continue
-          downloading.value = true
-          downloadingBatchId.value = row.id
+          update({ downloading: true })
+          update({ downloadingBatchId: row.id })
           const blob = await downloadBatchImageZip(key.key, row.id)
           saveBlob(blob, `${row.id}.zip`)
           markJobDownloaded(row.id)
         }
-        appStore.showSuccess(batchImageText('batchDownloadStarted'))
+        useAppStore.getState().showSuccess(batchImageText('batchDownloadStarted'))
       } catch (error: any) {
-        appStore.showError(batchImageErrorMessage(error, batchImageText('downloadFailed')))
+        useAppStore.getState().showError(batchImageErrorMessage(error, batchImageText('downloadFailed')))
       } finally {
-        bulkDownloading.value = false
-        downloading.value = false
-        downloadingBatchId.value = ''
+        update({ bulkDownloading: false })
+        update({ downloading: false })
+        update({ downloadingBatchId: '' })
       }
     }
 
     async function deleteJob(job: BatchImageJobRow) {
-      if (!canDeleteRecord(job) || deletingBatchId.value || supportMode.value) return
+      if (!canDeleteRecord(job) || deletingBatchId || supportMode) return
       closeMoreMenu()
       const key = apiKeyForJob(job)
       if (!key) return
       if (!window.confirm(batchImageText('deleteConfirm'))) return
-      deletingBatchId.value = job.id
+      update({ deletingBatchId: job.id })
       try {
         await deleteBatchImageJobRecord(key.key, job.id)
         removeJobFromList(job.id)
-        appStore.showSuccess(batchImageText('deleted'))
+        useAppStore.getState().showSuccess(batchImageText('deleted'))
       } catch (error: any) {
-        appStore.showError(batchImageErrorMessage(error, batchImageText('deleteFailed')))
+        useAppStore.getState().showError(batchImageErrorMessage(error, batchImageText('deleteFailed')))
       } finally {
-        deletingBatchId.value = ''
+        update({ deletingBatchId: '' })
       }
     }
 
     async function deleteSelectedJobs() {
-      const rows = selectedRows.value.filter(job => canDeleteRecord(job))
-      if (bulkDeleting.value || rows.length === 0 || supportMode.value) return
+      const rows = selectedRows.filter(job => canDeleteRecord(job))
+      if (bulkDeleting || rows.length === 0 || supportMode) return
       if (!window.confirm(batchImageText('deleteSelectedConfirm'))) return
-      bulkDeleting.value = true
+      update({ bulkDeleting: true })
       try {
         for (const row of rows) {
           const key = apiKeyForJob(row)
           if (!key) continue
-          deletingBatchId.value = row.id
+          update({ deletingBatchId: row.id })
           await deleteBatchImageJobRecord(key.key, row.id)
           removeJobFromList(row.id)
         }
-        appStore.showSuccess(batchImageText('deleted'))
+        useAppStore.getState().showSuccess(batchImageText('deleted'))
       } catch (error: any) {
-        appStore.showError(batchImageErrorMessage(error, batchImageText('deleteFailed')))
+        useAppStore.getState().showError(batchImageErrorMessage(error, batchImageText('deleteFailed')))
       } finally {
-        bulkDeleting.value = false
-        deletingBatchId.value = ''
+        update({ bulkDeleting: false })
+        update({ deletingBatchId: '' })
       }
     }
 
     function markJobDownloaded(batchId: string) {
       const downloadedAt = Math.floor(Date.now() / 1000)
-      batchJobs.value = batchJobs.value.map(job => job.id === batchId ? { ...job, downloaded_at: job.downloaded_at || downloadedAt } : job)
-      if (currentJob.value?.id === batchId && !currentJob.value.downloaded_at) {
-        currentJob.value = { ...currentJob.value, downloaded_at: downloadedAt }
-      }
+      const current = stateRef.current
+      update({
+        batchJobs: current.batchJobs.map(job => job.id === batchId ? { ...job, downloaded_at: job.downloaded_at || downloadedAt } : job),
+        ...(current.currentJob?.id === batchId && !current.currentJob.downloaded_at
+          ? { currentJob: { ...current.currentJob, downloaded_at: downloadedAt } }
+          : {}),
+      })
     }
 
     function removeJobFromList(batchId: string) {
-      batchJobs.value = batchJobs.value.filter(job => job.id !== batchId)
+      update({ batchJobs: stateRef.current.batchJobs.filter(job => job.id !== batchId) })
       toggleJobSelection(batchId, false)
-      if (currentJob.value?.id === batchId) closeDetail()
+      if (stateRef.current.currentJob?.id === batchId) closeDetail()
     }
 
     function canLoadItemPreview(item: BatchImageItem) {
@@ -1288,7 +1352,7 @@ API 调用规范：
     }
 
     function detailRootBatchId() {
-      return currentJob.value?.parent_batch_id || selectedBatchId.value || currentJob.value?.id || ''
+      return currentJob?.parent_batch_id || selectedBatchId || currentJob?.id || ''
     }
 
     function isChildDetailItem(item: Pick<BatchImageDetailItem, 'batch_id'>) {
@@ -1306,7 +1370,7 @@ API 调用规范：
         rootBatchId
         && item.batch_id === rootBatchId
         && item.status === 'failed'
-        && recoveredOriginalCustomIds.value.has(item.custom_id),
+        && recoveredOriginalCustomIds.has(item.custom_id),
       )
     }
 
@@ -1326,7 +1390,7 @@ API 调用规范：
     }
 
     function itemPreviewKey(item: Pick<BatchImageItem, 'batch_id' | 'custom_id'>) {
-      return previewCacheKey(item.batch_id || selectedBatchId.value || currentJob.value?.id || '', item.custom_id, 0)
+      return previewCacheKey(item.batch_id || selectedBatchId || currentJob?.id || '', item.custom_id, 0)
     }
 
     function idbRequest<T>(request: IDBRequest<T>): Promise<T> {
@@ -1338,9 +1402,9 @@ API 调用规范：
 
     function openPreviewCacheDB(): Promise<IDBDatabase | null> {
       if (!previewCacheSupported()) return Promise.resolve(null)
-      if (previewCacheDBPromise) return previewCacheDBPromise
+      if (previewCacheDBPromise.current) return previewCacheDBPromise.current.current
 
-      previewCacheDBPromise = new Promise((resolve) => {
+      previewCacheDBPromise.current = new Promise((resolve) => {
         const request = window.indexedDB.open(PREVIEW_CACHE_DB_NAME, 1)
         request.onupgradeneeded = () => {
           const db = request.result
@@ -1353,7 +1417,7 @@ API 调用规范：
         request.onerror = () => resolve(null)
         request.onblocked = () => resolve(null)
       })
-      return previewCacheDBPromise
+      return previewCacheDBPromise.current
     }
 
     async function getCachedPreviewBlob(cacheKey: string): Promise<Blob | null> {
@@ -1378,12 +1442,12 @@ API 调用规范：
       if (!previewableItems.length || !previewCacheSupported()) return
 
       await Promise.all(previewableItems.map(async (item) => {
-        const batchId = item.batch_id || selectedBatchId.value || currentJob.value?.id || ''
+        const batchId = item.batch_id || selectedBatchId || currentJob?.id || ''
         const previewKey = itemPreviewKey(item)
-        if (!batchId || itemPreviewUrls[previewKey] || previewErrorIds.value.has(previewKey)) return
+        if (!batchId || itemPreviewUrls[previewKey] || previewErrorIds.has(previewKey)) return
         const cached = await getCachedPreviewBlob(previewCacheKey(batchId, item.custom_id, 0)).catch(() => null)
-        if (!cached || itemPreviewUrls[previewKey]) return
-        itemPreviewUrls[previewKey] = URL.createObjectURL(cached)
+        if (!cached || stateRef.current.itemPreviewUrls[previewKey]) return
+        setItemPreviewUrl(previewKey, URL.createObjectURL(cached))
       }))
     }
 
@@ -1511,11 +1575,11 @@ API 调用规范：
     }
 
     async function loadItems() {
-      const batchId = selectedBatchId.value || currentJob.value?.id || ''
+      const batchId = selectedBatchId || currentJob?.id || ''
       if (!batchId) return
       const key = keyForSelectedBatch() || requireApiKey()
       if (!key) return
-      loadingItems.value = true
+      update({ loadingItems: true })
       try {
         clearItemPreviews()
         const jobs = detailJobsForBatch(batchId)
@@ -1528,21 +1592,21 @@ API 调用规范：
           }))
         }))
         const detailItems = results.flat()
-        items.value = detailItems
+        update({ items: detailItems })
         void hydrateCachedItemPreviews(detailItems)
       } catch (error: any) {
-        appStore.showError(batchImageErrorMessage(error, batchImageText('loadItemsFailed')))
+        useAppStore.getState().showError(batchImageErrorMessage(error, batchImageText('loadItemsFailed')))
       } finally {
-        loadingItems.value = false
+        update({ loadingItems: false })
       }
     }
 
     function detailJobsForBatch(batchId: string): BatchImageJobRow[] {
-      const row = batchJobs.value.find(job => job.id === batchId)
-      const base = row || (currentJob.value && currentJob.value.id === batchId ? toJobRow(currentJob.value, keyForSelectedBatch() || selectedApiKey.value) : null)
+      const row = batchJobs.find(job => job.id === batchId)
+      const base = row || (currentJob && currentJob.id === batchId ? toJobRow(currentJob, keyForSelectedBatch() || selectedApiKey) : null)
       if (!base) return []
       if (base.parent_batch_id) return [base]
-      return [base, ...(childrenByParent.value.get(base.id) || [])]
+      return [base, ...(childrenByParent.get(base.id) || [])]
     }
 
     function detailSourceName(job: Pick<BatchImageJobRow, 'id' | 'task_name' | 'parent_batch_id'>, rootBatchId: string) {
@@ -1552,73 +1616,75 @@ API 调用规范：
     }
 
     async function loadItemPreview(item: BatchImageItem) {
-      const batchId = item.batch_id || selectedBatchId.value || currentJob.value?.id || ''
+      const batchId = item.batch_id || selectedBatchId || currentJob?.id || ''
       const previewKey = itemPreviewKey(item)
-      if (!batchId || !canLoadItemPreview(item) || (itemPreviewUrls[previewKey] && !previewErrorIds.value.has(previewKey))) return
+      if (!batchId || !canLoadItemPreview(item) || (itemPreviewUrls[previewKey] && !previewErrorIds.has(previewKey))) return
       const key = keyForSelectedBatch() || requireApiKey()
       if (!key) return
       const cacheKey = previewCacheKey(batchId, item.custom_id, 0)
-      previewLoadingIds.value = new Set([...previewLoadingIds.value, previewKey])
+      update({ previewLoadingIds: new Set([...stateRef.current.previewLoadingIds, previewKey]) })
       try {
-        previewErrorIds.value = new Set([...previewErrorIds.value].filter(id => id !== previewKey))
-        if (itemPreviewUrls[previewKey]) {
-          URL.revokeObjectURL(itemPreviewUrls[previewKey])
-          delete itemPreviewUrls[previewKey]
+        update({ previewErrorIds: new Set([...stateRef.current.previewErrorIds].filter(id => id !== previewKey)) })
+        const existingUrl = stateRef.current.itemPreviewUrls[previewKey]
+        if (existingUrl) {
+          URL.revokeObjectURL(existingUrl)
+          removeItemPreviewUrl(previewKey)
         }
         const cached = await getCachedPreviewBlob(cacheKey)
         if (cached) {
-          itemPreviewUrls[previewKey] = URL.createObjectURL(cached)
+          setItemPreviewUrl(previewKey, URL.createObjectURL(cached))
           return
         }
         const blob = await getBatchImageItemContent(key.key, batchId, item.custom_id, 0)
         const thumbnail = await createThumbnailBlob(blob).catch(() => blob)
-        itemPreviewUrls[previewKey] = URL.createObjectURL(thumbnail)
+        setItemPreviewUrl(previewKey, URL.createObjectURL(thumbnail))
         if (thumbnail !== blob || thumbnail.size <= 1024 * 1024) {
           void putCachedPreviewBlob(cacheKey, thumbnail)
         }
       } catch (error: any) {
-        previewErrorIds.value = new Set([...previewErrorIds.value, previewKey])
-        appStore.showError(batchImageErrorMessage(error, batchImageText('loadPreviewFailed')))
+        update({ previewErrorIds: new Set([...stateRef.current.previewErrorIds, previewKey]) })
+        useAppStore.getState().showError(batchImageErrorMessage(error, batchImageText('loadPreviewFailed')))
       } finally {
-        const next = new Set(previewLoadingIds.value)
+        const next = new Set(stateRef.current.previewLoadingIds)
         next.delete(previewKey)
-        previewLoadingIds.value = next
+        update({ previewLoadingIds: next })
       }
     }
 
     function openImagePreview(item: BatchImageItem) {
       const previewKey = itemPreviewKey(item)
-      if (!itemPreviewUrls[previewKey] || previewErrorIds.value.has(previewKey)) return
-      previewImageItem.value = item
+      if (!stateRef.current.itemPreviewUrls[previewKey] || stateRef.current.previewErrorIds.has(previewKey)) return
+      update({ previewImageItem: item })
     }
 
     function closeImagePreview() {
-      previewImageItem.value = null
+      update({ previewImageItem: null })
     }
 
     function handlePreviewError(customID: string) {
-      if (itemPreviewUrls[customID]) {
-        URL.revokeObjectURL(itemPreviewUrls[customID])
-        delete itemPreviewUrls[customID]
+      const existing = stateRef.current.itemPreviewUrls[customID]
+      if (existing) {
+        URL.revokeObjectURL(existing)
+        removeItemPreviewUrl(customID)
       }
-      previewErrorIds.value = new Set([...previewErrorIds.value, customID])
+      update({ previewErrorIds: new Set([...stateRef.current.previewErrorIds, customID]) })
     }
 
     function clearItemPreviews() {
       closePromptPopover()
-      for (const url of Object.values(itemPreviewUrls)) {
+      for (const url of Object.values(stateRef.current.itemPreviewUrls)) {
         if (url) URL.revokeObjectURL(url)
       }
-      for (const key of Object.keys(itemPreviewUrls)) {
-        delete itemPreviewUrls[key]
-      }
-      previewLoadingIds.value = new Set()
-      previewErrorIds.value = new Set()
-      previewImageItem.value = null
+      update({
+        itemPreviewUrls: {},
+        previewLoadingIds: new Set(),
+        previewErrorIds: new Set(),
+        previewImageItem: null,
+      })
     }
 
     function copyInstruction() {
-      void copyToClipboard(agentInstruction.value, batchImageText('copiedInstruction'))
+      void copyToClipboard(agentInstruction, batchImageText('copiedInstruction'))
     }
 
     function statusLabel(jobOrStatus: BatchImageStatus | Pick<BatchImageJob, 'status' | 'success_count' | 'fail_count'>) {
@@ -1723,7 +1789,7 @@ API 调用规范：
     }
 
     function isZhLocale() {
-      return String(locale.value || '').toLowerCase().startsWith('zh')
+      return String(locale || '').toLowerCase().startsWith('zh')
     }
 
     function batchImageText(key: BatchImageTextKey) {
@@ -1862,46 +1928,23 @@ API 调用规范：
       return date.toLocaleString()
     }
 
-    onMounted(() => {
-      void appStore.fetchPublicSettings()
-      void refreshPage()
+  useEffect(() => {
+    useAppStore.getState().fetchPublicSettings()
+    void refreshPage()
+    void cleanupPreviewCache()
+    previewCacheCleanupTimer.current = setInterval(() => {
       void cleanupPreviewCache()
-      previewCacheCleanupTimer = setInterval(() => {
-        void cleanupPreviewCache()
-      }, 60 * 60 * 1000)
-      document.addEventListener('click', closeMoreMenu)
-      window.addEventListener('resize', closeMoreMenu)
-      window.addEventListener('scroll', closeMoreMenu, true)
-      window.addEventListener('resize', closePromptPopover)
-      window.addEventListener('scroll', closePromptPopover, true)
-    })
-
-    watch(
-      () => form.apiKeyId,
-      () => {
-        void loadAvailableModels()
-      },
-    )
-
-    watch(
-      () => form.model,
-      () => {
-        const limit = selectedModelReferenceLimit.value
-        if (limit <= 0) {
-          referenceImageDrafts.value = []
-          return
-        }
-        if (referenceImageDrafts.value.length > limit) {
-          referenceImageDrafts.value = referenceImageDrafts.value.slice(0, limit)
-        }
-      },
-    )
-
-    onBeforeUnmount(() => {
+    }, 60 * 60 * 1000)
+    document.addEventListener('click', closeMoreMenu)
+    window.addEventListener('resize', closeMoreMenu)
+    window.addEventListener('scroll', closeMoreMenu, true)
+    window.addEventListener('resize', closePromptPopover)
+    window.addEventListener('scroll', closePromptPopover, true)
+    return () => {
       stopPolling()
-      if (previewCacheCleanupTimer) {
-        clearInterval(previewCacheCleanupTimer)
-        previewCacheCleanupTimer = null
+      if (previewCacheCleanupTimer.current) {
+        clearInterval(previewCacheCleanupTimer.current)
+        previewCacheCleanupTimer.current = null
       }
       clearItemPreviews()
       document.removeEventListener('click', closeMoreMenu)
@@ -1909,11 +1952,35 @@ API 调用规范：
       window.removeEventListener('scroll', closeMoreMenu, true)
       window.removeEventListener('resize', closePromptPopover)
       window.removeEventListener('scroll', closePromptPopover, true)
-    })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
-    return { t, supportMode, applyFilters, filters, resetFilters, refreshPage, openCreateModal, downloadSelectedJobs, deleteSelectedJobs, toggleAllVisible, toggleJobSelection, toggleChildRows, selectJob, defaultTaskName, formatDate, statusBadgeClass, displayJob, statusLabel, costLabel, canDownload, downloadJob, isDownloadingJob, toggleMoreMenu, canRetry, canDeleteRecord, pagination, handlePageChange, handlePageSizeChange, retryFailedJob, deleteJob, promptPopover, cancelPromptPopoverClose, schedulePromptPopoverClose, copyPromptPopover, closeDetail, canCancel, cancelSelected, retrySelected, downloadSelected, hasChildJobs, refreshDetail, itemPreviewKey, detailItemRowClass, isRecoveredOriginalFailure, schedulePromptPopoverOpen, showPromptPopover, itemDisplayStatusBadgeClass, itemDisplayStatusLabel, openImagePreview, itemPreviewUrls, handlePreviewError, loadItemPreview, canLoadItemPreview, itemResultClass, itemResultLabel, closeImagePreview, closeCreateModal, form, submitJob, batchImageText, outputCountOptions, handleReferenceImageFiles, addPromptRow, removeReferenceImageDraft, BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM, BATCH_IMAGE_MAX_OUTPUTS_PER_JOB, removePromptRow, copyInstruction, apiKeyFilterOptions, statusFilterOptions, downloadFilterOptions, loadingJobs, loadingKeys, showGuideModal, selectedJobIds, bulkDownloading, selectedDownloadableRows, bulkDeleting, columns, visibleBatchJobs, allVisibleSelected, someVisibleSelected, expandedParentIds, downloading, openMoreJobId, moreMenuStyle, batchJobs, retryingBatchId, deletingBatchId, currentJob, cancelling, currentDisplayJob, refreshing, loadingItems, items, previewErrorIds, previewLoadingIds, previewImageItem, previewImageUrl, showCreateModal, submitting, loadingModels, parsedItems, promptDraft, selectedApiKey, geminiApiKeys, availableBatchImageModels, modelLoadError, estimatedOutputCount, promptRows, customIdDraft, outputCountDraft, referenceImageDrafts, selectedModelReferenceLimit, agentInstruction }
-  }, props)
-  const { t, supportMode, applyFilters, filters, resetFilters, refreshPage, openCreateModal, downloadSelectedJobs, deleteSelectedJobs, toggleAllVisible, toggleJobSelection, toggleChildRows, selectJob, defaultTaskName, formatDate, statusBadgeClass, displayJob, statusLabel, costLabel, canDownload, downloadJob, isDownloadingJob, toggleMoreMenu, canRetry, canDeleteRecord, pagination, handlePageChange, handlePageSizeChange, retryFailedJob, deleteJob, promptPopover, cancelPromptPopoverClose, schedulePromptPopoverClose, copyPromptPopover, closeDetail, canCancel, cancelSelected, retrySelected, downloadSelected, hasChildJobs, refreshDetail, itemPreviewKey, detailItemRowClass, isRecoveredOriginalFailure, schedulePromptPopoverOpen, showPromptPopover, itemDisplayStatusBadgeClass, itemDisplayStatusLabel, openImagePreview, itemPreviewUrls, handlePreviewError, loadItemPreview, canLoadItemPreview, itemResultClass, itemResultLabel, closeImagePreview, closeCreateModal, form, submitJob, batchImageText, outputCountOptions, handleReferenceImageFiles, addPromptRow, removeReferenceImageDraft, BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM, BATCH_IMAGE_MAX_OUTPUTS_PER_JOB, removePromptRow, copyInstruction, apiKeyFilterOptions, statusFilterOptions, downloadFilterOptions, loadingJobs, loadingKeys, showGuideModal, selectedJobIds, bulkDownloading, selectedDownloadableRows, bulkDeleting, columns, visibleBatchJobs, allVisibleSelected, someVisibleSelected, expandedParentIds, downloading, openMoreJobId, moreMenuStyle, batchJobs, retryingBatchId, deletingBatchId, currentJob, cancelling, currentDisplayJob, refreshing, loadingItems, items, previewErrorIds, previewLoadingIds, previewImageItem, previewImageUrl, showCreateModal, submitting, loadingModels, parsedItems, promptDraft, selectedApiKey, geminiApiKeys, availableBatchImageModels, modelLoadError, estimatedOutputCount, promptRows, customIdDraft, outputCountDraft, referenceImageDrafts, selectedModelReferenceLimit, agentInstruction } = $s
+  const previousApiKeyId = useRef(form.apiKeyId)
+  useEffect(() => {
+    const prev = previousApiKeyId.current
+    previousApiKeyId.current = form.apiKeyId
+    if (prev === form.apiKeyId) return
+    void loadAvailableModels()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.apiKeyId])
+
+  const previousModel = useRef(form.model)
+  useEffect(() => {
+    const prev = previousModel.current
+    previousModel.current = form.model
+    if (prev === form.model) return
+    const limit = selectedModelReferenceLimit
+    if (limit <= 0) {
+      update({ referenceImageDrafts: [] })
+      return
+    }
+    if (stateRef.current.referenceImageDrafts.length > limit) {
+      update({ referenceImageDrafts: stateRef.current.referenceImageDrafts.slice(0, limit) })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.model])
+
   return (
     <>
       <div className={cls("image-task-embedded", props.className)}>
@@ -1924,61 +1991,61 @@ API 调用规范：
                           <SearchInput placeholder={t('batchImage.filters.searchTaskName')}
                             onSearch={applyFilters}
                             modelValue={filters.taskName}
-                            onChange={(v: any) => { filters.taskName = v }} />
+                            onChange={(v: any) => updateFilters({ taskName: v })} />
                         </div>
                         <div className="filter-field">
-                          <Select options={apiKeyFilterOptions.value}
+                          <Select options={apiKeyFilterOptions}
                                                         value={filters.apiKeyId}
-                            onChange={v => { filters.apiKeyId = String(v); applyFilters() }} />
+                            onChange={v => { updateFilters({ apiKeyId: String(v) }); applyFilters() }} />
                         </div>
                         <div className="filter-field">
-                          <Select options={statusFilterOptions.value}
+                          <Select options={statusFilterOptions}
                                                         value={filters.status}
-                            onChange={v => { filters.status = String(v); applyFilters() }} />
+                            onChange={v => { updateFilters({ status: String(v) }); applyFilters() }} />
                         </div>
                         <div className="filter-field">
-                          <Select options={downloadFilterOptions.value}
+                          <Select options={downloadFilterOptions}
                                                         value={filters.downloaded}
-                            onChange={v => { filters.downloaded = String(v); applyFilters() }} />
+                            onChange={v => { updateFilters({ downloaded: String(v) }); applyFilters() }} />
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center justify-start gap-2 sm:justify-end 2xl:shrink-0">
-                        <button className="btn btn-secondary" type="button" disabled={loadingJobs.value} onClick={resetFilters}>{t('common.reset')}</button>
+                        <button className="btn btn-secondary" type="button" disabled={loadingJobs} onClick={resetFilters}>{t('common.reset')}</button>
                         <button className="btn btn-secondary"
                           type="button"
-                          disabled={loadingKeys.value || loadingJobs.value}
+                          disabled={loadingKeys || loadingJobs}
                           title={t('common.refresh')}
                           onClick={refreshPage}>
-                          <Icon className={cls(loadingKeys.value || loadingJobs.value ? 'animate-spin' : '')} name="refresh" size="md" />
+                          <Icon className={cls(loadingKeys || loadingJobs ? 'animate-spin' : '')} name="refresh" size="md" />
                         </button>
-                        <button className="btn btn-secondary" type="button" onClick={() => showGuideModal.value = true}><Icon className="mr-2" name="book" size="md" />{" "}{t('batchImage.actions.usageGuide')}</button>
-                        <button className="btn btn-primary" type="button" disabled={!props.canSubmit || supportMode.value} onClick={openCreateModal}><Icon className="mr-2" name="plus" size="md" />{" "}{t('batchImage.actions.createJob')}</button>
+                        <button className="btn btn-secondary" type="button" onClick={() => update({ showGuideModal: true })}><Icon className="mr-2" name="book" size="md" />{" "}{t('batchImage.actions.usageGuide')}</button>
+                        <button className="btn btn-primary" type="button" disabled={!props.canSubmit || supportMode} onClick={openCreateModal}><Icon className="mr-2" name="plus" size="md" />{" "}{t('batchImage.actions.createJob')}</button>
                       </div>
                     </div>
-                    {selectedJobIds.value.size ? <div className="surface-subcard flex flex-wrap items-center justify-between gap-3 px-3 py-2">
+                    {selectedJobIds.size ? <div className="surface-subcard flex flex-wrap items-center justify-between gap-3 px-3 py-2">
                         <I18nT className="text-sm surface-muted"
                           keypath="batchImage.list.selectedJobs"
                           tag="span"
                           scope="global"
-                          plural={selectedJobIds.value.size}
-                          count={<Fragment><span className="font-medium text-gray-900 dark:text-white">{selectedJobIds.value.size}</span></Fragment>} />
+                          plural={selectedJobIds.size}
+                          count={<Fragment><span className="font-medium text-gray-900 dark:text-white">{selectedJobIds.size}</span></Fragment>} />
                         <div className="flex flex-wrap items-center gap-2">
                           <button className="btn btn-secondary btn-sm"
                             type="button"
-                            disabled={bulkDownloading.value || selectedDownloadableRows.value.length === 0}
+                            disabled={bulkDownloading || selectedDownloadableRows.length === 0}
                             onClick={downloadSelectedJobs}>
-                            <Icon className={cls("mr-1.5", bulkDownloading.value ? 'animate-spin' : '')}
-                              name={bulkDownloading.value ? 'refresh' : 'download'}
+                            <Icon className={cls("mr-1.5", bulkDownloading ? 'animate-spin' : '')}
+                              name={bulkDownloading ? 'refresh' : 'download'}
                               size="sm" />
                             {" "}
                             {t('batchImage.actions.downloadSelected')}
                           </button>
                           <button className="btn btn-secondary btn-sm text-red-600 hover:text-red-700 dark:text-red-400"
                             type="button"
-                            disabled={bulkDeleting.value || supportMode.value}
+                            disabled={bulkDeleting || supportMode}
                             onClick={deleteSelectedJobs}>
-                            <Icon className={cls("mr-1.5", bulkDeleting.value ? 'animate-spin' : '')}
-                              name={bulkDeleting.value ? 'refresh' : 'trash'}
+                            <Icon className={cls("mr-1.5", bulkDeleting ? 'animate-spin' : '')}
+                              name={bulkDeleting ? 'refresh' : 'trash'}
                               size="sm" />
                             {" "}
                             {t('batchImage.actions.deleteRecords')}
@@ -1987,24 +2054,24 @@ API 调用规范：
                       </div> : null}
                   </div></Fragment>}
                 table={<Fragment><DataTable userTableLayout={false} className="workspace-table-viewport"
-                    columns={columns.value}
-                    data={visibleBatchJobs.value}
-                    loading={loadingKeys.value || loadingJobs.value}
+                    columns={columns}
+                    data={visibleBatchJobs}
+                    loading={loadingKeys || loadingJobs}
                     rowKey="id"
                     slots={{ "header-select": () => (<Fragment><input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                         type="checkbox"
-                        checked={allVisibleSelected.value}
-                        ref={(el: any) => { if (el) el.indeterminate = someVisibleSelected.value }}
+                        checked={allVisibleSelected}
+                        ref={(el: any) => { if (el) el.indeterminate = someVisibleSelected }}
                         onChange={($event: any) => toggleAllVisible(($event.target as HTMLInputElement).checked)} /></Fragment>), "cell-select": ({ row }: any) => (<Fragment><input className="h-4 w-4 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                         type="checkbox"
-                        checked={selectedJobIds.value.has(row.id)}
+                        checked={selectedJobIds.has(row.id)}
                         onChange={($event: any) => toggleJobSelection(row.id, ($event.target as HTMLInputElement).checked)}
                         onClick={($event: any) => { $event.stopPropagation() }} /></Fragment>), "cell-id": ({ row }: any) => (<Fragment><div className={cls("flex w-full min-w-0 max-w-[220px] items-start gap-1", row.is_child ? 'pl-6' : '')}>
                         {row.child_count > 0 && !row.is_child ? <button className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors hover:surface-hover hover:text-gray-900 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500/30 dark:hover:text-white surface-muted"
                             type="button"
-                            title={expandedParentIds.value.has(row.id) ? t('batchImage.list.collapseChildren') : t('batchImage.list.expandChildren', { n: row.child_count })}
+                            title={expandedParentIds.has(row.id) ? t('batchImage.list.collapseChildren') : t('batchImage.list.expandChildren', { n: row.child_count })}
                             onClick={($event: any) => { $event.stopPropagation(); toggleChildRows(row.id) }}>
-                            <Icon name={expandedParentIds.value.has(row.id) ? 'chevronDown' : 'chevronRight'} size="xs" />
+                            <Icon name={expandedParentIds.has(row.id) ? 'chevronDown' : 'chevronRight'} size="xs" />
                           </button> : <span className="w-6 shrink-0"></span>}
                         <button className="min-w-0 flex-1 rounded-lg py-1 text-left transition-colors hover:surface-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500/30"
                           type="button"
@@ -2030,7 +2097,7 @@ API 调用规范：
                           onClick={() => selectJob(row.id)}><Icon name="eye" size="sm" /><span className="text-xs">{t('common.view')}</span></button>
                         <button className="table-action"
                           type="button"
-                          disabled={!canDownload(row) || downloading.value}
+                          disabled={!canDownload(row) || downloading}
                           title={t('batchImage.actions.downloadZip')}
                           onClick={() => downloadJob(row)}>
                           <Icon className={cls(isDownloadingJob(row.id) ? 'animate-spin' : '')}
@@ -2039,7 +2106,7 @@ API 调用规范：
                           <span className="text-xs">{t('batchImage.actions.download')}</span>
                         </button>
                         {canRetry(row) || canDeleteRecord(row) ? <div>
-                            <button className={cls("table-action table-action-neutral", { 'table-action-active': openMoreJobId.value === row.id })}
+                            <button className={cls("table-action table-action-neutral", { 'table-action-active': openMoreJobId === row.id })}
                               type="button"
                               title={t('batchImage.actions.moreActions')}
                               onClick={($event: any) => { $event.stopPropagation(); toggleMoreMenu(row, $event) }}><Icon name="more" size="sm" /><span className="text-xs">{t('common.more')}</span></button>
@@ -2049,12 +2116,12 @@ API 调用规范：
                         <p className="text-lg font-medium text-gray-900 dark:text-gray-100">{t('batchImage.list.empty')}</p>
                         <p className="mt-1 text-sm surface-muted">{t('batchImage.list.emptyHint')}</p>
                       </div></Fragment>) }} /></Fragment>}
-                pagination={<Fragment>{visibleBatchJobs.value.length > 0 || pagination.page > 1 ? <Pagination className="batch-pagination"
+                pagination={<Fragment>{visibleBatchJobs.length > 0 || pagination.page > 1 ? <Pagination className="batch-pagination"
                       total={null}
                       hasMore={pagination.has_more}
                       page={pagination.page}
                       pageSize={pagination.page_size}
-                      disabled={loadingJobs.value}
+                      disabled={loadingJobs}
                       onPageChange={handlePageChange}
                       onPageSizeChange={handlePageSizeChange}
                       renderInfo={<Fragment><I18nT keypath="batchImage.pagination.pageNumber"
@@ -2063,23 +2130,23 @@ API 调用规范：
                           page={<Fragment><span className="font-medium">{pagination.page}</span></Fragment>} />{" · "}<I18nT keypath="batchImage.pagination.pageItems"
                           tag="span"
                           scope="global"
-                          count={<Fragment><span className="font-medium">{visibleBatchJobs.value.length}</span></Fragment>} /></Fragment>} /> : null}</Fragment>} />
-              <Portal>{openMoreJobId.value ? <div className="fixed z-[9999] w-44 overflow-hidden p-1 text-sm shadow-lg ring-1 ring-black/5 dark:ring-white/10 surface-panel"
+                          count={<Fragment><span className="font-medium">{visibleBatchJobs.length}</span></Fragment>} /></Fragment>} /> : null}</Fragment>} />
+              <Portal>{openMoreJobId ? <div className="fixed z-[9999] w-44 overflow-hidden p-1 text-sm shadow-lg ring-1 ring-black/5 dark:ring-white/10 surface-panel"
                     onClick={($event: any) => { $event.stopPropagation() }}
-                    style={sty(moreMenuStyle.value)}>
-                    {vFor(batchJobs.value, (job) => (<Fragment key={job.id}>{job.id === openMoreJobId.value ? <Fragment>{canRetry(job) ? <button className="flex w-full items-center gap-2 rounded-[var(--surface-radius-item)] px-3 py-2 text-left transition-colors hover:bg-amber-50/25 hover:text-amber-700 disabled:opacity-60 dark:hover:bg-amber-900/20 dark:hover:text-amber-300 surface-muted"
+                    style={sty(moreMenuStyle)}>
+                    {batchJobs.map((job) => (<Fragment key={job.id}>{job.id === openMoreJobId ? <Fragment>{canRetry(job) ? <button className="flex w-full items-center gap-2 rounded-[var(--surface-radius-item)] px-3 py-2 text-left transition-colors hover:bg-amber-50/25 hover:text-amber-700 disabled:opacity-60 dark:hover:bg-amber-900/20 dark:hover:text-amber-300 surface-muted"
                               type="button"
-                              disabled={retryingBatchId.value === job.id}
+                              disabled={retryingBatchId === job.id}
                               onClick={() => retryFailedJob(job)}>
-                              <Icon className={cls(retryingBatchId.value === job.id ? 'animate-spin' : '')} name="refresh" size="sm" />
+                              <Icon className={cls(retryingBatchId === job.id ? 'animate-spin' : '')} name="refresh" size="sm" />
                               {" "}
                               {t('batchImage.actions.retryFailedItems')}
                             </button> : null}{canDeleteRecord(job) ? <button className="flex w-full items-center gap-2 rounded-[var(--surface-radius-item)] px-3 py-2 text-left text-red-600 transition-colors hover:bg-red-50/25 disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-900/20"
                               type="button"
-                              disabled={deletingBatchId.value === job.id}
+                              disabled={deletingBatchId === job.id}
                               onClick={() => deleteJob(job)}>
-                              <Icon className={cls(deletingBatchId.value === job.id ? 'animate-spin' : '')}
-                                name={deletingBatchId.value === job.id ? 'refresh' : 'trash'}
+                              <Icon className={cls(deletingBatchId === job.id ? 'animate-spin' : '')}
+                                name={deletingBatchId === job.id ? 'refresh' : 'trash'}
                                 size="sm" />
                               {" "}
                               {t('batchImage.actions.deleteRecords')}
@@ -2097,23 +2164,23 @@ API 调用规范：
                     </div>
                     <p className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words leading-6 selection:bg-primary-100 selection:text-primary-900 dark:selection:bg-primary-900/60 dark:selection:text-primary-100">{promptPopover.text}</p>
                   </div> : null}</Portal>
-              <BaseDialog open={!!currentJob.value}
+              <BaseDialog open={!!currentJob}
                 title={t('batchImage.detail.title')}
                 width="extra-wide"
                 onClose={closeDetail}
                 footer={<Fragment><div className="flex flex-wrap justify-end gap-3">
                     <button className="btn btn-secondary"
                       type="button"
-                      disabled={!currentJob.value || !canCancel(currentJob.value) || cancelling.value || supportMode.value}
+                      disabled={!currentJob || !canCancel(currentJob) || cancelling || supportMode}
                       onClick={cancelSelected}>
-                      {cancelling.value ? <Icon className="mr-2 animate-spin" name="refresh" size="sm" /> : null}
+                      {cancelling ? <Icon className="mr-2 animate-spin" name="refresh" size="sm" /> : null}
                       {t('batchImage.actions.cancelJob')}
                     </button>
-                    {currentJob.value && currentDisplayJob.value && canRetry(currentDisplayJob.value) ? <button className="btn btn-secondary inline-flex min-w-[116px] items-center justify-center"
+                    {currentJob && currentDisplayJob && canRetry(currentDisplayJob) ? <button className="btn btn-secondary inline-flex min-w-[116px] items-center justify-center"
                         type="button"
-                        disabled={retryingBatchId.value === currentJob.value.id}
+                        disabled={retryingBatchId === currentJob.id}
                         onClick={retrySelected}>
-                        <Icon className={cls("mr-2", currentJob.value && retryingBatchId.value === currentJob.value.id ? 'animate-spin' : '')}
+                        <Icon className={cls("mr-2", currentJob && retryingBatchId === currentJob.id ? 'animate-spin' : '')}
                           name="refresh"
                           size="sm" />
                         {" "}
@@ -2121,42 +2188,42 @@ API 调用规范：
                       </button> : null}
                     <button className="btn btn-primary inline-flex min-w-[112px] items-center justify-center"
                       type="button"
-                      disabled={!currentJob.value || !canDownload(currentJob.value) || downloading.value}
+                      disabled={!currentJob || !canDownload(currentJob) || downloading}
                       onClick={downloadSelected}>
-                      <Icon className={cls("mr-2", currentJob.value && isDownloadingJob(currentJob.value.id) ? 'animate-spin' : '')}
-                        name={currentJob.value && isDownloadingJob(currentJob.value.id) ? 'refresh' : 'download'}
+                      <Icon className={cls("mr-2", currentJob && isDownloadingJob(currentJob.id) ? 'animate-spin' : '')}
+                        name={currentJob && isDownloadingJob(currentJob.id) ? 'refresh' : 'download'}
                         size="sm" />
                       {" "}
                       {t('batchImage.actions.downloadZip')}
                     </button>
                   </div></Fragment>}>
-                {currentJob.value ? <div className="space-y-4">
+                {currentJob ? <div className="space-y-4">
                     <div className="surface-subcard px-4 py-3">
                       <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
                         <div className="min-w-0 text-center">
                           <p className="text-xs surface-muted">{t('common.status')}</p>
                           <div className="mt-1 flex justify-center">
-                            <span className={cls("badge whitespace-nowrap", statusBadgeClass(currentDisplayJob.value || currentJob.value))}>{statusLabel(currentDisplayJob.value || currentJob.value)}</span>
+                            <span className={cls("badge whitespace-nowrap", statusBadgeClass(currentDisplayJob || currentJob))}>{statusLabel(currentDisplayJob || currentJob)}</span>
                           </div>
                         </div>
                         <div className="min-w-0 text-center">
                           <p className="text-xs surface-muted">
-                            {hasChildJobs(currentJob.value.id) ? t('batchImage.detail.aggregatedResult') : t('batchImage.detail.result')}
+                            {hasChildJobs(currentJob.id) ? t('batchImage.detail.aggregatedResult') : t('batchImage.detail.result')}
                           </p>
                           <p className="mt-1 flex items-center justify-center gap-2 font-medium tabular-nums">
-                            <span className="text-emerald-600 dark:text-emerald-300">{(currentDisplayJob.value || currentJob.value).success_count}</span>
+                            <span className="text-emerald-600 dark:text-emerald-300">{(currentDisplayJob || currentJob).success_count}</span>
                             <span className="text-gray-300 dark:text-dark-500">/</span>
-                            <span className={cls((currentDisplayJob.value || currentJob.value).fail_count > 0 ? 'text-red-600 dark:text-red-300' : 'surface-muted')}>{(currentDisplayJob.value || currentJob.value).fail_count}</span>
+                            <span className={cls((currentDisplayJob || currentJob).fail_count > 0 ? 'text-red-600 dark:text-red-300' : 'surface-muted')}>{(currentDisplayJob || currentJob).fail_count}</span>
                           </p>
                         </div>
                         <div className="min-w-0 text-center">
                           <p className="text-xs surface-muted">{t('batchImage.detail.cost')}</p>
-                          <p className="mt-1 truncate font-medium text-gray-900 dark:text-white">{costLabel(currentDisplayJob.value || currentJob.value)}</p>
+                          <p className="mt-1 truncate font-medium text-gray-900 dark:text-white">{costLabel(currentDisplayJob || currentJob)}</p>
                         </div>
                         <div className="min-w-0 text-center">
                           <p className="text-xs surface-muted">{t('batchImage.detail.downloadStatus')}</p>
                           <p className="mt-1 truncate font-medium text-gray-900 dark:text-white">
-                            {currentJob.value.downloaded_at ? formatDate(currentJob.value.downloaded_at) : t('batchImage.list.notDownloaded')}
+                            {currentJob.downloaded_at ? formatDate(currentJob.downloaded_at) : t('batchImage.list.notDownloaded')}
                           </p>
                         </div>
                       </div>
@@ -2165,14 +2232,14 @@ API 调用规范：
                       <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('batchImage.detail.items')}</h3>
                       <button className="btn btn-secondary btn-sm"
                         type="button"
-                        disabled={refreshing.value || loadingItems.value}
+                        disabled={refreshing || loadingItems}
                         onClick={refreshDetail}>
-                        <Icon className={cls("mr-1.5", refreshing.value || loadingItems.value ? 'animate-spin' : '')} name="refresh" size="sm" />
+                        <Icon className={cls("mr-1.5", refreshing || loadingItems ? 'animate-spin' : '')} name="refresh" size="sm" />
                         {" "}
                         {t('common.refresh')}
                       </button>
                     </div>
-                    {items.value.length ? <div className="record-table-scroll overflow-x-auto rounded-lg border border-[var(--surface-edge)] surface-inset">
+                    {items.length ? <div className="record-table-scroll overflow-x-auto rounded-lg border border-[var(--surface-edge)] surface-inset">
                         <table className="record-table w-full min-w-[860px] table-fixed divide-y divide-[var(--surface-edge)] text-sm">
                           <colgroup>
                             <col className="w-[18%]" />
@@ -2191,7 +2258,7 @@ API 调用规范：
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[var(--surface-edge)]">
-                            {vFor(items.value, (item) => (<tr className={cls("align-middle", detailItemRowClass(item))} key={itemPreviewKey(item)}>
+                            {items.map((item) => (<tr className={cls("align-middle", detailItemRowClass(item))} key={itemPreviewKey(item)}>
                                 <td className="px-3 py-2.5 text-center">
                                   <span className={cls("block min-w-0 truncate font-mono text-sm", isRecoveredOriginalFailure(item) ? 'surface-muted' : 'text-gray-900 dark:text-white')}
                                     title={item.custom_id}>{item.custom_id}</span>
@@ -2213,7 +2280,7 @@ API 调用规范：
                                 </td>
                                 <td className="px-3 py-2.5 text-center">
                                   <div className="mx-auto h-12 w-12 overflow-hidden rounded-md border border-[var(--surface-edge)] surface-inset">
-                                    {itemPreviewUrls[itemPreviewKey(item)] && !previewErrorIds.value.has(itemPreviewKey(item)) ? <button className="block h-full w-full overflow-hidden"
+                                    {itemPreviewUrls[itemPreviewKey(item)] && !previewErrorIds.has(itemPreviewKey(item)) ? <button className="block h-full w-full overflow-hidden"
                                         type="button"
                                         title={t('batchImage.detail.previewZoom', { id: item.custom_id })}
                                         onClick={() => openImagePreview(item)}>
@@ -2223,11 +2290,11 @@ API 调用规范：
                                           onError={() => handlePreviewError(itemPreviewKey(item))} />
                                       </button> : canLoadItemPreview(item) ? <button className="flex h-full w-full items-center justify-center transition-colors hover:surface-hover hover:text-primary-600 disabled:cursor-wait disabled:opacity-70 surface-muted"
                                         type="button"
-                                        disabled={previewLoadingIds.value.has(itemPreviewKey(item))}
-                                        title={previewErrorIds.value.has(itemPreviewKey(item)) ? t('batchImage.detail.previewReload') : t('batchImage.detail.previewLoad')}
+                                        disabled={previewLoadingIds.has(itemPreviewKey(item))}
+                                        title={previewErrorIds.has(itemPreviewKey(item)) ? t('batchImage.detail.previewReload') : t('batchImage.detail.previewLoad')}
                                         onClick={() => loadItemPreview(item)}>
-                                        <Icon className={cls(previewLoadingIds.value.has(itemPreviewKey(item)) ? 'animate-spin' : '')}
-                                          name={previewLoadingIds.value.has(itemPreviewKey(item)) ? 'refresh' : 'eye'}
+                                        <Icon className={cls(previewLoadingIds.has(itemPreviewKey(item)) ? 'animate-spin' : '')}
+                                          name={previewLoadingIds.has(itemPreviewKey(item)) ? 'refresh' : 'eye'}
                                           size="sm" />
                                       </button> : <div className="flex h-full w-full items-center justify-center surface-muted"
                                         title={item.image_count > 0 ? t('batchImage.detail.previewUnavailable') : t('batchImage.detail.noImage')}><Icon name="document" size="sm" /></div>}
@@ -2241,40 +2308,40 @@ API 调用规范：
                           </tbody>
                         </table>
                       </div> : <div className="rounded-lg border border-dashed border-[var(--surface-edge)] py-10 text-center">
-                        <Icon className={cls("mx-auto mb-3 text-gray-400", loadingItems.value ? 'animate-spin' : '')} name="refresh" size="lg" />
+                        <Icon className={cls("mx-auto mb-3 text-gray-400", loadingItems ? 'animate-spin' : '')} name="refresh" size="lg" />
                         <p className="text-sm font-medium surface-muted">
-                          {loadingItems.value ? t('batchImage.detail.loadingItems') : t('batchImage.detail.noItems')}
+                          {loadingItems ? t('batchImage.detail.loadingItems') : t('batchImage.detail.noItems')}
                         </p>
-                        {!loadingItems.value ? <p className="mt-1 text-sm surface-muted">{t('batchImage.detail.noItemsHint')}</p> : null}
+                        {!loadingItems ? <p className="mt-1 text-sm surface-muted">{t('batchImage.detail.noItemsHint')}</p> : null}
                       </div>}
                   </div> : null}
               </BaseDialog>
-              <BaseDialog open={!!previewImageItem.value}
-                title={previewImageItem.value?.custom_id || t('batchImage.imagePreview.title')}
+              <BaseDialog open={!!previewImageItem}
+                title={previewImageItem?.custom_id || t('batchImage.imagePreview.title')}
                 width="extra-wide"
                 zIndex={60}
                 onClose={closeImagePreview}>
                 <div className="space-y-3">
                   <div className="rounded-lg border border-amber-200 bg-amber-50/[0.15] px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">{t('batchImage.imagePreview.notice')}</div>
                   <div className="flex min-h-[420px] items-center justify-center rounded-lg surface-inset p-4">
-                    {previewImageUrl.value ? <img className="max-h-[70vh] max-w-full rounded-md object-contain"
-                        src={previewImageUrl.value}
-                        alt={previewImageItem.value?.custom_id || ''} /> : null}
+                    {previewImageUrl ? <img className="max-h-[70vh] max-w-full rounded-md object-contain"
+                        src={previewImageUrl}
+                        alt={previewImageItem?.custom_id || ''} /> : null}
                   </div>
                 </div>
               </BaseDialog>
-              <BaseDialog open={showCreateModal.value}
+              <BaseDialog open={showCreateModal}
                 title={t('batchImage.create.title')}
                 width="wide"
                 onClose={closeCreateModal}
                 footer={<Fragment><div className="flex flex-wrap justify-end gap-3">
-                    <button className="btn btn-secondary" type="button" disabled={submitting.value} onClick={closeCreateModal}>{t('common.cancel')}</button>
+                    <button className="btn btn-secondary" type="button" disabled={submitting} onClick={closeCreateModal}>{t('common.cancel')}</button>
                     <button className="btn btn-primary inline-flex min-w-[120px] justify-center"
                       type="button"
-                      disabled={!props.canSubmit || supportMode.value || submitting.value || loadingModels.value || (parsedItems.value.length === 0 && !promptDraft.value.trim()) || !selectedApiKey.value || !form.model}
+                      disabled={!props.canSubmit || supportMode || submitting || loadingModels || (parsedItems.length === 0 && !promptDraft.trim()) || !selectedApiKey || !form.model}
                       onClick={submitJob}>
-                      {submitting.value ? <Icon className="mr-2 animate-spin" name="refresh" size="sm" /> : null}
-                      {submitting.value ? t('common.submitting') : t('batchImage.actions.submitJob')}
+                      {submitting ? <Icon className="mr-2 animate-spin" name="refresh" size="sm" /> : null}
+                      {submitting ? t('common.submitting') : t('batchImage.actions.submitJob')}
                     </button>
                   </div></Fragment>}>
                 <form className="space-y-5" onSubmit={event => { event.preventDefault(); submitJob() }}>
@@ -2286,25 +2353,25 @@ API 调用规范：
                         maxLength={255}
                         placeholder={t('batchImage.create.taskNamePlaceholder')}
                         value={form.taskName ?? ''}
-                        onChange={($event: any) => { form.taskName = $event.target.value }} />
+                        onChange={($event: any) => updateForm({ taskName: $event.target.value })} />
                     </div>
                     <div className="md:col-span-2">
                       <label className="input-label">{t('batchImage.create.apiKey')}</label>
-                      <Select disabled={loadingKeys.value}
+                      <Select disabled={loadingKeys}
                         searchable={false}
-                        options={[{ value: 0, label: loadingKeys.value ? t('batchImage.create.loadingKeys') : t('batchImage.create.selectKeyPlaceholder') }, ...geminiApiKeys.value.map(key => ({ value: key.id, label: key.name + ' · ' + key.group?.name || 'Gemini' }))]}
+                        options={[{ value: 0, label: loadingKeys ? t('batchImage.create.loadingKeys') : t('batchImage.create.selectKeyPlaceholder') }, ...geminiApiKeys.map(key => ({ value: key.id, label: key.name + ' · ' + key.group?.name || 'Gemini' }))]}
                         value={form.apiKeyId}
-                        onChange={v => { form.apiKeyId = Number(v) }} />
-                      {!loadingKeys.value && geminiApiKeys.value.length === 0 ? <p className="input-hint text-amber-600 dark:text-amber-400">{t('batchImage.create.noKeysHint')}</p> : null}
+                        onChange={v => updateForm({ apiKeyId: Number(v) })} />
+                      {!loadingKeys && geminiApiKeys.length === 0 ? <p className="input-hint text-amber-600 dark:text-amber-400">{t('batchImage.create.noKeysHint')}</p> : null}
                     </div>
                     <div>
                       <label className="input-label">{t('batchImage.create.model')}</label>
-                      <Select disabled={loadingModels.value || availableBatchImageModels.value.length === 0}
+                      <Select disabled={loadingModels || availableBatchImageModels.length === 0}
                         searchable={false}
-                        options={[...(loadingModels.value ? [{ value: '', label: batchImageText('loadingModels') }] : []), ...(!(loadingModels.value) && (availableBatchImageModels.value.length === 0) ? [{ value: '', label: batchImageText('noModels') }] : []), ...availableBatchImageModels.value.map(model => ({ value: model.value, label: model.label }))]}
+                        options={[...(loadingModels ? [{ value: '', label: batchImageText('loadingModels') }] : []), ...(!(loadingModels) && (availableBatchImageModels.length === 0) ? [{ value: '', label: batchImageText('noModels') }] : []), ...availableBatchImageModels.map(model => ({ value: model.value, label: model.label }))]}
                         value={form.model}
-                        onChange={v => { form.model = String(v) }} />
-                      {modelLoadError.value ? <p className="input-hint text-amber-600 dark:text-amber-400">{modelLoadError.value}</p> : selectedApiKey.value && !loadingModels.value && availableBatchImageModels.value.length === 0 ? <p className="input-hint text-amber-600 dark:text-amber-400">{batchImageText('noModelsHint')}</p> : null}
+                        onChange={v => updateForm({ model: String(v) })} />
+                      {modelLoadError ? <p className="input-hint text-amber-600 dark:text-amber-400">{modelLoadError}</p> : selectedApiKey && !loadingModels && availableBatchImageModels.length === 0 ? <p className="input-hint text-amber-600 dark:text-amber-400">{batchImageText('noModelsHint')}</p> : null}
                     </div>
                     <div>
                       <label className="input-label">{t('batchImage.create.imageSize')}</label>
@@ -2316,41 +2383,41 @@ API 调用规范：
                       <Select searchable={false}
                         options={[{ value: 'image/png', label: 'PNG' }, { value: 'image/jpeg', label: 'JPEG' }, { value: 'image/webp', label: 'WebP' }]}
                         value={form.responseMimeType}
-                        onChange={v => { form.responseMimeType = String(v) }} />
+                        onChange={v => updateForm({ responseMimeType: String(v) })} />
                     </div>
                     <div>
                       <label className="input-label">{t('batchImage.create.estimatedOutput')}</label>
                       <div className="input flex items-center surface-inset surface-muted">
-                        {t('batchImage.create.estimatedOutputValue', { images: estimatedOutputCount.value, prompts: promptRows.value.length })}
+                        {t('batchImage.create.estimatedOutputValue', { images: estimatedOutputCount, prompts: promptRows.length })}
                       </div>
                     </div>
                   </div>
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-3">
                       <label className="input-label mb-0">{t('batchImage.detail.prompt')}</label>
-                      <span className="text-xs surface-muted">{t('batchImage.create.promptAdded', { count: promptRows.value.length })}</span>
+                      <span className="text-xs surface-muted">{t('batchImage.create.promptAdded', { count: promptRows.length })}</span>
                     </div>
                     <div className="surface-subcard p-3">
                       <textarea className="h-[76px] w-full resize-y rounded-lg border border-[var(--surface-edge)] surface-inset px-3 py-2 text-sm leading-5 outline-hidden focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:text-gray-100 dark:focus:ring-primary-900/40"
                         rows={3}
                         placeholder={t('batchImage.create.promptPlaceholder')}
-                        value={promptDraft.value ?? ''}
-                        onChange={($event: any) => { promptDraft.value = $event.target.value }}></textarea>
+                        value={promptDraft ?? ''}
+                        onChange={($event: any) => update({ promptDraft: $event.target.value })}></textarea>
                       <div className="mt-2 grid gap-2 md:grid-cols-[minmax(0,1fr)_132px_132px_112px] md:items-center">
                         <input className="input h-9 text-sm"
                           type="text"
                           maxLength={255}
                           placeholder={t('batchImage.create.customIdPlaceholder')}
-                          value={customIdDraft.value ?? ''}
-                          onChange={($event: any) => { customIdDraft.value = $event.target.value }} />
+                          value={customIdDraft ?? ''}
+                          onChange={($event: any) => update({ customIdDraft: $event.target.value })} />
                         <Select triggerClass="h-9 py-0 text-sm"
                           title={t('batchImage.create.outputCountPerPrompt')}
                           aria-label={t('batchImage.create.outputCountPerPrompt')}
                           searchable={false}
                           options={outputCountOptions.map(count => ({ value: count, label: t('batchImage.create.outputCountOption', { n: count }) }))}
-                          value={outputCountDraft.value}
-                          onChange={v => { outputCountDraft.value = Number(v) }} />
-                        <label className={cls("btn btn-secondary h-9 cursor-pointer justify-center text-sm", referenceImageDrafts.value.length >= selectedModelReferenceLimit.value ? 'pointer-events-none opacity-60' : '')}>
+                          value={outputCountDraft}
+                          onChange={v => update({ outputCountDraft: Number(v) })} />
+                        <label className={cls("btn btn-secondary h-9 cursor-pointer justify-center text-sm", referenceImageDrafts.length >= selectedModelReferenceLimit ? 'pointer-events-none opacity-60' : '')}>
                           <Icon className="mr-1.5" name="upload" size="sm" />
                           {" "}
                           {t('batchImage.create.referenceImage')}
@@ -2359,16 +2426,16 @@ API 调用规范：
                             type="file"
                             accept="image/png,image/jpeg,image/webp"
                             multiple
-                            disabled={referenceImageDrafts.value.length >= selectedModelReferenceLimit.value}
+                            disabled={referenceImageDrafts.length >= selectedModelReferenceLimit}
                             onChange={handleReferenceImageFiles} />
                         </label>
                         <button className="btn btn-secondary h-9 justify-center whitespace-nowrap px-4 text-sm"
                           type="button"
-                          disabled={!promptDraft.value.trim()}
+                          disabled={!promptDraft.trim()}
                           onClick={addPromptRow}><Icon className="mr-1.5" name="plus" size="sm" />{" "}{t('common.add')}</button>
                       </div>
-                      {referenceImageDrafts.value.length ? <div className="mt-3 flex flex-wrap gap-2">
-                          {vFor(referenceImageDrafts.value, (ref, refIndex) => (<span className="inline-flex max-w-full items-center gap-1 rounded-md border border-[var(--surface-edge)] surface-inset px-2 py-1 text-xs surface-muted"
+                      {referenceImageDrafts.length ? <div className="mt-3 flex flex-wrap gap-2">
+                          {referenceImageDrafts.map((ref, refIndex) => (<span className="inline-flex max-w-full items-center gap-1 rounded-md border border-[var(--surface-edge)] surface-inset px-2 py-1 text-xs surface-muted"
                               key={`${ref.name}-${refIndex}`}>
                               <span className="max-w-[180px] truncate">{ref.name}</span>
                               <button className="hover:text-red-600 surface-muted"
@@ -2378,11 +2445,11 @@ API 调用规范：
                             </span>))}
                         </div> : null}
                       <p className="mt-2 text-xs surface-muted">
-                        {t('batchImage.create.limitsHint', { maxPerItem: BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM, maxPerJob: BATCH_IMAGE_MAX_OUTPUTS_PER_JOB, refLimit: selectedModelReferenceLimit.value })}
+                        {t('batchImage.create.limitsHint', { maxPerItem: BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM, maxPerJob: BATCH_IMAGE_MAX_OUTPUTS_PER_JOB, refLimit: selectedModelReferenceLimit })}
                       </p>
                     </div>
-                    {promptRows.value.length ? <div className="overflow-hidden rounded-lg border border-[var(--surface-edge)]">
-                        {vFor(promptRows.value, (row, index) => (<div className="flex items-center gap-3 border-b border-[var(--surface-edge)] px-3 py-2 last:border-b-0" key={row.localId}>
+                    {promptRows.length ? <div className="overflow-hidden rounded-lg border border-[var(--surface-edge)]">
+                        {promptRows.map((row, index) => (<div className="flex items-center gap-3 border-b border-[var(--surface-edge)] px-3 py-2 last:border-b-0" key={row.localId}>
                             <span className="w-20 shrink-0 font-mono text-xs surface-muted">{row.custom_id}</span>
                             <p className="min-w-0 flex-1 truncate text-sm text-gray-800 dark:text-gray-100">{row.prompt}</p>
                             {row.output_count > 1 ? <span className="shrink-0 text-xs surface-muted">{" x"}{row.output_count}</span> : null}
@@ -2397,15 +2464,15 @@ API 调用规范：
                       </div> : <div className="rounded-lg border border-dashed border-[var(--surface-edge)] px-3 py-6 text-center text-sm surface-muted">{t('batchImage.create.noPrompts')}</div>}
                   </div>
                   <div className="rounded-lg border border-amber-200 bg-amber-50/[0.15] p-3 text-sm leading-6 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">{t('batchImage.create.cancelNotice')}</div>
-                  {submitting.value ? <div className="rounded-lg border border-sky-200 bg-sky-50/[0.15] p-3 text-sm leading-6 text-sky-800 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-100">{t('batchImage.create.submittingNotice')}</div> : null}
+                  {submitting ? <div className="rounded-lg border border-sky-200 bg-sky-50/[0.15] p-3 text-sm leading-6 text-sky-800 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-100">{t('batchImage.create.submittingNotice')}</div> : null}
                 </form>
               </BaseDialog>
-              <BaseDialog open={showGuideModal.value}
+              <BaseDialog open={showGuideModal}
                 title={t('batchImage.guide.title')}
                 width="wide"
-                onClose={() => showGuideModal.value = false}
+                onClose={() => update({ showGuideModal: false })}
                 footer={<Fragment><div className="flex flex-wrap justify-end gap-3">
-                    <button className="btn btn-secondary" type="button" onClick={() => showGuideModal.value = false}>{t('common.close')}</button>
+                    <button className="btn btn-secondary" type="button" onClick={() => update({ showGuideModal: false })}>{t('common.close')}</button>
                     <button className="btn btn-primary" type="button" onClick={copyInstruction}>
                       <Icon className="mr-2" name="copy" size="sm" />
                       {" "}
@@ -2428,7 +2495,7 @@ API 调用规范：
                       <p className="text-xs surface-muted">{t('batchImage.guide.skillDesc')}</p>
                     </div>
                     <textarea className="min-h-[420px] w-full resize-y rounded-md border border-[var(--surface-edge)] surface-inset p-4 font-mono text-sm leading-6 text-gray-800 outline-hidden focus:border-primary-400 focus:ring-2 focus:ring-primary-100 dark:text-gray-100 dark:focus:border-primary-500 dark:focus:ring-primary-900/40"
-                      value={agentInstruction.value}
+                      value={agentInstruction}
                       readOnly></textarea>
                   </section>
                 </div>
