@@ -27,7 +27,11 @@ vi.mock('@/lib/compatRuntime', async importOriginal => {
 })
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, values?: Record<string, unknown>) => values && Object.keys(values).length ? `${key}:${JSON.stringify(values)}` : key,
+    t: (key: string, values?: Record<string, unknown> | string) => typeof values === 'string'
+      ? values
+      : values?.defaultValue !== undefined
+        ? String(values.defaultValue)
+        : values && Object.keys(values).length ? `${key}:${JSON.stringify(values)}` : key,
   }),
 }))
 
