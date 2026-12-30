@@ -1584,7 +1584,7 @@ export default function KeysView() {
                           min="0"
                           placeholder={t('keys.quotaAmountPlaceholder')}
                           value={formData.quota ?? ''}
-                          onChange={($event: any) => updateFormData({ quota: toNumber($event.target.value) })} />
+                          onChange={($event: any) => updateFormData({ quota: Number($event.target.value) })} />
                       </div>
                       <p className="input-hint">{t('keys.quotaAmountHint')}</p>
                     </div>
@@ -1618,7 +1618,7 @@ export default function KeysView() {
                             min="0"
                             placeholder={'0'}
                             value={formData.rate_limit_5h ?? ''}
-                            onChange={($event: any) => updateFormData({ rate_limit_5h: toNumber($event.target.value) })} />
+                            onChange={($event: any) => updateFormData({ rate_limit_5h: Number($event.target.value) })} />
                         </div>
                         {showEditModal && selectedKey && selectedKey.rate_limit_5h > 0 ? <div className="mt-2">
                             <div className="flex items-center gap-2">
@@ -1654,7 +1654,7 @@ export default function KeysView() {
                             min="0"
                             placeholder={'0'}
                             value={formData.rate_limit_1d ?? ''}
-                            onChange={($event: any) => updateFormData({ rate_limit_1d: toNumber($event.target.value) })} />
+                            onChange={($event: any) => updateFormData({ rate_limit_1d: Number($event.target.value) })} />
                         </div>
                         {showEditModal && selectedKey && selectedKey.rate_limit_1d > 0 ? <div className="mt-2">
                             <div className="flex items-center gap-2">
@@ -1690,7 +1690,7 @@ export default function KeysView() {
                             min="0"
                             placeholder={'0'}
                             value={formData.rate_limit_7d ?? ''}
-                            onChange={($event: any) => updateFormData({ rate_limit_7d: toNumber($event.target.value) })} />
+                            onChange={($event: any) => updateFormData({ rate_limit_7d: Number($event.target.value) })} />
                         </div>
                         {showEditModal && selectedKey && selectedKey.rate_limit_7d > 0 ? <div className="mt-2">
                             <div className="flex items-center gap-2">
