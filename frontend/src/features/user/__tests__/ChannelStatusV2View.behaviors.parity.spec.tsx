@@ -135,6 +135,7 @@ describe('ChannelStatusV2 behavior branches', () => {
     expect(bodyText()).toContain('Try changing the time range or filters')
     expect(mocks.users).not.toHaveBeenCalled()
     expect(matrixProps.current?.rows).toEqual([platformRow])
+    await waitFor(() => expect(screen.getByTitle('Refresh')).toBeEnabled())
 
     const modelRows = [
       { platform: 'openai', model: 'no-health', metrics: metric },
@@ -163,6 +164,7 @@ describe('ChannelStatusV2 behavior branches', () => {
     expect(ttftCard.textContent).toContain('AVG 150ms')
     expect(ttftCard.textContent).toContain('P90 200ms')
     expect(refreshTimer().ms).toBe(10000)
+    await waitFor(() => expect(screen.getByTitle('Refresh')).toBeEnabled())
 
     fireEvent.click(screen.getByRole('button', { name: 'Line chart' }))
     expect(screen.getByTestId('trend-chart')).toBeInTheDocument()
@@ -193,19 +195,7 @@ describe('ChannelStatusV2 behavior branches', () => {
     fireEvent.click(screen.getByTitle('Refresh'))
     expect(await screen.findByText('content_policy')).toBeInTheDocument()
     existsSpy.mockRestore()
-
-    mocks.snapshot.mockResolvedValueOnce(v2Snapshot({
-      metrics: { ...metric, rpm: 1.234, tpm: 600, ttft: { sample_count: 0, p50_ms: null, p90_ms: null, p95_ms: null, avg_ms: null } },
-    }))
-    mocks.matrix.mockResolvedValueOnce({ coverage, group_by: 'platform_group', items: [platformRow] })
-    mocks.errors.mockResolvedValueOnce({ coverage, items: [] })
-    fireEvent.click(screen.getByTitle('Refresh'))
-    await waitFor(() => expect(document.querySelector('.stat-card[title="10"]')).not.toBeNull())
-    expect(document.querySelector('.stat-card[title="1.23"]')).not.toBeNull()
-    const missingTtft = statCard('First token P50')
-    expect(missingTtft.getAttribute('title')).toBe('-')
-    expect(missingTtft.querySelector('strong')?.textContent).toBe('-')
-    expect(missingTtft.querySelector('strong')?.className).toContain('surface-muted')
+    await waitFor(() => expect(screen.getByTitle('Refresh')).toBeEnabled())
 
     mocks.snapshot.mockResolvedValue(v2Snapshot())
     mocks.matrix.mockResolvedValue({ coverage, group_by: 'platform', items: [platformRow] })
@@ -243,8 +233,23 @@ describe('ChannelStatusV2 behavior branches', () => {
     await act(async () => { pendingRefresh.resolve(v2Snapshot()) })
     await waitFor(() => expect(bodyText()).not.toContain('Updating data'))
     expect(mocks.snapshot.mock.calls.length).toBe(calls + 2)
+    view.unmount()
+
+    flags.throughputHidden = false
+    mocks.snapshot.mockResolvedValue(v2Snapshot({
+      metrics: { ...metric, rpm: 1.234, tpm: 600, ttft: { sample_count: 0, p50_ms: null, p90_ms: null, p95_ms: null, avg_ms: null } },
+    }))
+    mocks.matrix.mockResolvedValue({ coverage, group_by: 'platform', items: [platformRow] })
+    mocks.models.mockResolvedValue({ coverage, items: [] })
+    const metricsView = await renderUser(<ChannelStatusV2View />)
+    await waitFor(() => expect(document.querySelector('.stat-card[title="10"]')).not.toBeNull())
+    expect(document.querySelector('.stat-card[title="1.23"]')).not.toBeNull()
+    const missingTtft = statCard('First token P50')
+    expect(missingTtft.getAttribute('title')).toBe('-')
+    expect(missingTtft.querySelector('strong')?.textContent).toBe('-')
+    expect(missingTtft.querySelector('strong')?.className).toContain('surface-muted')
+    metricsView.unmount()
     setIntervalSpy.mockRestore()
     clearIntervalSpy.mockRestore()
-    view.unmount()
   }, 15_000)
 })
