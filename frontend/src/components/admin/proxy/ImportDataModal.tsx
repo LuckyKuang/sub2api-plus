@@ -147,7 +147,7 @@ export default function ImportDataModal(props: Props) {
           </div>
           {result ? <div className="space-y-2 rounded-lg border border-[var(--surface-edge)] p-4">
             <div className="text-sm font-medium text-gray-900 dark:text-white">{t('admin.proxies.dataImportResult')}</div>
-            <div className="text-sm surface-muted">{t('admin.proxies.dataImportResultSummary', result)}</div>
+            <div className="text-sm surface-muted">{t('admin.proxies.dataImportResultSummary', result as unknown as Record<string, unknown>)}</div>
             {errorItems.length ? <div className="mt-2">
               <div className="text-sm font-medium text-red-600 dark:text-red-400">{t('admin.proxies.dataImportErrors')}</div>
               <div className="mt-2 max-h-48 overflow-auto rounded-lg surface-inset p-3 font-mono text-xs">
