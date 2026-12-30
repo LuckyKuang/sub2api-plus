@@ -14,7 +14,6 @@
   "components/admin/group/GroupRateMultipliersModal.tsx",
   "components/admin/monitor/MonitorFormDialog.tsx",
   "components/admin/monitor/MonitorTemplateManagerDialog.tsx",
-  "components/admin/settings/CodexErrorMessagesPanel.tsx",
   "components/keys/KeyTestModal.tsx",
   "components/keys/UseKeyModal.tsx",
   "components/payment/PaymentProviderDialog.tsx",
@@ -30,8 +29,6 @@
   "features/admin/ScheduledTestsPanel.tsx",
   "features/admin/UsersView.tsx",
   "features/channel-monitor-v2/MonitorPlatformManager.tsx",
-  "features/channel-monitor-v2/MonitorSettingsPanel.tsx",
-  "features/prompt-audit/components/EventWorkspace.tsx",
   "features/user/AsyncImageView.tsx",
   "features/user/BatchImageGuideView.tsx",
   "features/user/KeysPage.tsx",
@@ -52,7 +49,6 @@
   "views/admin/ops/components/OpsAlertRulesCard.tsx",
   "views/admin/ops/components/OpsConcurrencyCard.tsx",
   "views/admin/ops/components/OpsDashboardHeader.tsx",
-  "views/admin/ops/components/OpsErrorDetailModal.tsx",
   "views/admin/ops/components/OpsSettingsDialog.tsx",
   "views/admin/ops/components/OpsSystemLogTable.tsx"
 ]

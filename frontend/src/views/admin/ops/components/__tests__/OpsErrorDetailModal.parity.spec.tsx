@@ -10,11 +10,11 @@ const api = vi.hoisted(() => ({
 const notices = vi.hoisted(() => ({ showError: vi.fn() }))
 const clipboard = vi.hoisted(() => ({ copy: vi.fn() }))
 vi.mock('@/api/admin/ops', () => ({ default: api, opsAPI: api }))
-vi.mock('@/lib/compatServices', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/compatServices')>()),
-  useAppStore: () => notices,
-  useClipboard: () => ({ copyToClipboard: clipboard.copy }),
-}))
+vi.mock('@/stores/app', () => {
+  const state = { showError: notices.showError }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
+})
+vi.mock('@/hooks/useClipboard', () => ({ useClipboard: () => ({ copied: false, copyToClipboard: clipboard.copy }) }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }))
 
 function errorDetail(overrides: Record<string, unknown> = {}) {
