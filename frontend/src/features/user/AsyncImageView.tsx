@@ -192,7 +192,6 @@ export default function AsyncImageView(rawProps: Props) {
     { value: 'completed', label: t('asyncImage.status.completed') },
     { value: 'failed', label: t('asyncImage.status.failed') },
   ]
-  const formApiKey = eligibleKeys.find(key => key.id === form.apiKeyId) || null
   const selectedModelFamily = imageModelFamily(form.model)
   const selectedModelIsGPTImage2 = isGPTImage2(form.model)
   const selectedModelUsesQuality = selectedModelFamily === 'gpt'

@@ -84,9 +84,7 @@ export default function UsageView({ className }: { className?: string } = {}) {
   const errorPageRef = useRef(1)
   const [errorPageSize, setErrorPageSize] = useState(20)
   const errorPageSizeRef = useRef(20)
-  const [errorSortBy, setErrorSortBy] = useState('created_at')
   const errorSortByRef = useRef('created_at')
-  const [errorSortOrder, setErrorSortOrder] = useState<'asc' | 'desc'>('desc')
   const errorSortOrderRef = useRef<'asc' | 'desc'>('desc')
   const [errorTotal, setErrorTotal] = useState(0)
   const [errorFilter, setErrorFilter] = useState<{ model: string | null; category: string; api_key_id: number | null; status_code: number | null }>({
@@ -113,8 +111,6 @@ export default function UsageView({ className }: { className?: string } = {}) {
   function updateErrorSort(by: string, order: 'asc' | 'desc') {
     errorSortByRef.current = by
     errorSortOrderRef.current = order
-    setErrorSortBy(by)
-    setErrorSortOrder(order)
   }
 
   const [apiKeys, setApiKeys] = useState<ApiKey[]>([])
