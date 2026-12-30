@@ -70,7 +70,7 @@ export default function OpenAIFastPolicyUserSelector(props: Props) {
       try {
         const results = await adminAPI.usage.searchUsers(query);
         if (sequence === searchSequence.current) {
-          setSearchResults(results);
+          setSearchResults(Array.isArray(results) ? results : []);
         }
       } catch {
         if (sequence === searchSequence.current) {

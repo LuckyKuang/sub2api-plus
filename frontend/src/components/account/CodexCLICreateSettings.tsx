@@ -12,6 +12,8 @@ interface Props { enabled: boolean; configToml: string; disabled?: boolean; acti
 export default function CodexCLICreateSettings(props: Props) {
   const emit = (event: string, ...args: any[]) => { const handler = (props as any)['on' + event.replace(/[:-]+(.)?/g, (_m: string, c?: string) => (c || '').toUpperCase()).replace(/^./, (c: string) => c.toUpperCase())]; if (typeof handler === 'function') handler(...args) }
   const { t } = useTranslation()
+  const tRef = useRef(t)
+  tRef.current = t
   const [runtime, setRuntime] = useState<CodexCLIRuntimeStatus | null>(null)
   const [checking, setChecking] = useState(false)
   const [errorKey, setErrorKey] = useState('')
@@ -49,10 +51,10 @@ export default function CodexCLICreateSettings(props: Props) {
     if (!props.active || !runtime?.bridge_enabled) return null
     if (props.enabled && !runtime?.execution_available) {
       setErrorKey('codexCli.account.runtimeUnavailable')
-      throw new Error(t('codexCli.account.runtimeUnavailable'))
+      throw new Error(tRef.current('codexCli.account.runtimeUnavailable'))
     }
     return { enabled: props.enabled, config_toml: props.configToml }
-  }, [props.active, props.enabled, props.configToml, runtime, t])
+  }, [props.active, props.enabled, props.configToml, runtime])
 
   useImperativeHandle((props as any).ref, () => ({ prepareCreate }), [prepareCreate])
 
