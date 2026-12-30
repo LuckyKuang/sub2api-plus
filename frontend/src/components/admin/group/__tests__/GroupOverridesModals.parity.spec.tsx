@@ -18,6 +18,10 @@ vi.mock('@/api/admin', () => ({ adminAPI: {
 vi.mock('@/api/admin/users', () => ({ default: { list: api.usersList } }))
 vi.mock('@/api/admin/accounts', () => ({ default: { list: vi.fn() } }))
 vi.mock('@/lib/compatServices', () => ({ useAppStore: () => ({ showError: api.showError, showSuccess: api.showSuccess }) }))
+vi.mock('@/stores/app', () => {
+  const state = { showError: api.showError, showSuccess: api.showSuccess }
+  return { useAppStore: Object.assign((selector?: (s: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state, subscribe: () => () => {} }) }
+})
 vi.mock('@/lib/compatRuntime', async importOriginal => {
   const actual = await importOriginal<typeof import('@/lib/compatRuntime')>()
   return { ...actual, useI18n: () => ({ t: (key: string) => key, te: () => false, locale: { value: 'en' } }) }

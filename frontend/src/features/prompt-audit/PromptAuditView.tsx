@@ -1,7 +1,8 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-unused-vars */
-import { useSetup, ref, reactive, computed, onMounted, useI18n, cls, sty, vFor } from '@/lib/compatRuntime'
-import { Fragment } from 'react'
-import { useAppStore } from '@/lib/compatServices'
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { cls, sty } from '@/utils/classNames'
+import { useAppStore } from '@/stores/app'
 import { extractApiErrorCode, extractApiErrorMessage } from '@/utils/apiError'
 import RuntimeOverview from './components/RuntimeOverview'
 import EndpointPool from './components/EndpointPool'
@@ -29,366 +30,442 @@ import { Toggle } from '@/components/common/Toggle'
 
 type PromptAuditPageTab = 'config' | 'events'
 
+interface LoadingState {
+  config: boolean
+  runtime: boolean
+  groups: boolean
+  events: boolean
+  saving: boolean
+  detail: boolean
+  deleting: boolean
+  previewing: boolean
+}
+
+interface DeleteRequest {
+  mode: '' | 'single' | 'batch'
+  ids: number[]
+}
+
 export default function PromptAuditView() {
-  const $s = useSetup(function useSetupState() {
+  const { t, i18n } = useTranslation()
+  const locale = i18n?.resolvedLanguage || i18n?.language || 'en'
+  const tRef = useRef(t)
+  tRef.current = t
 
+  const [activeTab, setActiveTab] = useState<PromptAuditPageTab>('events')
+  const pageTabs = [
+    { id: 'events' as const, label: t('admin.promptAudit.tabs.events') },
+    { id: 'config' as const, label: t('admin.promptAudit.tabs.config') },
+  ]
+  const [serverConfig, setServerConfig] = useState<PromptAuditDraft | null>(null)
+  const [draft, setDraft] = useState<PromptAuditDraft | null>(null)
+  const [runtime, setRuntime] = useState<PromptAuditRuntime | null>(null)
+  const [groups, setGroups] = useState<PromptAuditGroup[]>([])
+  const [events, setEvents] = useState<PromptEventPage>({ items: [], total: 0, page: 1, page_size: 20, pages: 0 })
+  const [filters, setFilters] = useState<PromptEventFilters>(emptyEventFilters)
+  const [appliedFilters, setAppliedFilters] = useState<PromptEventFilters>(emptyEventFilters)
+  const [selectedEventIds, setSelectedEventIds] = useState<number[]>([])
+  const [activeEvent, setActiveEvent] = useState<PromptAuditEvent | null>(null)
+  const [showEventDetail, setShowEventDetail] = useState(false)
+  const [probeResults, setProbeResults] = useState<Record<string, PromptProbeResult>>({})
+  const [probingIds, setProbingIds] = useState<string[]>([])
+  const [showFilterDelete, setShowFilterDelete] = useState(false)
+  const [deletePreview, setDeletePreview] = useState<PromptDeletePreview | null>(null)
+  const [deletePreviewFilters, setDeletePreviewFilters] = useState<PromptEventFilters | null>(null)
+  const [showBlockingConfirmation, setShowBlockingConfirmation] = useState(false)
+  const [deleteRequest, setDeleteRequest] = useState<DeleteRequest>({ mode: '', ids: [] })
+  const [loading, setLoading] = useState<LoadingState>({ config: false, runtime: false, groups: false, events: false, saving: false, detail: false, deleting: false, previewing: false })
+  const [loadErrors, setLoadErrors] = useState<PromptLoadErrors>({ config: '', runtime: '', groups: '', events: '' })
+  const dirty = draftFingerprint(draft) !== draftFingerprint(serverConfig)
 
-    const { t, locale } = useI18n()
-    const appStore = useAppStore()
+  const draftRef = useRef(draft)
+  draftRef.current = draft
+  const serverConfigRef = useRef(serverConfig)
+  serverConfigRef.current = serverConfig
+  const eventsRef = useRef(events)
+  eventsRef.current = events
+  const appliedFiltersRef = useRef(appliedFilters)
+  appliedFiltersRef.current = appliedFilters
+  const selectedEventIdsRef = useRef(selectedEventIds)
+  selectedEventIdsRef.current = selectedEventIds
+  const probingIdsRef = useRef(probingIds)
+  probingIdsRef.current = probingIds
+  const deletePreviewRef = useRef(deletePreview)
+  deletePreviewRef.current = deletePreview
+  const deletePreviewFiltersRef = useRef(deletePreviewFilters)
+  deletePreviewFiltersRef.current = deletePreviewFilters
+  const deleteRequestRef = useRef(deleteRequest)
+  deleteRequestRef.current = deleteRequest
 
-    const activeTab = ref<PromptAuditPageTab>('events')
-    const pageTabs = computed(() => [
-      { id: 'events' as const, label: t('admin.promptAudit.tabs.events') },
-      { id: 'config' as const, label: t('admin.promptAudit.tabs.config') },
-    ])
-    const serverConfig = ref<PromptAuditDraft | null>(null)
-    const draft = ref<PromptAuditDraft | null>(null)
-    const runtime = ref<PromptAuditRuntime | null>(null)
-    const groups = ref<PromptAuditGroup[]>([])
-    const events = reactive<PromptEventPage>({ items: [], total: 0, page: 1, page_size: 20, pages: 0 })
-    const filters = ref<PromptEventFilters>(emptyEventFilters())
-    const appliedFilters = ref<PromptEventFilters>(emptyEventFilters())
-    const selectedEventIds = ref<number[]>([])
-    const activeEvent = ref<PromptAuditEvent | null>(null)
-    const showEventDetail = ref(false)
-    const probeResults = reactive<Record<string, PromptProbeResult>>({})
-    const probingIds = ref<string[]>([])
-    const showFilterDelete = ref(false)
-    const deletePreview = ref<PromptDeletePreview | null>(null)
-    const deletePreviewFilters = ref<PromptEventFilters | null>(null)
-    const showBlockingConfirmation = ref(false)
-    const deleteRequest = reactive<{ mode: '' | 'single' | 'batch'; ids: number[] }>({ mode: '', ids: [] })
-    const loading = reactive({ config: false, runtime: false, groups: false, events: false, saving: false, detail: false, deleting: false, previewing: false })
-    const loadErrors = reactive<PromptLoadErrors>({ config: '', runtime: '', groups: '', events: '' })
-    const dirty = computed(() => draftFingerprint(draft.value) !== draftFingerprint(serverConfig.value))
+  function errorMessage(error: unknown, fallbackKey: string): string {
+    const code = extractApiErrorCode(error)
+    if (code) {
+      const key = `admin.promptAudit.errors.${code}`
+      const translated = tRef.current(key)
+      if (translated !== key) return translated
+    }
+    return extractApiErrorMessage(error, tRef.current(fallbackKey))
+  }
 
-    function errorMessage(error: unknown, fallbackKey: string): string {
+  async function loadConfig() {
+    setLoading(prev => ({ ...prev, config: true }))
+    setLoadErrors(prev => ({ ...prev, config: '' }))
+    try {
+      const config = await promptAuditAPI.getConfig()
+      setServerConfig(configToDraft(config))
+      setDraft(configToDraft(config))
+    } catch (error) {
+      setLoadErrors(prev => ({ ...prev, config: errorMessage(error, 'admin.promptAudit.errors.loadConfig') }))
+    } finally {
+      setLoading(prev => ({ ...prev, config: false }))
+    }
+  }
+  async function loadRuntime() {
+    setLoading(prev => ({ ...prev, runtime: true }))
+    setLoadErrors(prev => ({ ...prev, runtime: '' }))
+    try { setRuntime(await promptAuditAPI.getRuntime()) }
+    catch (error) { setLoadErrors(prev => ({ ...prev, runtime: errorMessage(error, 'admin.promptAudit.errors.loadRuntime') })) }
+    finally { setLoading(prev => ({ ...prev, runtime: false })) }
+  }
+  async function loadGroups() {
+    setLoading(prev => ({ ...prev, groups: true }))
+    setLoadErrors(prev => ({ ...prev, groups: '' }))
+    try { setGroups(await promptAuditAPI.listGroups()) }
+    catch (error) { setLoadErrors(prev => ({ ...prev, groups: errorMessage(error, 'admin.promptAudit.errors.loadGroups') })) }
+    finally { setLoading(prev => ({ ...prev, groups: false })) }
+  }
+  async function loadEvents() {
+    const currentEvents = eventsRef.current
+    const currentFilters = appliedFiltersRef.current
+    setLoading(prev => ({ ...prev, events: true }))
+    setLoadErrors(prev => ({ ...prev, events: '' }))
+    try {
+      const result = await promptAuditAPI.listEvents(currentFilters, currentEvents.page, currentEvents.page_size)
+      if (!result || !Array.isArray(result.items)) {
+        setLoadErrors(prev => ({ ...prev, events: tRef.current('admin.promptAudit.errors.loadEvents') }))
+        return
+      }
+      setEvents(prev => ({ ...prev, ...result }))
+      selectedEventIdsRef.current = []
+      setSelectedEventIds([])
+    } catch (error) {
+      setLoadErrors(prev => ({ ...prev, events: errorMessage(error, 'admin.promptAudit.errors.loadEvents') }))
+    } finally {
+      setLoading(prev => ({ ...prev, events: false }))
+    }
+  }
+  async function loadInitial() {
+    await Promise.allSettled([loadConfig(), loadRuntime(), loadGroups(), loadEvents()])
+  }
+
+  useEffect(() => {
+    void loadInitial()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  function replaceDraft(value: PromptAuditDraft) { setDraft(cloneData(value)) }
+  function updateEndpoints(value: PromptAuditEndpointDraft[]) {
+    if (!draftRef.current) return
+    replaceDraft({ ...draftRef.current, endpoints: value })
+  }
+  function setEnabled(value: boolean) {
+    if (!draftRef.current) return
+    replaceDraft({ ...draftRef.current, enabled: value, blocking_enabled: value ? draftRef.current.blocking_enabled : false })
+  }
+  function setBlocking(value: boolean) {
+    if (!draftRef.current || !draftRef.current.enabled) return
+    if (value && !draftRef.current.blocking_enabled) { setShowBlockingConfirmation(true); return }
+    replaceDraft({ ...draftRef.current, blocking_enabled: value })
+  }
+  function confirmBlocking() {
+    setShowBlockingConfirmation(false)
+    if (draftRef.current) replaceDraft({ ...draftRef.current, blocking_enabled: true })
+  }
+  function resetDraft() {
+    if (serverConfigRef.current) setDraft(cloneData(serverConfigRef.current))
+  }
+  async function saveConfig() {
+    const currentDraft = draftRef.current
+    if (!currentDraft || draftFingerprint(currentDraft) === draftFingerprint(serverConfigRef.current)) return
+    setLoading(prev => ({ ...prev, saving: true }))
+    try {
+      const saved = await promptAuditAPI.updateConfig(buildUpdateRequest(currentDraft))
+      setServerConfig(configToDraft(saved))
+      setDraft(configToDraft(saved))
+      useAppStore.getState().showSuccess(t('admin.promptAudit.messages.saved'))
+      await loadRuntime()
+    } catch (error) {
       const code = extractApiErrorCode(error)
-      if (code) {
-        const key = `admin.promptAudit.errors.${code}`
-        const translated = t(key)
-        if (translated !== key) return translated
-      }
-      return extractApiErrorMessage(error, t(fallbackKey))
+      useAppStore.getState().showError(errorMessage(error, code === 'prompt_audit_config_conflict' ? 'admin.promptAudit.errors.prompt_audit_config_conflict' : 'admin.promptAudit.errors.saveConfig'))
+    } finally {
+      setLoading(prev => ({ ...prev, saving: false }))
     }
+  }
+  async function runProbe(endpoint: PromptAuditEndpointDraft) {
+    if (probingIdsRef.current.includes(endpoint.id)) return
+    const nextIds = [...probingIdsRef.current, endpoint.id]
+    probingIdsRef.current = nextIds
+    setProbingIds(nextIds)
+    try {
+      const result = await promptAuditAPI.probeEndpoint(endpoint)
+      setProbeResults(prev => ({ ...prev, [endpoint.id]: result }))
+      if (result.ok) useAppStore.getState().showSuccess(t('admin.promptAudit.messages.probeSucceeded'))
+      else useAppStore.getState().showError(`${result.error_code || result.status}: ${result.message}`)
+    } catch (error) {
+      useAppStore.getState().showError(errorMessage(error, 'admin.promptAudit.errors.probe'))
+    } finally {
+      const remaining = probingIdsRef.current.filter((id) => id !== endpoint.id)
+      probingIdsRef.current = remaining
+      setProbingIds(remaining)
+    }
+  }
 
-    async function loadConfig() {
-      loading.config = true
-      loadErrors.config = ''
-      try {
-        const config = await promptAuditAPI.getConfig()
-        serverConfig.value = configToDraft(config)
-        draft.value = configToDraft(config)
-      } catch (error) {
-        loadErrors.config = errorMessage(error, 'admin.promptAudit.errors.loadConfig')
-      } finally {
-        loading.config = false
-      }
+  function handleFiltersChanged(value: PromptEventFilters) {
+    setFilters(cloneData(value))
+    clearDeletePreview()
+  }
+  function applyEventFilters(value: PromptEventFilters) {
+    const cloned = cloneData(value)
+    setFilters(cloned)
+    setAppliedFilters(cloned)
+    appliedFiltersRef.current = cloned
+    const nextEvents = { ...eventsRef.current, page: 1 }
+    eventsRef.current = nextEvents
+    setEvents(nextEvents)
+    clearDeletePreview()
+    void loadEvents()
+  }
+  function changePage(value: number) {
+    const nextEvents = { ...eventsRef.current, page: value }
+    eventsRef.current = nextEvents
+    setEvents(nextEvents)
+    void loadEvents()
+  }
+  function changePageSize(value: number) {
+    const nextEvents = { ...eventsRef.current, page_size: value, page: 1 }
+    eventsRef.current = nextEvents
+    setEvents(nextEvents)
+    void loadEvents()
+  }
+  async function openEvent(id: number) {
+    setShowEventDetail(true)
+    setLoading(prev => ({ ...prev, detail: true }))
+    setActiveEvent(null)
+    try { setActiveEvent(await promptAuditAPI.getEvent(id)) }
+    catch (error) { useAppStore.getState().showError(errorMessage(error, 'admin.promptAudit.errors.loadDetail')); setShowEventDetail(false) }
+    finally { setLoading(prev => ({ ...prev, detail: false })) }
+  }
+  function closeEventDetail() { setShowEventDetail(false); setActiveEvent(null) }
+  function requestSingleDelete(id: number) {
+    const next = { mode: 'single' as const, ids: [id] }
+    deleteRequestRef.current = next
+    setDeleteRequest(next)
+  }
+  function requestBatchDelete() {
+    if (selectedEventIdsRef.current.length) {
+      const next = { mode: 'batch' as const, ids: [...selectedEventIdsRef.current] }
+      deleteRequestRef.current = next
+      setDeleteRequest(next)
     }
-    async function loadRuntime() {
-      loading.runtime = true
-      loadErrors.runtime = ''
-      try { runtime.value = await promptAuditAPI.getRuntime() }
-      catch (error) { loadErrors.runtime = errorMessage(error, 'admin.promptAudit.errors.loadRuntime') }
-      finally { loading.runtime = false }
-    }
-    async function loadGroups() {
-      loading.groups = true
-      loadErrors.groups = ''
-      try { groups.value = await promptAuditAPI.listGroups() }
-      catch (error) { loadErrors.groups = errorMessage(error, 'admin.promptAudit.errors.loadGroups') }
-      finally { loading.groups = false }
-    }
-    async function loadEvents() {
-      loading.events = true
-      loadErrors.events = ''
-      try {
-        const result = await promptAuditAPI.listEvents(appliedFilters.value, events.page, events.page_size)
-        if (!result || !Array.isArray(result.items)) {
-          loadErrors.events = t('admin.promptAudit.errors.loadEvents')
-          return
-        }
-        Object.assign(events, result)
-        selectedEventIds.value = []
-      } catch (error) {
-        loadErrors.events = errorMessage(error, 'admin.promptAudit.errors.loadEvents')
-      } finally {
-        loading.events = false
-      }
-    }
-    async function loadInitial() {
-      await Promise.allSettled([loadConfig(), loadRuntime(), loadGroups(), loadEvents()])
-    }
-
-    function replaceDraft(value: PromptAuditDraft) { draft.value = cloneData(value) }
-    function updateEndpoints(value: PromptAuditEndpointDraft[]) {
-      if (!draft.value) return
-      replaceDraft({ ...draft.value, endpoints: value })
-    }
-    function setEnabled(value: boolean) {
-      if (!draft.value) return
-      replaceDraft({ ...draft.value, enabled: value, blocking_enabled: value ? draft.value.blocking_enabled : false })
-    }
-    function setBlocking(value: boolean) {
-      if (!draft.value || !draft.value.enabled) return
-      if (value && !draft.value.blocking_enabled) { showBlockingConfirmation.value = true; return }
-      replaceDraft({ ...draft.value, blocking_enabled: value })
-    }
-    function confirmBlocking() {
-      showBlockingConfirmation.value = false
-      if (draft.value) replaceDraft({ ...draft.value, blocking_enabled: true })
-    }
-    function resetDraft() {
-      if (serverConfig.value) draft.value = cloneData(serverConfig.value)
-    }
-    async function saveConfig() {
-      if (!draft.value || !dirty.value) return
-      loading.saving = true
-      try {
-        const saved = await promptAuditAPI.updateConfig(buildUpdateRequest(draft.value))
-        serverConfig.value = configToDraft(saved)
-        draft.value = configToDraft(saved)
-        appStore.showSuccess(t('admin.promptAudit.messages.saved'))
-        await loadRuntime()
-      } catch (error) {
-        const code = extractApiErrorCode(error)
-        appStore.showError(errorMessage(error, code === 'prompt_audit_config_conflict' ? 'admin.promptAudit.errors.prompt_audit_config_conflict' : 'admin.promptAudit.errors.saveConfig'))
-      } finally {
-        loading.saving = false
-      }
-    }
-    async function runProbe(endpoint: PromptAuditEndpointDraft) {
-      if (probingIds.value.includes(endpoint.id)) return
-      probingIds.value = [...probingIds.value, endpoint.id]
-      try {
-        const result = await promptAuditAPI.probeEndpoint(endpoint)
-        probeResults[endpoint.id] = result
-        if (result.ok) appStore.showSuccess(t('admin.promptAudit.messages.probeSucceeded'))
-        else appStore.showError(`${result.error_code || result.status}: ${result.message}`)
-      } catch (error) {
-        appStore.showError(errorMessage(error, 'admin.promptAudit.errors.probe'))
-      } finally {
-        probingIds.value = probingIds.value.filter((id) => id !== endpoint.id)
-      }
-    }
-
-    function handleFiltersChanged(value: PromptEventFilters) {
-      filters.value = cloneData(value)
+  }
+  function clearDeleteRequest() {
+    const next = { mode: '' as const, ids: [] }
+    deleteRequestRef.current = next
+    setDeleteRequest(next)
+  }
+  async function confirmIDDelete() {
+    const mode = deleteRequestRef.current.mode
+    const ids = [...deleteRequestRef.current.ids]
+    clearDeleteRequest()
+    if (!mode || ids.length === 0) return
+    setLoading(prev => ({ ...prev, deleting: true }))
+    try {
+      const result = mode === 'single' ? await promptAuditAPI.deleteEvent(ids[0]) : await promptAuditAPI.batchDeleteEvents(ids)
+      useAppStore.getState().showSuccess(t('admin.promptAudit.messages.deleted', { count: result.deleted_events }))
+      await Promise.allSettled([loadEvents(), loadRuntime()])
+    } catch (error) { useAppStore.getState().showError(errorMessage(error, 'admin.promptAudit.errors.delete')) }
+    finally { setLoading(prev => ({ ...prev, deleting: false })) }
+  }
+  function clearDeletePreview() {
+    deletePreviewRef.current = null
+    setDeletePreview(null)
+    deletePreviewFiltersRef.current = null
+    setDeletePreviewFilters(null)
+  }
+  function requestFilterDeletePreview() {
+    clearDeletePreview()
+    setShowFilterDelete(true)
+  }
+  function closeFilterDelete() {
+    setShowFilterDelete(false)
+    clearDeletePreview()
+  }
+  async function runFilterDeletePreview(value: PromptEventFilters) {
+    setLoading(prev => ({ ...prev, previewing: true }))
+    try {
+      const preview = await promptAuditAPI.previewDelete(value)
+      deletePreviewRef.current = preview
+      setDeletePreview(preview)
+      const cloned = cloneData(value)
+      deletePreviewFiltersRef.current = cloned
+      setDeletePreviewFilters(cloned)
+    } catch (error) {
       clearDeletePreview()
-    }
-    function applyEventFilters(value: PromptEventFilters) {
-      filters.value = cloneData(value)
-      appliedFilters.value = cloneData(value)
-      events.page = 1
+      useAppStore.getState().showError(errorMessage(error, 'admin.promptAudit.errors.previewDelete'))
+    } finally { setLoading(prev => ({ ...prev, previewing: false })) }
+  }
+  async function confirmFilterDelete(filtersArg?: PromptEventFilters) {
+    if (loading.deleting) return
+    setLoading(prev => ({ ...prev, deleting: true }))
+    try {
+      let preview = deletePreviewRef.current
+      let previewFilters = deletePreviewFiltersRef.current ? cloneData(deletePreviewFiltersRef.current) : null
+      // One-click path: no fresh preview (never requested, or cleared by a
+      // criteria change) — mint the confirmation token on the fly from the
+      // criteria the dialog just emitted, then delete in the same action.
+      if ((!preview || !previewFilters) && filtersArg) {
+        preview = await promptAuditAPI.previewDelete(filtersArg)
+        previewFilters = cloneData(filtersArg)
+      }
+      if (!preview || !previewFilters) return
+      const result = await promptAuditAPI.deleteEventsByFilter(previewFilters, preview)
+      closeFilterDelete()
+      useAppStore.getState().showSuccess(t('admin.promptAudit.messages.deleted', { count: result.deleted_events }))
+      await Promise.allSettled([loadEvents(), loadRuntime()])
+    } catch (error) {
       clearDeletePreview()
-      void loadEvents()
-    }
-    function changePage(value: number) { events.page = value; void loadEvents() }
-    function changePageSize(value: number) { events.page_size = value; events.page = 1; void loadEvents() }
-    async function openEvent(id: number) {
-      showEventDetail.value = true
-      loading.detail = true
-      activeEvent.value = null
-      try { activeEvent.value = await promptAuditAPI.getEvent(id) }
-      catch (error) { appStore.showError(errorMessage(error, 'admin.promptAudit.errors.loadDetail')); showEventDetail.value = false }
-      finally { loading.detail = false }
-    }
-    function closeEventDetail() { showEventDetail.value = false; activeEvent.value = null }
-    function requestSingleDelete(id: number) { deleteRequest.mode = 'single'; deleteRequest.ids = [id] }
-    function requestBatchDelete() { if (selectedEventIds.value.length) { deleteRequest.mode = 'batch'; deleteRequest.ids = [...selectedEventIds.value] } }
-    function clearDeleteRequest() { deleteRequest.mode = ''; deleteRequest.ids = [] }
-    async function confirmIDDelete() {
-      const mode = deleteRequest.mode
-      const ids = [...deleteRequest.ids]
-      clearDeleteRequest()
-      if (!mode || ids.length === 0) return
-      loading.deleting = true
-      try {
-        const result = mode === 'single' ? await promptAuditAPI.deleteEvent(ids[0]) : await promptAuditAPI.batchDeleteEvents(ids)
-        appStore.showSuccess(t('admin.promptAudit.messages.deleted', { count: result.deleted_events }))
-        await Promise.allSettled([loadEvents(), loadRuntime()])
-      } catch (error) { appStore.showError(errorMessage(error, 'admin.promptAudit.errors.delete')) }
-      finally { loading.deleting = false }
-    }
-    function clearDeletePreview() {
-      deletePreview.value = null
-      deletePreviewFilters.value = null
-    }
-    function requestFilterDeletePreview() {
-      clearDeletePreview()
-      showFilterDelete.value = true
-    }
-    function closeFilterDelete() {
-      showFilterDelete.value = false
-      clearDeletePreview()
-    }
-    async function runFilterDeletePreview(value: PromptEventFilters) {
-      loading.previewing = true
-      try {
-        deletePreview.value = await promptAuditAPI.previewDelete(value)
-        deletePreviewFilters.value = cloneData(value)
-      } catch (error) {
-        clearDeletePreview()
-        appStore.showError(errorMessage(error, 'admin.promptAudit.errors.previewDelete'))
-      } finally { loading.previewing = false }
-    }
-    async function confirmFilterDelete(filters?: PromptEventFilters) {
-      if (loading.deleting) return
-      loading.deleting = true
-      try {
-        let preview = deletePreview.value
-        let previewFilters = deletePreviewFilters.value ? cloneData(deletePreviewFilters.value) : null
-        // One-click path: no fresh preview (never requested, or cleared by a
-        // criteria change) — mint the confirmation token on the fly from the
-        // criteria the dialog just emitted, then delete in the same action.
-        if ((!preview || !previewFilters) && filters) {
-          preview = await promptAuditAPI.previewDelete(filters)
-          previewFilters = cloneData(filters)
-        }
-        if (!preview || !previewFilters) return
-        const result = await promptAuditAPI.deleteEventsByFilter(previewFilters, preview)
-        closeFilterDelete()
-        appStore.showSuccess(t('admin.promptAudit.messages.deleted', { count: result.deleted_events }))
-        await Promise.allSettled([loadEvents(), loadRuntime()])
-      } catch (error) {
-        clearDeletePreview()
-        appStore.showError(errorMessage(error, 'admin.promptAudit.errors.deleteConfirmation'))
-      } finally { loading.deleting = false }
-    }
-    function formatDate(value: string): string {
-      return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(value))
-    }
+      useAppStore.getState().showError(errorMessage(error, 'admin.promptAudit.errors.deleteConfirmation'))
+    } finally { setLoading(prev => ({ ...prev, deleting: false })) }
+  }
+  function formatDate(value: string): string {
+    return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(value))
+  }
 
-    onMounted(loadInitial)
-
-    return { t, formatDate, loadErrors, loadConfig, loading, loadRuntime, probeResults, updateEndpoints, runProbe, replaceDraft, events, handleFiltersChanged, applyEventFilters, changePage, changePageSize, openEvent, requestSingleDelete, requestBatchDelete, requestFilterDeletePreview, setEnabled, setBlocking, resetDraft, saveConfig, confirmBlocking, deleteRequest, confirmIDDelete, clearDeleteRequest, closeFilterDelete, runFilterDeletePreview, confirmFilterDelete, clearDeletePreview, closeEventDetail, draft, pageTabs, activeTab, runtime, probingIds, groups, filters, selectedEventIds, dirty, showBlockingConfirmation, showFilterDelete, deletePreview, showEventDetail, activeEvent }
-  })
-  const { t, formatDate, loadErrors, loadConfig, loading, loadRuntime, probeResults, updateEndpoints, runProbe, replaceDraft, events, handleFiltersChanged, applyEventFilters, changePage, changePageSize, openEvent, requestSingleDelete, requestBatchDelete, requestFilterDeletePreview, setEnabled, setBlocking, resetDraft, saveConfig, confirmBlocking, deleteRequest, confirmIDDelete, clearDeleteRequest, closeFilterDelete, runFilterDeletePreview, confirmFilterDelete, clearDeletePreview, closeEventDetail, draft, pageTabs, activeTab, runtime, probingIds, groups, filters, selectedEventIds, dirty, showBlockingConfirmation, showFilterDelete, deletePreview, showEventDetail, activeEvent } = $s
   return (
     <>
       <div className="workspace-page">
-              <header className="prompt-page-heading card workspace-fixed grid grid-cols-1 items-center gap-4 px-6 py-4 md:grid-cols-[minmax(0,1fr)_auto]">
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-600 dark:text-primary-400">{t('nav.securityAudit')}</p>
-                  <h1 className="mt-1 text-2xl font-semibold tracking-tight text-gray-950 dark:text-white">{t('admin.promptAudit.title')}</h1>
-                  <p className="mt-2 max-w-3xl text-sm surface-muted">{t('admin.promptAudit.description')}</p>
-                </div>
-                {draft.value ? <div className="text-right text-xs surface-muted">
-                    <p>{t('admin.promptAudit.configVersion', { version: draft.value.config_version })}</p>
-                    {draft.value.updated_at ? <p className="mt-1">{formatDate(draft.value.updated_at)}</p> : null}
-                  </div> : null}
-                <div className="col-span-full w-full">
-                  <div className="workspace-tabs workspace-tabs--embedded workspace-fixed"
-                    role="tablist"
-                    aria-label={t('admin.promptAudit.title')}>
-                    {vFor(pageTabs.value, (tab) => (<button className="workspace-tab"
-                        type="button"
-                        role="tab"
-                        aria-selected={activeTab.value === tab.id}
-                        data-test={`tab-${tab.id}`}
-                        onClick={() => activeTab.value = tab.id}
-                        key={tab.id}>{tab.label}</button>))}
-                  </div>
-                </div>
-              </header>
-              {loadErrors.config && !draft.value ? <div className="rounded-xl border border-red-200 bg-red-50/[0.15] p-5 dark:border-red-900 dark:bg-red-950/30" role="alert">
-                  <p className="text-sm text-red-700 dark:text-red-300">{loadErrors.config}</p>
-                  <button className="btn btn-secondary btn-sm mt-3" type="button" onClick={loadConfig}>{t('admin.promptAudit.actions.retry')}</button>
-                </div> : <main className="card workspace-shell workspace-body workspace-clip px-4 sm:px-6">
-                    <div className="workspace-scroll"
-                      data-test="tab-panel-config"
-                      style={sty({ display: (activeTab.value === 'config') ? undefined : 'none' })}>
-                      <RuntimeOverview runtime={runtime.value} loading={loading.runtime} error={loadErrors.runtime} onRefresh={loadRuntime} />
-                      {draft.value ? <Fragment><EndpointPool endpoints={draft.value.endpoints}
-                            probeResults={probeResults}
-                            probingIds={probingIds.value}
-                            onUpdateEndpoints={updateEndpoints}
-                            onProbe={runProbe} />{loadErrors.groups ? <div className="mt-5 rounded-lg bg-amber-50/[0.15] px-4 py-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
-                              role="alert">{loadErrors.groups}</div> : null}<PolicyPanel draft={draft.value} groups={groups.value} onUpdateDraft={replaceDraft} /></Fragment> : null}
-                    </div>
-                    <div className="workspace-body workspace-clip"
-                      data-test="tab-panel-events"
-                      style={sty({ display: (activeTab.value === 'events') ? undefined : 'none' })}>
-                      {draft.value?.enabled && !draft.value.store_pass_events ? <div className="prompt-events-notice workspace-fixed mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50/[0.15] px-4 py-3 text-sm text-amber-900 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-200"
-                          data-test="pass-events-disabled-notice"
-                          role="status">
-                          <span>{t('admin.promptAudit.events.passEventsDisabled')}</span>
-                          <button className="btn btn-secondary btn-sm" type="button" onClick={() => activeTab.value = 'config'}>{t('admin.promptAudit.events.openConfiguration')}</button>
-                        </div> : null}
-                      <EventWorkspace events={events.items}
-                        total={events.total}
-                        page={events.page}
-                        pageSize={events.page_size}
-                        filters={filters.value}
-                        selectedIds={selectedEventIds.value}
-                        loading={loading.events}
-                        error={loadErrors.events}
-                        onFiltersChange={handleFiltersChanged}
-                        onSearch={applyEventFilters}
-                        onSelection={($event: any) => selectedEventIds.value = $event}
-                        onPage={changePage}
-                        onPageSize={changePageSize}
-                        onView={openEvent}
-                        onDelete={requestSingleDelete}
-                        onBatchDelete={requestBatchDelete}
-                        onPreviewDelete={requestFilterDeletePreview} />
-                    </div>
-                  </main>}
-              {draft.value && activeTab.value === 'config' ? <div className="card workspace-fixed px-4 py-3" data-test="prompt-save-bar">
-                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                      <SaveToggle label={t('admin.promptAudit.saveBar.enabled')}
-                        modelValue={draft.value.enabled}
-                        data-test="enabled-toggle"
-                        onUpdateModelValue={setEnabled} />
-                      <SaveToggle label={t('admin.promptAudit.saveBar.blocking')}
-                        modelValue={draft.value.blocking_enabled}
-                        disabled={!draft.value.enabled}
-                        data-test="blocking-toggle"
-                        onUpdateModelValue={setBlocking} />
-                      <SaveToggle label={t('admin.promptAudit.saveBar.storePass')}
-                        modelValue={draft.value.store_pass_events}
-                        data-test="store-pass-toggle"
-                        onUpdateModelValue={($event: any) => replaceDraft({ ...draft.value!, store_pass_events: $event })} />
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className={cls("text-sm", dirty.value ? 'text-amber-700 dark:text-amber-300' : 'surface-muted')}>
-                        {dirty.value ? t('admin.promptAudit.saveBar.dirty') : t('admin.promptAudit.saveBar.synced')}
-                      </span>
-                      <button className="btn btn-secondary" type="button" disabled={!dirty.value || loading.saving} onClick={resetDraft}>{t('common.reset')}</button>
-                      <button className="btn btn-primary"
-                        type="button"
-                        disabled={!dirty.value || loading.saving}
-                        data-test="save-config"
-                        onClick={saveConfig}>{loading.saving ? t('common.saving') : t('common.save')}</button>
-                    </div>
-                  </div>
-                </div> : null}
+        <header className="prompt-page-heading card workspace-fixed grid grid-cols-1 items-center gap-4 px-6 py-4 md:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-600 dark:text-primary-400">{t('nav.securityAudit')}</p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-gray-950 dark:text-white">{t('admin.promptAudit.title')}</h1>
+            <p className="mt-2 max-w-3xl text-sm surface-muted">{t('admin.promptAudit.description')}</p>
+          </div>
+          {draft ? <div className="text-right text-xs surface-muted">
+            <p>{t('admin.promptAudit.configVersion', { version: draft.config_version })}</p>
+            {draft.updated_at ? <p className="mt-1">{formatDate(draft.updated_at)}</p> : null}
+          </div> : null}
+          <div className="col-span-full w-full">
+            <div className="workspace-tabs workspace-tabs--embedded workspace-fixed"
+              role="tablist"
+              aria-label={t('admin.promptAudit.title')}>
+              {pageTabs.map((tab) => (<button className="workspace-tab"
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                data-test={`tab-${tab.id}`}
+                onClick={() => setActiveTab(tab.id)}
+                key={tab.id}>{tab.label}</button>))}
             </div>
-      <ConfirmDialog open={showBlockingConfirmation.value}
-              title={t('admin.promptAudit.blockingConfirm.title')}
-              message={t('admin.promptAudit.blockingConfirm.message')}
-              confirmText={t('admin.promptAudit.blockingConfirm.confirm')}
-              danger
-              onConfirm={confirmBlocking}
-              onClose={() => { showBlockingConfirmation.value = false }} />
+          </div>
+        </header>
+        {loadErrors.config && !draft ? <div className="rounded-xl border border-red-200 bg-red-50/[0.15] p-5 dark:border-red-900 dark:bg-red-950/30" role="alert">
+          <p className="text-sm text-red-700 dark:text-red-300">{loadErrors.config}</p>
+          <button className="btn btn-secondary btn-sm mt-3" type="button" onClick={loadConfig}>{t('admin.promptAudit.actions.retry')}</button>
+        </div> : <main className="card workspace-shell workspace-body workspace-clip px-4 sm:px-6">
+          <div className="workspace-scroll"
+            data-test="tab-panel-config"
+            style={sty({ display: (activeTab === 'config') ? undefined : 'none' })}>
+            <RuntimeOverview runtime={runtime} loading={loading.runtime} error={loadErrors.runtime} onRefresh={loadRuntime} />
+            {draft ? <Fragment><EndpointPool endpoints={draft.endpoints}
+              probeResults={probeResults}
+              probingIds={probingIds}
+              onUpdateEndpoints={updateEndpoints}
+              onProbe={runProbe} />{loadErrors.groups ? <div className="mt-5 rounded-lg bg-amber-50/[0.15] px-4 py-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
+                role="alert">{loadErrors.groups}</div> : null}<PolicyPanel draft={draft} groups={groups} onUpdateDraft={replaceDraft} /></Fragment> : null}
+          </div>
+          <div className="workspace-body workspace-clip"
+            data-test="tab-panel-events"
+            style={sty({ display: (activeTab === 'events') ? undefined : 'none' })}>
+            {draft?.enabled && !draft.store_pass_events ? <div className="prompt-events-notice workspace-fixed mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50/[0.15] px-4 py-3 text-sm text-amber-900 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-200"
+              data-test="pass-events-disabled-notice"
+              role="status">
+              <span>{t('admin.promptAudit.events.passEventsDisabled')}</span>
+              <button className="btn btn-secondary btn-sm" type="button" onClick={() => setActiveTab('config')}>{t('admin.promptAudit.events.openConfiguration')}</button>
+            </div> : null}
+            <EventWorkspace events={events.items}
+              total={events.total}
+              page={events.page}
+              pageSize={events.page_size}
+              filters={filters}
+              selectedIds={selectedEventIds}
+              loading={loading.events}
+              error={loadErrors.events}
+              onFiltersChange={handleFiltersChanged}
+              onSearch={applyEventFilters}
+              onSelection={($event: any) => { selectedEventIdsRef.current = $event; setSelectedEventIds($event) }}
+              onPage={changePage}
+              onPageSize={changePageSize}
+              onView={openEvent}
+              onDelete={requestSingleDelete}
+              onBatchDelete={requestBatchDelete}
+              onPreviewDelete={requestFilterDeletePreview} />
+          </div>
+        </main>}
+        {draft && activeTab === 'config' ? <div className="card workspace-fixed px-4 py-3" data-test="prompt-save-bar">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <SaveToggle label={t('admin.promptAudit.saveBar.enabled')}
+                modelValue={draft.enabled}
+                data-test="enabled-toggle"
+                onUpdateModelValue={setEnabled} />
+              <SaveToggle label={t('admin.promptAudit.saveBar.blocking')}
+                modelValue={draft.blocking_enabled}
+                disabled={!draft.enabled}
+                data-test="blocking-toggle"
+                onUpdateModelValue={setBlocking} />
+              <SaveToggle label={t('admin.promptAudit.saveBar.storePass')}
+                modelValue={draft.store_pass_events}
+                data-test="store-pass-toggle"
+                onUpdateModelValue={($event: any) => replaceDraft({ ...draftRef.current!, store_pass_events: $event })} />
+            </div>
+            <div className="flex items-center gap-3">
+              <span className={cls("text-sm", dirty ? 'text-amber-700 dark:text-amber-300' : 'surface-muted')}>
+                {dirty ? t('admin.promptAudit.saveBar.dirty') : t('admin.promptAudit.saveBar.synced')}
+              </span>
+              <button className="btn btn-secondary" type="button" disabled={!dirty || loading.saving} onClick={resetDraft}>{t('common.reset')}</button>
+              <button className="btn btn-primary"
+                type="button"
+                disabled={!dirty || loading.saving}
+                data-test="save-config"
+                onClick={saveConfig}>{loading.saving ? t('common.saving') : t('common.save')}</button>
+            </div>
+          </div>
+        </div> : null}
+      </div>
+      <ConfirmDialog open={showBlockingConfirmation}
+        title={t('admin.promptAudit.blockingConfirm.title')}
+        message={t('admin.promptAudit.blockingConfirm.message')}
+        confirmText={t('admin.promptAudit.blockingConfirm.confirm')}
+        danger
+        onConfirm={confirmBlocking}
+        onClose={() => setShowBlockingConfirmation(false)} />
       <ConfirmDialog open={deleteRequest.mode !== ''}
-              title={t('admin.promptAudit.events.deleteConfirmTitle')}
-              message={t('admin.promptAudit.events.deleteConfirmMessage', { count: deleteRequest.ids.length })}
-              confirmText={t('common.delete')}
-              danger
-              onConfirm={confirmIDDelete}
-              onClose={clearDeleteRequest} />
-      <FilterDeleteDialog show={showFilterDelete.value}
-              initialFilters={filters.value}
-              preview={deletePreview.value}
-              previewing={loading.previewing}
-              deleting={loading.deleting}
-              onClose={closeFilterDelete}
-              onPreview={runFilterDeletePreview}
-              onConfirm={confirmFilterDelete}
-              onCriteriaChange={clearDeletePreview} />
-      <EventDetailDialog show={showEventDetail.value} event={activeEvent.value} loading={loading.detail} onClose={closeEventDetail} />
+        title={t('admin.promptAudit.events.deleteConfirmTitle')}
+        message={t('admin.promptAudit.events.deleteConfirmMessage', { count: deleteRequest.ids.length })}
+        confirmText={t('common.delete')}
+        danger
+        onConfirm={confirmIDDelete}
+        onClose={clearDeleteRequest} />
+      <FilterDeleteDialog show={showFilterDelete}
+        initialFilters={filters}
+        preview={deletePreview}
+        previewing={loading.previewing}
+        deleting={loading.deleting}
+        onClose={closeFilterDelete}
+        onPreview={runFilterDeletePreview}
+        onConfirm={confirmFilterDelete}
+        onCriteriaChange={clearDeletePreview} />
+      <EventDetailDialog show={showEventDetail} event={activeEvent} loading={loading.detail} onClose={closeEventDetail} />
     </>
   )
 }
