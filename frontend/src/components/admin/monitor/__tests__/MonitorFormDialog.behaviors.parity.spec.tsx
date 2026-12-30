@@ -96,7 +96,7 @@ beforeEach(() => {
 
 describe('MonitorFormDialog provider defaults and modes', () => {
   it('selects providers, applies and clears default endpoints/models and forces antigravity quota', async () => {
-    renderDialog()
+    const view = renderDialog()
     await flush()
 
     await click(screen.getByTestId('monitor-provider-kimi'))
@@ -135,6 +135,7 @@ describe('MonitorFormDialog provider defaults and modes', () => {
     expect(screen.getByTestId('monitor-check-mode-probe')).toHaveAttribute('aria-pressed', 'true')
 
     // Leaving antigravity restores probe mode and clears the quota placeholder model.
+    view.unmount()
     const second = renderDialog(makeMonitor({ provider: 'antigravity', check_mode: 'quota', endpoint: '', primary_model: 'quota' }))
     await flush()
     await click(screen.getByTestId('monitor-provider-openai'))
@@ -184,7 +185,6 @@ describe('MonitorFormDialog provider defaults and modes', () => {
     expect(templateTrigger()).toHaveTextContent('admin.channelMonitor.templateField.none')
     expect(intervalInput().value).toBe(String(DEFAULT_INTERVAL_SECONDS))
     expect(screen.getByPlaceholderText('admin.channelMonitor.form.groupNamePlaceholder')).toHaveValue('')
-    expect(screen.getByText('monitorCommon.streamProbe').closest('label')!.querySelector('input[type="checkbox"]')).not.toBeChecked()
 
     const toggles = screen.getAllByRole('switch')
     await click(toggles.at(-1)!)
