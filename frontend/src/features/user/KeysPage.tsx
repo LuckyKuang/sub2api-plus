@@ -235,12 +235,6 @@ export default function KeysView() {
   const updateFormData = (patch: Partial<KeyFormData>) => {
     update({ formData: { ...stateRef.current.formData, ...patch } })
   }
-  const updatePagination = (patch: Partial<KeysState['pagination']>) => {
-    update({ pagination: { ...stateRef.current.pagination, ...patch } })
-  }
-  const updateSortState = (patch: Partial<KeysState['sortState']>) => {
-    update({ sortState: { ...stateRef.current.sortState, ...patch } })
-  }
   const {
     hiddenColumns,
     apiKeys,
@@ -254,7 +248,6 @@ export default function KeysView() {
     usageLoading,
     userGroupRates,
     pagination,
-    sortState,
     filterSearch,
     filterStatus,
     filterGroupId,
@@ -264,13 +257,11 @@ export default function KeysView() {
     showResetQuotaDialog,
     showResetRateLimitDialog,
     showUseKeyModal,
-    createdKey,
     showTestModal,
     showColumnDropdown,
     pendingCcsRow,
     selectedKey,
     selectedTestKey,
-    editingAggregateGroupIDs,
     copiedKeyId,
     changingGroupIds,
     groupSelectorKeyId,
