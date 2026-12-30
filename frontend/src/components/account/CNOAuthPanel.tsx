@@ -32,6 +32,7 @@ export default function CNOAuthPanel(props: Props) {
       prevProxyId.current = props.proxyId
       cancel()
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.proxyId])
 
   useEffect(() => {
