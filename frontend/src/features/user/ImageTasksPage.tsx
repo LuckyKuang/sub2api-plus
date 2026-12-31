@@ -96,7 +96,7 @@ function ImageTasksShell() {
       </div>
       <div className="flex flex-wrap items-center gap-2.5">
         <p className="text-xs surface-muted">{t('imageTasks.ownership.' + mode)}</p>
-        {!canSubmit && <span role="status" className="badge badge-warning" data-testid="image-tasks-readonly">
+        {!canSubmit && <span role="status" className="badge badge-warning max-w-full whitespace-normal text-left" data-testid="image-tasks-readonly">
           {t('imageTasks.readOnly', { reason: reasonLabel(modes?.[mode]?.reason) })}
         </span>}
       </div>
