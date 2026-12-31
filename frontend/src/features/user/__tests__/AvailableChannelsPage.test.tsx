@@ -378,7 +378,7 @@ describe('available channels caching, identities and refresh ownership', () => {
     expect(results.classList.contains('workspace-scroll')).toBe(true)
     expect(results.querySelectorAll('.catalog-list-row')).toHaveLength(3)
     expect(screen.queryByTestId('catalog-heading')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: 'Available Channels' })).toBeInTheDocument()
+    expect(document.querySelector('.catalog-page .page-head-title')).toHaveTextContent('Available Channels')
     expect(filters.classList.contains('workspace-fixed')).toBe(true)
     expect(filters.parentElement).toBe(results.parentElement)
     expect(results.contains(filters)).toBe(false)

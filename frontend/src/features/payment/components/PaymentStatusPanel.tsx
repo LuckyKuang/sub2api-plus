@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import QRCode from 'qrcode'
 import { paymentAPI } from '@/api/payment'
@@ -194,5 +194,5 @@ export function PaymentStatusPanel(props: PaymentStatusPanelProps) {
     <Button variant="secondary" className="w-full" loading={cancelling} onClick={cancel}>{t('payment.qr.cancelOrder')}</Button>
   </div>
 }
-function Row({ label, value }: { label: string; value: string }) { return <div className="flex justify-between gap-3"><span className="surface-muted">{label}</span><span className="min-w-0 break-all text-right font-medium">{value}</span></div> }
+function Row({ label, value }: { label: string; value: ReactNode }) { return <div className="flex justify-between gap-3"><span className="surface-muted">{label}</span><span className="min-w-0 break-all text-right font-medium">{value}</span></div> }
 function buildAlipayLink(qr: string) { return `alipays://platformapi/startapp?saId=10000007&qrcode=${encodeURIComponent(qr)}` }
