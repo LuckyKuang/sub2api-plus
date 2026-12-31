@@ -135,7 +135,7 @@ export function UserDashboardStats({ section = 'all', workspace = false, stats, 
   const share = (value: string | null) => value ? ` (${value})` : ''
 
   return <>
-    {showSummary && <div className={['grid grid-cols-1 gap-3 sm:grid-cols-2', workspace && section !== 'overview' ? 'dashboard-kpis workspace-fixed' : '', isSimple ? 'xl:grid-cols-3' : 'xl:grid-cols-4'].filter(Boolean).join(' ')}>
+    {showSummary && <div className={['grid grid-cols-1 gap-3 sm:grid-cols-2', workspace ? 'dashboard-kpis workspace-fixed' : '', !workspace && (isSimple ? 'xl:grid-cols-3' : 'xl:grid-cols-4')].filter(Boolean).join(' ')}>
       {!isSimple && <div className={kpiCardClass('tone-emerald')} data-testid="kpi-card">
         <div className="kpi-top">
           <span>{t('dashboard.balance')} · {t('common.available')}</span>

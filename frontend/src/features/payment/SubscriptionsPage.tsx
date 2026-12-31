@@ -128,12 +128,6 @@ export default function SubscriptionsPage() {
   ]
 
   return <div className="workspace-page subscriptions-page">
-    <header className="card workspace-fixed page-head-card subscriptions-heading" data-testid="subscriptions-heading">
-      <div className="page-head-copy">
-        <h2 className="page-head-title">{t('userSubscriptions.title')}</h2>
-        <p className="page-head-desc">{t('userSubscriptions.description')}</p>
-      </div>
-    </header>
     <UserCardScroll label={t('userSubscriptions.title')} data-testid="subscriptions-activity">
       {!loading && <header className="flex flex-wrap items-baseline justify-between gap-2 px-1">
         <h3 id="current-subscriptions-title" className="text-sm font-semibold">{t('userSubscriptions.currentTitle')}</h3>

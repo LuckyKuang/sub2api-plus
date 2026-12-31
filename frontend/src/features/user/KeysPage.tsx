@@ -1147,10 +1147,6 @@ export default function KeysView() {
   return (
     <>
       <TablePageLayout filters={<Fragment><div className="flex flex-col gap-3">
-                  <div className="keys-page-head">
-                    <h1 className="page-head-title">{t('keys.title')}</h1>
-                    <p className="page-head-desc">{t('keys.description')}</p>
-                  </div>
                   <div className="filter-bar">
                     <div className="filter-field filter-field--search keys-search-field">
                       <SearchInput placeholder={t('keys.searchPlaceholder')}

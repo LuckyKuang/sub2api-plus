@@ -399,13 +399,6 @@ export default function IPAccessControlPage() {
 
   return <div className="workspace-page ip-access-workspace">
     <header className="workspace-fixed card ip-page-heading page-head-card tone-indigo">
-      <div className="page-head-copy min-w-0 flex-1">
-        <h1 className="page-head-title flex items-center gap-2.5">
-          <span className="kpi-icon shrink-0"><Icon name="shield" size="sm" /></span>
-          <span>{t('admin.ipAccessControl.title')}</span>
-        </h1>
-        <p className="page-head-desc max-w-3xl">{t('admin.ipAccessControl.description')}</p>
-      </div>
       <div className="page-head-actions">
         <Link className="btn btn-secondary" to="/admin/settings">{t('admin.ipAccessControl.backToSettings')}</Link>
       </div>

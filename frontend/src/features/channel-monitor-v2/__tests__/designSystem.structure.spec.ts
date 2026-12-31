@@ -8,7 +8,9 @@ const v2 = '../RelayPulseMatrix.tsx'
 describe('channel monitor React design-system structure', () => {
   it('uses page, card, button, tab and badge chrome in the user V2 shell', () => {
     const src = read('../../user/channelStatus/ChannelStatusV2View.tsx')
-    for (const token of ['page-header', 'page-title', 'card workspace-shell', 'btn btn-secondary', 'tab-active', 'badge-warning', 'monitor-toolbar', 'clearFilters', 'healthModeOptions', "'cache'", 'summaryAria', 'MonitorTrendChart', "'platform_group'"]) expect(src).toContain(token)
+    for (const token of ['page-header', 'card workspace-shell', 'btn btn-secondary', 'tab-active', 'badge-warning', 'monitor-toolbar', 'clearFilters', 'healthModeOptions', "'cache'", 'summaryAria', 'MonitorTrendChart', "'platform_group'"]) expect(src).toContain(token)
+    // The page title lives in the top bar; the V2 toolbar keeps only the live status line.
+    expect(src).not.toContain('page-title')
     expect(src).toContain('channel-monitor-toolbar card workspace-shell workspace-fixed')
     expect(src).toContain('data-testid="channel-status-activity"')
     expect(src.indexOf('summaryAria')).toBeLessThan(src.indexOf('<MonitorTrendChart'))
@@ -62,7 +64,8 @@ describe('channel monitor React design-system structure', () => {
     const src = read('../../admin/ChannelMonitorPage.tsx')
     const tabs = read('../../../components/common/WorkspaceTabs.tsx')
     const styles = read('../../../styles/workspace.css')
-    expect(src).toContain('page-head-card'); expect(src).toContain('page-head-title'); expect(src).toContain('<WorkspaceTabs'); expect(src).toContain('MonitorSettingsPanel')
+    // The page title lives in the top bar; the monitor header keeps only the tabs card.
+    expect(src).toContain('page-head-card'); expect(src).not.toContain('page-head-title'); expect(src).toContain('<WorkspaceTabs'); expect(src).toContain('MonitorSettingsPanel')
     expect(tabs).toContain('role="tablist"'); expect(tabs).toContain('role="tab"'); expect(tabs).toContain('aria-selected')
     expect(styles).toMatch(/\.workspace-tab\s*\{[^}]*border-radius:\s*var\(--surface-radius-control\)/s)
   })

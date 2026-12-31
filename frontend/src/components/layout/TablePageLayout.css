@@ -1,11 +1,53 @@
+/* T1 list page: top-bar title + query card (filters + attached bulk bar) +
+   fixed-height table card (internal scroll, clipped inside the 18px card) +
+   pagination card pinned at the bottom of the main column with the normal
+   card gap. Document-scroll pages (mobile / non fixed-height) keep the
+   pagination card sticky at the viewport bottom. */
 .table-page-layout {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
-  gap: var(--shell-gap, 24px);
-  height: var(--table-page-height, auto);
+  gap: var(--shell-gap, 12px);
+  min-width: 0;
+  min-height: 0;
 }
 
-.table-page-layout .layout-section-fixed { flex-shrink: 0; }
+.table-page-layout > * { min-width: 0; }
+
+/* 1) Page action toolbar (PageHead with actions only); pure-title heads render
+   nothing, so an empty wrapper collapses. */
+.table-page-head { flex: none; }
+.table-page-head:empty { display: none; }
+
+/* 2) Query card: filters/search/actions, with the bulk selection bar attached
+   inside its bottom edge (same card). */
+.table-page-query {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  padding: 12px 16px;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius-card);
+  background-color: var(--surface-solid);
+  box-shadow: var(--surface-shadow);
+}
+.table-page-filters { min-width: 0; }
+
+.table-page-bulk {
+  margin: 10px -16px -12px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--surface-edge);
+}
+.table-page-bulk > .bulk-bar-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
 
 .table-page-layout .mobile-filters-toggle {
   display: flex;
@@ -22,75 +64,77 @@
   font-size: 13px;
   transition: background-color 150ms, border-color 150ms;
 }
-
 .table-page-layout .mobile-filters-toggle:hover {
   background-color: var(--surface-hover);
   border-color: var(--console-control-hover-edge);
 }
-
 /* Page actions share the query row and must remain available when it folds. */
 .table-page-layout .mobile-filters-collapsed .filter-field { display: none; }
 
-.table-page-layout .table-page-pagination { container-name: table-page-pagination; container-type: inline-size; }
-
-.table-page-layout .layout-section-scrollable {
+/* 3) Table card: fills the remaining viewport height on desktop; the table
+   viewport scrolls vertically inside and the card clips the overflow. */
+.table-page-layout > .layout-section-scrollable {
   display: flex;
-  flex: 1 1 0%;
+  flex: 1 1 auto;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
 }
-
 .table-page-layout .table-scroll-container {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
-  height: 100%;
-  border-radius: var(--surface-radius);
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius-card);
+  background-color: var(--surface-solid);
+  box-shadow: var(--surface-shadow);
 }
-
-.table-page-layout .table-scroll-container .table-wrapper {
-  border-radius: inherit;
-  flex: 1 1 0%;
+.table-page-layout .table-scroll-container > * { min-width: 0; min-height: 0; }
+.table-page-layout .static-table-frame { flex: 1 1 auto; min-height: 0; }
+.table-page-layout .table-wrapper {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-x: auto;
   overflow-y: auto;
-  scrollbar-gutter: stable;
+}
+.table-page-layout .table-page-table table.record-table > tbody > tr:not([aria-hidden="true"]) > :is(td, th) {
+  height: 44px;
 }
 
-.table-page-layout .table-scroll-container table {
-  width: 100%;
-  min-width: max-content;
-  display: table;
-}
-
-.table-page-layout .table-scroll-container th {
-  padding: 1rem 1.25rem;
-  text-align: left;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  font-weight: 500;
-  color: var(--surface-muted);
-}
-
-.table-page-layout .table-scroll-container td {
-  padding: 1rem 1.25rem;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  color: var(--surface-muted);
-}
-
-.table-page-layout.mobile-mode .table-scroll-container {
-  height: auto;
-  overflow: visible;
-  border: none;
-  box-shadow: none;
-  background: transparent;
-}
-
-.table-page-layout.mobile-mode .layout-section-scrollable {
+/* 4) Pagination card: separate card below the table card. */
+.table-page-pagination {
   flex: none;
-  min-height: fit-content;
+  padding: 8px 16px;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius-card);
+  background-color: var(--surface-solid);
+  box-shadow: var(--surface-shadow);
+  container-name: table-page-pagination;
+  container-type: inline-size;
+}
+.table-page-pagination .pagination-container { min-width: 0; }
+.table-page-pagination .pagination-card,
+.table-page-pagination .pagination-embedded {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
 }
 
+/* Mobile: the document scrolls; the table turns into record cards inside the
+   same card and the filters fold behind the toggle. */
+.table-page-layout.mobile-mode { flex: none; }
+.table-page-layout.mobile-mode .table-page-query { padding: 10px 12px; }
+.table-page-layout.mobile-mode .table-page-bulk { margin: 10px -12px -10px; padding: 10px 12px; }
+.table-page-layout.mobile-mode .layout-section-scrollable { flex: none; }
+.table-page-layout.mobile-mode .table-scroll-container { flex: none; }
+.table-page-layout.mobile-mode .table-wrapper { flex: none; overflow-x: auto; }
+.table-page-layout.mobile-mode .table-page-pagination { padding: 10px 12px; }
 .table-page-layout.mobile-mode .table-scroll-container table {
   flex: none;
   display: table;

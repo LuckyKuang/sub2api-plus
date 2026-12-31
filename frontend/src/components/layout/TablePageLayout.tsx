@@ -1,11 +1,19 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '@/components/common/Icon'
 import { cx } from '@/components/common/primitives'
 import './TablePageLayout.css'
 
 /**
- * bulk-actions zones, one scrollable table zone and a fixed pagination zone.
+ * T1 list page template: the page title/description live in the shell top bar,
+ * and the body is three independent cards:
+ *   1. query card  — filters/search/actions, with the bulk selection bar
+ *                    attached inside its bottom edge;
+ *   2. table card  — fixed height on desktop (fills the remaining viewport),
+ *                    scrolls internally with its own header rail and clips the
+ *                    scrolling rows inside the card;
+ *   3. pagination  — separate card pinned at the bottom of the main column with
+ *                    the normal card gap (document-scroll pages keep it sticky).
  */
 export function TablePageLayout({ actions, filters, bulkActions, table, pagination }: {
   actions?: ReactNode; filters?: ReactNode; bulkActions?: ReactNode; table: ReactNode; pagination?: ReactNode
@@ -14,7 +22,6 @@ export function TablePageLayout({ actions, filters, bulkActions, table, paginati
   const layoutRef = useRef<HTMLDivElement>(null)
   const filtersBodyRef = useRef<HTMLDivElement>(null)
   const [isMobile, setIsMobile] = useState(false)
-  const [availableHeight, setAvailableHeight] = useState('auto')
   const [filterFieldCount, setFilterFieldCount] = useState(0)
   const [activeFilterCount, setActiveFilterCount] = useState(0)
   const [expanded, setExpanded] = useState(false)
@@ -34,27 +41,12 @@ export function TablePageLayout({ actions, filters, bulkActions, table, paginati
     setActiveFilterCount(active)
   }, [])
 
-  const checkMobile = useCallback(() => {
-    const mobile = window.innerWidth < 1024
-    setIsMobile(mobile)
-    const layout = layoutRef.current
-    if (!layout || mobile) { setAvailableHeight('auto'); return }
-    const top = layout.getBoundingClientRect().top + window.scrollY
-    const main = layout.closest('main')
-    const shell = layout.closest('.app-layout')
-    const parent = shell ?? main
-    const padding = parent ? parseFloat(getComputedStyle(parent).paddingBottom) || 0 : 24
-    setAvailableHeight(`${Math.max(320, window.innerHeight - top - padding)}px`)
-  }, [])
-
   useLayoutEffect(() => {
-    checkMobile()
-    window.addEventListener('resize', checkMobile)
-    let observer: ResizeObserver | undefined
-    const parent = layoutRef.current?.parentElement
-    if (typeof ResizeObserver !== 'undefined' && parent) { observer = new ResizeObserver(checkMobile); observer.observe(parent) }
-    return () => { window.removeEventListener('resize', checkMobile); observer?.disconnect() }
-  }, [checkMobile])
+    const check = () => setIsMobile(window.innerWidth < 1024)
+    check()
+    window.addEventListener('resize', check)
+    return () => window.removeEventListener('resize', check)
+  }, [])
 
   useEffect(() => {
     inspectFilters()
@@ -65,10 +57,9 @@ export function TablePageLayout({ actions, filters, bulkActions, table, paginati
     return () => observer.disconnect()
   }, [inspectFilters, filters])
 
-  return <div ref={layoutRef} className={cx('table-page-layout workspace-page', isMobile && 'mobile-mode')}
-    style={{ '--table-page-height': availableHeight } as CSSProperties}>
-    {actions && <div className="layout-section-fixed workspace-fixed">{actions}</div>}
-    {filters && <div className="layout-section-fixed workspace-fixed">
+  return <div ref={layoutRef} className={cx('table-page-layout workspace-page', isMobile && 'mobile-mode')}>
+    {actions && <div className="table-page-head workspace-fixed layout-section-fixed">{actions}</div>}
+    {(filters || bulkActions) && <section className="table-page-query workspace-fixed layout-section-fixed">
       {shouldCollapse && <button type="button" className="mobile-filters-toggle" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
         <span className="flex items-center gap-2 font-medium">
           <Icon name="filter" size="sm" />
@@ -80,12 +71,12 @@ export function TablePageLayout({ actions, filters, bulkActions, table, paginati
           <Icon name="chevronDown" size="sm" className={cx('transition-transform duration-200', expanded && 'rotate-180')} />
         </span>
       </button>}
-      <div ref={filtersBodyRef} onInput={inspectFilters} className={cx(shouldCollapse && 'mt-3', shouldCollapse && !expanded && 'mobile-filters-collapsed')}>{filters}</div>
-    </div>}
-    {bulkActions && <div className="layout-section-fixed workspace-fixed">{bulkActions}</div>}
+      {filters && <div ref={filtersBodyRef} onInput={inspectFilters} className={cx('table-page-filters', shouldCollapse && 'mt-3', shouldCollapse && !expanded && 'mobile-filters-collapsed')}>{filters}</div>}
+      {bulkActions && <div className="table-page-bulk">{bulkActions}</div>}
+    </section>}
     <div className="layout-section-scrollable workspace-scroll">
-      <div className="card table-scroll-container workspace-shell workspace-table-card">{table}</div>
+      <div className="table-scroll-container card workspace-shell workspace-table-card">{table}</div>
     </div>
-    {pagination && <div className="layout-section-fixed table-page-pagination workspace-fixed">{pagination}</div>}
+    {pagination && <div className="table-page-pagination workspace-fixed layout-section-fixed">{pagination}</div>}
   </div>
 }

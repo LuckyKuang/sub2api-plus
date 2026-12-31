@@ -49,7 +49,8 @@ async function action(label: string, more = 'More') {
 describe('quality inspection admin workflow', () => {
   it('localizes controls and explains the implemented feature limits', async () => {
     await mount()
-    expect(screen.getByRole('heading', { name: 'Model quality inspection' })).toBeVisible()
+    // The page title lives in the top bar; the page body no longer repeats it as a heading.
+    expect(screen.queryByRole('heading', { name: 'Model quality inspection' })).toBeNull()
     expect(screen.getByText(/does not change account scheduling/)).toBeVisible()
     expect(screen.queryByText('新建计划')).toBeNull()
     expect(document.querySelector('select')).toBeNull()

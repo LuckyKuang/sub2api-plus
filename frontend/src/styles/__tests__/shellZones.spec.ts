@@ -64,10 +64,10 @@ function tokens(): Map<string, string> {
 }
 
 describe('console shell zones', () => {
-  it('gives every zone container the shell page radius, never the card radius', () => {
-    for (const selector of ZONE_CONTAINERS) {
+  it('gives list cards the 18px card radius, never a bare length', () => {
+    for (const selector of ['.workspace-table-card']) {
       const radius = last(selector, 'border-radius')
-      expect(radius?.value, selector).toBe('var(--surface-radius)')
+      expect(radius?.value, selector).toBe('var(--surface-radius-card)')
     }
   })
 
@@ -128,23 +128,13 @@ describe('console shell zones', () => {
     }
   })
 
-  it('keeps the admin page full width and caps only the user page', () => {
+  it('centers both portals in one 1800px container without a legacy 94% width', () => {
+    expect(last(':root', '--shell-container-max')?.value).toBe('1800px')
+    expect(last('.app-layout-user', '--shell-container-max')?.value).toBe('1800px')
     expect(last(':root', '--shell-page-width')?.value).toBe('100%')
-    // The cap is an opt-in declared on exactly one rule, so the admin console
-    // can never inherit a 1600px ceiling on ultra-wide screens.
-    const caps: Entry[] = []
-    stylesheet.walkRules(rule => {
-      rule.walkDecls(declaration => {
-        if (declaration.prop === '--shell-page-max-width') {
-          caps.push({ selector: rule.selector, value: declaration.value, important: declaration.important })
-        }
-      })
-    })
-    expect(caps.map(entry => ({ selector: entry.selector, value: entry.value })))
-      .toEqual([{ selector: '.app-layout-user', value: '100rem' }])
-    expect(last('.app-layout-user', '--shell-page-width')?.value).toBe('94%')
-    // Without an opt-in the page has no cap.
-    expect(last('.app-page', 'max-width')?.value).toBe('var(--shell-page-max-width, none)')
+    const legacy: string[] = []
+    stylesheet.walkDecls('--shell-page-max-width', declaration => { legacy.push(declaration.value) })
+    expect(legacy).toEqual([])
   })
 
   it('no longer declares the dead inset radius token', () => {

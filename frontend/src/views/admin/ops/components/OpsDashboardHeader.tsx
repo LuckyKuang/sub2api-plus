@@ -895,7 +895,8 @@ export default function OpsDashboardHeader(rawProps: Props) {
               <div className={cls("flex flex-col gap-3", props.workspace ? 'ops-workspace-toolbar workspace-fixed card page-head-card items-stretch' : 'border-b border-[var(--surface-edge)] pb-4')}
                 data-testid="ops-toolbar">
                 <div className="ops-toolbar-summary flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <h1 className="page-head-title flex items-center gap-2 text-xl font-black text-gray-900 dark:text-white">
+                  {/* In the console workspace the top bar owns the only h1; the full-screen view keeps its own title. */}
+                  {!props.workspace && <h1 className="page-head-title flex items-center gap-2 text-xl font-black text-gray-900 dark:text-white">
                     <svg className="h-6 w-6 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round"
                         strokeLinejoin="round"
@@ -904,7 +905,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                     </svg>
                     {" "}
                     {t('admin.ops.title')}
-                  </h1>
+                  </h1>}
                   {!props.fullscreen ? <div className="flex flex-wrap items-center gap-2 text-xs surface-muted">
                       <span className="flex items-center gap-1.5" title={props.loading ? t('admin.ops.loadingText') : t('admin.ops.ready')}>
                         <span className="relative flex h-2 w-2">

@@ -1,6 +1,7 @@
-/* Content scrolls inside the console; its toolbar shares the brand's top inset. */
-/* Embedded tab strips sit inside a parent card and stay transparent. Standalone
-   workspace tabs and pagination keep the shared card frame. */
+/* Document-scroll workspace model (ui-ux-layout-rewrite): the page scrolls
+   naturally; no fixed-height shell, no nested vertical scroll containers.
+   Workspace classes stay layout-neutral flex columns so existing pages keep
+   working; the DataSurface card owns the table's horizontal scroll. */
 :root .workspace-tabs--embedded {
   background-color: transparent;
   background-image: none;
@@ -51,68 +52,185 @@
 .workspace-tab:focus-visible { outline: 2px solid rgb(var(--console-accent-500, 79 70 229) / 75%); outline-offset: 2px; }
 .workspace-tab:disabled { opacity: .5; cursor: not-allowed; }
 
+/* Workspace regions are plain flow columns; content height follows the page. */
+.workspace-page,
+.workspace-body,
+.workspace-stack,
+.workspace-scroll {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: var(--shell-zone-gap) !important;
+}
+.workspace-page > *,
+.workspace-body > *,
+.workspace-scroll > *,
+.workspace-stack > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+/* Desktop workspace zones use gap spacing; the legacy phone-only settings gap
+   (24px before the first visible panel) stays untouched below 1024px. */
 @media (min-width: 1024px) {
-  /* Both consoles read one width token; only the user console opts into a
-     content cap, so the admin console stays full width on ultra-wide screens.
-     Narrow screens keep the shell gutter instead of a proportional inset. */
-  .app-page {
-    width: var(--shell-page-width);
-    max-width: var(--shell-page-max-width, none);
-    margin-inline: auto;
+  .workspace-page > *,
+  .workspace-body > *,
+  .workspace-scroll > *,
+  .workspace-stack > * {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
   }
-  .app-layout { height: 100dvh; min-height: 0; grid-template-rows: minmax(0, 1fr); overflow: hidden; }
-  .app-content { height: 100%; min-height: 0; }
-  /* A sticky inset here would count the shell padding twice. */
-  .app-layout .app-header { position: relative; top: auto; flex: none; }
-  .app-main { flex: 1; min-height: 0; overflow: auto; border-radius: var(--surface-radius); overscroll-behavior: contain; }
-  .app-layout-workspace .app-main { overflow: hidden; border-radius: var(--surface-radius); }
-  .app-layout-workspace .app-page { display: flex; flex-direction: column; height: 100%; min-height: 0; gap: var(--shell-zone-gap); }
-  .app-layout-workspace .support-banner-spacing { flex: none; margin-bottom: 0; }
-  .workspace-page { display: flex; flex: 1; flex-direction: column; height: 100%; min-width: 0; min-height: 0; gap: var(--shell-zone-gap) !important; }
-  .workspace-page > * { margin-top: 0 !important; margin-bottom: 0 !important; }
-  .workspace-body, .workspace-stack, .workspace-scroll, .workspace-table-card {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-  }
-  .workspace-body, .workspace-scroll, .workspace-table-card { flex: 1 1 0%; }
-  .workspace-body, .workspace-scroll, .workspace-stack { gap: var(--shell-zone-gap) !important; }
-  .workspace-fixed { flex: 0 0 auto; }
-  .workspace-scroll { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; border-radius: var(--surface-radius); }
-  .workspace-scroll > * { flex-shrink: 0; margin-top: 0 !important; margin-bottom: 0 !important; }
-  .workspace-scroll > .workspace-body { flex-shrink: 1; }
-  .workspace-clip, .workspace-table-card { overflow: hidden; border-radius: var(--surface-radius); }
-  .workspace-clip > :first-child:is(.card, .surface-card, .settings-tabs-shell):not(.workspace-tabs) { border-radius: var(--surface-radius); }
-  .workspace-table-viewport {
-    flex: 1 1 0%; min-height: 0; min-width: 0; height: auto !important; max-height: none !important;
-    overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable;
-    border-radius: var(--surface-radius);
-  }
-  .workspace-table-viewport thead { position: sticky; top: 0; z-index: 12; }
-  .workspace-table-card > .pagination-card { flex: none; margin: 0; }
-  .app-layout-workspace .table-page-layout:not(.mobile-mode) { flex: 1; height: 100%; min-height: 0; gap: var(--shell-zone-gap); }
-  /* Embedded panels (image-task modes) continue the workspace flex chain. With
-     an auto-height wrapper the table grew past the overflow-hidden .app-main,
-     so the page could not scroll at all. */
-  .image-task-embedded { display: flex; flex: 1 1 0%; flex-direction: column; min-height: 0; }
+}
+.workspace-fixed { flex: 0 0 auto; }
+.workspace-scroll { overflow: visible; }
+.workspace-clip,
+.workspace-table-card { min-width: 0; }
+.workspace-table-card { border-radius: var(--surface-radius-card); }
+.workspace-table-card > .pagination-card { flex: none; margin: 0; }
+
+/* ---- Pagination: pinned at the bottom ------------------------------------
+   Document-scroll pages keep the pagination card sticky at the viewport
+   bottom; fixed-height list pages (below) keep it in normal flow at the
+   bottom of the main column with the normal card gap. */
+.app-page .pagination-card {
+  position: sticky;
+  bottom: max(var(--shell-inset-bottom), 8px);
+  z-index: 15;
+  margin-top: auto;
 }
 
-/* Filter bars own their fill and corners, without an extra page-level frame. */
-.table-page-layout > .layout-section-fixed:not(.table-page-pagination) {
-  padding: 12px 16px;
-  border: 1px solid var(--surface-edge);
-  border-radius: var(--surface-radius);
-  background-color: var(--surface-solid);
-  box-shadow: var(--surface-shadow);
+/* ---- Fixed-height list pages (>=1024) ------------------------------------
+   Pages built from .table-page-layout or .usage-workspace keep a definite
+   main height: the page itself never scrolls, the table card fills the
+   remaining viewport and scrolls internally (header rail + body scrollport),
+   and the pagination card sits in normal flow at the bottom of the column. */
+@media (min-width: 1024px) {
+  .app-main:has(.table-page-layout),
+  .app-main:has(.usage-workspace) {
+    height: calc(100dvh - var(--shell-sticky-offset) - var(--shell-inset-bottom));
+    min-height: 0;
+    overflow: hidden;
+  }
+  .app-main:has(.table-page-layout) > .app-page,
+  .app-main:has(.usage-workspace) > .app-page {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .app-main:has(.table-page-layout) .table-page-layout,
+  .app-main:has(.usage-workspace) .usage-workspace {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+  /* Sticky bottom would double-count the inset already applied to the main
+     column and shift the card up over the table card's bottom edge. */
+  .app-main:has(.table-page-layout) :is(.table-page-pagination, .pagination-card),
+  .app-main:has(.usage-workspace) :is(.table-page-pagination, .pagination-card) {
+    position: static;
+    bottom: auto;
+    margin-top: 0;
+  }
+
+  /* Custom list pages that render their own workspace-table-card directly in
+     the workspace column (orders, redeem, affiliate, ...) follow the same
+     fixed-height model: the card fills the remaining viewport and scrolls
+     internally, the pagination card sits in normal flow below it. */
+  .app-main:has(.workspace-page > .workspace-table-card) {
+    height: calc(100dvh - var(--shell-sticky-offset) - var(--shell-inset-bottom));
+    min-height: 0;
+    overflow: hidden;
+  }
+  .app-main:has(.workspace-page > .workspace-table-card) > .app-page,
+  .app-main:has(.workspace-page > .workspace-table-card) .workspace-page {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .app-main:has(.workspace-page > .workspace-table-card) .workspace-table-card {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .app-main:has(.workspace-page > .workspace-table-card) .workspace-table-card :is(.workspace-body, .static-table-frame, .table-wrapper, .workspace-table-viewport) {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .app-main:has(.workspace-page > .workspace-table-card) .workspace-table-card :is(.table-wrapper, .workspace-table-viewport) {
+    overflow: auto;
+  }
+  .app-main:has(.workspace-page > .workspace-table-card) :is(.pagination-card, .table-page-pagination) {
+    position: static;
+    bottom: auto;
+    margin-top: 0;
+  }
 }
-/* A filter/bulk slot that already renders its own card keeps that card's frame. */
-.table-page-layout > .layout-section-fixed:not(.table-page-pagination):has(> .card, > .surface-card, > .bulk-bar-card) {
-  padding: 0;
-  border: 0;
-  background-color: transparent;
-  box-shadow: none;
+
+/* ---- Usage pages (admin + user) ------------------------------------------
+   Query card + fixed-height table card (internal scroll, clipped) + separate
+   pagination card at the bottom of the main column. */
+.usage-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-gap) !important;
 }
+.usage-workspace .usage-records-workspace,
+.usage-workspace .usage-history-workspace {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  gap: var(--shell-gap) !important;
+}
+.usage-workspace .usage-records-workspace > .card,
+.usage-workspace > .usage-query-card { flex: none; }
+.usage-workspace .usage-history-workspace > .workspace-table-card,
+.usage-workspace .workspace-table-card {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--surface-radius-card);
+}
+.usage-workspace .workspace-table-card > .workspace-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.usage-workspace .workspace-table-card .static-table-frame { flex: 1 1 auto; min-height: 0; }
+.usage-workspace .workspace-table-viewport {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+@media (max-width: 1023px) {
+  .usage-workspace .workspace-table-card,
+  .usage-workspace .workspace-table-card > .workspace-body { flex: none; }
+  .usage-workspace .workspace-table-viewport { flex: none; overflow-x: auto; overflow-y: visible; }
+}
+
+/* Table viewports scroll inside their card. On document-scroll pages only the
+   horizontal axis scrolls; fixed-height list pages turn it into the body
+   scrollport (see the fixed-height section below). */
+.workspace-table-viewport {
+  min-width: 0;
+  height: auto !important;
+  max-height: none !important;
+  overflow-x: auto;
+  overflow-y: visible;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.image-task-embedded { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
 /* Every data-table filter row shares one control width. `.filter-bar` is the
    row, `.filter-field` wraps exactly one control; action buttons stay outside
@@ -190,19 +308,6 @@
   .filter-field { width: 100%; }
   .filter-pair { width: 100%; justify-content: space-between; }
   .filter-pair > .filter-field { flex: 1; width: auto; }
-}
-
-@media (max-width: 1023px) {
-  .workspace-page, .workspace-body, .workspace-scroll, .workspace-stack {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    gap: var(--shell-zone-gap);
-  }
-  .workspace-page > *, .workspace-body > *, .workspace-scroll > *, .workspace-stack > * {
-    margin-top: 0;
-    margin-bottom: 0;
-  }
   .workspace-tab { padding-inline: 12px; }
 }
 
@@ -210,14 +315,6 @@
 .table-page-layout .table-scroll-container :is(th, td) { padding-inline: 1.25rem; }
 .table-page-layout .table-scroll-container .table-wrapper { scrollbar-gutter: stable; }
 
-/* legacy TablePageLayout mobile-mode: table pages release the fixed viewport height
-   below 1024px and let tables size to their content width. */
 @media (max-width: 1023px) {
-  .table-page-layout .layout-section-scrollable { flex: none; min-height: fit-content; }
-  .table-page-layout .table-scroll-container { height: auto; overflow: visible; border: none; box-shadow: none; background: transparent; }
   .table-page-layout .table-scroll-container table.record-table { flex: none; display: table; min-width: 100%; }
-}
-
-@media (max-width: 1023px) {
-  .table-page-layout { gap: var(--shell-gap, 24px) !important; }
 }

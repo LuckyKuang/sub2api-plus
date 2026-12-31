@@ -133,7 +133,7 @@ describe('channel status stale and cancellation requirements', () => {
     const add = vi.spyOn(document, 'addEventListener')
     const remove = vi.spyOn(document, 'removeEventListener')
     const view = await renderUser(<ChannelStatusV3View />)
-    await screen.findByRole('heading', { name: 'Service status' })
+    await screen.findByTestId('current-through')
     await waitFor(() => expect(mocks.status).toHaveBeenCalledTimes(1))
     const call = add.mock.calls.filter(([name]) => name === 'visibilitychange').at(-1)!
     expect(call).toBeDefined()

@@ -14,6 +14,8 @@ import { selfPaths, supportResourceFromPath } from '@/utils/adminSupport'
 import { adminSupportContext, supportTransitioning } from '@/utils/adminSupportContext'
 import { Onboarding } from './Onboarding'
 import { AppHeader } from './AppHeader'
+import { CommandPalette } from '@/components/layout/CommandPalette'
+import { MobileBottomNav } from '@/components/layout/MobileBottomNav'
 
 const userWorkspaces = new Set([
   '/dashboard', '/keys', '/image-tasks', '/async-image', '/batch-image', '/usage', '/monitor',
@@ -71,9 +73,9 @@ export function AppShell() {
   // with the admin layout width even though the portal is the user one.
   const layoutAppearance = pathname === '/settings/mcp' ? 'admin' : area
   return <div className={'app-layout app-layout-' + layoutAppearance + (workspace ? ' app-layout-workspace' : '') + (collapsed ? ' sidebar-is-collapsed' : '')}>
+    <AppHeader />
     <AppSidebar />
     <div className="app-content" inert={mobileOpen || transitioning} aria-busy={transitioning || undefined}>
-      <AppHeader />
       <main className="app-main"><div className="app-page">
         {support && user && <AdminSupportBanner target={user} className="support-banner-spacing" />}
         <UserTableLayout.Provider value={area === 'user'}>
@@ -81,7 +83,9 @@ export function AppShell() {
         </UserTableLayout.Provider>
       </div></main>
     </div>
+    <MobileBottomNav />
     {transitioning && <div className="support-transition-blocker fixed inset-0 z-[120] cursor-wait" aria-hidden="true" />}
+    <CommandPalette />
     <Onboarding />
   </div>
 }

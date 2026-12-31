@@ -218,10 +218,6 @@ export default function PluginsPage() {
 
   return <div className="workspace-page" data-testid="plugins-page">
     <header className="card workspace-fixed page-head-card">
-      <div className="page-head-copy min-w-0 flex-1">
-        <h2 className="page-head-title">{t('admin.plugins.title')}</h2>
-        <p className="page-head-desc max-w-3xl">{t('admin.plugins.description')}</p>
-      </div>
       <div className="page-head-actions">
         <input ref={fileRef} className="hidden" type="file" accept=".s2plugin,application/zip" onChange={event => void upload(event)} />
         <button type="button" className="btn btn-primary" disabled={query.isFetching} onClick={() => fileRef.current?.click()}>

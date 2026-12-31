@@ -44,9 +44,10 @@ beforeEach(() => {
 describe('ChannelStatusPage port parity', () => {
   it('renders the V3 platform overview, observed cutoff and unresolved count', async () => {
     await renderUser(<ChannelStatusPage />)
-    expect(await screen.findByRole('heading', { name: 'Service status' })).toBeInTheDocument()
+    // The page title lives in the top bar; the body renders the live overview without a duplicate heading.
+    expect(await screen.findByText('Some services are experiencing issues')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Service status' })).toBeNull()
     expect(screen.getByTestId('current-through')).toHaveTextContent('Last observed')
-    expect(screen.getByText('Some services are experiencing issues')).toBeInTheDocument()
     expect(screen.getByText('1 unresolved incidents')).toBeInTheDocument()
     expect(document.querySelectorAll('.platform-card')).toHaveLength(1)
   })

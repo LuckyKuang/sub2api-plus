@@ -133,7 +133,7 @@ describe('lightweight shared navigation', () => {
     expect(value(selector, 'background-image')).toBe('none')
     expect(value(selector, 'box-shadow')).toBe('none')
     expect(value(selector, 'color')).toBe('var(--surface-muted)')
-    expect(value('.sidebar-link', 'min-height')).toBe('34px')
+    expect(value('.sidebar-link', 'min-height')).toBe('36px')
     expect(value('.sidebar-nav .sidebar-subnav .sidebar-link', 'min-height')).toBe('30px')
     expect(value('.sidebar-nav .sidebar-subnav .sidebar-link', 'font-size')).toBe('13px')
     // The current page wears the brand gradient with a soft glow.
@@ -152,24 +152,16 @@ describe('lightweight shared navigation', () => {
     rule(selector).walkDecls(declaration => { expect(declaration.important).toBeFalsy() })
   })
 
-  it('narrows the desktop expanded and collapsed sidebar widths', () => {
-    let expandedWidth: string | undefined
-    let collapsedWidth: string | undefined
-    styles.walkRules('.app-layout', candidate => {
-      let parent = candidate.parent
-      while (parent) {
-        if (parent.type === 'atrule' && parent.name === 'media') return
-        parent = parent.parent
-      }
-      candidate.walkDecls('--sidebar-width', declaration => { expandedWidth = declaration.value })
-    })
+  it('sets the desktop expanded and collapsed sidebar widths (240 / 64)', () => {
+    expect(value(':root', '--shell-nav-width')).toBe('240px')
+    expect(value(':root', '--shell-nav-collapsed')).toBe('64px')
+    let collapsedNav: string | undefined
     styles.walkAtRules('media', atRule => {
       if (!atRule.params.includes('min-width: 1024px')) return
       atRule.walkRules('.app-layout.sidebar-is-collapsed', candidate => {
-        candidate.walkDecls('--sidebar-width', declaration => { collapsedWidth = declaration.value })
+        candidate.walkDecls('--nav-col', declaration => { collapsedNav = declaration.value })
       })
     })
-    expect(expandedWidth).toBe('212px')
-    expect(collapsedWidth).toBe('68px')
+    expect(collapsedNav).toBe('var(--shell-nav-collapsed)')
   })
 })

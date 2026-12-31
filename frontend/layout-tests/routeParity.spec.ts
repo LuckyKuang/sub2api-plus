@@ -32,10 +32,11 @@ test('management portal has its own navigation and collapsible groups', async ({
   await expect(sidebar.locator('a[href="/keys"]')).toHaveCount(0)
   await sidebar.getByRole('button', { name: 'Orders', exact: true }).click()
   await expect(sidebar.locator('a[href="/admin/orders/plans"]')).toBeVisible()
+  const navCard = page.locator('.sidebar-panel')
   await sidebar.getByRole('button', { name: 'Collapse' }).click()
-  await expect(sidebar).toHaveCSS('width', '68px')
+  await expect(navCard).toHaveCSS('width', '64px')
   await sidebar.getByRole('button', { name: 'Expand' }).click()
-  await expect(sidebar).toHaveCSS('width', '212px')
+  await expect(navCard).toHaveCSS('width', '240px')
   await page.getByRole('button', { name: 'User menu' }).click()
   await expect(page.getByText('sample@example.test', { exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
@@ -87,7 +88,10 @@ test('assistance shows only the verified profile without replacing the actor', a
   await expect(page.locator('main')).not.toContainText('sample@example.test')
   await expect(page.locator('main')).toContainText('$19.00')
   await expect(page.getByRole('button', { name: 'Update Profile' })).toBeDisabled()
-  await expect(page.locator('.app-header')).toContainText('Target')
+  // The top bar shows the page title, never the assistance target's name; the
+  // read-only banner in the page carries the verified target identity.
+  await expect(page.locator('.app-header')).toContainText('Profile')
+  await expect(page.locator('.app-header')).not.toContainText('Target')
   await expect(page.locator('.app-header')).not.toContainText('Sample')
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('auth_user')!).id)).toBe(5)
   await page.goto('/admin/support/users/3/profile')
@@ -225,11 +229,10 @@ test('settings keep the first panel and save dock in the workspace at the deskto
   expect(writes).toEqual([])
 })
 
-// The desktop tab bar used to clip trailing tabs inside its hidden-scrollbar
-// scroller at every desktop width in both locales. Tabs now share one row and
-// adapt their width to the scroller; wide desktops keep full labels.
+// Desktop settings use a 200px sticky catalog card with a vertical tablist: tabs
+// stack in one column, stay fully readable and never scroll horizontally.
 for (const [locale, general] of [['en', 'General'], ['zh', '通用设置']] as const) {
-  test(`settings tabs fit one row at desktop widths in ${locale}`, async ({ page }) => {
+  test(`settings catalog stacks vertically at desktop widths in ${locale}`, async ({ page }) => {
     await fixture(page, 'admin')
     await page.addInitScript(value => localStorage.setItem('sub2api_locale', value), locale)
     await page.goto('/admin/settings')
@@ -238,22 +241,27 @@ for (const [locale, general] of [['en', 'General'], ['zh', '通用设置']] as c
     for (const width of [1024, 1280, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 })
       const state = await page.evaluate(() => {
+        const shell = document.querySelector('.settings-tabs-shell')!
         const scroller = document.querySelector('.settings-tabs-scroll')!
         const bounds = scroller.getBoundingClientRect()
         const tabs = Array.from(document.querySelectorAll<HTMLElement>('.settings-tab'))
         const rects = tabs.map(tab => tab.getBoundingClientRect())
         const labels = Array.from(document.querySelectorAll<HTMLElement>('.settings-tab-label'))
         return {
+          shellWidth: Math.round(shell.getBoundingClientRect().width),
           clipped: rects.filter(rect => rect.left < bounds.left - 0.5 || rect.right > bounds.right + 0.5).length,
-          rows: new Set(rects.map(rect => Math.round(rect.top))).size,
+          columns: new Set(rects.map(rect => Math.round(rect.left))).size,
           scrollOverflow: scroller.scrollWidth - scroller.clientWidth,
           truncated: labels.filter(label => label.scrollWidth > label.clientWidth + 1).length,
+          orientation: scroller.getAttribute('aria-orientation'),
         }
       })
       expect(state.clipped, `clipped tabs at ${width}px (${locale})`).toBe(0)
-      expect(state.rows, `wrapped tabs at ${width}px (${locale})`).toBe(1)
-      expect(state.scrollOverflow, `scrollable tabs at ${width}px (${locale})`).toBe(0)
-      if (width >= 1440) expect(state.truncated, `truncated labels at ${width}px (${locale})`).toBe(0)
+      expect(state.columns, `stacked tabs at ${width}px (${locale})`).toBe(1)
+      expect(state.scrollOverflow, `scrollable catalog at ${width}px (${locale})`).toBe(0)
+      expect(state.truncated, `truncated labels at ${width}px (${locale})`).toBe(0)
+      expect(state.orientation).toBe('vertical')
+      if (width >= 1280) expect(state.shellWidth, `catalog width at ${width}px (${locale})`).toBe(200)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
     }
   })
@@ -409,7 +417,8 @@ test('service status navigation keeps the console shell mounted', async ({ page 
   })
   for (let round = 0; round < 2; round++) {
     await monitor.click()
-    await expect(page.locator('main')).toContainText('Service status')
+    // The title moved to the top bar; the page body keeps the live overview copy.
+    await expect(page.locator('main')).toContainText('Observed services are operational')
     await page.locator('a[href="/dashboard"]').first().click()
     await expect(page.locator('.app-layout')).toBeVisible()
   }

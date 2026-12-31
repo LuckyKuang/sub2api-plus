@@ -590,12 +590,8 @@ export default function ChannelStatusV2View() {
               <section className="channel-monitor-toolbar card workspace-shell workspace-fixed p-0">
                 <header className="page-header section-head mb-0">
                   <div className="min-w-0">
-                    <h1 className="page-title flex items-center gap-2 text-lg font-black text-gray-900 dark:text-white">
-                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-linear-to-br from-indigo-500 to-cyan-500 text-white shadow-sm"><Icon name="chart" size="sm" /></span>
-                      {" "}
-                      {t('channelMonitorV2.title')}
-                    </h1>
-                    <div className="page-description mt-1 flex flex-wrap items-center gap-2 text-xs surface-muted">
+                    {/* The page title lives in the top bar; the toolbar keeps the live status line. */}
+                    <div className="page-description flex flex-wrap items-center gap-2 text-xs surface-muted">
                       <span className="relative flex h-2 w-2 shrink-0">
                         <span className={cls("console-data-mark relative inline-flex h-2 w-2 rounded-full", loading || refreshing ? 'bg-gray-400' : 'bg-green-500')}></span>
                       </span>

@@ -22,14 +22,15 @@
 }
 /* Surface roles keep their shape even when older callers carry rounded utilities. */
 :root :is(.card, .glass, .glass-card, .card-glass, .glass-surface, .surface-card, .stat-card, .subscription-plan-card) { border-radius: var(--surface-radius-card); }
-/* Zone containers own the outermost curve; they are never business cards. A
-   container must not take the card radius, or its inner scrollport would
-   carry a larger arc than the box clipping it and the corner gets cut. */
-:root :is(.workspace-page, .workspace-fixed, .workspace-scroll, .workspace-stack,
-  .workspace-table-card, .workspace-shell, .workspace-clip, .table-scroll-container,
-  .layout-section-fixed, .layout-section-scrollable, .pagination-card,
-  .table-page-layout, .app-main, .app-page) { border-radius: var(--surface-radius); }
-:root .settings-tabs-shell { border-radius: var(--surface-radius); }
+/* Zone containers own the outermost curve; business cards keep the card
+   radius. The nav card and the settings catalog are container-level cards
+   (24px); the brand card, list cards (query / table / pagination) and usage
+   cards are 18px cards. */
+:root :is(.workspace-page, .workspace-scroll, .workspace-stack, .workspace-clip,
+  .layout-section-scrollable, .table-page-layout, .app-main, .app-page) { border-radius: var(--surface-radius); }
+:root :is(.sidebar-panel, .settings-tabs-shell) { border-radius: var(--surface-radius); }
+:root :is(.table-page-query, .table-scroll-container, .table-page-pagination, .pagination-card,
+  .workspace-table-card, .page-head-card, .sidebar-header) { border-radius: var(--surface-radius-card); }
 :root .surface-panel { border-radius: var(--surface-radius-panel); }
 :root :is(.card, .glass, .glass-card, .card-glass, .glass-surface, .shell-surface,
   .surface-card, .surface-panel, .stat-card, .settings-tabs-shell,

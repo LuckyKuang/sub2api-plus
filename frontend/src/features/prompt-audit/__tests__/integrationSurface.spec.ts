@@ -17,7 +17,8 @@ describe('Prompt Audit React integration surface', () => {
   })
 
   it('keeps both security pages under the expand-only security group', () => {
-    const sidebar = read('../../../components/layout/AppSidebar.tsx')
+    // The navigation tree lives in useSidebarNav, shared by the sidebar and the command palette.
+    const sidebar = read('../../../components/layout/useSidebarNav.ts')
     const group = sidebar.slice(sidebar.indexOf("path: '/admin/security-audit'"), sidebar.indexOf("path: '/admin/redeem'"))
     expect(group).toContain('expandOnly: true')
     expect(group).toContain("path: '/admin/risk-control'")

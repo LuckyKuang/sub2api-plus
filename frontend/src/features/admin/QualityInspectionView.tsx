@@ -418,13 +418,6 @@ export default function QualityInspectionView(props: any) {
     <>
       <div className={cls("workspace-page min-w-0", props.className)} data-testid="quality-inspection">
               <header className="workspace-fixed card page-head-card tone-indigo">
-                <div className="page-head-copy min-w-0 flex-1">
-                  <h1 className="page-head-title flex items-center gap-2.5">
-                    <span className="kpi-icon shrink-0"><Icon name="shield" size="sm" /></span>
-                    <span className="truncate">{copy.title}</span>
-                  </h1>
-                  <p className="page-head-desc">{copy.subtitle}</p>
-                </div>
                 <div className="page-head-actions shrink-0">
                   <button className="btn btn-secondary" type="button" disabled={loading} onClick={reload}>
                     <Icon className={cls({ 'animate-spin': loading })} name="refresh" size="sm" />

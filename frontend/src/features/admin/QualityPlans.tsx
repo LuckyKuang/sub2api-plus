@@ -26,13 +26,6 @@ interface Props {
 export function QualityHeader({ loading, enabled, onRefresh, onEdit, readOnly }: Props) {
   const { t } = useTranslation()
   return <header className="workspace-fixed card page-head-card tone-indigo">
-    <div className="page-head-copy min-w-0 flex-1">
-      <h1 className="page-head-title flex items-center gap-2.5">
-        <span className="kpi-icon shrink-0"><Icon name="shield" /></span>
-        <span className="truncate">{t('admin.qualityInspection.title')}</span>
-      </h1>
-      <p className="page-head-desc">{t('admin.qualityInspection.subtitle')}</p>
-    </div>
     <div className="page-head-actions shrink-0">
       <button type="button" className="btn btn-secondary" disabled={loading} onClick={onRefresh}>
         <Icon name="refresh" className={loading ? 'animate-spin' : ''} /><span>{t('admin.qualityInspection.refresh')}</span>

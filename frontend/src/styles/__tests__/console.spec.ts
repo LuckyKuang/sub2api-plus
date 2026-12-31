@@ -127,7 +127,7 @@ describe('shared transparent surface rendering', () => {
     stylesheet.walkDecls(declaration => {
       if (backdropProperties.includes(declaration.prop)) {
         const selector = (declaration.parent as Rule).selector
-        expect(/\.app-layout \.app-header|\.modal-overlay|\.dialog-overlay/.test(selector), `${selector} { ${declaration.prop}: ${declaration.value} }`).toBe(true)
+        expect(/\.app-layout \.app-header|\.modal-overlay|\.dialog-overlay|\.command-palette-overlay/.test(selector), `${selector} { ${declaration.prop}: ${declaration.value} }`).toBe(true)
         expect(declaration.value).toContain('blur(')
       }
       expect(`${declaration.prop}: ${declaration.value}`).not.toMatch(/--surface-(?:(?:panel|table)-)?filter\b/)
@@ -204,8 +204,9 @@ describe('shared transparent surface rendering', () => {
       expect(lastValue(paint, 'background-color'), element.className).toBe('transparent')
       expect(lastValue(paint, 'box-shadow'), element.className).toBe('none')
     }
-    // Zone containers own the outer curve; nested business cards stay inside it.
-    expect(lastValue(declarationsFor(container.querySelector('.workspace-shell')!), 'border-radius')).toBe('var(--surface-radius)')
+    // Card surfaces keep the card radius; the nav card and settings catalog own
+    // the 24px container curve.
+    expect(lastValue(declarationsFor(container.querySelector('.workspace-shell')!), 'border-radius')).toBe('var(--surface-radius-card)')
     expect(lastValue(declarationsFor(container.querySelector('.workspace-shell')!), 'background-color')).toBe('var(--surface-fill)')
     expect(lastValue(declarationsFor(container.querySelector('.surface-control')!), 'box-shadow')).toBeUndefined()
     container.remove()
@@ -216,7 +217,7 @@ describe('shared transparent surface rendering', () => {
   it('keeps every zone container curve outside the curves of the cards nested in it', () => {
     const container = fixture('<main class="app-main"><div class="workspace-page"><div class="workspace-scroll"><section class="card"><article class="card"></article></section></div></div><div class="table-page-layout"><div class="layout-section-fixed"><div class="card"></div></div><div class="layout-section-scrollable"><div class="card table-scroll-container"><div class="card"></div></div></div></div><footer class="pagination-card"></footer></main>')
     document.body.append(container)
-    const containers = container.querySelectorAll<HTMLElement>('.workspace-page, .workspace-scroll, .table-page-layout, .layout-section-fixed, .layout-section-scrollable, .pagination-card, .app-main')
+    const containers = container.querySelectorAll<HTMLElement>('.workspace-page, .workspace-scroll, .table-page-layout, .layout-section-scrollable, .pagination-card, .app-main')
     expect(containers.length).toBeGreaterThan(0)
     for (const element of containers) {
       const outer = resolveRadius(lastValue(declarationsFor(element), 'border-radius'))

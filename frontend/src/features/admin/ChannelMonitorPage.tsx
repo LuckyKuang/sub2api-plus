@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { WorkspaceTabs } from '@/components/common/WorkspaceTabs'
-import { Icon } from '@/components/common/Icon'
 import StatusSettingsPanel from '@/features/channel-monitor-v3/StatusSettingsPanel'
 import MonitorSettingsPanel from '@/features/channel-monitor-v2/MonitorSettingsPanel'
 import LegacyMonitorList from './LegacyMonitorList'
-import { getChannelMonitorMode, isChannelMonitorActiveProbeEnabled, isChannelMonitorV1Mode } from '@/utils/featureFlags'
+import { getChannelMonitorMode, isChannelMonitorActiveProbeEnabled } from '@/utils/featureFlags'
 
 type MonitorTab = 'v3' | 'v2' | 'legacy'
 
@@ -13,27 +12,14 @@ export default function ChannelMonitorPage() {
   const { t } = useTranslation()
   const initialMode = getChannelMonitorMode()
   const [tab, setTab] = useState<MonitorTab>(initialMode === 'v1' ? 'legacy' : initialMode as MonitorTab)
-  const isV1Mode = isChannelMonitorV1Mode()
   const activeProbesEnabled = isChannelMonitorActiveProbeEnabled()
   const tabs: { value: MonitorTab; label: string }[] = [
     { value: 'v3', label: t('channelMonitorV3.modeV3') },
     { value: 'v2', label: t('channelMonitorV2.admin.tabV2') },
     { value: 'legacy', label: activeProbesEnabled ? t('channelMonitorV2.admin.tabV1Active') : t('channelMonitorV2.admin.tabV1History') },
   ]
-  const description = getChannelMonitorMode() === 'v3'
-    ? t('channelMonitorV3.modeV3Hint')
-    : isV1Mode ? t('channelMonitorV2.admin.descriptionV1') : t('channelMonitorV2.admin.descriptionV2')
   return <div className="workspace-page">
     <header className="workspace-fixed card page-head-card tone-indigo">
-      <div className="page-head-copy min-w-0 flex-1">
-        <h1 className="page-head-title flex items-center gap-2">
-          <span className="kpi-icon shrink-0">
-            <Icon name="chart" size="sm" />
-          </span>
-          {t('admin.channelMonitor.title')}
-        </h1>
-        <p className="page-head-desc">{description}</p>
-      </div>
       <div className="min-w-0 w-full">
         <WorkspaceTabs embedded value={tab} tabs={tabs} label={t('channelMonitorV2.admin.tabAria')} onChange={value => setTab(value as MonitorTab)} />
       </div>

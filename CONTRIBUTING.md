@@ -251,6 +251,32 @@ in-page surfaces follow the card transparency setting.
 `src/styles/__tests__/radiusLadder.spec.ts` and `controls.spec.ts` own this
 contract.
 
+The console shell uses one centered container capped at 1800px on both portals
+(`--shell-container-max`), with `--shell-gutter` 20 / 16 / 12px and
+`--shell-gap` 14 / 10 / 8px. On desktop the shell is a two-row grid: the brand
+small card (logo, site name, version badge; 56px, 18px radius) and the top bar
+card (56px, 18px glass card) share the first row, while the 24px navigation
+card (240px, 64px collapsed) and the main column share the second. The top bar
+carries the page's only `h1` title and description from `usePageMeta`; pages
+never repeat the title, and `PageHead` only renders its action toolbar. The top
+bar keeps the tool cluster on the right (links, notifications, locale, theme,
+balance, profile) and omits the desktop hamburger, portal badge and search
+trigger; the command palette opens from `Ctrl/⌘+K`. Below 768px the user portal
+adds a five-item bottom navigation (Dashboard, API Keys, Usage,
+purchase/subscription, Profile); the admin console uses the drawer only.
+
+List pages built from `TablePageLayout` (and the custom usage workspace or
+`workspace-page > workspace-table-card` pages) keep three 18px cards: the query
+card (filters plus the bulk bar attached to its bottom), the fixed-height table
+card and the pagination card. On desktop the main column has a definite height
+(`100dvh - sticky offset - bottom inset`): the page never scrolls, the table
+card fills the remaining height and scrolls internally with its own opaque
+header rail (rows are clipped inside the card), and the pagination card sits in
+normal flow below the table card with the regular `--shell-gap` gap. Document
+scroll pages (and viewports below 1024px) keep the pagination card sticky at the
+viewport bottom. Settings uses a 200px sticky catalog card with a vertical
+tablist; the catalog and content columns stack below 1024px.
+
 Every record table uses `.record-table` from `frontend/src/styles/tables.css`:
 modern rows with a hairline bottom edge, soft hover/selection fill, sticky
 header and frozen columns; narrow screens switch to 18px record cards. In

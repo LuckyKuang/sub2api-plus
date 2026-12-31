@@ -147,19 +147,19 @@ export default function DashboardPage() {
           : stats ? <UserDashboardStats workspace section="overview" stats={stats} balance={user?.balance || 0} frozenBalance={user?.frozen_balance}
             isSimple={simple} platformQuotas={platformQuotas} groupBalances={groupBalances} /> : null}
       </section>
-      {stats && <>
-        <section className="dashboard-section card-enter" data-testid="dashboard-charts-panel">
+      {stats && <div className="dashboard-bento">
+        <section className="dashboard-bento-charts card-enter" data-testid="dashboard-charts-panel">
           <UserDashboardCharts workspace showToolbar={false} startDate={startDate} endDate={endDate} granularity={granularity} loading={loadingCharts}
             trend={trendData} models={modelStats}
             onDateRangeChange={next => { setStartDate(next.startDate); setEndDate(next.endDate) }} onGranularityChange={setGranularity} onRefresh={() => void refreshAll()} />
         </section>
-        <section className="dashboard-section user-dashboard-details card-enter" data-testid="dashboard-quotas-panel">
-          <UserDashboardStats section="platforms" stats={stats} balance={user?.balance || 0} frozenBalance={user?.frozen_balance} isSimple={simple} platformQuotas={platformQuotas} />
-        </section>
-        <section className="dashboard-section card-enter" data-testid="dashboard-recent-panel">
+        <section className="dashboard-bento-recent card-enter" data-testid="dashboard-recent-panel">
           <UserDashboardRecentUsage className="workspace-shell" data={recentUsage} loading={loadingUsage} startDate={startDate} endDate={endDate} />
         </section>
-      </>}
+        <section className="dashboard-bento-platforms card-enter" data-testid="dashboard-quotas-panel">
+          <UserDashboardStats section="platforms" stats={stats} balance={user?.balance || 0} frozenBalance={user?.frozen_balance} isSimple={simple} platformQuotas={platformQuotas} />
+        </section>
+      </div>}
     </UserCardScroll>
   </div>
 }

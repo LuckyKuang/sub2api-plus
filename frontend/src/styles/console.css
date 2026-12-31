@@ -3,27 +3,33 @@
   --console-control-edge: rgb(211 215 236);
   --console-control-hover-edge: rgb(160 165 192);
   --surface-edge-strong: rgb(211 215 236);
+
+  /* ---- Shell layout tokens (ui-ux-layout-rewrite) -------------------------
+     Centered container (1800 on both portals) + brand | top bar row +
+     collapsible nav / rail. Breakpoints: <768 gutter 12 / gap 8;
+     768–1279 gutter 16 / gap 10; >=1280 gutter 20 / gap 14. */
+  --shell-container-max: 1800px;
+  --shell-gutter: 12px;
   --shell-gap: 8px;
-  --shell-gutter: 8px;
-  /* One gap separates the three console zones (top / middle / bottom) and the
-     page-level cards; it follows the responsive shell gap token. */
+  --shell-topbar-height: 56px;
+  --shell-nav-width: 240px;
+  --shell-nav-collapsed: 64px;
+  --shell-rail-width: 280px;
   --shell-zone-gap: var(--shell-gap);
-  /* One page width token; the admin console takes it at full width, the user
-     console narrows it and opts into its own cap. */
   --shell-page-width: 100%;
+  --shell-header-height: var(--shell-topbar-height);
+  --shell-inset-top: max(var(--shell-gutter), env(safe-area-inset-top));
+  --shell-inset-bottom: max(var(--shell-gutter), env(safe-area-inset-bottom));
+  --shell-sticky-offset: calc(var(--shell-inset-top) + var(--shell-topbar-height) + var(--shell-gap));
+
   /* Data-table filter bars read one control width everywhere; the free-text
      search field is the only wider sibling. Both floors are mirrored by
      SearchableSelect's dropdownMinimumWidth and .select-dropdown-portal. */
-  /* One width for every query control (search included), sized to the longest
-     default label ("全部Privacy状态"); date ranges need two dates. */
   --filter-control-width: 144px;
   --filter-search-width: var(--filter-control-width);
   --filter-date-width: 184px;
   --filter-gap: 8px;
-  --shell-header-height: 52px;
-  --shell-inset-top: max(var(--shell-gutter), env(safe-area-inset-top));
-  --shell-inset-bottom: max(var(--shell-gutter), env(safe-area-inset-bottom));
-  --shell-sticky-offset: calc(var(--shell-inset-top) + var(--shell-header-height) + var(--shell-gap));
+
   /* The radius ladder: five steps, outermost first. Every rounded element takes
      exactly one step by role, so an inner curve always sits inside its clipping
      ancestor and no corner is cut mid-arc. Fully round (9999px) shapes are
@@ -101,15 +107,28 @@
   --console-background-mask: rgb(11 14 28 / var(--console-dark-mask-alpha, 0.48));
 }
 
+/* ---- Centered container ---------------------------------------------------
+   Desktop grid: "brand header" / "nav main". The brand small card and the top
+   bar card share row 1 (same height, same 18px corner radius); the nav card
+   and the main column sit in row 2. Mobile stacks header / main and turns the
+   sidebar (brand + nav) into a drawer. */
 .app-layout {
-  --sidebar-width: 212px;
   isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas: "header" "main";
+  align-items: start;
   gap: var(--shell-gap);
+  width: min(calc(100% - 2 * var(--shell-gutter)), var(--shell-container-max));
   min-height: 100dvh;
-  padding: var(--shell-inset-top) max(var(--shell-gutter), env(safe-area-inset-right)) var(--shell-inset-bottom) max(var(--shell-gutter), env(safe-area-inset-left));
+  margin-inline: auto;
+  padding-block: var(--shell-inset-top) var(--shell-inset-bottom);
 }
+.app-layout-user { --shell-container-max: 1800px; }
+.app-content { display: contents; }
+.app-header { grid-area: header; }
+.app-main { grid-area: main; }
 
 .app-layout::before {
   content: '';
@@ -149,37 +168,9 @@
 }
 :root[data-console-background] .app-layout::after { display: none; }
 
-.app-content {
-  display: flex;
-  min-width: 0;
-  min-height: calc(100dvh - var(--shell-inset-top) - var(--shell-inset-bottom));
-  flex-direction: column;
-  gap: var(--shell-gap);
-}
-/* Below the shell breakpoint the page fills the shell gutter; at and above it
-   workspace.css applies the width token. Keeping the narrow width explicit
-   avoids relying on flex stretching to size the page. */
-.app-main, .app-page { width: 100%; min-width: 0; }
-.app-main { scroll-margin-top: var(--shell-sticky-offset); }
-.support-banner-spacing { margin-bottom: var(--shell-gap); }
-.app-layout .app-page > :where(.space-y-4, .space-y-5, .space-y-6, .space-y-8),
-.app-layout .app-page :where(.space-y-4, .space-y-5, .space-y-6, .space-y-8):has(> :is(.card, .glass-surface)) {
-  display: flex;
-  flex-direction: column;
-  gap: var(--shell-gap);
-}
-.app-layout .app-page > :where(.space-y-4, .space-y-5, .space-y-6, .space-y-8) > *,
-.app-layout .app-page :where(.space-y-4, .space-y-5, .space-y-6, .space-y-8):has(> :is(.card, .glass-surface)) > *,
-.app-layout .app-page > :where(.space-y-4, .space-y-5, .space-y-6, .space-y-8) > :not([hidden]) ~ :not([hidden]),
-.app-layout .app-page :where(.space-y-4, .space-y-5, .space-y-6, .space-y-8):has(> :is(.card, .glass-surface)) > :not([hidden]) ~ :not([hidden]) {
-  margin-top: 0;
-  margin-bottom: 0;
-  margin-block-start: 0;
-  margin-block-end: 0;
-}
-.app-layout .app-page :where(.grid.gap-6, .grid:has(> :is(.card, .glass-surface, .glass-card, .card-glass))) { gap: var(--shell-gap); }
-.app-page :where([id]) { scroll-margin-top: var(--shell-sticky-offset); }
-
+/* ---- Top bar card ---------------------------------------------------------
+   Sticky, same width as the container (it is a direct child of the centered
+   shell column), 56px tall, 18px radius, glass fill + hairline edge. */
 .app-header {
   position: sticky;
   top: var(--shell-inset-top);
@@ -187,19 +178,84 @@
   display: flex;
   align-items: center;
   flex: none;
-  height: var(--shell-header-height);
+  height: var(--shell-topbar-height);
   min-width: 0;
 }
-/* The top bar is an 18px glass panel card below the 24px container sidebar. */
+.app-header.shell-surface,
 .app-layout .app-header {
+  border: 1px solid var(--surface-edge);
   border-radius: var(--surface-radius-panel);
   background-color: color-mix(in srgb, var(--surface-panel) 88%, transparent);
+  background-image: none;
+  box-shadow: var(--surface-shadow);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
-.app-header-inner { flex: 1; height: var(--shell-header-height); min-width: 0; padding-inline: 8px; }
-.app-header :where(button, select) { min-height: var(--control-height); }
+.app-header-inner {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  min-width: 0;
+  padding-inline: 10px 12px;
+}
+.app-header :where(button, select, a) { min-height: var(--control-height); }
 .app-header .btn-icon, .app-header :where(button[aria-label]) { min-width: var(--control-height); }
+/* Page title + description live in the top bar (left side, unique h1). */
+.app-header-heading {
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 8px;
+}
+.app-header-title-block { min-width: 0; }
+.app-header-title {
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  line-height: 1.25;
+  color: var(--surface-text);
+}
+.app-header-desc {
+  margin: 0;
+  max-width: 46ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--surface-muted);
+}
+@media (max-width: 639px) {
+  .app-header-desc { display: none; }
+}
+/* The desktop nav collapses from the sidebar footer button; only mobile keeps
+   the hamburger that opens the drawer. */
+.app-header-menu { display: inline-flex; }
+@media (min-width: 1024px) {
+  .app-header-menu { display: none; }
+}
+.app-header-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.app-header-rail-toggle { display: none !important; }
+@media (min-width: 1280px) {
+  .app-header-rail-toggle { display: inline-flex !important; }
+}
+@media (min-width: 640px) {
+  .app-header-actions { gap: 6px; }
+}
 .header-user-dropdown {
   /* Anchor to the trigger button's right edge instead of relying on the
      absolute-position static box, so the panel stays aligned in every portal. */
@@ -264,6 +320,34 @@
   border-radius: var(--surface-radius-control);
 }
 
+/* ---- Main column ---------------------------------------------------------- */
+.app-main, .app-page { width: 100%; min-width: 0; }
+.app-main { display: flex; flex-direction: column; min-width: 0; }
+.app-page { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.app-main { scroll-margin-top: var(--shell-sticky-offset); }
+.support-banner-spacing { margin-bottom: var(--shell-gap); }
+.app-layout .app-page > :where(.space-y-4, .space-y-5, .space-y-6, .space-y-8),
+.app-layout .app-page :where(.space-y-4, .space-y-5, .space-y-6, .space-y-8):has(> :is(.card, .glass-surface)) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-gap);
+}
+.app-layout .app-page > :where(.space-y-4, .space-y-5, .space-y-6, .space-y-8) > *,
+.app-layout .app-page :where(.space-y-4, .space-y-5, .space-y-6, .space-y-8):has(> :is(.card, .glass-surface)) > *,
+.app-layout .app-page > :where(.space-y-4, .space-y-5, .space-y-6, .space-y-8) > :not([hidden]) ~ :not([hidden]),
+.app-layout .app-page :where(.space-y-4, .space-y-5, .space-y-6, .space-y-8):has(> :is(.card, .glass-surface)) > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0;
+  margin-bottom: 0;
+  margin-block-start: 0;
+  margin-block-end: 0;
+}
+.app-layout .app-page :where(.grid.gap-6, .grid:has(> :is(.card, .glass-surface, .glass-card, .card-glass))) { gap: var(--shell-gap); }
+.app-page :where([id]) { scroll-margin-top: var(--shell-sticky-offset); }
+
+/* ---- Brand card + left navigation card ------------------------------------
+   Mobile (<1024): off-canvas drawer holding the brand card above the nav card.
+   Desktop: the aside is layout-transparent (display: contents) so its brand
+   card and nav card take their own grid cells ("brand" row 1 / "nav" row 2). */
 .sidebar {
   position: fixed;
   left: max(var(--shell-gutter), env(safe-area-inset-left));
@@ -272,34 +356,48 @@
   display: flex;
   flex-direction: column;
   gap: var(--shell-gap);
-  width: min(248px, calc(100vw - var(--shell-gutter) * 2));
+  width: min(280px, calc(100vw - var(--shell-gutter) * 2));
   height: calc(100dvh - var(--shell-inset-top) - var(--shell-inset-bottom));
   min-height: 0;
+  overflow: hidden;
   transform: translateX(calc(-100% - var(--shell-gutter) - 32px));
   transition: transform 200ms ease-out;
   outline: none;
 }
 .sidebar-mobile-open { transform: translateX(0); }
-/* The whole sidebar is one rounded card: brand, grouped navigation and footer
-   share the card surface instead of stacking separate shell panels. */
-.app-layout .sidebar {
-  background-color: var(--surface-shell);
+.sidebar-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: var(--shell-topbar-height);
+  min-height: 0;
+  padding: 0 12px;
   border: 1px solid var(--surface-edge);
-  border-radius: var(--surface-radius);
+  border-radius: var(--surface-radius-panel);
+  background-color: var(--surface-shell);
   box-shadow: var(--surface-shadow);
 }
-.app-layout .sidebar > .shell-surface {
-  background-color: transparent;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
+.sidebar-header-collapsed {
+  justify-content: center;
+  padding-inline: 0;
 }
-.sidebar-header { position: relative; z-index: 2; }
+.sidebar .sidebar-panel {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius);
+  background-color: var(--surface-shell);
+  box-shadow: var(--surface-shadow);
+}
 .sidebar-panel { display: flex; min-height: 0; flex: 1; flex-direction: column; }
 .sidebar-footer { flex-shrink: 0; }
 .sidebar-mobile-close { flex: none; width: var(--control-height); height: var(--control-height); }
-.sidebar-nav { min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; }
-.sidebar-link { min-height: 34px; }
+.sidebar-nav { min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.sidebar-link { min-height: 36px; }
 .sidebar-nav .sidebar-subnav .sidebar-link { min-height: 30px; padding: 4px 8px; font-size: 13px; }
 .sidebar .sidebar-link {
   border: 0;
@@ -333,6 +431,15 @@
 .sidebar .sidebar-link:focus-visible { outline: 2px solid rgb(var(--console-accent-500, 79 70 229) / 75%); outline-offset: 2px; }
 .sidebar-nav .sidebar-link:active { background-color: rgb(var(--console-accent-500, 79 70 229) / calc(.18 * var(--console-card-alpha, 1))); }
 
+/* Collapsed icon rail (desktop only): centre each glyph inside the 64px track. */
+.app-layout.sidebar-is-collapsed .sidebar .sidebar-link-collapsed,
+.sidebar .sidebar-link-collapsed {
+  justify-content: center;
+  gap: 0;
+  padding-inline: 0;
+}
+.app-layout.sidebar-is-collapsed .sidebar-nav { padding-inline: 8px; }
+
 /* Keyboard focus must stay visible across the shell chrome. Nav links
    (.sidebar-link) and .btn controls already render their own rings; this
    covers the remaining header controls, the brand links, and the mobile
@@ -341,6 +448,177 @@
 .sidebar :is(a, button):not(.btn, .sidebar-link):focus-visible {
   outline: 2px solid rgb(var(--console-accent-500, 79 70 229) / 75%);
   outline-offset: 2px;
+}
+
+/* ---- Page layout with optional right rail --------------------------------- */
+.page-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--rail-col, 0px);
+  column-gap: var(--shell-gap);
+  align-items: start;
+  min-width: 0;
+}
+.page-layout.rail-is-open { --rail-col: var(--shell-rail-width); }
+.page-layout:not(.rail-is-open) { column-gap: 0; }
+.page-layout-content { display: flex; min-width: 0; flex-direction: column; gap: var(--shell-gap); }
+.page-rail {
+  position: sticky;
+  top: var(--shell-sticky-offset);
+  display: flex;
+  min-width: 0;
+  max-height: calc(100dvh - var(--shell-sticky-offset) - var(--shell-inset-bottom));
+  flex-direction: column;
+  gap: var(--shell-gap);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+@media (max-width: 1279px) {
+  .page-layout { grid-template-columns: minmax(0, 1fr); column-gap: 0; }
+  .page-rail { display: none; }
+}
+
+/* ---- Command palette (⌘K) ------------------------------------------------- */
+.command-palette-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: min(14vh, 120px) 12px 12px;
+  background-color: var(--surface-overlay);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.command-palette {
+  display: flex;
+  width: min(100%, 560px);
+  max-height: min(70dvh, 560px);
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius-panel);
+  background-color: var(--surface-panel);
+  box-shadow: var(--surface-shadow), 0 30px 80px -30px rgb(0 0 0 / 45%);
+  outline: none;
+}
+@media (max-width: 767px) {
+  .command-palette-overlay { padding: 0; }
+  .command-palette { width: 100%; height: 100dvh; max-height: none; border-radius: 0; border: 0; }
+}
+
+/* ---- Mobile bottom navigation (user portal, <768px) ---------------------- */
+.mobile-bottom-nav { display: none; }
+@media (max-width: 767px) {
+  .mobile-bottom-nav {
+    display: flex;
+    position: fixed;
+    left: max(var(--shell-gutter), env(safe-area-inset-left));
+    right: max(var(--shell-gutter), env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    z-index: 30;
+    align-items: stretch;
+    gap: 2px;
+    padding: 6px;
+    border: 1px solid var(--surface-edge);
+    border-radius: var(--surface-radius-panel);
+    background-color: var(--surface-panel);
+    box-shadow: var(--surface-shadow);
+  }
+  .mobile-bottom-nav-item {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 48px;
+    padding: 4px 2px;
+    border-radius: var(--surface-radius-tag);
+    color: var(--surface-muted);
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+  }
+  .mobile-bottom-nav-item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mobile-bottom-nav-item.is-active { color: var(--console-accent-readable); background-color: var(--surface-soft); }
+  .app-layout:has(.mobile-bottom-nav) .app-main { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+}
+.command-palette-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--surface-edge);
+}
+.command-palette-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--surface-text);
+  font-size: 14px;
+  outline: none;
+}
+.command-palette-list {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+}
+.command-palette-group-label {
+  padding: 8px 10px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--surface-muted);
+}
+.command-palette-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--surface-radius-control);
+  color: var(--surface-text);
+  font-size: 13px;
+  text-align: left;
+  transition: background-color 120ms;
+}
+.command-palette-item[aria-selected="true"],
+.command-palette-item:is(:hover, :focus-visible) {
+  background-color: var(--surface-selected);
+  outline: none;
+}
+.command-palette-item-icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--surface-radius-tag);
+  background-color: var(--surface-soft);
+  color: var(--surface-muted);
+}
+.command-palette-item[aria-selected="true"] .command-palette-item-icon {
+  background-image: var(--brand-gradient);
+  color: #ffffff;
+}
+.command-palette-empty { padding: 28px 16px; text-align: center; font-size: 13px; color: var(--surface-muted); }
+.command-palette-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--surface-edge);
+  font-size: 11px;
+  color: var(--surface-muted);
 }
 
 /* Align a floating page action card with the shell's actual content column. */
@@ -356,15 +634,41 @@
 }
 
 @media (min-width: 768px) {
-  :root { --shell-gap: 10px; --shell-gutter: 10px; }
+  :root { --shell-gutter: 16px; --shell-gap: 10px; }
 }
 @media (min-width: 1024px) {
-  :root { --shell-gap: 14px; --shell-gutter: 14px; }
-  .app-layout { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); transition: grid-template-columns 200ms ease-out; }
-  .app-layout { --console-content-left: calc(max(var(--shell-gutter), env(safe-area-inset-left)) + var(--sidebar-width) + var(--shell-gap)); }
-  .app-layout.sidebar-is-collapsed { --sidebar-width: 68px; }
-  .sidebar { position: sticky; left: auto; align-self: start; width: 100%; transform: none; }
-  .app-header-inner { padding-inline: 12px; }
+  .app-layout {
+    grid-template-columns: var(--nav-col, var(--shell-nav-width)) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "side header" "side main";
+    transition: grid-template-columns 200ms ease-out;
+  }
+  .app-layout.sidebar-is-collapsed { --nav-col: var(--shell-nav-collapsed); }
+  .app-layout { --console-content-left: calc(max(var(--shell-gutter), env(safe-area-inset-left)) + var(--nav-col, var(--shell-nav-width)) + var(--shell-gap)); }
+  /* The aside column keeps a real box (brand card over the nav card) and is
+     sticky as a whole; the top bar aligns with the brand card in row 1. */
+  .app-layout .sidebar {
+    grid-area: side;
+    position: sticky;
+    left: auto;
+    top: var(--shell-inset-top);
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    gap: var(--shell-gap);
+    align-self: start;
+    width: 100%;
+    height: calc(100dvh - var(--shell-inset-top) - var(--shell-inset-bottom));
+    transform: none;
+    transition: none;
+    overflow: visible;
+  }
+  .sidebar .sidebar-header { flex: none; }
+  .sidebar .sidebar-panel { flex: 1 1 auto; min-height: 0; width: 100%; }
+  .app-header-inner { padding-inline: 12px 14px; }
+}
+@media (min-width: 1280px) {
+  :root { --shell-gutter: 20px; --shell-gap: 14px; }
 }
 
 /* Keep this fallback outside Tailwind's component variants, including card!/dropdown!. */

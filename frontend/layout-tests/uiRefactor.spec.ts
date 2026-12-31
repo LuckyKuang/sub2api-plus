@@ -92,7 +92,9 @@ async function shellGeometry(page: Page) {
       const style = getComputedStyle(element)
       return { radius: style.borderRadius, border: style.borderTopWidth, shadow: style.boxShadow }
     }
-    return { sidebar: read('.sidebar'), header: read('.app-header') }
+    // Desktop: the aside is layout-transparent; its brand card (row 1) and nav
+    // card (row 2) are the visible shell cards.
+    return { sidebar: read('.sidebar-panel'), brand: read('.sidebar-header'), header: read('.app-header') }
   })
 }
 
@@ -172,6 +174,10 @@ for (const [width, height] of [[1440, 900], [375, 900]] as const) {
     expect(geometry.sidebar!.radius).toBe('24px')
     expect(geometry.sidebar!.border).toBe('1px')
     expect(geometry.sidebar!.shadow).not.toBe('none')
+    expect(geometry.brand).not.toBeNull()
+    expect(geometry.brand!.radius).toBe('18px')
+    expect(geometry.brand!.border).toBe('1px')
+    expect(geometry.brand!.shadow).not.toBe('none')
     expect(geometry.header).not.toBeNull()
     expect(geometry.header!.radius).toBe('18px')
     expect(geometry.header!.border).toBe('1px')
@@ -193,6 +199,7 @@ for (const width of [1440, 375] as const) {
         expect(geometry.sidebar?.radius, `${route.path} sidebar card`).toBe('24px')
         expect(geometry.header?.radius, `${route.path} header card`).toBe('18px')
         expect(geometry.sidebar?.shadow, `${route.path} sidebar shadow`).not.toBe('none')
+        if (width >= 1024) expect(geometry.brand?.radius, `${route.path} brand card`).toBe('18px')
       }
       await page.unroute('**/api/v1/**')
     }
@@ -206,12 +213,14 @@ test('T1 list template renders page zones as rounded cards', async ({ page }) =>
   await page.route(/\/api\/v1\/keys(?:\?|$)/, route => route.fulfill({ json: { code: 0, data: { items, total: 45, page: 1, page_size: 20, pages: 3 } } }))
   await page.goto('/keys')
   await expect(page.locator('main')).toContainText('Layout key')
-  for (const zone of ['.table-page-layout > .layout-section-fixed:not(.table-page-pagination)', '.table-scroll-container', '.pagination-card']) {
+  for (const zone of ['.table-page-query', '.table-scroll-container', '.table-page-pagination']) {
     const frame = await cardFrame(page, zone)
-    expect(frame.radius, zone).toBe('24px')
+    expect(frame.radius, zone).toBe('18px')
     expect(frame.border, zone).toBe('1px')
     expect(frame.shadow, zone).not.toBe('none')
   }
+  // The pager inside the pagination card is flattened; no card nests in a card.
+  expect((await cardFrame(page, '.table-page-pagination .pagination-card')).radius).toBe('0px')
   expect(await page.locator('.table-page-layout .card .card').count()).toBe(0)
   expect(await cardFrame(page, '.filter-field .select-trigger')).toMatchObject({ radius: '14px' })
   expect(await cardFrame(page, '.filter-actions .btn')).toMatchObject({ radius: '14px' })
@@ -227,7 +236,7 @@ test('T3 settings template keeps tab navigation and sections as cards', async ({
   expect(tabs.border).toBe('1px')
   expect(tabs.shadow).not.toBe('none')
   const section = await cardFrame(page, '[data-test=settings-body-scroll] .card')
-  expect(section.radius).toBe('24px')
+  expect(section.radius).toBe('18px')
   expect(section.border).toBe('1px')
   expect(section.shadow).not.toBe('none')
 })
@@ -273,9 +282,26 @@ test('mobile layout keeps the card drawer and 18px record cards at 375px', async
   await expect(sidebar).toHaveAttribute('aria-hidden', 'true')
   await page.getByRole('button', { name: 'Toggle menu' }).click()
   await expect(sidebar).not.toHaveAttribute('aria-hidden', 'true')
-  expect(await sidebar.evaluate(element => getComputedStyle(element).borderRadius)).toBe('24px')
+  // The drawer holds the brand card (18px) above the nav card (24px).
+  expect(await page.locator('.sidebar-header').evaluate(element => getComputedStyle(element).borderRadius)).toBe('18px')
+  expect(await page.locator('.sidebar-panel').evaluate(element => getComputedStyle(element).borderRadius)).toBe('24px')
+  // User portal keeps the five-item bottom navigation with the current route highlighted.
+  const bottomNav = page.locator('.mobile-bottom-nav')
+  await expect(bottomNav).toBeVisible()
+  await expect(bottomNav.locator('.mobile-bottom-nav-item')).toHaveCount(5)
+  await expect(bottomNav.locator('[aria-current="page"]')).toContainText('API Keys')
   await page.keyboard.press('Escape')
   await expect(sidebar).toHaveAttribute('aria-hidden', 'true')
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+})
+
+test('admin console uses the drawer only and hides the mobile bottom navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 900 })
+  await authFixture(page, 'admin')
+  await page.goto('/admin/announcements')
+  await expect(page.locator('main')).toBeVisible()
+  await expect(page.locator('.mobile-bottom-nav')).toHaveCount(0)
+  await expect(page.locator('.app-header-title')).toBeVisible()
   expect(await overflow(page)).toBeLessThanOrEqual(0)
 })
 

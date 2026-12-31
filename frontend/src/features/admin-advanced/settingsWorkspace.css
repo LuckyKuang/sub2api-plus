@@ -117,33 +117,67 @@
   }
 }
 
+/* T3 settings directory: a 200px sticky catalog card (vertical tablist) plus
+   the content column; the existing sticky save dock stays inside the content
+   column and never covers the catalog. */
 @media (min-width: 1024px) {
-  .settings-workspace-form {
+  .settings-workspace-form.workspace-body {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    column-gap: var(--shell-gap);
+    align-items: start;
     width: 100%;
-    max-width: 1120px;
-    margin-inline: auto;
+    max-width: none;
+    margin-inline: 0;
   }
 
-  /* One row: tabs share the available width and shrink their labels before
-     the hidden-scrollbar scroller would clip them. */
+  .settings-workspace-form .settings-tabs-shell {
+    position: sticky;
+    top: var(--shell-sticky-offset);
+    grid-column: 1;
+    max-height: calc(100dvh - var(--shell-sticky-offset) - var(--shell-inset-bottom));
+    overflow-y: auto;
+    padding: 8px;
+    scrollbar-width: thin;
+  }
+
+  .settings-tabs-scroll { overflow: visible; }
+
   .settings-tabs {
     width: 100%;
     min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
     gap: 2px;
   }
 
   .settings-tab {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
+    width: 100%;
     min-width: 0;
-    padding-inline: 4px;
-    gap: 4px;
-    font-size: 12px;
+    height: 40px;
+    min-height: 40px;
+    justify-content: flex-start;
+    padding-inline: 8px;
+    gap: 8px;
+    font-size: 13px;
   }
 
   .settings-tab-icon {
-    height: 18px;
-    width: 18px;
+    height: 26px;
+    width: 26px;
   }
+
+  .settings-workspace-form > [data-test="settings-body-scroll"] {
+    grid-column: 2;
+    min-width: 0;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .settings-workspace-form.workspace-body { grid-template-columns: minmax(0, 1fr); }
+  .settings-workspace-form .settings-tabs-shell { position: static; max-height: none; }
+  .settings-workspace-form > [data-test="settings-body-scroll"] { grid-column: 1; }
 }
 
 /* ============ 系统设置 保存浮标 ============ */

@@ -155,10 +155,6 @@ export default function ChannelStatusV3View() {
     <>
       <div className="service-status workspace-page w-full">
         <header className="card workspace-fixed page-head-card status-heading">
-          <div className="page-head-copy">
-            <h1 className="page-head-title">{t('channelMonitorV3.title')}</h1>
-            <p className="page-head-desc">{t('channelMonitorV3.subtitle')}</p>
-          </div>
           <div className="page-head-actions text-xs surface-muted">
             <span data-testid="current-through">{t('channelMonitorV3.observed')}{" "}{time(snapshot?.current_through)}</span>
             <button className="btn btn-secondary px-2.5" disabled={loading} aria-label={t('common.refresh')} onClick={load}><Icon className={cls(loading ? 'animate-spin' : '')} name="refresh" size="sm" /></button>

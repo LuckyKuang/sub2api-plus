@@ -16,6 +16,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useAutoRefresh } from '@/hooks/useAutoRefresh'
 import { useColumnPreferenceKey } from '@/hooks/useColumnPreferenceKey'
 import { DateRangePicker } from '@/components/common/DateRangePicker'
+import { PageHead } from '@/components/layout/PageHead'
 import { Select } from '@/components/common/Select'
 import { RefreshControl } from '@/components/common/RefreshControl'
 import { WorkspaceTabs } from '@/components/common/WorkspaceTabs'
@@ -312,8 +313,9 @@ export default function DashboardPage() {
   const rowCard = 'card kpi-card dashboard-resource-card'
 
   return <div className="workspace-page admin-dashboard">
-    <div className="card workspace-fixed dashboard-overview p-3" data-testid="admin-dashboard-overview">
-      <div className="dashboard-toolbar dashboard-overview-bar flex flex-wrap items-center gap-2.5">
+    <div data-testid="admin-dashboard-overview">
+    <PageHead title={t('admin.dashboard.title')} description={t('admin.dashboard.description')}
+      actions={<div className="dashboard-toolbar dashboard-overview-bar flex flex-wrap items-center gap-2.5">
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-2">
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             <span className="text-xs font-medium sm:text-[13px] surface-muted">{t('admin.dashboard.timeRange')}:</span>
@@ -331,14 +333,13 @@ export default function DashboardPage() {
           <RefreshControl state={overviewRefresh} />
           {!stats && !!overviewRefresh.error && <button type="button" className="btn btn-secondary" onClick={() => void refreshAll()}>{t('inspection.retry')}</button>}
         </div>
-      </div>
+      </div>} />
+    </div>
 
-      {usageStatsError && <div role="alert" data-testid="dashboard-usage-stats-error" className="surface-subcard mt-2.5 flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-red-600 dark:text-red-400">
+    {usageStatsError && <div role="alert" data-testid="dashboard-usage-stats-error" className="surface-subcard flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-red-600 dark:text-red-400">
         <span>{usageStatsError}</span>
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => void loadUsageStats(true)}>{t('inspection.retry')}</button>
       </div>}
-
-    </div>
     {loading && !stats ? <div className="workspace-fixed flex flex-col gap-3" data-testid="dashboard-overview-skeleton">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[1, 2, 3, 4].map(n => <div key={`main-sk-${n}`} className="card kpi-card">

@@ -3,14 +3,17 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
+import { useUiChrome } from '@/stores/uiChrome'
 import { AnnouncementBell } from '@/components/common/AnnouncementBell'
 import { SubscriptionProgressMini } from '@/components/common/SubscriptionProgressMini'
+import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { Icon } from '@/components/common/Icon'
 import { useUserView } from '@/hooks/useUserView'
 import { usePortalArea } from '@/hooks/usePortalArea'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { usePageMeta } from '@/router/pageMeta'
 import { LocaleButton } from '@/features/public/components/LocaleButton'
 import { useSignal } from '@/lib/useSignal'
-import { usePageMeta } from '@/router/pageMeta'
 import { adminSupportContext } from '@/utils/adminSupportContext'
 import { supportPathForPersonalPath } from '@/utils/adminSupport'
 import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
@@ -57,7 +60,6 @@ function Balance({ available, frozen, compact }: { available: number; frozen: nu
 export function AppHeader() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { title, description } = usePageMeta()
   const area = usePortalArea()
   const personal = area === 'user'
   const { user } = useUserView()
@@ -65,9 +67,13 @@ export function AppHeader() {
   const isAdmin = useAuthStore(state => state.isAdmin)
   const simple = useAuthStore(state => state.isSimpleMode)
   const settings = useAppStore(state => state.cachedPublicSettings)
-  const loaded = useAppStore(state => state.publicSettingsLoaded)
-  const siteLogo = useAppStore(state => state.siteLogo)
+  const sidebarCollapsed = useAppStore(state => state.sidebarCollapsed)
   const mobileOpen = useAppStore(state => state.mobileOpen)
+  const isDesktop = useMediaQuery('(min-width: 1024px)')
+  const { title: pageTitle, description: pageDescription } = usePageMeta()
+  const railAvailable = useUiChrome(state => state.railAvailable)
+  const railOpen = useUiChrome(state => state.railOpen)
+  const toggleRail = useUiChrome(state => state.toggleRail)
   const header = useRef<HTMLElement>(null)
   const mobileTrigger = useRef<HTMLButtonElement>(null)
   const wasMobileOpen = useRef(false)
@@ -98,7 +104,6 @@ export function AppHeader() {
   }, [open])
   useEffect(close, [user?.id, area])
 
-  const logo = sanitizeUrl(siteLogo, { allowRelative: true, allowDataUrl: true })
   const docs = sanitizeUrl(settings?.doc_url || '')
   const name = user?.username || user?.email?.split('@')[0] || ''
   const avatar = user?.avatar_url?.trim()
@@ -119,27 +124,39 @@ export function AppHeader() {
     close()
     try { await useAuthStore.getState().logout() } finally { await navigate('/login') }
   }
+  const toggleNav = () => {
+    if (isDesktop) useAppStore.getState().toggleSidebar()
+    else useAppStore.getState().toggleMobileSidebar()
+  }
+  const navExpanded = isDesktop ? !sidebarCollapsed : mobileOpen
 
   return <header ref={header} className="app-header shell-surface">
-    <div className="app-header-inner flex items-center justify-between gap-2">
-      <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
-        <button ref={mobileTrigger} type="button" className="btn-ghost btn-icon lg:hidden surface-control" aria-label={t('common.toggleMenu')} aria-controls="app-navigation"
-          aria-expanded={mobileOpen} onClick={() => useAppStore.getState().toggleMobileSidebar()}><Icon name="menu" size="md" /></button>
-        {loaded && <img src={logo || '/logo.svg'} alt="" className="header-mobile-logo h-7 w-7 shrink-0 rounded-lg object-contain lg:hidden" />}
-        <div className="min-w-0">
-          <h1 className="truncate text-sm font-semibold text-gray-900 dark:text-white sm:text-base" title={title}>{title}</h1>
-          {description && !compact && <p className="truncate text-xs surface-muted" title={description}>{description}</p>}
+    <div className="app-header-inner">
+      <div className="app-header-heading">
+        <button ref={mobileTrigger} type="button" className="app-header-menu btn-ghost btn-icon surface-control" aria-label={t('common.toggleMenu')} aria-controls="app-navigation"
+          aria-expanded={navExpanded} onClick={toggleNav}><Icon name="menu" size="md" /></button>
+        <div className="app-header-title-block">
+          <h1 className="app-header-title">{pageTitle}</h1>
+          {pageDescription && <p className="app-header-desc">{pageDescription}</p>}
         </div>
       </div>
-      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+      <div className="app-header-actions">
+        {railAvailable && <button type="button" className="btn-ghost btn-icon surface-control app-header-rail-toggle"
+          aria-label={railOpen ? t('commandPalette.collapseRail') : t('commandPalette.expandRail')}
+          title={railOpen ? t('commandPalette.collapseRail') : t('commandPalette.expandRail')}
+          aria-pressed={railOpen} onClick={toggleRail}>
+          <Icon name={railOpen ? 'chevronDoubleRight' : 'chevronDoubleLeft'} size="md" />
+        </button>}
         {user && personal && <AnnouncementBell key={user.id} />}
-        {!compact && <>{links}<LocaleButton />{subscription}{balance}</>}
+        {!compact && <>{links}<LocaleButton /></>}
+        <ThemeToggle />
+        {!compact && <>{subscription}{balance}</>}
         {user && <div ref={menu} className="relative" onKeyDown={event => {
           if (event.key === 'Escape' && !event.defaultPrevented) { event.stopPropagation(); close(); trigger.current?.focus() }
         }}>
           <button ref={trigger} type="button" className="flex items-center gap-1.5 rounded-lg p-1 transition-colors hover:surface-hover surface-control"
             aria-label={t('common.userMenu')} aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(value => !value)}>
-            <div className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-md bg-linear-to-br from-primary-500 to-primary-600 text-xs font-medium text-white shadow-sm">
+            <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-md bg-linear-to-br from-primary-500 to-primary-600 text-xs font-medium text-white shadow-sm">
               {avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" /> : <span>{name.slice(0, 2).toUpperCase()}</span>}
             </div>
             {!compact && <><div className="max-w-32 text-left">

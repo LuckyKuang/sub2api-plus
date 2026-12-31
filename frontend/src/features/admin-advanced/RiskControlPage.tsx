@@ -1549,10 +1549,6 @@ export default function RiskControlView(props: any) {
     <>
       <div className={cls("workspace-page", props.className)}>
               {loading ? <div className="flex items-center justify-center py-16"><div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-500"></div></div> : <Fragment><header className="workspace-fixed card page-head-card" data-testid="risk-page-heading">
-                    <div className="page-head-copy min-w-0 flex-1">
-                      <h1 className="page-head-title">{t('admin.riskControl.title')}</h1>
-                      <p className="page-head-desc">{t('admin.riskControl.description')}</p>
-                    </div>
                     <div className="page-head-actions" data-testid="risk-page-actions">
                       <button className="btn btn-secondary inline-flex items-center gap-2"
                         type="button"

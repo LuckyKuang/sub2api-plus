@@ -38,10 +38,6 @@ export default function MonitorHero(props: Props) {
   const overallDotClass = props.overallStatus === 'operational' ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500 animate-pulse'
   return (
     <section className={cls("page-head-card", props.className)}>
-      <div className="page-head-copy">
-        <h1 className="page-head-title">{t('channelStatus.title')}</h1>
-        <p className="page-head-desc">{t('channelStatus.description')}</p>
-      </div>
       <div className="page-head-actions ml-auto flex items-center gap-3 flex-wrap">
         <div className="segmented-control text-xs" role="tablist">
           {windowOptions.map(opt => (

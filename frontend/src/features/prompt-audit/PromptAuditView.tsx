@@ -345,12 +345,7 @@ export default function PromptAuditView() {
     <>
       <div className="workspace-page">
         <header className="prompt-page-heading page-head-card card workspace-fixed tone-indigo grid grid-cols-1 items-center gap-4 md:grid-cols-[minmax(0,1fr)_auto]">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-600 dark:text-primary-400">{t('nav.securityAudit')}</p>
-            <h1 className="page-head-title mt-1 text-2xl font-semibold tracking-tight text-gray-950 dark:text-white">{t('admin.promptAudit.title')}</h1>
-            <p className="page-head-desc mt-2 max-w-3xl text-sm surface-muted">{t('admin.promptAudit.description')}</p>
-          </div>
-          {draft ? <div className="text-right text-xs surface-muted">
+          {draft ? <div className="text-xs surface-muted">
             <p>{t('admin.promptAudit.configVersion', { version: draft.config_version })}</p>
             {draft.updated_at ? <p className="mt-1">{formatDate(draft.updated_at)}</p> : null}
           </div> : null}

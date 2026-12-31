@@ -4,13 +4,17 @@ The console retains its typography, navigation and business permissions.
 Public, user and administrator pages share the modern colorful palette: a soft
 neutral indigo-tinted canvas (`#f4f5fb` light / `#0b0e1c` dark), configurable
 indigo accent (`#6366f1` default) with gradient brand surfaces, semantic tone
-colors (emerald, amber, rose, cyan, pink) and quiet shadows. The sidebar is one
-24px rounded container card with a gradient active item; the top bar is an 18px
-glass panel card; page zones and business panels are rounded cards with a 1px
-edge and soft shadow. Low-intensity animated color blobs drift behind the canvas
-(Magic UI-style background glow). Workspace controls, table bodies and
-pagination occupy separate rounded surface cards with `--shell-gap` vertical
-gaps (8px phone, 10px tablet, 14px desktop).
+colors (emerald, amber, rose, cyan, pink) and quiet shadows. The shell is a
+centered container (1800px cap on both consoles) laid out as a two-row grid:
+the brand small card (logo, site name, version badge; 56px, 18px radius) and the
+top bar card (56px, 18px glass card; page title + description on the left, tools
+on the right) share the first row, while the 24px navigation card (240px, 64px
+collapsed, gradient active item) and the main column share the second. Page
+cards (query, table, pagination) are 18px rounded cards with a 1px edge and soft
+shadow. Low-intensity animated color blobs drift behind the canvas (Magic
+UI-style background glow). Workspace controls, table bodies and pagination
+occupy separate rounded cards with `--shell-gap` vertical gaps (8px phone, 10px
+tablet, 14px desktop).
 Inactive navigation links and tabs remain transparent inside their containers.
 The active navigation item uses the brand gradient with a soft glow. Admin and
 operations pages use fluid content
@@ -36,24 +40,27 @@ trusted onboarding HTML and message safety.
 Trusted tour markup remains separate from user-provided content; existing Markdown
 sanitization and sandboxed email previews retain their own protections.
 
-| Viewport | Outer inset on all four sides | Card gap | Navigation |
+| Viewport | Container inset | Card gap | Navigation |
 | --- | --- | --- | --- |
-| Desktop, at least 1024px | 14px | 14px | 212px column, 68px when collapsed |
-| Tablet, 768–1023px | 10px | 10px | Drawer |
-| Phone, below 768px | 8px | 8px | Drawer |
+| Desktop, at least 1280px | 20px | 14px | 240px column, 64px when collapsed |
+| Desktop, 1024–1279px | 16px | 10px | 240px column, 64px when collapsed |
+| Tablet, 768–1023px | 16px | 10px | Drawer |
+| Phone, below 768px | 12px | 8px | Drawer |
 
-Safe-area insets may increase the outer inset. The brand, toolbar and toolbar
-inner row are 52px high. The toolbar centers its inner row across its border,
-including fractional border widths at browser zoom; navigation and business
-content start on the same horizontal line.
-The desktop console fills the viewport. Its toolbar and brand start at the same
-outer top inset; the toolbar stays in the shell's normal flow without applying
-the sticky inset a second time. The content below it scrolls independently.
-Administrator and explicitly opted-in user workspace pages keep their title, navigation, filters and pagination fixed and
-allocate the remaining height to their content or table body. `AppShell`'s
-workspace detection and `styles/workspace.css` own this layout. `TablePageLayout`
-uses the same available space for its table. Below 1024px, pages return to normal
-document scrolling. Public/auth layouts retain their own geometry, and operations
+Safe-area insets may increase the outer inset. The brand card and the top bar
+card are 56px high and share the first row; the navigation card sits below the
+brand card and is sticky. The top bar carries the page's only visible `h1`
+title and description on the left; the page body never repeats them.
+The shell scrolls with the document by default. List pages built from
+`TablePageLayout` or the usage workspace keep a definite main height on desktop
+(`100dvh - sticky offset - bottom inset`): the page itself does not scroll, the
+table card fills the remaining height and scrolls internally with its own header
+rail (the opaque header covers the rows and the scrolling rows are clipped inside
+the 18px card), and the pagination card sits in normal flow at the bottom of the
+main column with the regular `--shell-gap` gap (never overlapping the table
+card). Other pages scroll naturally and their standalone pagination card stays
+sticky at the viewport bottom. Below 1024px, pages return to normal document
+scrolling. Public/auth layouts retain their own geometry, and operations
 fullscreen remains a dedicated full-screen view.
 
 Dashboard quick actions are removed. Administrator desktop dashboards fit their available

@@ -154,9 +154,9 @@ describe('SubscriptionsPage history and complete lists', () => {
     mount()
     const cards = await screen.findAllByTestId('subscription-card')
     expect(cards).toHaveLength(28)
-    const heading = screen.getByTestId('subscriptions-heading')
     const activity = screen.getByTestId('subscriptions-activity')
-    expect(activity.contains(heading)).toBe(false)
+    // The page title lives in the top bar; the page body has no duplicate heading card.
+    expect(screen.queryByTestId('subscriptions-heading')).toBeNull()
     expect(document.querySelector('.subscriptions-pagination')).toBeNull()
     expect(Array.from(activity.querySelectorAll('[data-testid="subscription-card"] h3')).map(node => node.textContent)).toEqual(
       Array.from({ length: 28 }, (_, index) => `Group #${index + 1}`),
