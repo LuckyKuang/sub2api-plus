@@ -349,9 +349,9 @@ export default function KeyUsagePage() {
     </header>
 
     <main className="mx-auto flex w-full min-w-0 max-w-5xl flex-1 flex-col gap-[var(--shell-gap)]">
-      <section className="card centered-card overflow-hidden" aria-labelledby="key-usage-title">
+      <section className="card centered-card overflow-hidden">
         <div className="section-head flex-col items-center justify-center gap-2 text-center">
-          <h1 id="key-usage-title" className="text-2xl font-bold tracking-tight text-gray-950 dark:text-white sm:text-3xl">{t('keyUsage.title')}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-gray-950 dark:text-white sm:text-3xl">{t('keyUsage.title')}</h1>
           <p className="max-w-md text-sm leading-relaxed surface-muted sm:text-base">{t('keyUsage.subtitle')}</p>
         </div>
         <div className="section-body">

@@ -75,7 +75,7 @@ describe('Dashboard overview', () => {
     mocks.stats.mockResolvedValue({ total_requests: 12, today_requests: 3, today_actual_cost: 0.125, today_cost: 2.5,
       total_actual_cost: 140, average_duration_ms: 1250, active_api_keys: 5, total_api_keys: 8 })
     await renderUser(<DashboardPage />)
-    const cost = (await screen.findByText('Today Cost · Actual')).parentElement!
+    const cost = (await screen.findByText('Today Cost · Actual')).closest('[data-testid="kpi-card"]')!
     expect(cost).toHaveTextContent('$0.125')
     expect(cost).toHaveTextContent('Standard $2.5000')
     expect(cost).not.toHaveTextContent('$140')

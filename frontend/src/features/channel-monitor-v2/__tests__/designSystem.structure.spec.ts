@@ -62,7 +62,7 @@ describe('channel monitor React design-system structure', () => {
     const src = read('../../admin/ChannelMonitorPage.tsx')
     const tabs = read('../../../components/common/WorkspaceTabs.tsx')
     const styles = read('../../../styles/workspace.css')
-    expect(src).toContain('page-header'); expect(src).toContain('page-title'); expect(src).toContain('<WorkspaceTabs'); expect(src).toContain('MonitorSettingsPanel')
+    expect(src).toContain('page-head-card'); expect(src).toContain('page-head-title'); expect(src).toContain('<WorkspaceTabs'); expect(src).toContain('MonitorSettingsPanel')
     expect(tabs).toContain('role="tablist"'); expect(tabs).toContain('role="tab"'); expect(tabs).toContain('aria-selected')
     expect(styles).toMatch(/\.workspace-tab\s*\{[^}]*border-radius:\s*var\(--surface-radius-control\)/s)
   })
