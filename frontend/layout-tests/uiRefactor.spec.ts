@@ -70,7 +70,7 @@ const CONTENT = 'main .card, main .surface-card, main .kpi-card, main .home-hero
 async function ready(page: Page) {
   await expect(page.locator('#app')).not.toBeEmpty()
   await expect(page.locator('main, .home-page').first()).toBeVisible()
-  await expect(page.locator(CONTENT).first()).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator(CONTENT).filter({ visible: true }).first()).toBeVisible({ timeout: 20_000 })
 }
 
 async function visit(page: Page, path: string, role: Role) {
@@ -263,7 +263,7 @@ test('dark theme and reduced motion keep card contrast and disable transitions',
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
   await visit(page, '/admin/settings', 'admin')
-  const dark = await page.locator('[data-test=settings-body-scroll] .card').first().evaluate(element => {
+  const dark = await page.locator('[data-test=settings-body-scroll] .card').filter({ visible: true }).first().evaluate(element => {
     const style = getComputedStyle(element)
     const match = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(style.backgroundColor)
     const luminance = match ? (Number(match[1]) + Number(match[2]) + Number(match[3])) / 3 / 255 : 1

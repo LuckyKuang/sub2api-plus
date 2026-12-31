@@ -32,7 +32,7 @@
   background-image: none;
 }
 :root[data-product-ui] :is(.surface-control, .input, .select-trigger, .btn-secondary) { box-shadow: none; }
-:root[data-product-ui] :is(.app-header, .sidebar-header, .sidebar-panel, .sidebar-footer) { box-shadow: none; }
+:root[data-product-ui] :is(.sidebar-header, .sidebar-panel, .sidebar-footer) { box-shadow: none; }
 :root[data-product-ui] .surface-panel { box-shadow: 0 12px 32px -12px rgb(0 0 0 / .28), 0 2px 6px -2px rgb(0 0 0 / .08); }
 
 /* Narrow screens count the floating shell once. Desktop content is centered
