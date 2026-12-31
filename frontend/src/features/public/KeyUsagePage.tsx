@@ -360,7 +360,7 @@ export default function KeyUsagePage() {
             <Icon name="lock" strokeWidth={2} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 surface-muted" />
             <input id="usage-key" type={keyVisible ? 'text' : 'password'} autoComplete="off" spellCheck={false}
               aria-label={t('keyUsage.title')} placeholder={t('keyUsage.placeholder')}
-              className="input-ring h-11 w-full rounded-xl border border-[var(--surface-edge)] surface-inset pl-10 pr-10 text-sm text-gray-900 placeholder:text-gray-400 transition-all dark:text-white dark:placeholder:text-dark-500"
+              className="input-ring h-11 w-full rounded-lg border border-[var(--surface-edge)] surface-inset pl-10 pr-10 text-sm text-gray-900 placeholder:text-gray-400 transition-all dark:text-white dark:placeholder:text-dark-500"
               value={apiKey} onChange={event => setApiKey(event.target.value)}
               onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void query() } }} />
             <button type="button" aria-label={keyVisible ? t('common.hide') : t('common.show')} onClick={() => setKeyVisible(value => !value)}

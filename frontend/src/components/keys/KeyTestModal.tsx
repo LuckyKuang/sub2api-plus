@@ -450,7 +450,7 @@ export default function KeyTestModal(props: Props) {
                                         onError={() => handleImageError(image)} />
                                     </div>))}
                                 </div> : null}
-                            </section> : null}</Fragment></Fragment>}
+                            </section> : null}</Fragment>}</Fragment>}
                 </div> : null}
             </BaseDialog>
     </>
