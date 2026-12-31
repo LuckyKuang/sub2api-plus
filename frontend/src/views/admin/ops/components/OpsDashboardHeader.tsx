@@ -894,10 +894,10 @@ export default function OpsDashboardHeader(rawProps: Props) {
   return (
     <>
       <div className={cls(props.workspace ? 'workspace-body' : ['card flex flex-col gap-4', props.fullscreen ? 'p-8' : 'p-6'], props.className)}>
-              <div className={cls("flex flex-col gap-3", props.workspace ? 'ops-workspace-toolbar workspace-fixed card px-5 py-4' : 'border-b border-[var(--surface-edge)] pb-4')}
+              <div className={cls("flex flex-col gap-3", props.workspace ? 'ops-workspace-toolbar workspace-fixed card page-head-card items-stretch' : 'border-b border-[var(--surface-edge)] pb-4')}
                 data-testid="ops-toolbar">
                 <div className="ops-toolbar-summary flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <h1 className="flex items-center gap-2 text-xl font-black text-gray-900 dark:text-white">
+                  <h1 className="page-head-title flex items-center gap-2 text-xl font-black text-gray-900 dark:text-white">
                     <svg className="h-6 w-6 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round"
                         strokeLinejoin="round"
@@ -998,10 +998,10 @@ export default function OpsDashboardHeader(rawProps: Props) {
                   role="tabpanel"
                   aria-label={t('workspace.opsMonitoring')}
                   style={sty({ display: (showOverview) ? undefined : 'none' })}>
-                  <div className={cls(props.workspace ? 'card workspace-shell flex flex-col gap-4 p-6' : 'contents')}>
+                  <div className={cls(props.workspace ? 'flex flex-col gap-4' : 'contents')}>
                     {overview ? <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                         <div className="flex flex-col gap-3 lg:col-span-5">
-                          <div className={cls(['glass-surface flex-1', props.fullscreen ? 'p-6' : 'p-3.5'])} data-testid="ops-overview-card">
+                          <div className={cls(['card flex-1', props.fullscreen ? 'p-6' : 'p-4'])} data-testid="ops-overview-card">
                             <div className="grid h-full grid-cols-1 gap-4 md:grid-cols-[190px_1fr] md:items-center">
                               <div className="group relative flex cursor-pointer flex-col items-center justify-center rounded-lg py-1 transition-all hover:surface-hover md:border-r md:border-[var(--surface-edge)] md:pr-4"
                                 data-testid="ops-health-card">
@@ -1270,7 +1270,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                           </div>
                         </div>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:h-full lg:col-span-7 lg:grid-cols-3">
-                          <div className="glass-surface p-4" style={{ order: "1" }}>
+                          <div className="card p-4" style={{ order: "1" }}>
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-1">
                                 <span className="text-[10px] font-bold uppercase surface-muted">{t('admin.ops.requestsTitle')}</span>
@@ -1299,7 +1299,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                               </div>
                             </div>
                           </div>
-                          <div className="glass-surface p-4" style={{ order: "2" }}>
+                          <div className="card p-4" style={{ order: "2" }}>
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-2">
                                 <span className="text-[10px] font-bold uppercase surface-muted">{t('admin.ops.sla')}</span>
@@ -1324,7 +1324,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                               </div>
                             </div>
                           </div>
-                          <div className="glass-surface p-4" style={{ order: "4" }}>
+                          <div className="card p-4" style={{ order: "4" }}>
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-1">
                                 <span className="text-[10px] font-bold uppercase surface-muted">{t('admin.ops.latencyDuration')}</span>
@@ -1366,7 +1366,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                               </div>
                             </div>
                           </div>
-                          <div className="glass-surface p-4" style={{ order: "5" }}>
+                          <div className="card p-4" style={{ order: "5" }}>
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-1">
                                 <span className="text-[10px] font-bold uppercase surface-muted">TTFT</span>
@@ -1408,7 +1408,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                               </div>
                             </div>
                           </div>
-                          <div className="glass-surface p-4" style={{ order: "3" }}>
+                          <div className="card p-4" style={{ order: "3" }}>
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-1">
                                 <span className="text-[10px] font-bold uppercase surface-muted">{t('admin.ops.requestErrors')}</span>
@@ -1430,7 +1430,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                               </div>
                             </div>
                           </div>
-                          <div className="glass-surface p-4" style={{ order: "6" }}>
+                          <div className="card p-4" style={{ order: "6" }}>
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-1">
                                 <span className="text-[10px] font-bold uppercase surface-muted">{t('admin.ops.upstreamErrors')}</span>
@@ -1456,7 +1456,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                               </div>
                             </div>
                           </div>
-                          <div className="glass-surface p-4" data-testid="output-tps-card" style={{ order: "7" }}>
+                          <div className="card p-4" data-testid="output-tps-card" style={{ order: "7" }}>
                             <div className="flex items-center gap-1">
                               <span className="text-[10px] font-bold uppercase surface-muted">{t('admin.ops.outputTps')}</span>
                               {!props.fullscreen ? <HelpTooltip content={t('admin.ops.tooltips.outputTps')} /> : null}

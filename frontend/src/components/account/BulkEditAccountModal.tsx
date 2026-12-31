@@ -988,10 +988,10 @@ export default function BulkEditAccountModal(props: Props) {
                     {form.submitting ? t('admin.accounts.bulkEdit.updating') : t('admin.accounts.bulkEdit.submit')}
                   </button>
                 </div></Fragment>}>
-              <form className="space-y-5"
+              <form className="space-y-4"
                 id="bulk-edit-account-form"
                 onSubmit={($event: any) => { $event.preventDefault(); handleSubmit() }}>
-                <div className="rounded-lg bg-blue-50/[0.15] p-4 dark:bg-blue-900/20">
+                <div className="surface-subcard bg-blue-50/[0.15] p-4 dark:bg-blue-900/20">
                   <p className="text-sm text-blue-700 dark:text-blue-400">
                     <svg className="mr-1.5 inline h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round"
@@ -1003,7 +1003,7 @@ export default function BulkEditAccountModal(props: Props) {
                     {t('admin.accounts.bulkEdit.selectionInfo', { count: targetMode === 'filtered' ? targetPreviewCount : props.accountIds.length })}
                   </p>
                 </div>
-                {isMixedPlatform ? <div className="rounded-lg bg-amber-50/[0.15] p-4 dark:bg-amber-900/20">
+                {isMixedPlatform ? <div className="surface-subcard bg-amber-50/[0.15] p-4 dark:bg-amber-900/20">
                     <p className="text-sm text-amber-700 dark:text-amber-400">
                       <svg className="mr-1.5 inline h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round"
@@ -1015,7 +1015,7 @@ export default function BulkEditAccountModal(props: Props) {
                       {t('admin.accounts.bulkEdit.mixedPlatformWarning', { platforms: targetSelectedPlatforms.join(', ') })}
                     </p>
                   </div> : null}
-                {allOpenAIPassthroughCapable ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIPassthroughCapable ? <div className="modal-section border-t">
                     <div className="mb-3 flex items-center justify-between">
                       <div className="flex-1 pr-4">
                         <label className="input-label mb-0" id="bulk-edit-openai-passthrough-label" htmlFor="bulk-edit-openai-passthrough-enabled">{t('admin.accounts.openai.oauthPassthrough')}</label>
@@ -1037,7 +1037,7 @@ export default function BulkEditAccountModal(props: Props) {
                         onChange={(v: any) => update({ openaiPassthroughEnabled: v })} />
                     </div>
                   </div> : null}
-                {allOpenAIPassthroughCapable ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIPassthroughCapable ? <div className="modal-section border-t">
                     <div className="mb-3 flex items-center justify-between">
                       <div className="flex-1 pr-4">
                         <label className="input-label mb-0"
@@ -1068,7 +1068,7 @@ export default function BulkEditAccountModal(props: Props) {
                       </label>
                     </div>
                   </div> : null}
-                {allOpenAIOAuthOnly ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIOAuthOnly ? <div className="modal-section border-t">
                     <div className="mb-3 flex items-center justify-between">
                       <div className="flex-1 pr-4">
                         <label className="input-label mb-0"
@@ -1092,7 +1092,7 @@ export default function BulkEditAccountModal(props: Props) {
                         onChange={(v: any) => update({ openaiFlattenNamespacesEnabled: v })} />
                     </div>
                   </div> : null}
-                {allOpenAIPassthroughCapable ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIPassthroughCapable ? <div className="modal-section border-t">
                     <div className="mb-3 flex items-center justify-between gap-4">
                       <div className="flex-1">
                         <label className="input-label mb-0"
@@ -1119,7 +1119,7 @@ export default function BulkEditAccountModal(props: Props) {
                     <p className="mt-3 rounded-lg bg-amber-50/[0.15] px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
                       data-testid="bulk-edit-openai-long-context-shadow-hint">{t('admin.accounts.bulkEdit.longContextShadowHint')}</p>
                   </div> : null}
-                {allOpenAIAPIKey ? <div className="border-t border-gray-200 pt-4 dark:border-dark-600">
+                {allOpenAIAPIKey ? <div className="modal-section border-t">
                     <div className="mb-3 flex items-center justify-between gap-4">
                       <div className="flex-1">
                         <label className="input-label mb-0"
@@ -1157,7 +1157,7 @@ export default function BulkEditAccountModal(props: Props) {
                       </button>
                     </div>
                   </div> : null}
-                {allOpenAIPassthroughCapable ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIPassthroughCapable ? <div className="modal-section border-t">
                     <div className="mb-3 flex items-center justify-between gap-4">
                       <label className="input-label mb-0"
                         id="bulk-edit-openai-image-size-tiers-label"
@@ -1181,7 +1181,7 @@ export default function BulkEditAccountModal(props: Props) {
                         onUpdateModelValue={(v: any) => update({ openAIImageSizeTiers: v })} />
                     </div>
                   </div> : null}
-                <div className="border-t border-[var(--surface-edge)] pt-4">
+                <div className="modal-section border-t">
                   <div className="mb-3 flex items-center justify-between">
                     <label className="input-label mb-0" id="bulk-edit-base-url-label" htmlFor="bulk-edit-base-url-enabled">{t('admin.accounts.baseUrl')}</label>
                     <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
@@ -1202,7 +1202,7 @@ export default function BulkEditAccountModal(props: Props) {
                   {allTargetsGrok ? <GrokBaseUrlPresets className="mt-2" onSelect={($event: any) => update({ baseUrl: $event, enableBaseUrl: true })} /> : null}
                   <p className="input-hint">{t('admin.accounts.bulkEdit.baseUrlNotice')}</p>
                 </div>
-                <div className="border-t border-[var(--surface-edge)] pt-4">
+                <div className="modal-section border-t">
                   <div className="mb-3 flex items-center justify-between">
                     <label className="input-label mb-0" id="bulk-edit-model-restriction-label" htmlFor="bulk-edit-model-restriction-enabled">{t('admin.accounts.modelRestriction')}</label>
                     <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
@@ -1327,7 +1327,7 @@ export default function BulkEditAccountModal(props: Props) {
                           </div>}</Fragment>}
                   </div>
                 </div>
-                <div className="border-t border-[var(--surface-edge)] pt-4">
+                <div className="modal-section border-t">
                   <div className="mb-3 flex items-center justify-between">
                     <div>
                       <label className="input-label mb-0" id="bulk-edit-custom-error-codes-label" htmlFor="bulk-edit-custom-error-codes-enabled">{t('admin.accounts.customErrorCodes')}</label>
@@ -1389,7 +1389,7 @@ export default function BulkEditAccountModal(props: Props) {
                       </div>
                     </div> : null}
                 </div>
-                <div className="border-t border-[var(--surface-edge)] pt-4">
+                <div className="modal-section border-t">
                   <div className="flex items-center justify-between">
                     <div className="flex-1 pr-4">
                       <label className="input-label mb-0" id="bulk-edit-intercept-warmup-label" htmlFor="bulk-edit-intercept-warmup-enabled">{t('admin.accounts.interceptWarmupRequests')}</label>
@@ -1406,7 +1406,7 @@ export default function BulkEditAccountModal(props: Props) {
                       <Toggle modelValue={form.interceptWarmupRequests} onChange={(v: any) => update({ interceptWarmupRequests: v })} />
                     </div> : null}
                 </div>
-                {allHeaderOverrideCapable ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allHeaderOverrideCapable ? <div className="modal-section border-t">
                     <div className="flex items-center justify-between">
                       <div className="flex-1 pr-4">
                         <label className="input-label mb-0" id="bulk-edit-header-override-label" htmlFor="bulk-edit-header-override-enabled">{t('admin.accounts.headerOverride.title')}</label>
@@ -1434,7 +1434,7 @@ export default function BulkEditAccountModal(props: Props) {
                           </div> : <p className="text-xs surface-muted">{t('admin.accounts.headerOverride.bulkDisableHint')}</p>}
                       </div> : null}
                   </div> : null}
-                <div className="border-t border-[var(--surface-edge)] pt-4">
+                <div className="modal-section border-t">
                   <div className="mb-3 flex items-center justify-between">
                     <label className="input-label mb-0" id="bulk-edit-proxy-label" htmlFor="bulk-edit-proxy-enabled">{t('admin.accounts.proxy')}</label>
                     <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
@@ -1451,7 +1451,7 @@ export default function BulkEditAccountModal(props: Props) {
                       onUpdateModelValue={(v: any) => update({ proxyId: v })} />
                   </div>
                 </div>
-                <div className="grid grid-cols-1 gap-4 border-t border-[var(--surface-edge)] pt-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="modal-section grid grid-cols-1 gap-4 border-t sm:grid-cols-2 lg:grid-cols-4">
                   <div>
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <label className="input-label mb-0" id="bulk-edit-concurrency-label" htmlFor="bulk-edit-concurrency-enabled">{t('admin.accounts.concurrency')}</label>
@@ -1547,7 +1547,7 @@ export default function BulkEditAccountModal(props: Props) {
                     <p className="input-hint">{t('admin.accounts.billingRateMultiplierHint')}</p>
                   </div>
                 </div>
-                <div className="border-t border-[var(--surface-edge)] pt-4">
+                <div className="modal-section border-t">
                   <div className="mb-3 flex items-center justify-between">
                     <label className="input-label mb-0" id="bulk-edit-status-label" htmlFor="bulk-edit-status-enabled">{t('common.status')}</label>
                     <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
@@ -1564,7 +1564,7 @@ export default function BulkEditAccountModal(props: Props) {
                       onChange={(v: any) => update({ status: v })} />
                   </div>
                 </div>
-                {allOpenAIOAuth ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIOAuth ? <div className="modal-section border-t">
                     <div className="mb-3 flex items-center justify-between">
                       <label className="input-label mb-0" id="bulk-edit-openai-ws-mode-label" htmlFor="bulk-edit-openai-ws-mode-enabled">{t('admin.accounts.openai.wsMode')}</label>
                       <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
@@ -1584,7 +1584,7 @@ export default function BulkEditAccountModal(props: Props) {
                         onChange={(v: any) => update({ openaiOAuthResponsesWebSocketV2Mode: v })} />
                     </div>
                   </div> : null}
-                {allOpenAIOAuth ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIOAuth ? <div className="modal-section border-t">
                     <div className="mb-3 flex items-center justify-between">
                       <label className="input-label mb-0"
                         id="bulk-edit-openai-codex-cli-only-label"
@@ -1603,7 +1603,7 @@ export default function BulkEditAccountModal(props: Props) {
                         onChange={(v: any) => update({ codexCLIOnlyEnabled: v })} />
                     </div>
                   </div> : null}
-                {allOpenAIOAuthOnly ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIOAuthOnly ? <div className="modal-section border-t">
                     <div className="mb-3 flex items-center justify-between">
                       <label className="input-label mb-0">{t('admin.accounts.openai.codexFingerprintMode')}</label>
                       <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
@@ -1621,7 +1621,7 @@ export default function BulkEditAccountModal(props: Props) {
                         onChange={(v: any) => update({ codexFingerprintMode: v })} />
                     </div>
                   </div> : null}
-                {allOpenAIAPIKey ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIAPIKey ? <div className="modal-section border-t">
                     <div className="mb-3 flex items-center justify-between gap-4">
                       <div className="flex-1">
                         <label className="input-label mb-0"
@@ -1654,7 +1654,7 @@ export default function BulkEditAccountModal(props: Props) {
                       </div>
                     </div>
                   </div> : null}
-                {allOpenAIAPIKey ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIAPIKey ? <div className="modal-section border-t">
                     <div className="mb-3 flex items-center justify-between gap-4">
                       <div className="flex-1">
                         <label className="input-label mb-0"
@@ -1683,7 +1683,7 @@ export default function BulkEditAccountModal(props: Props) {
                           data-testid="bulk-edit-openai-responses-mode-not-applicable">{t('admin.accounts.openai.responsesModeTextDisabledHint')}</p> : null}
                     </div>
                   </div> : null}
-                {allOpenAIAPIKey ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIAPIKey ? <div className="modal-section border-t">
                     <div className="mb-3 flex items-center justify-between">
                       <label className="input-label mb-0"
                         id="bulk-edit-openai-apikey-ws-mode-label"
@@ -1706,7 +1706,7 @@ export default function BulkEditAccountModal(props: Props) {
                         onChange={(v: any) => update({ openaiAPIKeyResponsesWebSocketV2Mode: v })} />
                     </div>
                   </div> : null}
-                {allOpenAIPassthroughCapable ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIPassthroughCapable ? <div className="modal-section border-t">
                     <div className="mb-3 flex items-center justify-between">
                       <div className="flex-1 pr-4">
                         <label className="input-label mb-0" id="bulk-edit-openai-compact-mode-label" htmlFor="bulk-edit-openai-compact-mode-enabled">{t('admin.accounts.openai.compactMode')}</label>
@@ -1727,7 +1727,7 @@ export default function BulkEditAccountModal(props: Props) {
                         onChange={(v: any) => update({ openAICompactMode: v })} />
                     </div>
                   </div> : null}
-                {allOpenAIPassthroughCapable ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allOpenAIPassthroughCapable ? <div className="modal-section border-t">
                     <div className="mb-3 flex items-center justify-between">
                       <div className="flex-1 pr-4">
                         <label className="input-label mb-0"
@@ -1770,7 +1770,7 @@ export default function BulkEditAccountModal(props: Props) {
                         onClick={addOpenAICompactModelMapping}>{" + "}{t('admin.accounts.addMapping')}</button>
                     </div>
                   </div> : null}
-                {allAnthropicOAuthOrSetupToken ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                {allAnthropicOAuthOrSetupToken ? <div className="modal-section border-t">
                     <div className="mb-3 flex items-center justify-between">
                       <label className="input-label mb-0" id="bulk-edit-rpm-limit-label" htmlFor="bulk-edit-rpm-limit-enabled">{t('admin.accounts.quotaControl.rpmLimit.label')}</label>
                       <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
@@ -1851,7 +1851,7 @@ export default function BulkEditAccountModal(props: Props) {
                       </div>
                     </div>
                   </div> : null}
-                <div className="border-t border-[var(--surface-edge)] pt-4">
+                <div className="modal-section border-t">
                   <div className="mb-3 flex items-center justify-between">
                     <label className="input-label mb-0" id="bulk-edit-groups-label" htmlFor="bulk-edit-groups-enabled">{t('nav.groups')}</label>
                     <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"

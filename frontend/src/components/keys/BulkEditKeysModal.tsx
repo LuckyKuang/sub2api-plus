@@ -177,12 +177,12 @@ export default function BulkEditKeysModal(props: Props) {
         footer={<Fragment><button className="btn btn-secondary" type="button" disabled={submitting} onClick={close}>{t('common.cancel')}</button><button className="btn btn-primary" type="submit" form="bulk-edit-keys-form" disabled={!canSubmit} data-test="submit">
           {submitting ? t('keys.saving') : t('keys.bulkEdit.apply', { count: pendingKeys.length })}
         </button></Fragment>}>
-        <form className="space-y-5" id="bulk-edit-keys-form" onSubmit={event => { event.preventDefault(); submit() }}>
-          <div className="surface-subcard space-y-1 px-3.5 py-2.5 text-sm">
-            <p className="font-medium text-gray-900 dark:text-white">{t('keys.bulkEdit.selectedCount', { count: pendingKeys.length })}</p>
-            <p className="surface-muted">{t('keys.bulkEdit.hint')}</p>
-          </div>
-          <fieldset className="space-y-5" disabled={submitting}>
+        <form className="space-y-4" id="bulk-edit-keys-form" onSubmit={event => { event.preventDefault(); submit() }}>
+          <section className="modal-section">
+            <p className="modal-section-title">{t('keys.bulkEdit.selectedCount', { count: pendingKeys.length })}</p>
+            <p className="text-sm surface-muted">{t('keys.bulkEdit.hint')}</p>
+          </section>
+          <fieldset className="modal-section min-w-0" disabled={submitting}>
             <div className="space-y-2">
               <label className="flex items-center gap-2 text-sm font-medium">
                 <input className="checkbox"

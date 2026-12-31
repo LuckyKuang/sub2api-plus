@@ -4713,13 +4713,15 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                     ref={bindSettingsBody}>
                     <div className="space-y-6" style={sty({ display: (activeTab === 'security') ? undefined : 'none' })}>
                       <AdminAccessKeysSettings />
-                      {adminApiKeyExists ? <details className="card">
+                      {adminApiKeyExists ? <details className="card workspace-shell">
                           <summary className="cursor-pointer px-6 py-4 font-medium">{t("adminAccessKeys.legacy")}</summary>
-                          <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.adminApiKey.title")}</h2>
-                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.adminApiKey.description")}</p>
+                          <div className="section-head">
+                            <div className="card-header-stack">
+                              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.adminApiKey.title")}</h2>
+                              <p className="mt-1 text-sm surface-muted">{t("admin.settings.adminApiKey.description")}</p>
+                            </div>
                           </div>
-                          <div className="space-y-4 p-6">
+                          <div className="section-body space-y-4">
                             <div className="rounded-lg border border-amber-200 bg-amber-50/[0.15] p-4 dark:border-amber-800 dark:bg-amber-900/20">
                               <div className="flex items-start">
                                 <Icon className="mt-0.5 shrink-0 text-amber-500" name="exclamationTriangle" size="md" />
@@ -4762,11 +4764,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                     </div>
                     <div className="space-y-6" style={sty({ display: (activeTab === 'gateway') ? undefined : 'none' })}>
                       <section className="card workspace-shell" aria-labelledby="gateway-ingress-timeouts-heading">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white" id="gateway-ingress-timeouts-heading">{t("admin.settings.gatewayIngressTimeouts.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.gatewayIngressTimeouts.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white" id="gateway-ingress-timeouts-heading">{t("admin.settings.gatewayIngressTimeouts.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.gatewayIngressTimeouts.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-4 p-6">
+                        <div className="section-body space-y-4">
                           {((form.gateway_ingress_timeouts) || []).map((rule, index) => (<div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,12rem)_auto]" key={index}>
                               <label className="min-w-0">
                                 <span className="mb-1 block text-sm font-medium surface-muted">{t("admin.settings.gatewayIngressTimeouts.domain")}</span>
@@ -4808,11 +4812,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         modelValue={form.pricing_fallback_models}
                         onUpdateModelValue={(v: any) => { updatePath(['form', 'pricing_fallback_models'], v)}} />
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.overloadCooldown.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.overloadCooldown.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.overloadCooldown.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.overloadCooldown.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           {overloadCooldownLoading ? <div className="flex items-center gap-2 surface-muted">
                               <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
                               {" "}
@@ -4853,11 +4859,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.rateLimit429Cooldown.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.rateLimit429Cooldown.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.rateLimit429Cooldown.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.rateLimit429Cooldown.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           {rateLimit429CooldownLoading ? <div className="flex items-center gap-2 surface-muted">
                               <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
                               {" "}
@@ -4906,11 +4914,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.streamTimeout.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.streamTimeout.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.streamTimeout.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.streamTimeout.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           {streamTimeoutLoading ? <div className="flex items-center gap-2 surface-muted">
                               <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
                               {" "}
@@ -4984,11 +4994,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.rectifier.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.rectifier.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.rectifier.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.rectifier.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           {rectifierLoading ? <div className="flex items-center gap-2 surface-muted">
                               <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
                               {" "}
@@ -5060,16 +5072,18 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.betaPolicy.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.betaPolicy.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.betaPolicy.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.betaPolicy.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           {betaPolicyLoading ? <div className="flex items-center gap-2 surface-muted">
                               <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
                               {" "}
                               {t("common.loading")}
-                            </div> : <Fragment>{((betaPolicyForm.rules) || []).map((rule, ruleIndex) => (<div className="rounded-lg border border-[var(--surface-edge)] p-4" key={rule.beta_token}>
+                            </div> : <Fragment>{((betaPolicyForm.rules) || []).map((rule, ruleIndex) => (<div className="surface-subcard p-4" key={rule.beta_token}>
                                   <div className="mb-3 flex items-center gap-2">
                                     <span className="text-sm font-medium text-gray-900 dark:text-white">{getBetaDisplayName(rule.beta_token)}</span>
                                     <span className="rounded surface-inset px-2 py-0.5 text-xs surface-muted">{rule.beta_token}</span>
@@ -5169,13 +5183,15 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.openaiFastPolicy.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.openaiFastPolicy.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.openaiFastPolicy.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.openaiFastPolicy.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           {openaiFastPolicyForm.rules.length === 0 ? <div className="rounded-lg border border-dashed border-[var(--surface-edge)] p-6 text-center text-sm surface-muted">{t("admin.settings.openaiFastPolicy.empty")}</div> : null}
-                          {((openaiFastPolicyForm.rules) || []).map((rule, ruleIndex) => (<div className="rounded-lg border border-[var(--surface-edge)] p-4" key={ruleIndex}>
+                          {((openaiFastPolicyForm.rules) || []).map((rule, ruleIndex) => (<div className="surface-subcard p-4" key={ruleIndex}>
                               <div className="mb-3 flex items-center justify-between">
                                 <span className="text-sm font-medium text-gray-900 dark:text-white">
                                   {t("admin.settings.openaiFastPolicy.ruleHeader", {
@@ -5320,11 +5336,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                     </div>
                     <div className="space-y-6" style={sty({ display: (activeTab === 'security') ? undefined : 'none' })}>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.registration.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.registration.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.registration.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.registration.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           <div className="flex items-center justify-between">
                             <div>
                               <label className="font-medium text-gray-900 dark:text-white">{t("admin.settings.registration.enableRegistration")}</label>
@@ -5342,7 +5360,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                           <div className="border-t border-[var(--surface-edge)] pt-4">
                             <label className="font-medium text-gray-900 dark:text-white">{t("admin.settings.registration.emailSuffixWhitelist")}</label>
                             <p className="mt-1 text-sm surface-muted">{t("admin.settings.registration.emailSuffixWhitelistHint")}</p>
-                            <div className="mt-3 rounded-lg border border-[var(--surface-edge)] surface-inset p-2">
+                            <div className="mt-3 surface-subcard p-2">
                               <div className="flex flex-wrap items-center gap-2">
                                 {((registrationEmailSuffixWhitelistTags) || []).map((suffix) => (<span className="inline-flex items-center gap-1 rounded surface-inset px-2 py-1 text-xs font-mono surface-muted" key={suffix}>
                                     <span>{suffix}</span>
@@ -5489,11 +5507,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.ipAccessControl.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.ipAccessControl.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.ipAccessControl.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.ipAccessControl.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           <div className="flex items-center justify-between gap-4">
                             <div>
                               <label className="text-sm font-medium surface-muted">{t("admin.settings.ipAccessControl.enabled")}</label>
@@ -5513,11 +5533,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.apiKeyAcl.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.apiKeyAcl.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.apiKeyAcl.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.apiKeyAcl.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           <div className="flex items-center justify-between gap-4">
                             <div>
                               <label className="font-medium text-gray-900 dark:text-white">{t("admin.settings.apiKeyAcl.trustForwardedIp")}</label>
@@ -5528,7 +5550,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                           {form.api_key_acl_trust_forwarded_ip ? <div className="border-t border-[var(--surface-edge)] pt-4">
                               <label className="font-medium text-gray-900 dark:text-white" htmlFor="forwarded-client-ip-headers">{t("admin.settings.apiKeyAcl.forwardedClientIpHeaders")}</label>
                               <p className="mt-1 text-sm surface-muted">{t("admin.settings.apiKeyAcl.forwardedClientIpHeadersHint")}</p>
-                              <div className="mt-3 rounded-lg border border-[var(--surface-edge)] surface-inset p-2">
+                              <div className="mt-3 surface-subcard p-2">
                                 <div className="flex flex-wrap items-center gap-2">
                                   {((form.forwarded_client_ip_headers) || []).map((header) => (<span className="inline-flex items-center gap-1 rounded surface-inset px-2 py-1 text-xs font-mono surface-muted"
                                       data-testid="forwarded-client-ip-header-tag"
@@ -5558,14 +5580,16 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <div className="flex items-center gap-2">
-                            <Icon className="text-primary-500" name="shield" size="md" />
-                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.panelRateLimit.title")}</h2>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <div className="flex items-center gap-2">
+                              <Icon className="text-primary-500" name="shield" size="md" />
+                              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.panelRateLimit.title")}</h2>
+                            </div>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.panelRateLimit.description")}</p>
                           </div>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.panelRateLimit.description")}</p>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           {panelRateLimitLoading ? <div className="flex items-center gap-2 surface-muted">
                               <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
                               {" "}
@@ -5651,11 +5675,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.captcha.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.captcha.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.captcha.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.captcha.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           <div className="flex items-center justify-between">
                             <div>
                               <label className="font-medium text-gray-900 dark:text-white">{t("admin.settings.captcha.enable")}</label>
@@ -5875,11 +5901,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.linuxdo.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.linuxdo.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.linuxdo.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.linuxdo.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           <div className="flex items-center justify-between">
                             <div>
                               <label className="font-medium text-gray-900 dark:text-white">{t("admin.settings.linuxdo.enable")}</label>
@@ -5935,18 +5963,20 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{localText("邮箱快捷登录", "Email OAuth Sign-in")}</h2>
-                          <p className="mt-1 text-sm surface-muted">
-                            {localText(
-                          "开启 GitHub 或 Google 邮箱授权登录后，系统会读取已验证邮箱，存在则直接登录，不存在则自动注册。",
-                          "After GitHub or Google email OAuth is enabled, the system reads a verified email, signs in matching users, and auto-registers missing users.",
-                        )}
-                          </p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{localText("邮箱快捷登录", "Email OAuth Sign-in")}</h2>
+                            <p className="mt-1 text-sm surface-muted">
+                              {localText(
+                            "开启 GitHub 或 Google 邮箱授权登录后，系统会读取已验证邮箱，存在则直接登录，不存在则自动注册。",
+                            "After GitHub or Google email OAuth is enabled, the system reads a verified email, signs in matching users, and auto-registers missing users.",
+                          )}
+                            </p>
+                          </div>
                         </div>
-                        <div className="space-y-6 p-6">
+                        <div className="section-body space-y-6">
                           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-                            <div className="rounded-lg border border-[var(--surface-edge)] p-4">
+                            <div className="surface-subcard p-4">
                               <div className="flex items-start justify-between gap-4">
                                 <div>
                                   <h3 className="font-medium text-gray-900 dark:text-white">{" GitHub "}</h3>
@@ -6015,7 +6045,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                                   </div>
                                 </div> : null}
                             </div>
-                            <div className="rounded-lg border border-[var(--surface-edge)] p-4">
+                            <div className="surface-subcard p-4">
                               <div className="flex items-start justify-between gap-4">
                                 <div>
                                   <h3 className="font-medium text-gray-900 dark:text-white">{" Google "}</h3>
@@ -6083,11 +6113,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.wechatConnect.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.wechatConnect.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.wechatConnect.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.wechatConnect.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           <div className="flex items-center justify-between">
                             <div>
                               <label className="font-medium text-gray-900 dark:text-white">{t("admin.settings.wechatConnect.enabledLabel")}</label>
@@ -6099,7 +6131,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                           </div>
                           {form.wechat_connect_enabled ? <div className="space-y-6 border-t border-[var(--surface-edge)] pt-4">
                               <div className="space-y-4">
-                                <div className="rounded-lg border border-[var(--surface-edge)] p-4">
+                                <div className="surface-subcard p-4">
                                   <div className="flex items-start justify-between gap-4">
                                     <div>
                                       <h3 className="font-medium text-gray-900 dark:text-white">{localText("PC 应用", "PC App")}</h3>
@@ -6146,7 +6178,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                                       </div>
                                     </div> : null}
                                 </div>
-                                <div className="rounded-lg border border-[var(--surface-edge)] p-4">
+                                <div className="surface-subcard p-4">
                                   <div className="flex items-start justify-between gap-4">
                                     <div>
                                       <h3 className="font-medium text-gray-900 dark:text-white">{localText("公众号", "Official Account")}</h3>
@@ -6198,7 +6230,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                                       </div>
                                     </div> : null}
                                 </div>
-                                <div className="rounded-lg border border-[var(--surface-edge)] p-4">
+                                <div className="surface-subcard p-4">
                                   <div className="flex items-start justify-between gap-4">
                                     <div>
                                       <h3 className="font-medium text-gray-900 dark:text-white">{localText("移动应用", "Mobile App")}</h3>
@@ -6294,11 +6326,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.dingtalk.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.dingtalk.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.dingtalk.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.dingtalk.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           <div className="flex items-center justify-between">
                             <div>
                               <label className="font-medium text-gray-900 dark:text-white">{t("admin.settings.dingtalk.enable")}</label>
@@ -6467,11 +6501,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.oidc.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.oidc.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.oidc.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.oidc.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           <div className="flex items-center justify-between">
                             <div>
                               <label className="font-medium text-gray-900 dark:text-white">{t("admin.settings.oidc.enable")}</label>
@@ -6682,11 +6718,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                     </div>
                     <div className="space-y-6" style={sty({ display: (activeTab === 'users') ? undefined : 'none' })}>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.defaults.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.defaults.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.defaults.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.defaults.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-6 p-6">
+                        <div className="section-body space-y-6">
                           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                             <div>
                               <label className="mb-2 block text-sm font-medium surface-muted">{t("admin.settings.defaults.defaultBalance")}</label>
@@ -6853,11 +6891,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.authSourceDefaults.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.authSourceDefaults.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.authSourceDefaults.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.authSourceDefaults.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-6 p-6">
+                        <div className="section-body space-y-6">
                           <div className="flex items-center justify-between rounded border border-[var(--surface-edge)] px-4 py-3">
                             <div>
                               <label className="font-medium text-gray-900 dark:text-white">{t("admin.settings.authSourceDefaults.requireEmailLabel")}</label>
@@ -6867,7 +6907,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                               onChange={(v: any) => { updatePath(['form', 'force_email_on_third_party_signup'], v)}} />
                           </div>
                           <div className="space-y-4">
-                            {((authSourceDefaultsMeta) || []).map((authSource) => (<div className="rounded-lg border border-[var(--surface-edge)] p-4" key={authSource.source}>
+                            {((authSourceDefaultsMeta) || []).map((authSource) => (<div className="surface-subcard p-4" key={authSource.source}>
                                 <div className="flex items-center justify-between gap-4">
                                   <div>
                                     <div className="font-medium text-gray-900 dark:text-white">{authSource.title}</div>
@@ -7043,11 +7083,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                     </div>
                     <div className="space-y-6" style={sty({ display: (activeTab === 'gateway') ? undefined : 'none' })}>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.claudeCode.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.claudeCode.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.claudeCode.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.claudeCode.description")}</p>
+                          </div>
                         </div>
-                        <div className="p-6">
+                        <div className="section-body">
                           <div>
                             <label className="mb-2 block text-sm font-medium surface-muted">{t("admin.settings.claudeCode.minVersion")}</label>
                             <input className="input max-w-xs font-mono text-sm"
@@ -7069,10 +7111,12 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.gatewayForwarding.codexHardeningTitle")}</h2>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.gatewayForwarding.codexHardeningTitle")}</h2>
+                          </div>
                         </div>
-                        <div className="p-6 space-y-4">
+                        <div className="section-body space-y-4">
                           <div>
                             <h3 className="text-base font-semibold text-gray-900 dark:text-white">{t("admin.settings.gatewayForwarding.codexClientRestrictionTitle")}</h3>
                             <p className="mt-1 text-sm surface-muted">{t("admin.settings.gatewayForwarding.codexHardeningDesc")}</p>
@@ -7196,11 +7240,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell" data-testid="ollama-cloud-usage-global-settings">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.ollamaCloudUsage.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.ollamaCloudUsage.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.ollamaCloudUsage.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.ollamaCloudUsage.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           {ollamaCloudUsageLoading ? <div className="flex items-center gap-2 surface-muted">
                               <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
                               {" "}
@@ -7251,11 +7297,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.scheduling.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.scheduling.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.scheduling.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.scheduling.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           <div className="flex items-center justify-between">
                             <div>
                               <label className="text-sm font-medium surface-muted">{t("admin.settings.scheduling.allowUngroupedKey")}</label>
@@ -7287,7 +7335,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                               </p>
                             </div>
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                              {((schedulingThresholdPlatforms) || []).map((platform) => (<div className="rounded-lg border border-[var(--surface-edge)] p-4" key={platform}>
+                              {((schedulingThresholdPlatforms) || []).map((platform) => (<div className="surface-subcard p-4" key={platform}>
                                   <div className="flex items-start justify-between gap-3">
                                     <div>
                                       <label className="font-mono text-sm font-medium text-gray-900 dark:text-white">{platform}</label>
@@ -7401,11 +7449,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.gatewayForwarding.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.gatewayForwarding.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.gatewayForwarding.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.gatewayForwarding.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           <div className="grid gap-5 border-b border-[var(--surface-edge)] pb-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
                             <div>
                               <label className="text-sm font-medium surface-muted" htmlFor="grok-default-text-model">{t("admin.settings.gatewayForwarding.grokDefaultTextModel")}</label>
@@ -7501,7 +7551,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                           )}
                             </label>
                             <div className="space-y-3">
-                              {((claudeOAuthSystemPromptBlocks) || []).map((block, index) => (<div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-4" key={block.id}>
+                              {((claudeOAuthSystemPromptBlocks) || []).map((block, index) => (<div className="surface-subcard p-4" key={block.id}>
                                   <div className={cls([
                               'flex flex-wrap items-center justify-between gap-3',
                               block.expanded && 'mb-3',
@@ -7677,11 +7727,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.webSearchEmulation.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.webSearchEmulation.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.webSearchEmulation.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.webSearchEmulation.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           <div className="flex items-center justify-between">
                             <div>
                               <label className="text-sm font-medium surface-muted">{t("admin.settings.webSearchEmulation.enabled")}</label>
@@ -7695,7 +7747,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                                 <button className="btn btn-secondary btn-sm" type="button" onClick={addWebSearchProvider}>{t("admin.settings.webSearchEmulation.addProvider")}</button>
                               </div>
                               {webSearchConfig.providers.length === 0 ? <div className="rounded-lg border border-dashed border-[var(--surface-edge)] p-4 text-center text-sm surface-muted">{t("admin.settings.webSearchEmulation.noProviders")}</div> : null}
-                              {((webSearchConfig.providers) || []).map((provider, pIdx) => (<div className="rounded-lg border border-[var(--surface-edge)]" key={pIdx}>
+                              {((webSearchConfig.providers) || []).map((provider, pIdx) => (<div className="surface-subcard" key={pIdx}>
                                   <div className="flex cursor-pointer items-center justify-between px-4 py-3"
                                     onClick={() => toggleProviderExpand(pIdx)}>
                                     <div className="flex items-center gap-3">
@@ -7898,11 +7950,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                           </div>
                         </div> : null}
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.settings.usageRecords.title')}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t('admin.settings.usageRecords.description')}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.settings.usageRecords.title')}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t('admin.settings.usageRecords.description')}</p>
+                          </div>
                         </div>
-                        <div className="space-y-4 p-6">
+                        <div className="section-body space-y-4">
                           <div className="flex items-center justify-between">
                             <div>
                               <label className="text-sm font-medium surface-muted">{t('admin.settings.user_error_view.label')}</label>
@@ -7918,11 +7972,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                     <div className="space-y-6" style={sty({ display: (activeTab === 'general') ? undefined : 'none' })}>
                       <AppearanceSettingsCard active={activeTab === 'general'} />
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.site.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.site.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.site.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.site.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-6 p-6">
+                        <div className="section-body space-y-6">
                           <div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50/[0.15] p-4 dark:border-amber-800 dark:bg-amber-900/20">
                             <div>
                               <h3 className="text-sm font-medium text-gray-900 dark:text-white">{t("admin.settings.site.backendMode")}</h3>
@@ -7989,7 +8045,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                             <label className="mb-2 block text-sm font-medium surface-muted">{t("admin.settings.site.customEndpoints.title")}</label>
                             <p className="mb-3 text-xs surface-muted">{t("admin.settings.site.customEndpoints.description")}</p>
                             <div className="space-y-3">
-                              {((form.custom_endpoints) || []).map((ep, index) => (<div className="rounded-lg border border-[var(--surface-edge)] p-4" key={index}>
+                              {((form.custom_endpoints) || []).map((ep, index) => (<div className="surface-subcard p-4" key={index}>
                                   <div className="mb-3 flex items-center justify-between">
                                     <span className="text-sm font-medium surface-muted">
                                       {t("admin.settings.site.customEndpoints.itemLabel", {
@@ -8109,12 +8165,14 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.customMenu.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.customMenu.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.customMenu.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.customMenu.description")}</p>
+                          </div>
                         </div>
-                        <div className="space-y-4 p-6">
-                          {((form.custom_menu_items) || []).map((item, index) => (<div className="rounded-lg border border-[var(--surface-edge)] p-4" key={item.id || index}>
+                        <div className="section-body space-y-4">
+                          {((form.custom_menu_items) || []).map((item, index) => (<div className="surface-subcard p-4" key={item.id || index}>
                               <div className="mb-3 flex items-center justify-between">
                                 <span className="text-sm font-medium surface-muted">{t("admin.settings.customMenu.itemLabel", { n: index + 1 })}</span>
                                 <div className="flex items-center gap-2">
@@ -8197,8 +8255,8 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                     </div>
                     <div className="space-y-6" style={sty({ display: (activeTab === 'agreement') ? undefined : 'none' })}>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                        <div className="section-head">
+                          <div className="flex w-full flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                             <div>
                               <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{localText("登录条款确认", "Login agreement")}</h2>
                               <p className="mt-1 text-sm surface-muted">
@@ -8216,7 +8274,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                             </div>
                           </div>
                         </div>
-                        <div className="space-y-6 p-6">
+                        <div className="section-body space-y-6">
                           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_220px]">
                             <div>
                               <label className="mb-2 block text-sm font-medium surface-muted">{localText("展示形式", "Display mode")}</label>
@@ -8264,7 +8322,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                               <button className="btn btn-primary btn-sm inline-flex items-center gap-1.5" type="button" onClick={addLoginAgreementDocument}><Icon name="plus" size="sm" />{" "}{t('admin.settings.agreementEditor.add')}</button>
                             </div>
                             <div className="mt-4 space-y-3">
-                              {((form.login_agreement_documents) || []).map((doc, index) => (<div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-4" key={doc.id || index}>
+                              {((form.login_agreement_documents) || []).map((doc, index) => (<div className="surface-subcard p-4" key={doc.id || index}>
                                   <div className="mb-3 flex items-center justify-between gap-3">
                                     <div className="flex min-w-0 items-center gap-3">
                                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md surface-inset surface-muted">
@@ -8326,7 +8384,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                     </div>
                     <div className="space-y-6" style={sty({ display: (activeTab === 'features') ? undefined : 'none' })}>
                       <div className="card workspace-shell">
-                        <div className="flex items-center justify-between gap-4 p-6">
+                        <div className="section-body flex items-center justify-between gap-4">
                           <div className="min-w-0">
                             <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.settings.features.promoCode.title')}</h2>
                             <p className="mt-1 text-sm surface-muted">{t('admin.settings.features.promoCode.description')}</p>
@@ -8337,19 +8395,21 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.settings.features.qualityInspection.title')}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t('admin.settings.features.qualityInspection.description')}</p>
-                          <p className="mt-1.5 text-xs">
-                            <RouterLink className="inline-flex items-center gap-1 text-primary-600 hover:underline dark:text-primary-400"
-                              to="/admin/quality-inspection">
-                              {t('admin.settings.features.qualityInspection.configureLink')}
-                              {" "}
-                              <span aria-hidden="true">→</span>
-                            </RouterLink>
-                          </p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.settings.features.qualityInspection.title')}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t('admin.settings.features.qualityInspection.description')}</p>
+                            <p className="mt-1.5 text-xs">
+                              <RouterLink className="inline-flex items-center gap-1 text-primary-600 hover:underline dark:text-primary-400"
+                                to="/admin/quality-inspection">
+                                {t('admin.settings.features.qualityInspection.configureLink')}
+                                {" "}
+                                <span aria-hidden="true">→</span>
+                              </RouterLink>
+                            </p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           <div className="flex items-center justify-between gap-4">
                             <div className="min-w-0">
                               <label className="text-sm font-medium surface-muted">{t('admin.settings.features.qualityInspection.enabled')}</label>
@@ -8403,19 +8463,21 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.settings.features.channelMonitor.title')}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t('admin.settings.features.channelMonitor.description')}</p>
-                          <p className="mt-1.5 text-xs">
-                            <RouterLink className="inline-flex items-center gap-1 text-primary-600 hover:underline dark:text-primary-400"
-                              to="/admin/channels/monitor">
-                              {t('admin.settings.features.channelMonitor.configureLink')}
-                              {" "}
-                              <span aria-hidden="true">→</span>
-                            </RouterLink>
-                          </p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.settings.features.channelMonitor.title')}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t('admin.settings.features.channelMonitor.description')}</p>
+                            <p className="mt-1.5 text-xs">
+                              <RouterLink className="inline-flex items-center gap-1 text-primary-600 hover:underline dark:text-primary-400"
+                                to="/admin/channels/monitor">
+                                {t('admin.settings.features.channelMonitor.configureLink')}
+                                {" "}
+                                <span aria-hidden="true">→</span>
+                              </RouterLink>
+                            </p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           <div className="flex items-center justify-between">
                             <div>
                               <label className="text-sm font-medium surface-muted">{t('admin.settings.features.channelMonitor.enabled')}</label>
@@ -8520,19 +8582,21 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.settings.features.availableChannels.title')}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t('admin.settings.features.availableChannels.description')}</p>
-                          <p className="mt-1.5 text-xs">
-                            <RouterLink className="inline-flex items-center gap-1 text-primary-600 hover:underline dark:text-primary-400"
-                              to="/admin/channels/pricing">
-                              {t('admin.settings.features.availableChannels.configureLink')}
-                              {" "}
-                              <span aria-hidden="true">→</span>
-                            </RouterLink>
-                          </p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.settings.features.availableChannels.title')}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t('admin.settings.features.availableChannels.description')}</p>
+                            <p className="mt-1.5 text-xs">
+                              <RouterLink className="inline-flex items-center gap-1 text-primary-600 hover:underline dark:text-primary-400"
+                                to="/admin/channels/pricing">
+                                {t('admin.settings.features.availableChannels.configureLink')}
+                                {" "}
+                                <span aria-hidden="true">→</span>
+                              </RouterLink>
+                            </p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           <div className="flex items-center justify-between">
                             <div>
                               <label className="text-sm font-medium surface-muted">{t('admin.settings.features.availableChannels.enabled')}</label>
@@ -8553,11 +8617,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.settings.features.modelPlaza.title')}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t('admin.settings.features.modelPlaza.description')}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.settings.features.modelPlaza.title')}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t('admin.settings.features.modelPlaza.description')}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           <div className="flex items-center justify-between">
                             <div>
                               <label className="text-sm font-medium surface-muted">{t('admin.settings.features.modelPlaza.enabled')}</label>
@@ -8595,11 +8661,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.settings.features.siteBillingMode.title')}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t('admin.settings.features.siteBillingMode.description')}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.settings.features.siteBillingMode.title')}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t('admin.settings.features.siteBillingMode.description')}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                             <div className="min-w-0">
                               <label className="text-sm font-medium surface-muted">{t('admin.settings.features.siteBillingMode.label')}</label>
@@ -8614,11 +8682,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.settings.features.pluginManagement.title')}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t('admin.settings.features.pluginManagement.description')}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.settings.features.pluginManagement.title')}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t('admin.settings.features.pluginManagement.description')}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           <div className="flex items-center justify-between gap-4">
                             <div>
                               <label className="text-sm font-medium surface-muted">{t('admin.settings.features.pluginManagement.enabled')}</label>
@@ -8629,19 +8699,21 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.settings.features.riskControl.title')}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t('admin.settings.features.riskControl.description')}</p>
-                          <p className="mt-1.5 text-xs">
-                            <RouterLink className="inline-flex items-center gap-1 text-primary-600 hover:underline dark:text-primary-400"
-                              to="/admin/risk-control">
-                              {t('admin.settings.features.riskControl.configureLink')}
-                              {" "}
-                              <span aria-hidden="true">→</span>
-                            </RouterLink>
-                          </p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.settings.features.riskControl.title')}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t('admin.settings.features.riskControl.description')}</p>
+                            <p className="mt-1.5 text-xs">
+                              <RouterLink className="inline-flex items-center gap-1 text-primary-600 hover:underline dark:text-primary-400"
+                                to="/admin/risk-control">
+                                {t('admin.settings.features.riskControl.configureLink')}
+                                {" "}
+                                <span aria-hidden="true">→</span>
+                              </RouterLink>
+                            </p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           <div className="flex items-center justify-between">
                             <div>
                               <label className="text-sm font-medium surface-muted">{t('admin.settings.features.riskControl.enabled')}</label>
@@ -8701,11 +8773,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.settings.features.affiliate.title')}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t('admin.settings.features.affiliate.description')}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.settings.features.affiliate.title')}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t('admin.settings.features.affiliate.description')}</p>
+                          </div>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="section-body space-y-5">
                           <div className="flex items-center justify-between">
                             <div>
                               <label className="text-sm font-medium surface-muted">{t('admin.settings.features.affiliate.enabled')}</label>
@@ -8806,7 +8880,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                                       {t('admin.settings.features.affiliate.customUsers.batchButton', { count: affiliateState.selected.length })}
                                     </button> : null}
                                 </div>
-                                <div className="record-table-scroll overflow-x-auto rounded-lg border border-[var(--surface-edge)]">
+                                <div className="record-table-scroll overflow-x-auto surface-subcard">
                                   <table className="record-table record-table-compact min-w-full divide-y divide-[var(--surface-edge)]">
                                     <thead>
                                       <tr>
@@ -8969,27 +9043,29 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                     </div>
                     <div className="space-y-6" style={sty({ display: (activeTab === 'payment') ? undefined : 'none' })}>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.payment.title")}</h2>
-                          <p className="mt-1 text-sm surface-muted">
-                            {t("admin.settings.payment.description")}
-                            {" "}
-                            <a className="ml-2 inline-flex items-center text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
-                              href={paymentGuideHref}
-                              target="_blank"
-                              rel="noopener noreferrer">
-                              <svg className="mr-0.5 h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth="2"
-                                  d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
-                              </svg>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.payment.title")}</h2>
+                            <p className="mt-1 text-sm surface-muted">
+                              {t("admin.settings.payment.description")}
                               {" "}
-                              {t("admin.settings.payment.configGuide")}
-                            </a>
-                          </p>
+                              <a className="ml-2 inline-flex items-center text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
+                                href={paymentGuideHref}
+                                target="_blank"
+                                rel="noopener noreferrer">
+                                <svg className="mr-0.5 h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth="2"
+                                    d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
+                                </svg>
+                                {" "}
+                                {t("admin.settings.payment.configGuide")}
+                              </a>
+                            </p>
+                          </div>
                         </div>
-                        <div className="space-y-4 p-6">
+                        <div className="section-body space-y-4">
                           <div className="flex items-center justify-between">
                             <div>
                               <label className="font-medium text-gray-900 dark:text-white">{t("admin.settings.payment.enabled")}</label>
@@ -9016,7 +9092,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                                 </div>
                                 <div>
                                   <label className="input-label">{t("admin.settings.payment.preview")}</label>
-                                  <div className="rounded-lg border border-[var(--surface-edge)] surface-inset px-3 py-2 text-sm surface-muted">
+                                  <div className="surface-subcard px-3 py-2 text-sm surface-muted">
                                     {(form.payment_product_name_prefix || "Sub2API Plus") +
                               " 100 " +
                               (form.payment_product_name_suffix || "CNY")}
@@ -9271,11 +9347,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h2 className="text-lg font-semibold">{t('featureExtensions.purchaseSettings')}</h2>
-                          <p className="mt-1 text-sm surface-muted">{t('featureExtensions.purchaseSettingsHint')}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h2 className="text-lg font-semibold">{t('featureExtensions.purchaseSettings')}</h2>
+                            <p className="mt-1 text-sm surface-muted">{t('featureExtensions.purchaseSettingsHint')}</p>
+                          </div>
                         </div>
-                        <div className="space-y-4 p-6">
+                        <div className="section-body space-y-4">
                           <div className="flex items-center justify-between">
                             <label className="input-label">{t('featureExtensions.purchaseEnabled')}</label>
                             <Toggle modelValue={form.payment_redeem_purchase_enabled} onChange={(v: any) => { updatePath(['form', 'payment_redeem_purchase_enabled'], v)}} />
@@ -9320,7 +9398,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                     </div>
                     <div className="space-y-6" style={sty({ display: (activeTab === 'email') ? undefined : 'none' })}>
                       {!form.email_verify_enabled ? <div className="card workspace-shell">
-                          <div className="p-6">
+                          <div className="section-body">
                             <div className="flex items-start gap-3">
                               <Icon className="mt-0.5 shrink-0 surface-muted" name="mail" size="md" />
                               <div>
@@ -9331,7 +9409,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                           </div>
                         </div> : null}
                       {form.email_verify_enabled ? <div className="card workspace-shell">
-                          <div className="flex items-center justify-between border-b border-[var(--surface-edge)] px-6 py-4">
+                          <div className="flex items-center justify-between section-head">
                             <div>
                               <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.smtp.title")}</h2>
                               <p className="mt-1 text-sm surface-muted">{t("admin.settings.smtp.description")}</p>
@@ -9351,7 +9429,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                           : t("admin.settings.smtp.testConnection")}
                             </button>
                           </div>
-                          <div className="space-y-6 p-6">
+                          <div className="section-body space-y-6">
                             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                               <div>
                                 <label className="mb-2 block text-sm font-medium surface-muted">{t("admin.settings.smtp.host")}</label>
@@ -9426,11 +9504,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                           </div>
                         </div> : null}
                       {form.email_verify_enabled ? <div className="card workspace-shell">
-                          <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.testEmail.title")}</h2>
-                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.testEmail.description")}</p>
+                          <div className="section-head">
+                            <div className="card-header-stack">
+                              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.testEmail.title")}</h2>
+                              <p className="mt-1 text-sm surface-muted">{t("admin.settings.testEmail.description")}</p>
+                            </div>
                           </div>
-                          <div className="p-6">
+                          <div className="section-body">
                             <div className="flex min-w-0 flex-wrap items-end gap-4">
                               <div className="min-w-0 basis-full sm:flex-1">
                                 <label className="mb-2 block text-sm font-medium surface-muted">{t("admin.settings.testEmail.recipientEmail")}</label>
@@ -9458,11 +9538,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                           </div>
                         </div> : null}
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h3 className="text-base font-medium text-gray-900 dark:text-white">{t("admin.settings.subscriptionExpiryNotify.title")}</h3>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.subscriptionExpiryNotify.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h3 className="text-base font-medium text-gray-900 dark:text-white">{t("admin.settings.subscriptionExpiryNotify.title")}</h3>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.subscriptionExpiryNotify.description")}</p>
+                          </div>
                         </div>
-                        <div className="px-6 py-6">
+                        <div className="section-body">
                           <div className="flex items-center justify-between gap-4">
                             <div>
                               <label className="mb-0 block text-sm font-medium surface-muted">{t("admin.settings.subscriptionExpiryNotify.enabled")}</label>
@@ -9475,11 +9557,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                       </div>
                       <EmailTemplateEditor />
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h3 className="text-base font-medium text-gray-900 dark:text-white">{t("admin.settings.balanceNotify.title")}</h3>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.balanceNotify.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h3 className="text-base font-medium text-gray-900 dark:text-white">{t("admin.settings.balanceNotify.title")}</h3>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.balanceNotify.description")}</p>
+                          </div>
                         </div>
-                        <div className="px-6 py-6 space-y-4">
+                        <div className="section-body space-y-4">
                           <div className="flex items-center justify-between">
                             <label className="mb-0 block text-sm font-medium surface-muted">{t("admin.settings.balanceNotify.enabled")}</label>
                             <Toggle modelValue={form.balance_low_notify_enabled} onChange={(v: any) => { updatePath(['form', 'balance_low_notify_enabled'], v)}} />
@@ -9509,11 +9593,13 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                       </div>
                       <div className="card workspace-shell">
-                        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                          <h3 className="text-base font-medium text-gray-900 dark:text-white">{t("admin.settings.quotaNotify.title")}</h3>
-                          <p className="mt-1 text-sm surface-muted">{t("admin.settings.quotaNotify.description")}</p>
+                        <div className="section-head">
+                          <div className="card-header-stack">
+                            <h3 className="text-base font-medium text-gray-900 dark:text-white">{t("admin.settings.quotaNotify.title")}</h3>
+                            <p className="mt-1 text-sm surface-muted">{t("admin.settings.quotaNotify.description")}</p>
+                          </div>
                         </div>
-                        <div className="px-6 py-6 space-y-4">
+                        <div className="section-body space-y-4">
                           <div className="flex items-center justify-between">
                             <label className="mb-0 block text-sm font-medium surface-muted">{t("admin.settings.quotaNotify.enabled")}</label>
                             <Toggle modelValue={form.account_quota_notify_enabled} onChange={(v: any) => { updatePath(['form', 'account_quota_notify_enabled'], v)}} />
@@ -9542,7 +9628,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                     </div>
                     <div style={sty({ display: (activeTab === 'identity') ? undefined : 'none' })}>
                       {identityTabVisited ? <OutboundIdentitySettings ref={bindOutboundIdentitySettings}
-                          codex={<Fragment><CodexCLIRuntimeSettings /><div className="space-y-4 rounded-lg border border-[var(--surface-edge)] p-4">
+                          codex={<Fragment><CodexCLIRuntimeSettings /><div className="surface-subcard space-y-4 p-4">
                               <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div className="min-w-0">
                                   <label className="text-sm font-medium surface-muted" htmlFor="codex-upstream-ws">{t('admin.settings.gatewayForwarding.codexUpstreamWS')}</label>

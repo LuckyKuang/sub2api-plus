@@ -180,10 +180,10 @@ export default function OpsPage() {
     navigation={<WorkspaceTabs embedded tabs={workspaceTabs} value={tab} label={t('admin.ops.title')} onChange={value => setTab(value as OpsTab)} />}
     panels={<>
       <div style={{ display: tab === 'alerts' ? undefined : 'none' }} id="ops-panel-alerts" role="tabpanel" aria-label={t('workspace.alerts')} className="workspace-body">
-        <div className="card p-6 text-sm surface-muted">{t('workspace.alerts')} · {t('common.disabled')}</div>
+        <div className="card state-card text-sm surface-muted">{t('workspace.alerts')} · {t('common.disabled')}</div>
       </div>
       <div style={{ display: tab === 'logs' ? undefined : 'none' }} id="ops-panel-logs" role="tabpanel" aria-label={t('workspace.systemLogs')} className="workspace-shell workspace-body workspace-scroll">
-        <div className="card p-6 text-sm surface-muted">{t('common.noData')}</div>
+        <div className="card state-card text-sm surface-muted">{t('common.noData')}</div>
       </div>
     </>}
     onUpdatePlatform={(value: any) => { setPlatform(String(value || '')); }}

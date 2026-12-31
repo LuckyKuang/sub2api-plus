@@ -356,14 +356,14 @@ export default function AvailableChannelsPage({ className }: { className?: strin
             aria-label={t('common.loading')}>
             {Array.from({ length: SKELETON_COUNT }, (_, i) => (<div className={cls("animate-pulse", activeLayout === 'list' ? 'catalog-skeleton-row' : 'catalog-skeleton-card')}
               key={String(i + 1)}></div>))}
-          </div> : error ? <div className="card py-12 text-center" role="alert">
+          </div> : error ? <div className="card state-card" role="alert">
             <p className="text-red-600 dark:text-red-400">{error}</p>
-            <button className="btn btn-secondary mt-4" type="button" onClick={() => loadCatalog(true)}>{t('availableChannels.catalog.retry')}</button>
-          </div> : !models.length ? <div className="card py-12 text-center surface-muted">
+            <button className="btn btn-secondary" type="button" onClick={() => loadCatalog(true)}>{t('availableChannels.catalog.retry')}</button>
+          </div> : !models.length ? <div className="card state-card surface-muted">
             <p>
               {allModels.length ? t('availableChannels.catalog.noMatches') : t('availableChannels.noModels')}
             </p>
-            {hasActiveFilters ? <button className="btn btn-secondary mt-4" type="button" onClick={reset}>{t('availableChannels.catalog.reset')}</button> : null}
+            {hasActiveFilters ? <button className="btn btn-secondary" type="button" onClick={reset}>{t('availableChannels.catalog.reset')}</button> : null}
           </div> : activeLayout === 'list' ? <CatalogModelList models={models} rateUnavailable={catalog.user_rate_status === 'unavailable'} onDetails={openDetails} /> : <div className="catalog-grid">
             {models.map((model) => (<CatalogModelCard model={model} rateUnavailable={catalog.user_rate_status === 'unavailable'} onDetails={openDetails} key={model.key} />))}
           </div>}

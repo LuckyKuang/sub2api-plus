@@ -288,7 +288,7 @@ export default function OpsSettingsDialog(props: Props) {
                       <div className="font-bold">{t('admin.ops.settings.validation.title')}</div>
                       <ul className="mt-1 list-disc space-y-1 pl-4">{validation.errors.map((msg) => (<li key={msg}>{msg}</li>))}</ul>
                     </div> : null}
-                  <div className="surface-subcard p-4">
+                  <div className="modal-section">
                     <h4 className="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{t('admin.ops.settings.dataCollection')}</h4>
                     <div>
                       <label className="input-label">{t('admin.ops.settings.evaluationInterval')}</label>
@@ -301,7 +301,7 @@ export default function OpsSettingsDialog(props: Props) {
                       <p className="mt-1 text-xs surface-muted">{t('admin.ops.settings.evaluationIntervalHint')}</p>
                     </div>
                   </div>
-                  <div className="surface-subcard p-4">
+                  <div className="modal-section">
                     <h4 className="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{t('admin.ops.settings.alertConfig')}</h4>
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
@@ -341,7 +341,7 @@ export default function OpsSettingsDialog(props: Props) {
                         </div> : null}
                     </div>
                   </div>
-                  <div className="surface-subcard p-4">
+                  <div className="modal-section">
                     <h4 className="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{t('admin.ops.settings.reportConfig')}</h4>
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
@@ -401,7 +401,7 @@ export default function OpsSettingsDialog(props: Props) {
                         </div> : null}
                     </div>
                   </div>
-                  <div className="surface-subcard p-4">
+                  <div className="modal-section">
                     <h4 className="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{t('admin.ops.settings.metricThresholds')}</h4>
                     <p className="mb-4 text-xs surface-muted">{t('admin.ops.settings.metricThresholdsHint')}</p>
                     <div className="space-y-4">
@@ -450,7 +450,7 @@ export default function OpsSettingsDialog(props: Props) {
                       </div>
                     </div>
                   </div>
-                  <details className="surface-subcard">
+                  <details className="modal-section">
                     <summary className="cursor-pointer p-4 text-sm font-semibold text-gray-900 dark:text-white">{t('admin.ops.settings.advancedSettings')}</summary>
                     <div className="space-y-4 px-4 pb-4">
                       <div className="space-y-3">

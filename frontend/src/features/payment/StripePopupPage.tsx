@@ -97,16 +97,16 @@ export default function StripePopupPage() {
   const amount = params.get('amount')
   const color = method === 'alipay' ? '#00AEEF' : method === 'wechat_pay' ? '#07C160' : '#635bff'
   return <main className="flex min-h-screen items-center justify-center bg-canvas p-4 md:p-6 lg:p-8">
-    <section className="card w-full min-w-0 max-w-md space-y-4 p-6">
+    <section className="card centered-card w-full min-w-0 max-w-md space-y-4 p-6">
       {amount && <div className="text-center">
         <p className="break-all text-3xl font-bold tabular-nums" style={{ color }}>¥{amount}</p>
         {orderId && <p className="mt-1 break-all text-sm tabular-nums surface-muted">{t('payment.orders.orderId')}: {orderId}</p>}
       </div>}
       {error ? <div className="space-y-3">
-        <p role="alert" className="rounded-lg border border-red-200 bg-red-50/[0.15] p-3 text-sm text-red-600 dark:border-red-700 dark:bg-red-900/30 dark:text-red-400">{error}</p>
+        <p role="alert" className="modal-section border-red-200 bg-red-50/[0.15] text-sm text-red-600 dark:border-red-700 dark:bg-red-900/30 dark:text-red-400">{error}</p>
         <Button variant="secondary" className="w-full" style={{ color }} onClick={() => window.close()}>{t('common.close')}</Button>
       </div> : success ? <div className="space-y-3 py-4 text-center">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-100/[0.15] dark:bg-green-900/30">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-xl bg-green-100/[0.15] dark:bg-green-900/30">
           <svg aria-hidden="true" className="h-8 w-8 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
           </svg>

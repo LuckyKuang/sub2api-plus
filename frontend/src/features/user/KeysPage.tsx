@@ -1189,17 +1189,17 @@ export default function KeysView() {
                   {publicSettings?.api_base_url || (publicSettings?.custom_endpoints?.length ?? 0) > 0 ? <div className="border-t border-[var(--surface-edge)] pt-2.5" data-testid="keys-endpoint-bar">
                       <EndpointPopover apiBaseUrl={publicSettings?.api_base_url || ''} customEndpoints={publicSettings?.custom_endpoints || []} />
                     </div> : null}
-                  {selectedIds.length ? <div className="surface-subcard flex flex-wrap items-center justify-between gap-3 px-3.5 py-2 text-sm">
-                      <span className="font-medium text-gray-900 dark:text-white">{t('keys.bulkEdit.selectedCount', { count: selectedIds.length })}</span>
-                      <div className="flex items-center gap-2">
-                        <button className="btn btn-primary btn-sm"
-                          disabled={loading}
-                          data-test="bulk-edit-keys"
-                          onClick={() => update({ showBulkEditModal: true })}>{t('keys.bulkEdit.title')}</button>
-                        <button className="btn btn-secondary btn-sm" onClick={() => update({ selectedIds: [] })}>{t('keys.bulkEdit.clearSelection')}</button>
-                      </div>
-                    </div> : null}
                 </div></Fragment>}
+              bulkActions={selectedIds.length ? <div className="bulk-bar-card justify-between text-sm">
+                  <span className="font-medium text-gray-900 dark:text-white">{t('keys.bulkEdit.selectedCount', { count: selectedIds.length })}</span>
+                  <div className="flex items-center gap-2">
+                    <button className="btn btn-primary btn-sm"
+                      disabled={loading}
+                      data-test="bulk-edit-keys"
+                      onClick={() => update({ showBulkEditModal: true })}>{t('keys.bulkEdit.title')}</button>
+                    <button className="btn btn-secondary btn-sm" onClick={() => update({ selectedIds: [] })}>{t('keys.bulkEdit.clearSelection')}</button>
+                  </div>
+                </div> : undefined}
               table={<Fragment><DataTable className="workspace-table-viewport"
                   columns={columns}
                   data={apiKeys}
@@ -1396,7 +1396,7 @@ export default function KeysView() {
                   </button>
                 </div></Fragment>}>
               <form className="space-y-5" id="key-form" onSubmit={event => { event.preventDefault(); handleSubmit() }}>
-                <div>
+                <div className="modal-section">
                   <label className="input-label">{t('keys.nameLabel')}</label>
                   <input className="input"
                     type="text"
@@ -1406,7 +1406,7 @@ export default function KeysView() {
                     value={formData.name ?? ''}
                     onChange={($event: any) => updateFormData({ name: $event.target.value })} />
                 </div>
-                {!showEditModal && formData.group_binding_mode === 'single' ? <fieldset data-tour="key-form-provider">
+                {!showEditModal && formData.group_binding_mode === 'single' ? <fieldset className="modal-section min-w-0" data-tour="key-form-provider">
                     <legend className="input-label">{t('keys.providerLabel')}</legend>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                       {createProviderOptions.map((provider) => (<label className={cls("relative min-w-0", provider.count === 0 ? 'cursor-not-allowed' : 'cursor-pointer')} key={provider.value}>
@@ -1431,7 +1431,7 @@ export default function KeysView() {
                       {groups.length === 0 ? t('common.noGroupsAvailable') : t(`keys.providerHints.${createProvider}`)}
                     </p>
                   </fieldset> : null}
-                {formData.group_binding_mode !== 'single' ? <div className="space-y-3" data-testid="aggregate-key-fields">
+                {formData.group_binding_mode !== 'single' ? <div className="modal-section" data-testid="aggregate-key-fields">
                     <div>
                       <label className="input-label" htmlFor="key-aggregate-mode">{t('keys.aggregateScope')}</label>
                       <Select id="key-aggregate-mode"
@@ -1466,7 +1466,7 @@ export default function KeysView() {
                               userRateMultiplier={userGroupRates[option.value]}
                               truncate={false} /> : <span className="surface-muted">{option.label}</span> }} /> : null}
                     {formData.group_binding_mode === 'custom' && aggregateGroupOptions.length === 0 ? <p className="text-sm surface-muted">{t('common.noGroupsAvailable')}</p> : null}
-                  </div> : <div>
+                  </div> : <div className="modal-section">
                     <label className="input-label" htmlFor="key-form-group">{t('keys.groupLabel')}</label>
                     <Select id="key-form-group"
                       aria-label={t('keys.groupLabel')}
@@ -1516,7 +1516,7 @@ export default function KeysView() {
                     endpoint={formData.default_endpoint}
                     onUpdateEndpoint={v => updateFormData({ default_endpoint: String(v) })}
                     ref={nativeAccessFields} /> : null}
-                {!showEditModal ? <div className="space-y-3">
+                {!showEditModal ? <div className="modal-section">
                     <div className="flex items-center justify-between">
                       <label className="input-label mb-0">{t('keys.customKeyLabel')}</label>
                       <Toggle modelValue={formData.use_custom_key} onChange={(v: any) => updateFormData({ use_custom_key: v })} />
@@ -1530,14 +1530,14 @@ export default function KeysView() {
                         {customKeyError ? <p className="mt-1 text-sm text-red-500">{customKeyError}</p> : <p className="input-hint">{t('keys.customKeyHint')}</p>}
                       </div> : null}
                   </div> : null}
-                {showEditModal ? <div>
+                {showEditModal ? <div className="modal-section">
                     <label className="input-label">{t('keys.statusLabel')}</label>
                     <Select options={statusOptions}
                       placeholder={t('keys.selectStatus')}
                       value={formData.status}
                       onChange={v => updateFormData({ status: v as typeof formData.status })} />
                   </div> : null}
-                <div className="space-y-3">
+                <div className="modal-section">
                   <div className="flex items-center justify-between">
                     <label className="input-label mb-0">{t('keys.ipRestriction')}</label>
                     <Toggle modelValue={formData.enable_ip_restriction} onChange={(v: any) => updateFormData({ enable_ip_restriction: v })} />
@@ -1563,7 +1563,7 @@ export default function KeysView() {
                       </div>
                     </div> : null}
                 </div>
-                <div className="space-y-3">
+                <div className="modal-section">
                   <label className="input-label">{t('keys.quotaLimit')}</label>
                   <div className="space-y-4">
                     <div>
@@ -1592,7 +1592,7 @@ export default function KeysView() {
                       </div> : null}
                   </div>
                 </div>
-                <div className="space-y-3">
+                <div className="modal-section">
                   <div className="flex items-center justify-between">
                     <label className="input-label mb-0">{t('keys.rateLimitSection')}</label>
                     <Toggle modelValue={formData.enable_rate_limit} onChange={(v: any) => updateFormData({ enable_rate_limit: v })} />
@@ -1712,7 +1712,7 @@ export default function KeysView() {
                         </div> : null}
                     </div> : null}
                 </div>
-                <div className="space-y-3">
+                <div className="modal-section">
                   <div className="flex items-center justify-between">
                     <label className="input-label mb-0">{t('keys.expiration')}</label>
                     <Toggle modelValue={formData.enable_expiration} onChange={(v: any) => updateFormData({ enable_expiration: v })} />

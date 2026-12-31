@@ -129,7 +129,7 @@ export function ChannelPricingEditor({ value, onChange, platform }: {
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><SectionTitle title={t('adminConsole.modelPricing', { defaultValue: 'Model pricing' })} description="Blank prices remain null (unknown); zero remains an explicit free price. Values use backend per-token units." /><Button size="sm" variant="secondary" onClick={() => onChange([...value, emptyPricing(platform ?? 'anthropic')])}>{t('adminConsole.addPricingRule', { defaultValue: 'Add pricing rule' })}</Button></div>
     {!value.length && <p className="rounded-lg surface-inset p-3 text-sm surface-muted">{t('adminConsole.noPricingRules', { defaultValue: 'No pricing rules.' })}</p>}
-    {value.map((entry, index) => <fieldset key={entry.id ?? `new-${index}`} className="space-y-4 rounded-lg border border-[var(--surface-edge)] p-4">
+    {value.map((entry, index) => <fieldset key={entry.id ?? `new-${index}`} className="space-y-4 surface-subcard p-4">
       <div className="flex items-center justify-between gap-3"><legend className="text-sm font-medium">{t('adminConsole.pricingRule', { defaultValue: 'Pricing rule' })} {index + 1}</legend><Button size="sm" variant="ghost" onClick={() => onChange(value.filter((_, position) => position !== index))}>{t('admin.accounts.opencodeGo.protocolRules.remove', { defaultValue: 'Remove rule' })}</Button></div>
       <div className="grid gap-3 md:grid-cols-2">
         {!platform && <Input label={t('common.platform', { defaultValue: 'Platform' })} value={entry.platform} onChange={next => update(index, { platform: next })} />}
@@ -140,7 +140,7 @@ export function ChannelPricingEditor({ value, onChange, platform }: {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {priceFields.map(field => <NumberField key={String(field.key)} label={field.label} value={entry[field.key] as number | null} nullable min={field.key.includes('multiplier') ? 0 : undefined} step={field.step} onChange={next => update(index, { [field.key]: next })} />)}
       </div>
-      <details className="rounded-lg surface-inset p-3">
+      <details className="surface-subcard p-3">
         <summary className="cursor-pointer text-sm font-medium">{t('adminConsole.reasoningEffortMultipliers', { defaultValue: 'Reasoning effort multipliers' })}</summary>
         <div className="mt-3 space-y-2">
           {(Object.keys(entry.reasoning_effort_multipliers ?? {})).map((effort, effortIndex) => <div key={effortIndex} className="grid grid-cols-[1fr_140px_auto] items-end gap-2">
@@ -167,7 +167,7 @@ function ReferencePricingLookup({ entry, onApply }: { entry: ChannelModelPricing
   const [model, setModel] = useState(entry.models[0] ?? '')
   const [reference, setReference] = useState<ModelPricingReference | null>(null)
   const lookup = useAdminMutation({ mutate: (value: string) => channelsAPI.getModelDefaultPricing(entry.platform, value), onSuccess: setReference })
-  return <div className="space-y-2 rounded-lg surface-inset p-3">
+  return <div className="space-y-2 surface-subcard p-3">
     <SectionTitle title={t('adminConsole.referencePriceLookup', { defaultValue: 'Reference-price lookup' })} description={t('adminConsole.referenceValuesAreNeverTreatedAsFree', { defaultValue: 'Reference values are never treated as free when unavailable. Applying a priced card preserves null versus zero.' })} />
     <div className="flex flex-wrap items-end gap-2"><Input label={t('adminConsole.referenceModel', { defaultValue: 'Reference model' })} value={model} onChange={setModel} /><Button size="sm" variant="secondary" loading={lookup.isPending} disabled={lookup.readOnly || !entry.platform.trim() || !model.trim()} onClick={() => lookup.mutate(model.trim())}>{t('adminConsole.lookUpReference', { defaultValue: 'Look up reference' })}</Button>{reference?.status === 'priced' && <Button size="sm" disabled={lookup.readOnly} onClick={() => onApply(referenceToChannelPricing(reference, entry.platform))}>{t('adminConsole.applyReference', { defaultValue: 'Apply reference' })}</Button>}</div>
     {reference && <div role="status" className="text-xs"><p className="font-medium">{reference.model} · {reference.status} · {reference.source}</p>{reference.matched_model !== reference.model && <p>{t('adminConsole.matchedModel', { defaultValue: 'Matched model:' })} {reference.matched_model}</p>}{reference.reason_code && <p>{reference.reason_code}</p>}{reference.status !== 'priced' && <p>Manual pricing is required; no zero price was substituted.</p>}</div>}
@@ -178,7 +178,7 @@ function ReferencePricingLookup({ entry, onApply }: { entry: ChannelModelPricing
 function IntervalEditor({ value, onChange }: { value: PricingInterval[]; onChange: (value: PricingInterval[]) => void }) {
   const { t } = useTranslation()
   const update = (index: number, patch: Partial<PricingInterval>) => onChange(value.map((entry, position) => position === index ? { ...entry, ...patch } : entry))
-  return <details className="rounded-lg surface-inset p-3">
+  return <details className="surface-subcard p-3">
     <summary className="cursor-pointer text-sm font-medium">{t('adminConsole.tokenIntervals', { defaultValue: 'Token intervals (' })}{value.length})</summary>
     <div className="mt-3 space-y-3">
       {value.map((entry, index) => <div key={entry.id ?? `interval-${index}`} className="grid gap-2 md:grid-cols-3">
@@ -198,7 +198,7 @@ function TimePricingEditor({ value, onChange }: { value: ChannelTimePricing | nu
   const { t } = useTranslation()
   const current = value ?? { timezone: 'UTC', weekdays_only: false, periods: [] }
   const update = (patch: Partial<ChannelTimePricing>) => onChange({ ...current, ...patch })
-  return <details className="rounded-lg surface-inset p-3">
+  return <details className="surface-subcard p-3">
     <summary className="cursor-pointer text-sm font-medium">{t('adminConsole.timeBasedPricing', { defaultValue: 'Time-based pricing' })}</summary>
     <div className="mt-3 space-y-3">
       <div className="flex items-center gap-2"><Switch label={t('adminConsole.enableTimePricing', { defaultValue: 'Enable time pricing' })} checked={!!value} onChange={checked => onChange(checked ? current : null)} />{t('adminConsole.enableTimePricing', { defaultValue: 'Enable time pricing' })}</div>
@@ -225,7 +225,7 @@ export function FeaturesConfigEditor({ value, onChange, platforms }: {
   const imageBridge = (current.codex_image_generation_bridge ?? {}) as Record<string, boolean>
   return <fieldset className="space-y-3">
     <legend className="input-label">{t('adminConsole.providerFeatureSwitches', { defaultValue: 'Provider feature switches' })}</legend>
-    {platforms.map(platform => <div key={platform} className="flex flex-wrap items-center gap-4 rounded-lg surface-inset p-3">
+    {platforms.map(platform => <div key={platform} className="flex flex-wrap items-center gap-4 surface-subcard p-3">
       <span className="text-sm font-medium">{platform}</span>
       <div className="flex items-center gap-2"><Switch label={`${platform} web search emulation`} checked={!!webSearch[platform]} onChange={checked => onChange({ ...current, web_search_emulation: { ...webSearch, [platform]: checked } })} />{t('adminConsole.webSearchEmulation', { defaultValue: 'Web search emulation' })}</div>
       {platform === 'openai' && <div className="flex items-center gap-2"><Switch label={t('adminConsole.openaiCodexImageGenerationBridge', { defaultValue: 'OpenAI Codex image generation bridge' })} checked={!!imageBridge.openai} onChange={checked => onChange({ ...current, codex_image_generation_bridge: { ...imageBridge, openai: checked } })} />{t('adminConsole.codexImageBridge', { defaultValue: 'Codex image bridge' })}</div>}

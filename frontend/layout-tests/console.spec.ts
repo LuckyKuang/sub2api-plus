@@ -44,7 +44,7 @@ for (const width of [375, 1024]) {
       await toggle.click()
     }
     await page.getByRole('button', { name: 'Light Mode', exact: true }).click()
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(242, 244, 241)')
   })
 }
 

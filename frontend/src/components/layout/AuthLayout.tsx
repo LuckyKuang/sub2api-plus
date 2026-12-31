@@ -30,17 +30,36 @@ export function AuthLayout({ title, subtitle, children, footer, spacious }: { sp
         <ThemeToggle />
       </div>
     </header>
-    <div className="relative z-10 mx-auto flex w-full max-w-[480px] flex-1 flex-col justify-center px-4 py-8 sm:px-6">
-      <div className="mb-6">
-        <h1 id="auth-title" className={cx('font-semibold tracking-tight text-gray-950 dark:text-white', spacious ? 'text-2xl sm:text-3xl' : 'text-2xl')}>{title}</h1>
-        {subtitle && <p className={spacious ? 'mt-2 text-sm leading-relaxed surface-muted' : 'mt-1.5 text-sm leading-relaxed surface-muted'}>{subtitle}</p>}
-        {settings && <p className="mt-1 text-xs surface-muted">{settings.site_subtitle || 'Subscription to API Conversion Platform'}</p>}
+    <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 items-center px-4 py-6 sm:px-6">
+      <div className="auth-stage">
+        <aside className="auth-brand" aria-hidden="true">
+          <div className="auth-brand-head">
+            <span className="auth-brand-mark"><img src={logo || '/logo.svg'} alt="" /></span>
+            <span>{siteName}</span>
+          </div>
+          <div>
+            <p className="auth-brand-title">{t('home.heroSubtitle')}</p>
+            <p className="auth-brand-desc">{t('home.heroBadge')} · {t('home.tags.subscriptionToApi')}</p>
+          </div>
+          <ul className="auth-brand-points">
+            <li><Icon name="swap" size="sm" />{t('home.tags.subscriptionToApi')}</li>
+            <li><Icon name="shield" size="sm" />{t('home.tags.stickySession')}</li>
+            <li><Icon name="chart" size="sm" />{t('home.tags.realtimeBilling')}</li>
+          </ul>
+        </aside>
+        <div className="auth-panel">
+          <div className="mb-5">
+            <h1 id="auth-title" className={cx('font-semibold tracking-tight text-gray-950 dark:text-white', spacious ? 'text-2xl sm:text-3xl' : 'text-2xl')}>{title}</h1>
+            {subtitle && <p className={spacious ? 'mt-2 text-sm leading-relaxed surface-muted' : 'mt-1.5 text-sm leading-relaxed surface-muted'}>{subtitle}</p>}
+            {settings && <p className="mt-1 text-xs surface-muted">{settings.site_subtitle || 'Subscription to API Conversion Platform'}</p>}
+          </div>
+          {children}
+          {footer && <div className="mt-6 text-center text-[13px] surface-muted">{footer}</div>}
+          <p className="mt-6 text-center text-xs surface-muted">
+            © {new Date().getFullYear()} {siteName}. {t('home.footer.allRightsReserved')}
+          </p>
+        </div>
       </div>
-      {children}
-      {footer && <div className="mt-6 text-center text-[13px] surface-muted">{footer}</div>}
-      <p className="mt-8 text-center text-xs surface-muted">
-        © {new Date().getFullYear()} {siteName}. {t('home.footer.allRightsReserved')}
-      </p>
     </div>
   </main>
 }

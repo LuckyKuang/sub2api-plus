@@ -82,7 +82,7 @@ export const LongContextPolicyFields = forwardRef<LongContextPolicyFieldsHandle,
   }
   const display = (n: number | undefined) => n === undefined || Number.isNaN(n) ? '' : n
 
-  return <section className="mt-3 space-y-3 rounded-lg border border-[var(--surface-edge)] p-4" data-testid="long-context-policy">
+  return <section className="mt-3 space-y-3 surface-subcard p-4" data-testid="long-context-policy">
     <h4 className="text-sm font-medium">{t('longContext.title')}</h4>
     <p className="input-hint">{t('longContext.hint')}</p>
     <details open>
@@ -98,7 +98,7 @@ export const LongContextPolicyFields = forwardRef<LongContextPolicyFieldsHandle,
     </details>
     {defaultsError && <p role="alert" className="text-sm text-red-600">{t('longContext.defaultsFailed')} <button type="button" className="underline" onClick={() => void loadDefaults()}>{t('common.tryAgain')}</button></p>}
     <div className="flex items-center justify-between gap-2"><span className="text-sm">{t('longContext.modelOverrides')}</span><button type="button" className="btn btn-secondary btn-sm" disabled={rules.length >= 256} onClick={addRule}>{t('common.add')}</button></div>
-    {rules.map((rule, index) => <div key={index} className="space-y-3 rounded-lg surface-inset p-3">
+    {rules.map((rule, index) => <div key={index} className="space-y-3 surface-subcard p-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <label><span className="input-label">{t('billingRates.editor.platform')}</span><Select value={rule.platform} options={platformOptions} onChange={next => setRule(index, 'platform', String(next ?? ''))} /></label>
         <label><span className="input-label">{t('billingRates.editor.model')}</span>

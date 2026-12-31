@@ -8,10 +8,15 @@
   border: 1px solid var(--surface-edge);
   border-radius: var(--surface-radius-card);
   background: var(--surface-fill);
+  box-shadow: var(--surface-shadow);
   color: var(--surface-text);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.plaza-model-card:hover, .plaza-model-card:focus-within { border-color: var(--console-control-hover-edge); }
+.plaza-model-card:hover, .plaza-model-card:focus-within {
+  border-color: var(--console-control-hover-edge);
+  box-shadow: 0 1px 2px rgb(20 24 20 / calc(.05 * var(--console-card-alpha, 1))), 0 16px 34px -24px rgb(20 24 20 / calc(.3 * var(--console-card-alpha, 1)));
+}
 .model-name { font-size: 0.9375rem; line-height: 1.35; font-weight: 650; }
 .open-model { overflow-wrap: anywhere; text-align: left; }
 .open-model::after { position: absolute; inset: 0; content: ''; border-radius: var(--surface-radius-card); }

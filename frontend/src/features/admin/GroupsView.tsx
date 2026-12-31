@@ -3356,7 +3356,7 @@ function GroupsViewContent({ search }: { search: string }) {
                     {submitting ? t("admin.groups.creating") : t("common.create")}
                   </button>
                 </div></Fragment>}>
-              <form className="space-y-5"
+              <form className="modal-section"
                 id="create-group-form"
                 onSubmit={($event: any) => { $event.preventDefault(); handleCreateGroup() }}>
                 <div>
@@ -3525,7 +3525,7 @@ function GroupsViewContent({ search }: { search: string }) {
                               value={createForm.five_hour_limit_usd ?? ''}
                               onChange={($event: any) => { updateCreateForm({ five_hour_limit_usd: Number($event.target.value) }) }} />
                           </div>
-                          {createForm.platform === 'openai' ? <div className="space-y-3 rounded-lg border border-[var(--surface-edge)] surface-inset p-3">
+                          {createForm.platform === 'openai' ? <div className="space-y-3 surface-subcard p-3">
                               <div>
                                 <label className="input-label">{t("admin.groups.subscription.quotaFollowReset.source")}</label>
                                 <Select data-testid="create-quota-reset-source"
@@ -3561,7 +3561,7 @@ function GroupsViewContent({ search }: { search: string }) {
                         </div>
                         <Toggle aria-label={t('admin.groups.modelAllowlist.title')} modelValue={createModelAllowlistState.enabled} onChange={(v: any) => updateCreateAllowlist((current) => { current.enabled = v })} />
                       </div>
-                      {createModelAllowlistState.enabled ? <div className="overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-inset">
+                      {createModelAllowlistState.enabled ? <div className="overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-subcard">
                           {!createModelAllowlistLoading && createModelAllowlistState.items.length > 0 ? <div className="flex items-center justify-between gap-2 border-b border-[var(--surface-edge)] surface-inset px-3 py-2 text-xs">
                               <span className="surface-muted">
                                 {t("admin.groups.modelAllowlist.selectedSummary", {
@@ -4127,7 +4127,7 @@ function GroupsViewContent({ search }: { search: string }) {
                         <p className="text-xs mt-1 surface-muted">{t("admin.groups.openaiMessages.allowDispatchHint")}</p>
                         {createForm.platform === 'openai' &&
                     createForm.allow_messages_dispatch ? <div className="mt-3">
-                            <div className="relative overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-inset shadow-sm">
+                            <div className="relative overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-subcard">
                               <div className="border-b border-[var(--surface-edge)] surface-inset px-4 py-3">
                                 <div className="flex items-center gap-2">
                                   <div className="h-2 w-2 rounded-full bg-blue-500"></div>
@@ -4183,7 +4183,7 @@ function GroupsViewContent({ search }: { search: string }) {
                                       type="button"
                                       onClick={addCreateMessagesDispatchMapping}><Icon name="plus" size="sm" />{" "}{t("admin.groups.openaiMessages.addExactMapping")}</button>
                                   </div> : <div className="space-y-3">
-                                    {createForm.exact_model_mappings.map((row) => (<div className="group relative rounded-lg border border-[var(--surface-edge)] surface-inset p-4 shadow-sm transition-all hover:border-primary-300 hover:shadow-md dark:hover:border-primary-700"
+                                    {createForm.exact_model_mappings.map((row) => (<div className="group relative rounded-lg border border-[var(--surface-edge)] surface-subcard p-4 transition-all hover:border-primary-300 dark:hover:border-primary-700"
                                         key={getCreateMessagesDispatchRowKey(row)}>
                                         <div className="flex items-center gap-4">
                                           <div className="grid flex-1 gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-start">
@@ -4279,7 +4279,7 @@ function GroupsViewContent({ search }: { search: string }) {
                         </div>
                         {!createForm.model_routing_enabled ? <p className="text-xs mb-3 surface-muted">{t("admin.groups.modelRouting.disabledHint")}</p> : <p className="text-xs mb-3 surface-muted">{t("admin.groups.modelRouting.noRulesHint")}</p>}
                         {createForm.model_routing_enabled ? <div className="space-y-3">
-                            {createModelRoutingRules.map((rule) => (<div className="rounded-lg border border-[var(--surface-edge)] p-3" key={getCreateRuleRenderKey(rule)}>
+                            {createModelRoutingRules.map((rule) => (<div className="surface-subcard p-3" key={getCreateRuleRenderKey(rule)}>
                                 <div className="flex items-start gap-3">
                                   <div className="flex-1 space-y-2">
                                     <div>
@@ -4369,7 +4369,7 @@ function GroupsViewContent({ search }: { search: string }) {
                     {submitting ? t("admin.groups.updating") : t("common.update")}
                   </button>
                 </div></Fragment>}>
-              {editingGroup ? <form className="space-y-5"
+              {editingGroup ? <form className="modal-section"
                   id="edit-group-form"
                   onSubmit={($event: any) => { $event.preventDefault(); handleUpdateGroup() }}>
                   <div>
@@ -4539,7 +4539,7 @@ function GroupsViewContent({ search }: { search: string }) {
                                 value={editForm.five_hour_limit_usd ?? ''}
                                 onChange={($event: any) => { updateEditForm({ five_hour_limit_usd: Number($event.target.value) }) }} />
                             </div>
-                            {editForm.platform === 'openai' ? <div className="space-y-3 rounded-lg border border-[var(--surface-edge)] surface-inset p-3">
+                            {editForm.platform === 'openai' ? <div className="space-y-3 surface-subcard p-3">
                                 <div>
                                   <label className="input-label">{t("admin.groups.subscription.quotaFollowReset.source")}</label>
                                   <Select data-testid="edit-quota-reset-source"
@@ -4585,7 +4585,7 @@ function GroupsViewContent({ search }: { search: string }) {
                           </div>
                           <Toggle aria-label={t('admin.groups.modelAllowlist.title')} modelValue={editModelAllowlistState.enabled} onChange={(v: any) => updateEditAllowlist((current) => { current.enabled = v })} />
                         </div>
-                        {editModelAllowlistState.enabled ? <div className="overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-inset">
+                        {editModelAllowlistState.enabled ? <div className="overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-subcard">
                             {!editModelAllowlistLoading && editModelAllowlistState.items.length > 0 ? <div className="flex items-center justify-between gap-2 border-b border-[var(--surface-edge)] surface-inset px-3 py-2 text-xs">
                                 <span className="surface-muted">
                                   {t("admin.groups.modelAllowlist.selectedSummary", {
@@ -5154,7 +5154,7 @@ function GroupsViewContent({ search }: { search: string }) {
                           </div>
                           <p className="text-xs mt-1 surface-muted">{t("admin.groups.openaiMessages.allowDispatchHint")}</p>
                           {editForm.platform === 'openai' && editForm.allow_messages_dispatch ? <div className="mt-3">
-                              <div className="relative overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-inset shadow-sm">
+                              <div className="relative overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-subcard">
                                 <div className="border-b border-[var(--surface-edge)] surface-inset px-4 py-3">
                                   <div className="flex items-center gap-2">
                                     <div className="h-2 w-2 rounded-full bg-blue-500"></div>
@@ -5210,7 +5210,7 @@ function GroupsViewContent({ search }: { search: string }) {
                                         type="button"
                                         onClick={addEditMessagesDispatchMapping}><Icon name="plus" size="sm" />{" "}{t("admin.groups.openaiMessages.addExactMapping")}</button>
                                     </div> : <div className="space-y-3">
-                                      {editForm.exact_model_mappings.map((row) => (<div className="group relative rounded-lg border border-[var(--surface-edge)] surface-inset p-4 shadow-sm transition-all hover:border-primary-300 hover:shadow-md dark:hover:border-primary-700"
+                                      {editForm.exact_model_mappings.map((row) => (<div className="group relative rounded-lg border border-[var(--surface-edge)] surface-subcard p-4 transition-all hover:border-primary-300 dark:hover:border-primary-700"
                                           key={getEditMessagesDispatchRowKey(row)}>
                                           <div className="flex items-center gap-4">
                                             <div className="grid flex-1 gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-start">
@@ -5306,7 +5306,7 @@ function GroupsViewContent({ search }: { search: string }) {
                           </div>
                           {!editForm.model_routing_enabled ? <p className="text-xs mb-3 surface-muted">{t("admin.groups.modelRouting.disabledHint")}</p> : <p className="text-xs mb-3 surface-muted">{t("admin.groups.modelRouting.noRulesHint")}</p>}
                           {editForm.model_routing_enabled ? <div className="space-y-3">
-                              {editModelRoutingRules.map((rule) => (<div className="rounded-lg border border-[var(--surface-edge)] p-3" key={getEditRuleRenderKey(rule)}>
+                              {editModelRoutingRules.map((rule) => (<div className="surface-subcard p-3" key={getEditRuleRenderKey(rule)}>
                                   <div className="flex items-start gap-3">
                                     <div className="flex-1 space-y-2">
                                       <div>
@@ -5406,13 +5406,13 @@ function GroupsViewContent({ search }: { search: string }) {
                     {sortSubmitting ? t("common.saving") : t("common.save")}
                   </button>
                 </div></Fragment>}>
-              <div className="space-y-4">
+              <div className="modal-section">
                 <p className="text-sm surface-muted">{t("admin.groups.sortOrderHint")}</p>
                 <DraggableList className="space-y-2"
                   animation={200}
                   modelValue={sortableGroups}
                   onChange={(v: any) => { update({ sortableGroups: v }) }}>
-                  {sortableGroups.map((group) => (<div className="flex cursor-grab items-center gap-3 rounded-lg border border-[var(--surface-edge)] surface-inset p-3 transition-shadow hover:shadow-md active:cursor-grabbing"
+                  {sortableGroups.map((group) => (<div className="flex cursor-grab items-center gap-3 surface-subcard p-3 active:cursor-grabbing"
                       key={group.id}>
                       <div className="surface-muted"><Icon name="menu" size="md" /></div>
                       <div className="flex-1">
@@ -5461,14 +5461,14 @@ function GroupsViewContent({ search }: { search: string }) {
                   <button className="btn btn-secondary" type="button" onClick={closeCompositeRoutesModal}>{t("common.close")}</button>
                 </div></Fragment>}>
               <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
-                <section className="min-w-0">
+                <section className="modal-section min-w-0">
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t("admin.groups.compositeRoutes.routes")}</h3>
                     <button className="btn btn-secondary btn-sm" type="button" disabled={compositeRoutesLoading} onClick={loadCompositeRoutes}>
                       <Icon className={cls(compositeRoutesLoading ? 'animate-spin' : '')} name="refresh" size="sm" />
                     </button>
                   </div>
-                  <div className="overflow-hidden rounded-lg border border-[var(--surface-edge)]">
+                  <div className="overflow-hidden surface-subcard">
                     {compositeRoutesLoading ? <div className="flex h-36 items-center justify-center text-sm surface-muted">{t("common.loading")}</div> : compositeRoutes.length === 0 ? <div className="flex h-36 items-center justify-center text-sm surface-muted">{t("admin.groups.compositeRoutes.empty")}</div> : <div className="record-table-scroll record-table-dialog-scroll table-container overflow-x-auto">
                         <table className="record-table min-w-full divide-y divide-[var(--surface-edge)] text-sm">
                           <thead className="text-left text-xs font-medium uppercase tracking-wide surface-muted">
@@ -5517,7 +5517,7 @@ function GroupsViewContent({ search }: { search: string }) {
                       </div>}
                   </div>
                 </section>
-                <section className="space-y-5">
+                <section className="modal-section">
                   <form className="space-y-3" onSubmit={($event: any) => { $event.preventDefault(); saveCompositeRoute() }}>
                     <div className="flex items-center justify-between gap-3">
                       <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
@@ -5622,7 +5622,7 @@ function GroupsViewContent({ search }: { search: string }) {
                           disabled={compositePreviewLoading || !compositePreviewModel}
                           onClick={previewCompositeRoute}><Icon name="play" size="sm" /></button>
                       </div>
-                      {compositePreviewDecision ? <div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-3 text-sm">
+                      {compositePreviewDecision ? <div className="surface-subcard p-3 text-sm">
                           <div className="mb-2 flex items-center gap-2">
                             <span className={cls([
                             'badge',

@@ -152,7 +152,7 @@ export default function AnnouncementReadStatusDialog({ show, announcementId, onC
     </div>}
   >
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="modal-section flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex-1">
           <input
             value={search}

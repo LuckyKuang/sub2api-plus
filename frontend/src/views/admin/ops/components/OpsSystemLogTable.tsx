@@ -458,10 +458,10 @@ export default function OpsSystemLogTable(rawProps: Props) {
 
   return (
     <>
-      <section className={cls("glass-surface border p-4", rawProps.className)}>
-              <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+      <section className={cls("card", rawProps.className)}>
+              <div className="section-head flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-bold text-gray-900 dark:text-white">{t('admin.ops.systemLogs.title')}</h3>
+                  <h3 className="card-title">{t('admin.ops.systemLogs.title')}</h3>
                   <p className="mt-1 text-xs surface-muted">{t('admin.ops.systemLogs.description')}</p>
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2 text-xs tabular-nums">
@@ -477,6 +477,7 @@ export default function OpsSystemLogTable(rawProps: Props) {
                   <span className="rounded-md bg-red-100/[0.15] px-2 py-1 text-red-700 dark:bg-red-900/30 dark:text-red-300">{t('admin.ops.systemLogs.failed')}{" "}{health.write_failed_count}</span>
                 </div>
               </div>
+              <div className="section-body flex min-h-0 flex-1 flex-col">
               {health.last_error ? <p className="mb-3 text-xs text-red-600 dark:text-red-400">{t('admin.ops.systemLogs.latestWriteError')}{" "}{health.last_error}</p> : null}
               <div className="mb-3 flex flex-wrap items-end gap-2.5" data-testid="ops-system-logs-main-filters">
                 <label className="w-full text-xs surface-muted sm:w-[110px]">
@@ -648,6 +649,7 @@ export default function OpsSystemLogTable(rawProps: Props) {
                   pageSize={pageSize}
                   onPageChange={onPageChange}
                   onPageSizeChange={onPageSizeChange} />
+              </div>
               </div>
               <BaseDialog open={showRuntimeConfigDialog}
                 title={t('admin.ops.systemLogs.runtimeConfig')}

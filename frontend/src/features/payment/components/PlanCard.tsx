@@ -17,7 +17,7 @@ export function PaymentMethodSelector({ methods, selected, onSelect }: { methods
     {methods.map(method => {
       const icon = icons[method.type === 'alipay_direct' ? 'alipay' : method.type === 'wxpay_direct' ? 'wxpay' : method.type] || paymentIcon
       const label = method.display_name || t(`payment.methods.${method.type}`, { defaultValue: method.type })
-      return <button key={method.type} type="button" title={label} aria-pressed={selected === method.type} disabled={!method.available} onClick={() => onSelect(method.type)} className={`flex h-[60px] min-w-0 items-center justify-center gap-2 rounded-lg border px-3 disabled:cursor-not-allowed disabled:opacity-50 ${selected === method.type ? 'border-primary-500 bg-primary-500/10 ring-1 ring-primary-500' : 'border-[var(--surface-edge)] surface-inset'}`}>
+      return <button key={method.type} type="button" title={label} aria-pressed={selected === method.type} disabled={!method.available} onClick={() => onSelect(method.type)} className={`flex h-[60px] min-w-0 items-center justify-center gap-2 rounded-xl border px-3 disabled:cursor-not-allowed disabled:opacity-50 ${selected === method.type ? 'border-primary-500 bg-primary-500/10 ring-1 ring-primary-500' : 'border-[var(--surface-edge)] surface-inset'}`}>
         <img src={icon} alt="" className="h-7 w-7 shrink-0 object-contain" /><span className="min-w-0 text-left"><span className="block truncate font-semibold" data-testid="payment-method-label">{label}</span>{method.fee_rate > 0 && <span className="block text-[10px] surface-muted">{t('payment.fee')} {method.fee_rate}%</span>}</span>
       </button>
     })}

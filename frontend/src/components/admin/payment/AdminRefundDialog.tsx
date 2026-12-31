@@ -54,7 +54,7 @@ export function AdminRefundDialog({ show, order, submitting = false, userBalance
       </button>
     </div>}>
     <form id="refund-form" onSubmit={handleSubmit} className="space-y-4">
-      {(order?.refund_requested_at || order?.refund_request_reason) && <div className="rounded-lg border border-violet-200 bg-violet-50/[0.15] p-3 dark:border-violet-800 dark:bg-violet-900/20">
+      {(order?.refund_requested_at || order?.refund_request_reason) && <div className="surface-subcard border-violet-200 bg-violet-50/[0.15] p-3 dark:border-violet-800 dark:bg-violet-900/20">
         <div className="flex items-center gap-2 text-sm font-medium text-violet-700 dark:text-violet-300">
           <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -71,7 +71,7 @@ export function AdminRefundDialog({ show, order, submitting = false, userBalance
         </div>}
       </div>}
 
-      <div className="rounded-lg surface-inset p-3">
+      <div className="surface-subcard p-3">
         <div className="flex justify-between text-sm">
           <span className="surface-muted">{t('payment.orders.orderId')}</span>
           <span className="font-mono text-gray-900 dark:text-white">#{order?.id}</span>

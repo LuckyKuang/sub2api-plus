@@ -5,13 +5,22 @@
   background-image: radial-gradient(ellipse 60% 38% at 50% 0%, rgb(var(--console-accent-500, 37 99 235) / 8%), transparent 70%);
 }
 
-.home-nav {
-  background-color: var(--surface-panel);
-  border-bottom: 1px solid var(--surface-edge);
+.home-page .home-nav {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  padding: 12px var(--shell-gutter, 14px) 0;
+  background-color: transparent;
+  border-bottom: 0;
 }
 
-.home-nav-inner {
+.home-page .home-nav-inner {
   min-height: 56px;
+  padding-inline: 14px;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius-panel);
+  background-color: var(--surface-panel);
+  box-shadow: var(--surface-shadow);
 }
 
 .home-nav-logo {
@@ -28,17 +37,19 @@
 }
 
 /* ---------- Hero ---------- */
-.home-hero {
+.home-page .home-hero {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 14px;
-  padding: 56px 0 24px;
+  margin-top: 28px;
+  padding: 48px 24px 30px;
   text-align: center;
+  border-radius: var(--surface-radius);
 }
 
 @media (min-width: 768px) {
-  .home-hero { padding-top: 84px; }
+  .home-page .home-hero { padding-top: 64px; }
 }
 
 .home-badge {
@@ -132,13 +143,19 @@
 .home-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 0;
   width: 100%;
   max-width: 760px;
   margin-top: 24px;
-  padding-top: 22px;
-  border-top: 1px solid var(--surface-edge);
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius-card);
+  background-color: var(--surface-soft);
+  overflow: hidden;
 }
+
+.home-stat { min-width: 0; padding: 14px 16px; }
+
+.home-stat + .home-stat { border-left: 1px solid var(--surface-edge); }
 
 .home-stat-value {
   font-size: 15px;
@@ -154,7 +171,8 @@
 }
 
 @media (max-width: 639px) {
-  .home-stats { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .home-stats { grid-template-columns: minmax(0, 1fr); }
+  .home-stat + .home-stat { border-left: 0; border-top: 1px solid var(--surface-edge); }
   .home-stat { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; text-align: left; }
 }
 
@@ -332,6 +350,7 @@
 
 .home-bento-card:hover {
   border-color: rgb(var(--console-accent-500, 37 99 235) / 45%);
+  box-shadow: 0 1px 2px rgb(20 24 20 / calc(.05 * var(--console-card-alpha, 1))), 0 16px 34px -24px rgb(20 24 20 / calc(.3 * var(--console-card-alpha, 1)));
 }
 
 .home-bento-card h3 {
@@ -513,15 +532,17 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin: 64px 0 8px;
+  margin: 56px 0 8px;
   padding: 26px 28px;
-  border: 1px solid var(--surface-edge);
+  border: 1px solid transparent;
   border-radius: var(--surface-radius);
-  background-color: var(--surface-soft);
+  background-image: radial-gradient(520px 300px at 15% 0%, rgb(255 255 255 / 28%), transparent 60%), linear-gradient(140deg, rgb(var(--console-accent-700, 31 65 172)) 0%, rgb(var(--console-accent-500, 37 99 235)) 52%, rgb(var(--console-accent-400, 93 163 249)) 100%);
+  color: #ffffff;
+  box-shadow: var(--surface-shadow);
 }
 
 @media (min-width: 768px) {
-  .home-cta { margin-top: 88px; }
+  .home-cta { margin-top: 72px; }
 }
 
 .home-cta-copy h2 {
@@ -529,21 +550,37 @@
   font-size: 21px;
   font-weight: 700;
   letter-spacing: -.02em;
-  color: var(--surface-text);
+  color: #ffffff;
 }
 
 .home-cta-copy p {
   margin: 6px 0 0;
   font-size: 13px;
   line-height: 1.6;
-  color: var(--surface-muted);
+  color: rgb(255 255 255 / .86);
+}
+
+.home-cta-button {
+  background-color: #ffffff;
+  border-color: transparent;
+  color: rgb(var(--console-accent-700, 31 65 172));
+}
+
+.home-cta-button:hover:not(:disabled) {
+  background-color: rgb(255 255 255 / .9);
+  color: rgb(var(--console-accent-800, 33 59 133));
 }
 
 /* ---------- Footer ---------- */
 .home-footer {
-  margin-top: 64px;
-  padding: 32px 0 40px;
-  border-top: 1px solid var(--surface-edge);
+  width: calc(100% - 32px);
+  max-width: 72rem;
+  margin: 56px auto var(--shell-gutter, 14px);
+  padding: 24px 0;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius);
+  background-color: var(--surface-solid);
+  box-shadow: var(--surface-shadow);
 }
 
 .home-footer-grid {

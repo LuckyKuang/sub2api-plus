@@ -68,9 +68,9 @@ export default function OpsLatencyChart(props: Props) {
   }
 
   return (
-    <div className={cls("glass-surface flex flex-col p-6 md:h-full", props.className)} data-testid="ops-latency-chart">
-      <div className="mb-4 flex items-center justify-between">
-        <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
+    <div className={cls("card flex flex-col md:h-full", props.className)} data-testid="ops-latency-chart">
+      <div className="section-head shrink-0">
+        <h3 className="card-title flex items-center gap-2">
           <svg className="h-4 w-4 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
           </svg>
@@ -80,10 +80,12 @@ export default function OpsLatencyChart(props: Props) {
           <HelpTooltip content={t('admin.ops.tooltips.latencyHistogram')} />
         </h3>
       </div>
-      <div className="ops-chart-plot md:flex-1 md:min-h-0" data-testid="ops-latency-plot">
-        {state === 'ready' && chartData ? <Bar data={chartData} options={options} /> : <div className="flex h-full items-center justify-center">
-          {state === 'loading' ? <div className="animate-pulse text-sm text-gray-400">{t('common.loading')}</div> : <EmptyState title={t('common.noData')} description={t('admin.ops.charts.emptyRequest')} />}
-        </div>}
+      <div className="section-body flex min-h-0 flex-1 flex-col">
+        <div className="ops-chart-plot md:flex-1 md:min-h-0" data-testid="ops-latency-plot">
+          {state === 'ready' && chartData ? <Bar data={chartData} options={options} /> : <div className="flex h-full items-center justify-center">
+            {state === 'loading' ? <div className="animate-pulse text-sm text-gray-400">{t('common.loading')}</div> : <EmptyState title={t('common.noData')} description={t('admin.ops.charts.emptyRequest')} />}
+          </div>}
+        </div>
       </div>
     </div>
   )

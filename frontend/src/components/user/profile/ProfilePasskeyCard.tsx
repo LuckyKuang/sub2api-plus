@@ -136,17 +136,17 @@ export default function ProfilePasskeyCard(props: Props) {
   return (
     <>
       <div data-support-readonly="" className={cls("card", props.className)}>
-        <div className="flex flex-col gap-4 border-b border-[var(--surface-edge)] px-6 py-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <h2 className="text-lg font-medium text-gray-900 dark:text-white">{t('profile.passkey.title')}</h2>
-            <p className="mt-1 text-sm surface-muted">{t('profile.passkey.description')}</p>
+        <div className="section-head flex-col sm:flex-row sm:items-start sm:justify-between">
+          <div className="card-header-stack">
+            <h2 className="card-title">{t('profile.passkey.title')}</h2>
+            <p className="card-desc">{t('profile.passkey.description')}</p>
           </div>
           {props.enabled && supported && !showAddForm ? <button className="btn btn-primary w-full shrink-0 sm:w-auto"
             type="button"
             disabled={busy}
             onClick={() => setShowAddForm(true)}>{t('profile.passkey.add')}</button> : null}
         </div>
-        <div className="px-6 py-6">
+        <div className="section-body">
           {!props.enabled ? <div className="mb-5 text-sm surface-muted">{t('profile.passkey.featureDisabled')}</div> : null}
           {props.enabled && !supported ? <div className="mb-5 text-sm text-amber-600 dark:text-amber-400">{t('profile.passkey.unsupported')}</div> : null}
           <div>

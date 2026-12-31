@@ -60,7 +60,7 @@ export function TempUnschedStatusModal({ account, onClose, onRecovered }: {
   const minutes = state?.trigger_window_minutes ?? 0
   const evidence = threshold > 0 ? (minutes > 0 ? 'multipleErrorTrigger' : 'multipleErrorTriggerNoWindow')
     : (minutes > 0 ? 'multipleErrorCountInWindow' : 'multipleErrorCount')
-  const field = (name: string, value: string | number) => <div className="rounded-lg border border-[var(--surface-edge)] p-3">
+  const field = (name: string, value: string | number) => <div className="surface-subcard p-3">
     <p className="text-xs surface-muted">{t(prefix + name)}</p>
     <p className="mt-1 break-words text-sm font-medium text-gray-900 dark:text-gray-100">{value}</p>
   </div>
@@ -73,7 +73,7 @@ export function TempUnschedStatusModal({ account, onClose, onRecovered }: {
     }}>{t('admin.accounts.recoverState')}</Button>
   </div>}>
     {status === undefined ? <div role="status" className="py-8 text-center">{t('common.loading')}</div>
-      : !state ? <div className="rounded-lg border border-[var(--surface-edge)] p-4 text-sm surface-muted">{t(prefix + 'notActive')}</div>
+      : !state ? <div className="surface-subcard p-4 text-sm surface-muted">{t(prefix + 'notActive')}</div>
       : <div className="space-y-4">
         <div className="rounded-lg border border-emerald-200 bg-emerald-50/[0.15] p-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">{t('admin.accounts.recoverStateHint')}</div>
         {field('accountName', account.name || '-')}

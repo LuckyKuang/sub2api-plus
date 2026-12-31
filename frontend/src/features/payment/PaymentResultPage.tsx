@@ -133,9 +133,9 @@ export default function PaymentResultPage() {
   const fee = order && 'pay_amount' in order ? Math.round((order.pay_amount - base) * 100) / 100 : 0
   const bonus = order && 'bonus_amount' in order && typeof order.bonus_amount === 'number' && order.bonus_amount > 0 ? order.bonus_amount : 0
   return <main className="flex min-h-screen items-center justify-center bg-canvas p-4 md:p-6 lg:p-8">
-    <section className="card w-full min-w-0 max-w-md space-y-6 p-5 sm:p-8">
+    <section className="card centered-card w-full min-w-0 max-w-md space-y-6 p-5 sm:p-8">
     <div className="text-center">
-      <div className={`mx-auto flex h-20 w-20 items-center justify-center rounded-full ${success ? 'bg-green-100/[0.15] text-green-500 dark:bg-green-900/30' : pending ? 'bg-yellow-100/[0.15] dark:bg-yellow-900/30' : 'bg-red-100/[0.15] text-red-500 dark:bg-red-900/30'}`}>
+      <div className={`mx-auto flex h-20 w-20 items-center justify-center rounded-xl ${success ? 'bg-green-100/[0.15] text-green-500 dark:bg-green-900/30' : pending ? 'bg-yellow-100/[0.15] dark:bg-yellow-900/30' : 'bg-red-100/[0.15] text-red-500 dark:bg-red-900/30'}`}>
         {pending ? <div className="h-10 w-10 animate-spin rounded-full border-4 border-yellow-500 border-t-transparent" />
           : <svg aria-hidden="true" className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d={success ? 'M5 13l4 4L19 7' : 'M6 18L18 6M6 6l12 12'} />

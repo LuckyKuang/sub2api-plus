@@ -935,7 +935,7 @@ export default function AccountTestModal(props: Props) {
                 {generatedImages.length > 0 ? <div className="space-y-2">
                     <div className="text-xs font-medium surface-muted">{t('admin.accounts.imagePreview')}</div>
                     <div className="flex flex-wrap justify-center gap-3">
-                      {generatedImages.map((image, index) => (<div className="group/img relative cursor-pointer overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-inset shadow-sm transition hover:border-primary-300 hover:shadow-md"
+                      {generatedImages.map((image, index) => (<div className="group/img surface-subcard relative cursor-pointer overflow-hidden shadow-sm transition hover:border-primary-300 hover:shadow-md"
                           onClick={() => setPreviewImageUrl(image.url)}
                           key={`${image.url}-${index}`}>
                           <img className="max-h-[360px] w-full object-contain"
@@ -953,14 +953,14 @@ export default function AccountTestModal(props: Props) {
                   </div> : null}
                 {generatedAudios.length > 0 ? <div className="space-y-2">
                     <div className="text-xs font-medium surface-muted">{t('admin.accounts.audioPreview')}</div>
-                    {generatedAudios.map((audio, index) => (<div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-3" key={`audio-${index}`}>
+                    {generatedAudios.map((audio, index) => (<div className="surface-subcard p-3" key={`audio-${index}`}>
                         <audio className="w-full" src={audio.url} controls></audio>
                         <div className="mt-1 text-xs surface-muted">{audio.mimeType || 'audio/*'}</div>
                       </div>))}
                   </div> : null}
                 {generatedVideos.length > 0 ? <div className="space-y-2">
                     <div className="text-xs font-medium surface-muted">{t('admin.accounts.videoPreview')}</div>
-                    {generatedVideos.map((video, index) => (<div className="overflow-hidden rounded-lg border border-[var(--surface-edge)] bg-black" key={`video-${index}`}>
+                    {generatedVideos.map((video, index) => (<div className="surface-subcard overflow-hidden bg-black" key={`video-${index}`}>
                         <video className="max-h-[360px] w-full" src={video.url} controls></video>
                         <div className="border-t border-[var(--surface-edge)] surface-inset px-3 py-1.5 text-xs surface-muted">{video.mimeType || 'video/*'}</div>
                       </div>))}

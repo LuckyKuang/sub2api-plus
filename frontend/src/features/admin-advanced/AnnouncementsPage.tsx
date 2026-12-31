@@ -430,6 +430,7 @@ export default function AnnouncementsPage() {
       </div>}
     >
       <form id="announcement-form" onSubmit={event => void handleSave(event)} className="space-y-4">
+        <section className="modal-section">
         <div>
           <label className="input-label">{t('admin.announcements.form.title')}</label>
           <input value={form.title} onChange={event => setForm(previous => ({ ...previous, title: event.target.value }))} type="text" className="input" required />
@@ -438,6 +439,8 @@ export default function AnnouncementsPage() {
           <label className="input-label">{t('admin.announcements.form.content')}</label>
           <textarea value={form.content} onChange={event => setForm(previous => ({ ...previous, content: event.target.value }))} rows={6} className="input" required></textarea>
         </div>
+        </section>
+        <section className="modal-section">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
             <label className="input-label">{t('admin.announcements.form.status')}</label>
@@ -475,6 +478,7 @@ export default function AnnouncementsPage() {
             <p className="input-hint">{t('admin.announcements.form.endsAtHint')}</p>
           </div>
         </div>
+        </section>
         <AnnouncementTargetingEditor
           value={form.targeting}
           groups={subscriptionGroups}

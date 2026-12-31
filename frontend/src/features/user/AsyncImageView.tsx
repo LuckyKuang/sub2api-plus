@@ -719,7 +719,7 @@ export default function AsyncImageView(rawProps: Props) {
   return (
     <>
       <div className={cls("image-task-embedded", props.className)}>
-              <TablePageLayout filters={<Fragment><div className="card flex flex-col gap-2.5 p-3 sm:px-4 sm:py-3">
+              <TablePageLayout filters={<Fragment><div className="flex flex-col gap-2.5">
                     <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
                       <div className="filter-bar w-full xl:w-auto">
                         <div className="filter-field">
@@ -805,10 +805,10 @@ export default function AsyncImageView(rawProps: Props) {
                               name={deletingTaskId === row.task_id ? 'refresh' : 'trash'}
                               size="sm" />
                           </button> : null}
-                      </div></Fragment>), "empty": () => (<Fragment><div className="flex min-h-[260px] flex-col items-center justify-center px-6 py-10 text-center">
-                        <Icon className="mb-4 h-12 w-12 surface-muted" name="sparkles" size="xl" />
+                      </div></Fragment>), "empty": () => (<Fragment><div className="state-card min-h-[260px]">
+                        <Icon className="surface-muted" name="sparkles" size="xl" />
                         <p className="text-lg font-medium text-gray-900 dark:text-gray-100">{t('asyncImage.list.empty')}</p>
-                        <p className="mt-1 max-w-md text-sm surface-muted">{t('asyncImage.list.emptyHint')}</p>
+                        <p className="max-w-md text-sm surface-muted">{t('asyncImage.list.emptyHint')}</p>
                       </div></Fragment>) }} /></Fragment>}
                 pagination={<Fragment>{tasks.length || offset > 0 ? <Pagination total={null}
                       hasMore={hasMore}

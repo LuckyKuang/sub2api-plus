@@ -170,10 +170,10 @@ export default function OpsThroughputTrendChart(props: Props) {
 
   return (
     <>
-      <div className={cls("glass-surface flex h-full min-w-0 flex-col p-6", props.className)}>
-        <div className="mb-4 flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+      <div className={cls("card flex h-full min-w-0 flex-col", props.className)}>
+        <div className="section-head flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
           data-testid="throughput-chart-header">
-          <h3 className="flex min-w-0 items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
+          <h3 className="card-title flex min-w-0 items-center gap-2">
             <svg className="h-4 w-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
             </svg>
@@ -204,27 +204,29 @@ export default function OpsThroughputTrendChart(props: Props) {
               onClick={downloadChart}>{t('admin.ops.charts.downloadChart')}</button></Fragment> : null}
           </div>
         </div>
-        {(props.topGroups?.length ?? 0) > 0 ? <div className="mb-3 flex flex-wrap gap-2">
-          {props.topGroups!.map((g) => (<button className="inline-flex items-center gap-2 rounded-md border border-[var(--surface-edge)] px-3 py-1 text-[11px] font-semibold hover:surface-hover surface-control surface-muted"
-            type="button"
-            onClick={() => emit('selectGroup', g.group_id)}
-            key={g.group_id}>
-            <span className="max-w-[180px] truncate">{g.group_name || `#${g.group_id}`}</span>
-            <span className="tabular-nums surface-muted">{formatNumber(g.request_count)}</span>
-          </button>))}
-        </div> : (props.byPlatform?.length ?? 0) > 0 ? <div className="mb-3 flex flex-wrap gap-2">
-          {props.byPlatform!.map((p) => (<button className="inline-flex items-center gap-2 rounded-md border border-[var(--surface-edge)] px-3 py-1 text-[11px] font-semibold hover:surface-hover surface-control surface-muted"
-            type="button"
-            onClick={() => emit('selectPlatform', p.platform)}
-            key={p.platform}>
-            <span className="uppercase">{p.platform}</span>
-            <span className="tabular-nums surface-muted">{formatNumber(p.request_count)}</span>
-          </button>))}
-        </div> : null}
-        <div className="min-h-0 min-w-0 flex-1">
-          {state === 'ready' && chartData ? <Line data={chartData} options={options} ref={setThroughputChartRef} /> : <div className="flex h-full items-center justify-center">
-            {state === 'loading' ? <div className="animate-pulse text-sm text-gray-400">{t('common.loading')}</div> : <EmptyState title={t('common.noData')} description={t('admin.ops.charts.emptyRequest')} />}
-          </div>}
+        <div className="section-body flex min-h-0 min-w-0 flex-1 flex-col">
+          {(props.topGroups?.length ?? 0) > 0 ? <div className="mb-3 flex flex-wrap gap-2">
+            {props.topGroups!.map((g) => (<button className="inline-flex items-center gap-2 rounded-md border border-[var(--surface-edge)] px-3 py-1 text-[11px] font-semibold hover:surface-hover surface-control surface-muted"
+              type="button"
+              onClick={() => emit('selectGroup', g.group_id)}
+              key={g.group_id}>
+              <span className="max-w-[180px] truncate">{g.group_name || `#${g.group_id}`}</span>
+              <span className="tabular-nums surface-muted">{formatNumber(g.request_count)}</span>
+            </button>))}
+          </div> : (props.byPlatform?.length ?? 0) > 0 ? <div className="mb-3 flex flex-wrap gap-2">
+            {props.byPlatform!.map((p) => (<button className="inline-flex items-center gap-2 rounded-md border border-[var(--surface-edge)] px-3 py-1 text-[11px] font-semibold hover:surface-hover surface-control surface-muted"
+              type="button"
+              onClick={() => emit('selectPlatform', p.platform)}
+              key={p.platform}>
+              <span className="uppercase">{p.platform}</span>
+              <span className="tabular-nums surface-muted">{formatNumber(p.request_count)}</span>
+            </button>))}
+          </div> : null}
+          <div className="min-h-0 min-w-0 flex-1">
+            {state === 'ready' && chartData ? <Line data={chartData} options={options} ref={setThroughputChartRef} /> : <div className="flex h-full items-center justify-center">
+              {state === 'loading' ? <div className="animate-pulse text-sm text-gray-400">{t('common.loading')}</div> : <EmptyState title={t('common.noData')} description={t('admin.ops.charts.emptyRequest')} />}
+            </div>}
+          </div>
         </div>
       </div>
     </>

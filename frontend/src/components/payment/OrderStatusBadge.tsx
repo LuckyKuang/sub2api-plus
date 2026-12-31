@@ -20,7 +20,7 @@ const statusMap: Record<OrderStatus, { key: string; class: string }> = {
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
   const { t } = useTranslation()
   const entry = statusMap[status]
-  return <span className={`inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium ${entry?.class ?? 'surface-inset text-gray-800 dark:text-gray-400'}`}>
+  return <span className={`inline-flex items-center rounded-lg px-2.5 py-0.5 text-xs font-medium ${entry?.class ?? 'surface-inset text-gray-800 dark:text-gray-400'}`}>
     {entry ? t(entry.key) : status}
   </span>
 }

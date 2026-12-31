@@ -5,7 +5,7 @@ import type { AdminSupportUser } from '@/api/admin/supportView'
 export function AdminSupportBanner({ target, className = '' }: { target: AdminSupportUser; className?: string }) {
   const { t } = useTranslation()
   const targetLabel = target.username?.trim() || target.email
-  return <section className={'rounded-xl border border-amber-200 bg-amber-50/90 p-4 shadow-sm dark:border-amber-800/70 dark:bg-amber-950/30 ' + className} role="status">
+  return <section className={'card border-amber-200 bg-amber-50/90 p-4 dark:border-amber-800/70 dark:bg-amber-950/30 ' + className} role="status">
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-start gap-3">
         <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-100/[0.15] text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">

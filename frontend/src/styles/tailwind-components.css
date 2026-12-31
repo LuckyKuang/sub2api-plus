@@ -216,16 +216,16 @@ input[type='number'] {
 
 .card-header {
   @apply border-b border-gray-100 dark:border-dark-700;
-  @apply px-4 py-2.5;
+  @apply px-5 py-4;
 }
 
 .card-body {
-  @apply p-3.5;
+  @apply p-5;
 }
 
 .card-footer {
   @apply border-t border-gray-100 dark:border-dark-700;
-  @apply px-4 py-2.5;
+  @apply px-5 py-3.5;
 }
 
 /* ============ 统计卡片 ============ */
@@ -377,8 +377,8 @@ input[type='number'] {
 }
 
 .modal-header {
-  @apply border-b border-gray-200 px-3.5 py-2.5 dark:border-dark-700;
-  @apply sm:px-4 sm:py-3;
+  @apply border-b border-gray-200 px-4 py-3.5 dark:border-dark-700;
+  @apply sm:px-5 sm:py-4;
   @apply flex min-w-0 items-center justify-between gap-2.5;
   @apply shrink-0;
 }
@@ -389,15 +389,15 @@ input[type='number'] {
 }
 
 .modal-body {
-  @apply px-3.5 py-2.5;
-  @apply sm:px-4 sm:py-3;
+  @apply px-4 py-3.5;
+  @apply sm:px-5 sm:py-4;
   @apply min-h-0 min-w-0 flex-1 overflow-y-auto;
   overflow-wrap: anywhere;
 }
 
 .modal-footer {
-  @apply border-t border-gray-200 px-3.5 py-2.5 dark:border-dark-700;
-  @apply sm:px-4 sm:py-3;
+  @apply border-t border-gray-200 px-4 py-3.5 dark:border-dark-700;
+  @apply sm:px-5 sm:py-4;
   @apply flex min-w-0 flex-wrap items-center justify-end gap-2;
   @apply shrink-0;
   overflow-wrap: anywhere;
@@ -518,6 +518,11 @@ body.modal-open {
 .page-description {
   @apply mt-0.5 text-xs text-gray-500 dark:text-dark-400;
 }
+
+/* Shared card header copy and page-head card roles (T1-T8 templates). */
+.card-title { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em; color: var(--surface-text); }
+.card-desc { margin: 3px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--surface-muted); }
+.card-header-stack { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
 
 /* ============ 空状态 ============ */
 .empty-state {

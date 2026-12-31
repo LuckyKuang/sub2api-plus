@@ -407,10 +407,10 @@ export default function OpsAlertEventsCard(props: Props) {
 
   return (
     <>
-      <div className={cls("glass-surface p-6", { 'workspace-table-card': props.workspace, 'workspace-shell': props.workspace, 'ops-workspace-alerts': props.workspace }, props.className)}>
-              <div className="ops-alert-heading workspace-fixed mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+      <div className={cls("card", { 'workspace-table-card': props.workspace, 'workspace-shell': props.workspace, 'ops-workspace-alerts': props.workspace }, props.className)}>
+              <div className="section-head ops-alert-heading workspace-fixed flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
                 <div>
-                  <h3 className="text-sm font-bold text-gray-900 dark:text-white">{t('admin.ops.alertEvents.title')}</h3>
+                  <h3 className="card-title">{t('admin.ops.alertEvents.title')}</h3>
                   <p className="mt-1 text-xs surface-muted">{t('admin.ops.alertEvents.description')}</p>
                 </div>
                 <div className="ops-alert-filters flex flex-wrap items-center gap-2 sm:justify-end">
@@ -444,6 +444,7 @@ export default function OpsAlertEventsCard(props: Props) {
                   </button>
                 </div>
               </div>
+              <div className="section-body flex min-h-0 flex-1 flex-col">
               {loading ? <div className="flex items-center gap-2 text-sm surface-muted">
                   <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
@@ -453,7 +454,7 @@ export default function OpsAlertEventsCard(props: Props) {
                   </svg>
                   {" "}
                   {t('admin.ops.alertEvents.loading')}
-                </div> : empty ? <div className="rounded-lg border border-dashed border-[var(--surface-edge)] p-8 text-center text-sm surface-muted">{t('admin.ops.alertEvents.empty')}</div> : <div className={cls("overflow-hidden rounded-lg border border-[var(--surface-edge)]", { 'workspace-body': props.workspace, 'workspace-shell': props.workspace })}>
+                </div> : empty ? <div className="state-card text-sm surface-muted">{t('admin.ops.alertEvents.empty')}</div> : <div className={cls("overflow-hidden rounded-lg border border-[var(--surface-edge)]", { 'workspace-body': props.workspace, 'workspace-shell': props.workspace })}>
                   <div className={cls("record-table-scroll max-h-[600px] overflow-y-auto", { 'workspace-table-viewport': props.workspace })}
                     onScroll={onScroll}>
                     {!isDesktopViewport ? <div className="divide-y divide-[var(--surface-edge)]">
@@ -531,6 +532,7 @@ export default function OpsAlertEventsCard(props: Props) {
                       </div> : !hasMore && events.length > 0 ? <div className="py-3 text-center text-xs surface-muted">{" - "}</div> : null}
                   </div>
                 </div>}
+              </div>
               <BaseDialog open={showDetail}
                 title={t('admin.ops.alertEvents.detail.title')}
                 width="wide"

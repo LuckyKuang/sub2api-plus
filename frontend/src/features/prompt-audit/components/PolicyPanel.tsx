@@ -46,7 +46,7 @@ export default function PolicyPanel(props: Props) {
         <p className="mt-1 text-sm surface-muted">{t('admin.promptAudit.policy.description')}</p>
       </div>
       <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.45fr)]">
-        <div className="min-w-0 rounded-lg border border-[var(--surface-edge)] p-4 sm:p-5">
+        <div className="min-w-0 surface-subcard p-4 sm:p-5">
           <fieldset className="min-w-0">
             <legend className="text-sm font-medium text-gray-900 dark:text-white">{t('admin.promptAudit.policy.scope')}</legend>
             <div className="mt-3 flex flex-wrap gap-5 text-sm surface-muted">
@@ -77,7 +77,7 @@ export default function PolicyPanel(props: Props) {
                 value={groupSearch}
                 onChange={($event: any) => { setGroupSearch($event.target.value) }} />
             </label>
-            <div className="mt-3 max-h-52 overflow-y-auto rounded-lg border border-[var(--surface-edge)] p-2">
+            <div className="surface-subcard mt-3 max-h-52 overflow-y-auto p-2">
               {filteredGroups.map(group => (
                 <label className="flex min-w-0 cursor-pointer flex-col items-start gap-1 rounded-md px-2 py-2 text-sm hover:surface-hover sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                   key={group.id}>
@@ -111,7 +111,7 @@ export default function PolicyPanel(props: Props) {
             </div>
           </fieldset>
         </div>
-        <div className="min-w-0 space-y-4 rounded-lg border border-[var(--surface-edge)] p-4 sm:p-5">
+        <div className="min-w-0 space-y-4 surface-subcard p-4 sm:p-5">
           <label className="block text-sm surface-muted">
             <span>{t('admin.promptAudit.policy.workerCount')}</span>
             <input className="input mt-1.5 w-full"
@@ -132,7 +132,7 @@ export default function PolicyPanel(props: Props) {
               aria-label={t('admin.promptAudit.policy.queueCapacity')}
               onInput={($event: any) => patch({ queue_capacity: Number(($event.target as HTMLInputElement).value) })} />
           </label>
-          <div className="rounded-lg surface-inset px-4 py-3 text-sm surface-muted">
+          <div className="surface-subcard px-4 py-3 text-sm surface-muted">
             <p className="font-medium text-gray-800 dark:text-dark-100">{t('admin.promptAudit.policy.strategy')}</p>
             <p className="mt-1">{"priority · "}{t('admin.promptAudit.policy.strategyHint')}</p>
           </div>

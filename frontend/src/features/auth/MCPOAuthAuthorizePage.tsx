@@ -93,22 +93,25 @@ export default function MCPOAuthAuthorizePage() {
   }
   const locked = busy || showStepUp
   return <main className="auth-layout flex min-h-screen items-center justify-center px-4 py-8 sm:py-12">
-    <section className="card w-full max-w-2xl p-5 sm:p-8" aria-labelledby="mcp-consent-title" aria-busy={loading || locked}>
-      <div className="mb-6 flex items-start gap-3">
-        <div className="rounded-lg bg-primary-50 p-3 text-primary-600 dark:bg-primary-900/20 dark:text-primary-400"><Icon name="mcp" size="lg" /></div>
-        <div>
-          <h1 id="mcp-consent-title" className="text-xl font-semibold text-gray-900 dark:text-white">{t('mcp.consentTitle')}</h1>
-          <p className="mt-1 text-sm surface-muted">{t('mcp.consentDescription')}</p>
+    <section className="card centered-card overflow-hidden" aria-labelledby="mcp-consent-title" aria-busy={loading || locked}>
+      <div className="section-head">
+        <div className="flex items-start gap-3">
+          <div className="rounded-xl bg-primary-50 p-3 text-primary-600 dark:bg-primary-900/20 dark:text-primary-400"><Icon name="mcp" size="lg" /></div>
+          <div className="min-w-0">
+            <h1 id="mcp-consent-title" className="text-xl font-semibold text-gray-900 dark:text-white">{t('mcp.consentTitle')}</h1>
+            <p className="mt-1 text-sm surface-muted">{t('mcp.consentDescription')}</p>
+          </div>
         </div>
       </div>
+      <div className="section-body space-y-5">
       {loading && <p role="status" className="py-8 text-center text-sm surface-muted">{t('mcp.consentLoading')}</p>}
       {previewError && <div className="space-y-4">
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">{previewError}</p>
         <p className="text-sm surface-muted">{t('mcp.consentRetryHint')}</p>
         <Link className="btn btn-secondary" to="/settings/mcp">{t('mcp.backToConnections')}</Link>
       </div>}
-      {consent && <form className="space-y-6" onSubmit={event => { event.preventDefault(); void decide(true) }}>
-        <div className="surface-subcard p-4">
+      {consent && <form className="space-y-5" onSubmit={event => { event.preventDefault(); void decide(true) }}>
+        <div className="modal-section">
           <dl className="space-y-4 text-sm">
             <div><dt className="surface-muted">{t('mcp.applicationName')}</dt>
               <dd data-testid="client-name" className="mt-1 break-all text-lg font-semibold text-gray-900 dark:text-white">{consent.client_name}</dd></div>
@@ -142,12 +145,13 @@ export default function MCPOAuthAuthorizePage() {
           {scope === 'admin' && !readOnly && <p data-testid="admin-write-hint" className="mt-1 text-xs text-amber-700 dark:text-amber-400">{t('mcp.adminWriteHint')}</p>}
         </div>
         {error && !showStepUp && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-        <div className="flex justify-end gap-3 border-t border-[var(--surface-edge)] pt-5">
+        <div className="flex justify-end gap-3 border-t border-[var(--surface-edge)] pt-4">
           <Button data-testid="deny" type="button" variant="secondary" disabled={locked} onClick={() => void decide(false)}>{t('mcp.deny')}</Button>
           <Button data-testid="approve" type="submit" disabled={locked}>{locked ? t('common.processing') : t('mcp.approve')}</Button>
         </div>
       </form>}
+      </div>
     </section>
-    {showStepUp && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="step-up-title"><form onSubmit={verifyStepUp} className="card w-full max-w-sm space-y-4 p-6"><h2 id="step-up-title" className="text-lg font-semibold">{t('stepUp.title')}</h2><Input id="step-up-code" label={t('profile.totp.enterCode')} value={stepUpCode} onChange={value => setStepUpCode(value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" maxLength={6} required />{error && <p role="alert" className="text-sm text-red-600">{error}</p>}<Button type="submit" className="w-full" disabled={stepUpCode.length !== 6} loading={busy}>{t('common.confirm')}</Button><Button variant="ghost" className="w-full" onClick={() => { setShowStepUp(false); callback.current = null; setError(''); setBusy(false) }}>{t('common.cancel')}</Button></form></div>}
+    {showStepUp && <div className="modal-overlay p-4" role="dialog" aria-modal="true" aria-labelledby="step-up-title"><form onSubmit={verifyStepUp} className="modal-content w-full max-w-sm space-y-4 p-6"><h2 id="step-up-title" className="text-lg font-semibold">{t('stepUp.title')}</h2><Input id="step-up-code" label={t('profile.totp.enterCode')} value={stepUpCode} onChange={value => setStepUpCode(value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" maxLength={6} required />{error && <p role="alert" className="text-sm text-red-600">{error}</p>}<Button type="submit" className="w-full" disabled={stepUpCode.length !== 6} loading={busy}>{t('common.confirm')}</Button><Button variant="ghost" className="w-full" onClick={() => { setShowStepUp(false); callback.current = null; setError(''); setBusy(false) }}>{t('common.cancel')}</Button></form></div>}
   </main>
 }

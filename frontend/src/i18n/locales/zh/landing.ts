@@ -16,8 +16,8 @@ export default {
     goToDashboard: '进入控制台',
     // 新增：面向用户的价值主张
     heroBadge: 'AI API 网关',
-    heroSubtitle: '一个密钥，畅用多个 AI 模型',
-    heroDescription: '无需管理多个订阅账号，一站式接入 Claude、GPT、Gemini 等主流 AI 服务',
+    heroSubtitle: '一个密钥，接入所有模型',
+    heroDescription: '通过一个兼容 OpenAI 的端点调用 Claude、GPT、Gemini 等主流模型；账号池自动故障转移，Token 级用量与计费清晰可见。',
     previewLabel: '网关请求预览',
     tags: {
       subscriptionToApi: '订阅转 API',
@@ -30,22 +30,22 @@ export default {
       billing: { value: 'Token 级', label: '用量统计与计费' }
     },
     featuresSection: {
-      title: '一个端点，覆盖全部能力',
-      subtitle: '从账号池到计费，所有能力都在同一个兼容网关之后。'
+      title: '一个端点，承载完整能力',
+      subtitle: '账号池、调度、计费与监控，全部运行在同一个兼容网关之后。'
     },
     features: {
-      unifiedGateway: '一键接入',
-      unifiedGatewayDesc: '获取一个 API 密钥，即可调用所有已接入的 AI 模型，无需分别申请。',
-      multiAccount: '稳定可靠',
-      multiAccountDesc: '智能调度多个上游账号，自动切换和负载均衡，告别频繁报错。',
-      balanceQuota: '用多少付多少',
-      balanceQuotaDesc: '按实际使用量计费，支持设置配额上限，团队用量一目了然。',
-      subscription: '订阅转 API',
+      unifiedGateway: '一个端点，调用所有模型',
+      unifiedGatewayDesc: '签发一个密钥，即可用 OpenAI、Claude 或 Gemini 兼容请求调用全部已接入模型。',
+      multiAccount: '自动故障转移',
+      multiAccountDesc: '汇总多个上游账号并智能分流，失败时自动切换到下一个可用账号。',
+      balanceQuota: '透明计费',
+      balanceQuotaDesc: 'Token 级用量、配额、余额与分组倍率集中在一个控制台，一目了然。',
+      subscription: '订阅转 API 密钥',
       subscriptionDesc: '将订阅账号转换为带分组、限额与有效期的 API 密钥。',
-      channelMonitor: '渠道监控',
-      channelMonitorDesc: '实时监控每个上游渠道的健康状态、延迟与可用性。',
+      channelMonitor: '渠道健康监控',
+      channelMonitorDesc: '实时观察上游延迟与可用性，提供状态页与事件记录。',
       modelPlaza: '模型广场',
-      modelPlazaDesc: '公开的可用模型、价格与平台支持目录。'
+      modelPlazaDesc: '接入前先浏览可用模型、平台支持情况与价格。'
     },
     providers: {
       title: '已支持的 AI 模型',
@@ -59,24 +59,24 @@ export default {
     },
     steps: {
       title: '三步开始使用',
-      subtitle: '几分钟内完成从创建密钥到路由计费的全流程。',
+      subtitle: '从创建密钥到完成路由与计费，只需几分钟。',
       one: {
         title: '创建 API 密钥',
         desc: '登录控制台，签发带有独立额度、分组与限额的平台密钥。'
       },
       two: {
         title: '接入兼容端点',
-        desc: '使用 OpenAI、Claude 或 Gemini 兼容端点与密钥，无需改造现有客户端。'
+        desc: '使用 OpenAI、Claude 或 Gemini 兼容客户端与密钥接入网关，无需改造现有代码。'
       },
       three: {
-        title: '查看用量与调度',
-        desc: '跟踪 Token 用量、计费与渠道健康；账号池自动调度、故障转移并保持会话粘性。'
+        title: '查看用量与扩展',
+        desc: '跟踪 Token 用量、费用与渠道健康；账号池自动故障转移并保持会话粘性。'
       }
     },
     // CTA 区块
     cta: {
-      title: '准备好开始了吗？',
-      description: '注册即可获得免费试用额度，体验一站式 AI 服务',
+      title: '现在开始构建',
+      description: '注册账号并获取密钥，通过一个网关调用所有已接入模型。',
       button: '免费注册'
     },
     footer: {

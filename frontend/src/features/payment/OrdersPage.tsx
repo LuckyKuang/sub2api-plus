@@ -126,7 +126,7 @@ export default function OrdersPage() {
       </div>}>
       {action?.kind === 'cancel' && <p className="text-sm surface-muted">{t('payment.confirmCancel')}</p>}
       {action?.kind === 'refund' && <div className="space-y-4">
-        <div className="surface-subcard space-y-2 p-4 text-sm tabular-nums">
+        <div className="modal-section text-sm tabular-nums">
           <div className="flex justify-between">
             <span className="surface-muted">{t('payment.orders.orderId')}</span>
             <span className="font-mono text-gray-900 dark:text-white">#{action.order.id}</span>

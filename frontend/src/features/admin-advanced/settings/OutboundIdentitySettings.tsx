@@ -195,14 +195,15 @@ export default function OutboundIdentitySettings(props: any) {
         </div>
         {error ? <p className="text-sm text-red-600" role="alert">{error}</p> : null}
         {loading ? <p className="text-sm surface-muted">{t('common.loading')}</p> : null}
-        {view ? <Fragment>{identityGroups.map((group) => (<section className="card workspace-shell space-y-4 p-4 sm:p-6" data-identity-group={group.key} key={group.key}>
-          <h3 className="font-semibold">{group.label}</h3>
-          {group.key === 'minimax' ? <p className="text-sm surface-muted">{t('admin.settings.outboundIdentity.minimaxModesHint')}</p> : null}
+        {view ? <Fragment>{identityGroups.map((group) => (<section className="card workspace-shell" data-identity-group={group.key} key={group.key}>
+          <div className="section-head"><div className="card-header-stack"><h3 className="text-base font-semibold">{group.label}</h3>
+          {group.key === 'minimax' ? <p className="text-sm surface-muted">{t('admin.settings.outboundIdentity.minimaxModesHint')}</p> : null}</div></div>
+          <div className="section-body space-y-4">
           <div className={cls("grid gap-6", group.presets.length > 1 ? 'xl:grid-cols-2' : '')}>
             {group.presets.map((preset) => (<div className="space-y-4" data-identity-preset={preset} key={preset}>
               {group.presets.length > 1 ? <h4 className="font-medium">{preset === 'minimax' ? 'OAuth' : 'API Key'}</h4> : null}
               {domesticPresets.includes(preset) ? <p className="text-sm surface-muted" data-testid="outbound-identity-auth-scope">{t('admin.settings.outboundIdentity.oauthApiKeyScope')}</p> : null}
-              <div className="rounded-lg surface-inset p-4 text-sm">
+              <div className="surface-subcard p-4 text-sm">
                 <p className="mb-2 surface-muted">{t('admin.settings.outboundIdentity.effectiveGlobal')}</p>
                 <dl className="grid gap-2 sm:grid-cols-[auto_1fr]">
                   <dt>User-Agent</dt>
@@ -233,7 +234,7 @@ export default function OutboundIdentitySettings(props: any) {
                   {Object.entries(wire.headers ?? {}).map(([name, value]) => (<Fragment key={name}><dt className="font-mono text-xs text-gray-500">{name}</dt><dd className="break-all font-mono text-xs">{value === '' ? t('admin.settings.outboundIdentity.emptyOfficialValue') : value}</dd></Fragment>))}
                 </dl>
               </div>))}
-              {controlIdentity(preset) ? <div className="rounded-lg surface-inset p-4 text-sm">
+              {controlIdentity(preset) ? <div className="surface-subcard p-4 text-sm">
                 <p className="mb-2 surface-muted">{t('admin.settings.outboundIdentity.controlHeaders')}</p>
                 {preset === 'deepseek' ? <p className="mb-3 text-xs surface-muted" data-testid="deepseek-offset-hint">{t('admin.settings.outboundIdentity.deepseekOffsetHint')}</p> : null}
                 {preset === 'zcode' ? <p className="mb-3 text-xs surface-muted" data-testid="zcode-kernel-hint">{t('admin.settings.outboundIdentity.zcodeKernelHint')}</p> : null}
@@ -292,8 +293,10 @@ export default function OutboundIdentitySettings(props: any) {
               </div> : null}
             </div>))}
           </div>
-        </section>))}<details className="card workspace-shell space-y-4 p-4 sm:p-6" data-testid="outbound-identity-defaults">
-          <summary className="cursor-pointer font-semibold">{t('admin.settings.outboundIdentity.defaults')}</summary>
+          </div>
+        </section>))}<details className="card workspace-shell" data-testid="outbound-identity-defaults">
+          <summary className="section-head cursor-pointer font-semibold">{t('admin.settings.outboundIdentity.defaults')}</summary>
+          <div className="section-body space-y-4">
           <p className="text-sm surface-muted">{t('admin.settings.outboundIdentity.defaultsHint')}</p>
           {mappings.map((mapping) => (<label className="flex flex-wrap items-center justify-between gap-3 text-sm"
             data-identity-mapping={mapping.key}
@@ -306,6 +309,7 @@ export default function OutboundIdentitySettings(props: any) {
               value={defaults[mapping.key]}
               onChange={(v: any) => setDefaults(prev => ({ ...prev, [mapping.key]: v }))} />
           </label>))}
+          </div>
         </details></Fragment> : null}
       </div>
     </>

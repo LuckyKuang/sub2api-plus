@@ -119,7 +119,7 @@ export default function UserEditModal(props: Props) {
           <button className="btn btn-secondary" onClick={() => emit('close')} type="button">{t('common.cancel')}</button>
           <button className="btn btn-primary" type="submit" form="edit-user-form" disabled={submitting}>{submitting ? t('admin.users.updating') : t('common.update')}</button>
         </div></Fragment>}>
-        {props.user ? <form className="space-y-5"
+        {props.user ? <form className="modal-section"
           id="edit-user-form"
           onSubmit={($event: any) => { $event.preventDefault(); handleUpdateUser() }}>
           <div>

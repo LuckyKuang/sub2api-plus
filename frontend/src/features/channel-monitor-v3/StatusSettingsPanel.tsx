@@ -45,10 +45,15 @@ export default function StatusSettingsPanel({ className }: { className?: string 
     } finally { setSaving(false) }
   }
 
-  return <form className={'card p-6 ' + (className || '')} onSubmit={event => { event.preventDefault(); void save() }}>
-    <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t('channelMonitorV3.settings.title')}</h2>
-    <p className="mt-2 text-sm surface-muted">{t('channelMonitorV3.settings.description')}</p>
-    {draft ? <fieldset className="mt-6" disabled={saving || loading}>
+  return <form className={'card ' + (className || '')} onSubmit={event => { event.preventDefault(); void save() }}>
+    <div className="section-head">
+      <div className="card-header-stack">
+        <h2 className="card-title">{t('channelMonitorV3.settings.title')}</h2>
+        <p className="card-desc">{t('channelMonitorV3.settings.description')}</p>
+      </div>
+    </div>
+    <div className="section-body">
+    {draft ? <fieldset className="mt-2" disabled={saving || loading}>
       <legend className="text-sm font-semibold text-gray-900 dark:text-white">{t('channelMonitorV3.settings.platformsTitle')}</legend>
       <p className="mt-2 text-sm surface-muted">{t('channelMonitorV3.settings.platformsHint')}</p>
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -71,6 +76,7 @@ export default function StatusSettingsPanel({ className }: { className?: string 
     <div className="mt-6 flex gap-3">
       <button className="btn btn-primary" type="submit" disabled={!draft || saving || loading}>{t('common.save')}</button>
       <button className="btn btn-secondary" type="button" disabled={saving || loading} onClick={() => void load()}>{t('common.refresh')}</button>
+    </div>
     </div>
   </form>
 }

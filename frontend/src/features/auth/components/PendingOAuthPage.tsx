@@ -223,14 +223,14 @@ export function PendingOAuthPage({ provider }: PendingOAuthPageProps) {
   return <AuthLayout spacious title={title} subtitle={hint}>
     {error && hasForm && action !== 'create_account' && <p role="alert" className="mb-4 text-sm text-red-600">{error}</p>}
     {!processing && <>
-      {adoptionRequired && (suggestedName || suggestedAvatar) && <div className="space-y-3 rounded-lg surface-subcard p-4">
+      {adoptionRequired && (suggestedName || suggestedAvatar) && <div className="modal-section">
         <p className="text-sm surface-muted">{t('auth.oauthFlow.profileDetailsDescription', { providerName })}</p>
         {suggestedName && <Checkbox checked={adoptName} onChange={setAdoptName} label={suggestedName} />}
         {suggestedAvatar && <Checkbox checked={adoptAvatar} onChange={setAdoptAvatar} label={t('auth.oauthFlow.useAvatar')} />}
       </div>}
       {needsInvitation && <>
         <form className="space-y-4" onSubmit={submitInvitation}><Input label={t('auth.invitationCodeLabel')} value={invitationCode} onChange={setInvitationCode} required /><Button type="submit" className="w-full" loading={busy}>{t('auth.oidc.completeRegistration')}</Button></form>
-        {provider === 'wechat' && <div className="space-y-3 rounded-lg surface-subcard p-4">
+        {provider === 'wechat' && <div className="modal-section">
           <p className="text-sm font-medium text-gray-900 dark:text-white">{t('auth.alreadyHaveAccount')}</p>
           {!useAuthStore.getState().token && <Input label={t('auth.emailLabel')} type="email" value={existingEmail} onChange={setExistingEmail} data-testid="existing-account-email" />}
           <Button type="button" variant="secondary" className="w-full" disabled={busy} data-testid="existing-account-submit"

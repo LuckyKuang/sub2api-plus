@@ -29,7 +29,7 @@ export function GroupModelRateFields({ value, onChange, models, platform, select
     if (trimmed !== '') policy.model_multipliers.push({ platform: concretePlatform, model, multiplier: Number(trimmed) })
     onChange(policy)
   }
-  return <section className="space-y-3 rounded-lg surface-inset p-3" data-testid="group-model-selling-rates">
+  return <section className="space-y-3 surface-subcard p-3" data-testid="group-model-selling-rates">
     <h4 className="text-xs font-semibold">{t('billingRates.editor.cardTitle')}</h4>
     <p className="text-xs surface-muted">{t('billingRates.editor.cardHint')}</p>
     {(platform === 'composite' || selectablePlatform) && <div className="space-y-1">

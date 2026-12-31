@@ -2011,7 +2011,7 @@ API 调用规范：
   return (
     <>
       <div className={cls("image-task-embedded", props.className)}>
-              <TablePageLayout filters={<Fragment><div className="card flex flex-col gap-2.5 p-3 sm:px-4 sm:py-3">
+              <TablePageLayout filters={<Fragment><div className="flex flex-col gap-2.5">
                     <div className="flex flex-col gap-2.5 2xl:flex-row 2xl:items-center 2xl:justify-between">
                       <div className="filter-bar w-full 2xl:w-auto">
                         <div className="filter-field filter-field--search">
@@ -2049,37 +2049,37 @@ API 调用规范：
                         <button className="btn btn-primary" type="button" disabled={!props.canSubmit || supportMode} onClick={openCreateModal}><Icon className="mr-2" name="plus" size="md" />{" "}{t('batchImage.actions.createJob')}</button>
                       </div>
                     </div>
-                    {selectedJobIds.size ? <div className="surface-subcard flex flex-wrap items-center justify-between gap-3 px-3 py-2">
-                        <I18nT className="text-sm surface-muted"
-                          keypath="batchImage.list.selectedJobs"
-                          tag="span"
-                          scope="global"
-                          plural={selectedJobIds.size}
-                          count={<Fragment><span className="font-medium text-gray-900 dark:text-white">{selectedJobIds.size}</span></Fragment>} />
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button className="btn btn-secondary btn-sm"
-                            type="button"
-                            disabled={bulkDownloading || selectedDownloadableRows.length === 0}
-                            onClick={downloadSelectedJobs}>
-                            <Icon className={cls("mr-1.5", bulkDownloading ? 'animate-spin' : '')}
-                              name={bulkDownloading ? 'refresh' : 'download'}
-                              size="sm" />
-                            {" "}
-                            {t('batchImage.actions.downloadSelected')}
-                          </button>
-                          <button className="btn btn-secondary btn-sm text-red-600 hover:text-red-700 dark:text-red-400"
-                            type="button"
-                            disabled={bulkDeleting || supportMode}
-                            onClick={deleteSelectedJobs}>
-                            <Icon className={cls("mr-1.5", bulkDeleting ? 'animate-spin' : '')}
-                              name={bulkDeleting ? 'refresh' : 'trash'}
-                              size="sm" />
-                            {" "}
-                            {t('batchImage.actions.deleteRecords')}
-                          </button>
-                        </div>
-                      </div> : null}
                   </div></Fragment>}
+                bulkActions={selectedJobIds.size ? <div className="bulk-bar-card justify-between">
+                    <I18nT className="text-sm surface-muted"
+                      keypath="batchImage.list.selectedJobs"
+                      tag="span"
+                      scope="global"
+                      plural={selectedJobIds.size}
+                      count={<Fragment><span className="font-medium text-gray-900 dark:text-white">{selectedJobIds.size}</span></Fragment>} />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button className="btn btn-secondary btn-sm"
+                        type="button"
+                        disabled={bulkDownloading || selectedDownloadableRows.length === 0}
+                        onClick={downloadSelectedJobs}>
+                        <Icon className={cls("mr-1.5", bulkDownloading ? 'animate-spin' : '')}
+                          name={bulkDownloading ? 'refresh' : 'download'}
+                          size="sm" />
+                        {" "}
+                        {t('batchImage.actions.downloadSelected')}
+                      </button>
+                      <button className="btn btn-secondary btn-sm text-red-600 hover:text-red-700 dark:text-red-400"
+                        type="button"
+                        disabled={bulkDeleting || supportMode}
+                        onClick={deleteSelectedJobs}>
+                        <Icon className={cls("mr-1.5", bulkDeleting ? 'animate-spin' : '')}
+                          name={bulkDeleting ? 'refresh' : 'trash'}
+                          size="sm" />
+                        {" "}
+                        {t('batchImage.actions.deleteRecords')}
+                      </button>
+                    </div>
+                  </div> : undefined}
                 table={<Fragment><DataTable userTableLayout={false} className="workspace-table-viewport"
                     columns={columns}
                     data={visibleBatchJobs}
@@ -2138,10 +2138,10 @@ API 调用规范：
                               title={t('batchImage.actions.moreActions')}
                               onClick={($event: any) => { $event.stopPropagation(); toggleMoreMenu(row, $event) }}><Icon name="more" size="sm" /><span className="text-xs">{t('common.more')}</span></button>
                           </div> : null}
-                      </div></Fragment>), "empty": () => (<Fragment><div className="flex min-h-[260px] flex-col items-center justify-center py-6 md:min-h-[300px]">
-                        <Icon className="mb-4 h-12 w-12 surface-muted" name="sparkles" size="xl" />
+                      </div></Fragment>), "empty": () => (<Fragment><div className="state-card min-h-[260px] md:min-h-[300px]">
+                        <Icon className="surface-muted" name="sparkles" size="xl" />
                         <p className="text-lg font-medium text-gray-900 dark:text-gray-100">{t('batchImage.list.empty')}</p>
-                        <p className="mt-1 text-sm surface-muted">{t('batchImage.list.emptyHint')}</p>
+                        <p className="text-sm surface-muted">{t('batchImage.list.emptyHint')}</p>
                       </div></Fragment>) }} /></Fragment>}
                 pagination={<Fragment>{visibleBatchJobs.length > 0 || pagination.page > 1 ? <Pagination className="batch-pagination"
                       total={null}

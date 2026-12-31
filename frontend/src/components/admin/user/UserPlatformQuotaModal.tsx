@@ -223,7 +223,7 @@ export default function UserPlatformQuotaModal(props: Props) {
           </button>
         </div></Fragment>}>
         {props.user ? <div className="space-y-4">
-          {hasActiveSubscription ? <div className="rounded-lg border border-amber-200 bg-amber-50/[0.15] px-4 py-3 text-sm text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">{t('admin.users.platformQuota.subscriptionWarning')}</div> : null}
+          {hasActiveSubscription ? <div className="surface-subcard border-amber-200 bg-amber-50/[0.15] px-4 py-3 text-sm text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">{t('admin.users.platformQuota.subscriptionWarning')}</div> : null}
           <p className="text-sm surface-muted">{t('admin.users.platformQuota.subtitle', { email: props.user.email })}</p>
           {loading ? <div className="py-10 text-center surface-muted">{t('common.loading')}</div> : <div className="record-table-scroll record-table-dialog-scroll table-container overflow-x-auto">
             <table className="record-table min-w-full text-sm">

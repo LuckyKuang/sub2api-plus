@@ -251,11 +251,13 @@ export default function ProfileBalanceNotifyCard(props: Props) {
   return (
     <>
       <div data-support-readonly="" className={cls("card", props.className)}>
-        <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-          <h2 className="text-lg font-medium text-gray-900 dark:text-white">{t('profile.balanceNotify.title')}</h2>
-          <p className="mt-1 text-sm surface-muted">{t('profile.balanceNotify.description')}</p>
+        <div className="section-head">
+          <div className="card-header-stack">
+            <h2 className="card-title">{t('profile.balanceNotify.title')}</h2>
+            <p className="card-desc">{t('profile.balanceNotify.description')}</p>
+          </div>
         </div>
-        <div className="px-6 py-6 space-y-6">
+        <div className="section-body space-y-6">
           <div className="flex items-center justify-between">
             <label className="input-label mb-0">{t('profile.balanceNotify.enabled')}</label>
             <Toggle aria-label={t('profile.balanceNotify.enabled')}

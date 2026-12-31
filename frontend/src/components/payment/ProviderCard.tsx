@@ -40,7 +40,7 @@ export default function ProviderCard(props: Props) {
 
   return (
     <div className={cls([
-      'group relative rounded-lg border transition-all',
+      'group relative rounded-xl border transition-all',
       props.enabled ? 'border-[var(--surface-edge)]' : 'border-[var(--surface-edge)] surface-inset opacity-50',
     ], props.className)}
       title={!props.enabled ? t('admin.settings.payment.typeDisabled') + ' — ' + t('admin.settings.payment.enableTypesFirst') : undefined}>
@@ -50,7 +50,7 @@ export default function ProviderCard(props: Props) {
       ])}>
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <div className={cls([
-            'rounded-md p-1.5',
+            'rounded-lg p-1.5',
             props.provider.enabled && props.enabled ? 'bg-green-100/[0.15] dark:bg-green-900/30' : 'surface-inset',
           ])}>
             <Icon className={cls(props.provider.enabled && props.enabled ? 'text-green-600 dark:text-green-400' : 'text-gray-400')}
@@ -64,7 +64,7 @@ export default function ProviderCard(props: Props) {
           {props.enabled ? <div className="flex min-w-0 flex-wrap items-center gap-1">
             {props.availableTypes.map(pt => (
               <button className={cls([
-                'rounded px-2 py-0.5 text-xs font-medium transition-all',
+                'rounded-md px-2 py-0.5 text-xs font-medium transition-all',
                 isSelected(pt.value)
                   ? 'bg-primary-500 text-white'
                   : 'surface-inset text-gray-400 dark:text-gray-500',

@@ -45,8 +45,8 @@ export default function PlazaGroupSection(props: Props) {
   })()
 
   return (
-    <section className={cls("glass-surface overflow-hidden border shadow-card", [platformBorderStrongClass(props.group.platform)], props.className)}>
-      <header className="border-b border-[var(--surface-edge)] px-4 py-3">
+    <section className={cls("card overflow-hidden", [platformBorderStrongClass(props.group.platform)], props.className)}>
+      <header className="border-b border-[var(--surface-edge)] px-4 py-3.5 sm:px-5">
         <div className="flex flex-wrap items-center gap-1.5">
           <GroupBadge name={props.group.name}
             platform={props.group.platform as GroupPlatform}

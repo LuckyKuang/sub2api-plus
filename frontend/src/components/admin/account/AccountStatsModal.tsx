@@ -281,7 +281,8 @@ export default function AccountStatsModal(props: Props) {
             onClick={handleClose}>{t('common.close')}</button>
         </div></Fragment>}>
         <div className="space-y-6">
-          {props.account ? <div className="flex items-center justify-between rounded-lg border border-primary-200 bg-linear-to-r from-primary-50 to-primary-100 p-3 dark:border-primary-700/50 dark:from-primary-900/20 dark:to-primary-800/20">
+          {props.account ? <div className="modal-section">
+            <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-linear-to-br from-primary-500 to-primary-600"><Icon className="text-white" name="chartBar" size="md" /></div>
               <div>
@@ -295,6 +296,7 @@ export default function AccountStatsModal(props: Props) {
                 ? 'bg-green-100/[0.15] text-green-700 dark:bg-green-500/20 dark:text-green-400'
                 : 'surface-inset text-gray-600 dark:text-gray-400'
             ])}>{props.account.status}</span>
+            </div>
           </div> : null}
           {loading ? <div className="flex items-center justify-center py-12"><LoadingSpinner /></div> : stats ? <Fragment><div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <div className="card border-emerald-200 bg-linear-to-br from-emerald-50 to-white p-4 dark:border-emerald-800/30 dark:from-emerald-900/10 dark:to-dark-700">
@@ -363,7 +365,7 @@ export default function AccountStatsModal(props: Props) {
               <p className="mt-1 text-xs surface-muted">{t('admin.accounts.stats.avgDailyUsage')}</p>
             </div>
           </div><div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="card p-4">
+            <div className="surface-subcard p-4">
               <div className="mb-3 flex items-center gap-2">
                 <div className="rounded-lg bg-cyan-100/[0.15] p-1.5 dark:bg-cyan-900/30"><Icon className="text-cyan-600 dark:text-cyan-400" name="clock" size="sm" /></div>
                 <span className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.accounts.stats.todayOverview')}</span>
@@ -387,7 +389,7 @@ export default function AccountStatsModal(props: Props) {
                 </div>
               </div>
             </div>
-            <div className="card p-4">
+            <div className="surface-subcard p-4">
               <div className="mb-3 flex items-center gap-2">
                 <div className="rounded-lg bg-orange-100/[0.15] p-1.5 dark:bg-orange-900/30"><Icon className="text-orange-600 dark:text-orange-400" name="fire" size="sm" /></div>
                 <span className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.accounts.stats.highestCostDay')}</span>
@@ -411,7 +413,7 @@ export default function AccountStatsModal(props: Props) {
                 </div>
               </div>
             </div>
-            <div className="card p-4">
+            <div className="surface-subcard p-4">
               <div className="mb-3 flex items-center gap-2">
                 <div className="rounded-lg bg-indigo-100/[0.15] p-1.5 dark:bg-indigo-900/30"><Icon className="text-indigo-600 dark:text-indigo-400" name="trendingUp" size="sm" /></div>
                 <span className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.accounts.stats.highestRequestDay')}</span>
@@ -436,7 +438,7 @@ export default function AccountStatsModal(props: Props) {
               </div>
             </div>
           </div><div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="card p-4">
+            <div className="surface-subcard p-4">
               <div className="mb-3 flex items-center gap-2">
                 <div className="rounded-lg bg-teal-100/[0.15] p-1.5 dark:bg-teal-900/30"><Icon className="text-teal-600 dark:text-teal-400" name="cube" size="sm" /></div>
                 <span className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.accounts.stats.accumulatedTokens')}</span>
@@ -452,7 +454,7 @@ export default function AccountStatsModal(props: Props) {
                 </div>
               </div>
             </div>
-            <div className="card p-4">
+            <div className="surface-subcard p-4">
               <div className="mb-3 flex items-center gap-2">
                 <div className="rounded-lg bg-rose-100/[0.15] p-1.5 dark:bg-rose-900/30"><Icon className="text-rose-600 dark:text-rose-400" name="bolt" size="sm" /></div>
                 <span className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.accounts.stats.performance')}</span>
@@ -468,7 +470,7 @@ export default function AccountStatsModal(props: Props) {
                 </div>
               </div>
             </div>
-            <div className="card p-4">
+            <div className="surface-subcard p-4">
               <div className="mb-3 flex items-center gap-2">
                 <div className="rounded-lg bg-lime-100/[0.15] p-1.5 dark:bg-lime-900/30"><Icon className="text-lime-600 dark:text-lime-400" name="clipboard" size="sm" /></div>
                 <span className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.accounts.stats.recentActivity')}</span>
@@ -488,13 +490,13 @@ export default function AccountStatsModal(props: Props) {
                 </div>
               </div>
             </div>
-          </div><div className="card p-4">
+          </div><div className="surface-subcard p-4">
             <h3 className="mb-4 text-sm font-semibold text-gray-900 dark:text-white">{t('admin.accounts.stats.usageTrend')}</h3>
             <div className="h-64">
               {trendChartData ? <Line data={trendChartData} options={lineChartOptions} /> : <div className="flex h-full items-center justify-center text-sm surface-muted">{t('admin.dashboard.noDataAvailable')}</div>}
             </div>
-          </div><ModelDistributionChart modelStats={stats.models} loading={false} /><EndpointDistributionChart endpointStats={stats.endpoints || []} loading={false} title={t('usage.inboundEndpoint')} /><EndpointDistributionChart endpointStats={stats.upstream_endpoints || []} loading={false} title={t('usage.upstreamEndpoint')} /></Fragment> : !loading ? <div className="flex flex-col items-center justify-center py-12 surface-muted">
-            <Icon className="mb-4 h-12 w-12" name="chartBar" size="xl" />
+          </div><ModelDistributionChart modelStats={stats.models} loading={false} /><EndpointDistributionChart endpointStats={stats.endpoints || []} loading={false} title={t('usage.inboundEndpoint')} /><EndpointDistributionChart endpointStats={stats.upstream_endpoints || []} loading={false} title={t('usage.upstreamEndpoint')} /></Fragment> : !loading ? <div className="state-card surface-muted">
+            <Icon name="chartBar" size="xl" />
             <p className="text-sm">{t('admin.accounts.stats.noData')}</p>
           </div> : null}
         </div>

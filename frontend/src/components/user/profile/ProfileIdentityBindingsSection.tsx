@@ -474,9 +474,11 @@ export default function ProfileIdentityBindingsSection(rawProps: Props) {
   return (
     <>
       <div data-support-readonly="" className={cls(props.embedded ? 'space-y-4' : 'card overflow-hidden', rawProps.className)}>
-              {!props.embedded ? <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-                  <h2 className="text-lg font-medium text-gray-900 dark:text-white">{t('profile.authBindings.title')}</h2>
-                  <p className="mt-1 text-sm surface-muted">{t('profile.authBindings.description')}</p>
+              {!props.embedded ? <div className="section-head">
+                  <div className="card-header-stack">
+                    <h2 className="card-title">{t('profile.authBindings.title')}</h2>
+                    <p className="card-desc">{t('profile.authBindings.description')}</p>
+                  </div>
                 </div> : null}
               <div className={cls(props.embedded ? 'space-y-3' : 'divide-y divide-[var(--surface-edge)]')}>
                 {props.embedded ? <div>

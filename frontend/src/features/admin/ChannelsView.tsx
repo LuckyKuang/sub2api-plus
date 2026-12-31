@@ -1352,7 +1352,7 @@ export default function ChannelsView() {
                 <form className="flex-1 overflow-y-auto pt-4"
                   id="channel-form"
                   onSubmit={($event: any) => { $event.preventDefault(); handleSubmit() }}>
-                  <div className="space-y-5" style={sty({ display: (state.activeTab === 'basic') ? undefined : 'none' })}>
+                  <div className="modal-section" style={sty({ display: (state.activeTab === 'basic') ? undefined : 'none' })}>
                     <div>
                       <label className="input-label">{t('admin.channels.form.name', 'Name')}{" "}<span className="text-red-500">*</span></label>
                       <input className="input"
@@ -1423,7 +1423,7 @@ export default function ChannelsView() {
                       </div>
                     </div>
                   </div>
-                  {state.form.platforms.map((section, sIdx) => (<div className="space-y-4"
+                  {state.form.platforms.map((section, sIdx) => (<div className="modal-section"
                       style={sty({ display: (section.enabled && (state.activeTab === section.platform || (state.activeTab === 'composite' && section.platform === state.compositeSupplier))) ? undefined : 'none' })}
                       key={'tab-' + section.platform}>
                       {section.platform === 'composite' ? <div className="space-y-3">
@@ -1440,7 +1440,7 @@ export default function ChannelsView() {
                             <span className="text-red-500">*</span>
                             {section.group_ids.length > 0 ? <span className="ml-1 font-normal surface-muted">{" ("}{t('admin.channels.form.selectedCount', { count: section.group_ids.length })}{") "}</span> : null}
                           </label>
-                          <div className="max-h-40 overflow-auto rounded-lg border border-[var(--surface-edge)] surface-inset p-2">
+                          <div className="max-h-40 overflow-auto surface-subcard p-2">
                             {state.groupsLoading ? <div className="py-2 text-center text-xs surface-muted">{t('common.loading', 'Loading...')}</div> : getGroupsForPlatform(section.platform).length === 0 ? <div className="py-2 text-center text-xs surface-muted">{t('admin.channels.form.noGroupsAvailable', 'No groups available')}</div> : <div className="flex flex-wrap gap-1">
                                 {getGroupsForPlatform(section.platform).map((group) => (<label className={cls("inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--surface-edge)] px-2 py-1 text-xs transition-colors hover:surface-hover", [
                             section.group_ids.includes(group.id) ? 'bg-primary-50/[0.15] border-primary-300 dark:bg-primary-900/20 dark:border-primary-700' : '',
@@ -1494,7 +1494,7 @@ export default function ChannelsView() {
                                 aria-label={`${t('common.add')} ${t('admin.channels.form.modelMapping')}`}
                                 onClick={() => addMappingEntry(sIdx)}>{" + "}{t('common.add', 'Add')}</button>
                             </div>
-                            {Object.keys(section.model_mapping).length === 0 ? <div className="rounded border border-dashed border-[var(--surface-edge)] p-2 text-center text-xs surface-muted">{t('admin.channels.form.noMappingRules', 'No mapping rules. Click "Add" to create one.')}</div> : <div className="space-y-1">
+                            {Object.keys(section.model_mapping).length === 0 ? <div className="state-card surface-subcard border-dashed p-2 text-xs surface-muted">{t('admin.channels.form.noMappingRules', 'No mapping rules. Click "Add" to create one.')}</div> : <div className="space-y-1">
                                 {Object.entries(section.model_mapping).map(([srcModel, targetModel]) => (<div className="flex items-center gap-2" key={srcModel}>
                                     <input className={cls("input flex-1 text-xs", platformTextClass(section.platform))}
                                       defaultValue={srcModel}
@@ -1530,7 +1530,7 @@ export default function ChannelsView() {
                                   onClick={() => addPricingEntry(sIdx)}>{" + "}{t('common.add', 'Add')}</button>
                               </div>
                             </div>
-                            {section.model_pricing.length === 0 ? <div className="rounded border border-dashed border-[var(--surface-edge)] p-2 text-center text-xs surface-muted">
+                            {section.model_pricing.length === 0 ? <div className="state-card surface-subcard border-dashed p-2 text-xs surface-muted">
                                 {t('admin.channels.form.noPricingRules', 'No pricing rules yet. Click "Add" to create one.')}
                               </div> : <div className="space-y-2">
                                 {section.model_pricing.map((entry, idx) => (<PricingEntryCard entry={entry}
@@ -1623,7 +1623,7 @@ export default function ChannelsView() {
                                       aria-label={`${t('common.add')} ${t('admin.channels.form.ruleModelPricing')}`}
                                       onClick={() => addRulePricingEntry(sIdx, ruleIndex)}>{" + "}{t('common.add')}</button>
                                   </div>
-                                  {rule.pricing.length === 0 ? <div className="rounded border border-dashed border-[var(--surface-edge)] p-2 text-center text-xs surface-muted">{t('admin.channels.form.noPricingRules')}</div> : <div className="space-y-2">
+                                  {rule.pricing.length === 0 ? <div className="state-card surface-subcard border-dashed p-2 text-xs surface-muted">{t('admin.channels.form.noPricingRules')}</div> : <div className="space-y-2">
                                       {rule.pricing.map((entry, pIdx) => (<PricingEntryCard entry={entry}
                                           platform={section.platform}
                                           onUpdate={($event: any) => updateRulePricingEntry(sIdx, ruleIndex, pIdx, $event)}

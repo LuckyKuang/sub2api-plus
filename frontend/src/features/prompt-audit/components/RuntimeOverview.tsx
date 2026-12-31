@@ -85,7 +85,7 @@ export default function RuntimeOverview(props: Props) {
       </div> : props.runtime ? <>
         <dl className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           {statusItems.map(item => (
-            <div className="rounded-lg border border-[var(--surface-edge)] surface-inset px-3 py-3" key={item.label}>
+            <div className="surface-subcard px-3 py-3" key={item.label}>
               <dt className="text-xs surface-muted">{item.label}</dt>
               <dd className="mt-1.5 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
                 {item.dot ? <span className={cls("console-data-mark h-2 w-2 shrink-0 rounded-full", item.dot)}></span> : null}
@@ -95,11 +95,11 @@ export default function RuntimeOverview(props: Props) {
           ))}
         </dl>
         <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(220px,0.6fr)]">
-          <div className="rounded-lg border border-[var(--surface-edge)] px-4 py-3">
+          <div className="surface-subcard px-4 py-3">
             <h3 className="text-sm font-medium text-gray-900 dark:text-white">{t('admin.promptAudit.runtime.guardMetrics')}</h3>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {guardMetricItems.map(metric => (
-                <div className="rounded-lg surface-inset px-2.5 py-2" key={metric.label}>
+                <div className="surface-subcard px-2.5 py-2" key={metric.label}>
                   <p className="text-[11px] surface-muted">{metric.label}</p>
                   <p className="mt-0.5 text-sm font-semibold tabular-nums text-gray-900 dark:text-white">{metric.value}</p>
                 </div>
@@ -130,7 +130,7 @@ export default function RuntimeOverview(props: Props) {
               {t('admin.promptAudit.runtime.deliveryTotals', { enqueued: props.runtime.enqueued_total, dropped: props.runtime.dropped_total, processed: props.runtime.processed_total, failed: props.runtime.failed_total })}
             </p>
           </div>
-          <div className="rounded-lg border border-[var(--surface-edge)] px-4 py-3">
+          <div className="surface-subcard px-4 py-3">
             <h3 className="text-sm font-medium text-gray-900 dark:text-white">{t('admin.promptAudit.runtime.latest')}</h3>
             <dl className="mt-3 space-y-3 text-sm">
               <div>

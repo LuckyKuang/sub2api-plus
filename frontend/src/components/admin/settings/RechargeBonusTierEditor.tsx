@@ -115,13 +115,12 @@ export default function RechargeBonusTierEditor(props: Props) {
   }
 
   return (
-    <div className={cls("card", props.className)} data-testid="recharge-bonus-tier-editor">
-      <div className="border-b border-[var(--surface-edge)] px-4 py-3">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t('admin.settings.payment.rechargeBonus.label')}</h2>
-            <p className="mt-0.5 text-xs surface-muted">{t('admin.settings.payment.rechargeBonus.hint')}</p>
-          </div>
+    <div className={cls("card workspace-shell", props.className)} data-testid="recharge-bonus-tier-editor">
+      <div className="section-head">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t('admin.settings.payment.rechargeBonus.label')}</h2>
+          <p className="mt-0.5 text-xs surface-muted">{t('admin.settings.payment.rechargeBonus.hint')}</p>
+        </div>
           <button className="btn btn-primary btn-sm shrink-0"
             type="button"
             disabled={tiers.length >= MAX_RECHARGE_BONUS_TIERS}
@@ -131,9 +130,8 @@ export default function RechargeBonusTierEditor(props: Props) {
             {" "}
             {t('admin.settings.payment.rechargeBonus.addTier')}
           </button>
-        </div>
       </div>
-      <div className="space-y-4 p-4">
+      <div className="section-body space-y-4">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="text-sm font-medium surface-muted">{t('admin.settings.payment.rechargeBonus.modeLabel')}</span>
           <div className="segmented-control" role="group" aria-label={t('admin.settings.payment.rechargeBonus.modeLabel')}>
@@ -152,7 +150,7 @@ export default function RechargeBonusTierEditor(props: Props) {
               : t('admin.settings.payment.rechargeBonus.modeBonusHint')}
           </span>
         </div>
-        {tiers.length === 0 ? <div className="rounded-lg border border-dashed border-[var(--surface-edge)] px-4 py-3 text-sm surface-muted">{t('admin.settings.payment.rechargeBonus.empty')}</div> : <div className="overflow-hidden rounded-lg border border-[var(--surface-edge)]">
+        {tiers.length === 0 ? <div className="state-card surface-subcard border-dashed text-sm surface-muted">{t('admin.settings.payment.rechargeBonus.empty')}</div> : <div className="surface-subcard overflow-hidden">
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2rem] items-center gap-3 surface-inset px-3 py-2 text-xs font-medium surface-muted">
             <span>{t('admin.settings.payment.rechargeBonus.minAmountLabel')}</span>
             <span>

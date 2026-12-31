@@ -153,7 +153,7 @@ export default function OllamaCloudUsageSettings(props: Props) {
 
   return (
     <>
-      {state?.eligible ? <section className="space-y-4 border-t border-[var(--surface-edge)] pt-4" data-testid="ollama-cloud-usage-settings">
+      {state?.eligible ? <section className="modal-section" data-testid="ollama-cloud-usage-settings">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.accounts.ollamaCloud.title')}</h3>

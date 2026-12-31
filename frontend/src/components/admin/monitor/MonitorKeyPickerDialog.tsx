@@ -47,7 +47,7 @@ export default function MonitorKeyPickerDialog(rawProps: Props) {
       footer={<><div className="flex justify-end">
         <button className="btn btn-secondary" onClick={() => emit('close')}>{t('common.cancel')}</button>
       </div></>}>
-      <div className="space-y-3">
+      <div className="modal-section">
         <p className="text-xs surface-muted">{t('admin.channelMonitor.form.selectKeyHint')}</p>
         <div className="relative">
           <input className="input pl-9"
@@ -61,7 +61,7 @@ export default function MonitorKeyPickerDialog(rawProps: Props) {
             stroke="currentColor"
             strokeWidth="2"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35"></path></svg>
         </div>
-        {rawProps.loading ? <div className="py-6 text-center text-sm surface-muted">{t('common.loading')}</div> : filteredKeys.length === 0 ? <div className="py-6 text-center text-sm surface-muted">{t('admin.channelMonitor.form.noActiveKey')}</div> : <div className="record-table-scroll max-h-96 overflow-auto rounded-lg border border-[var(--surface-edge)]">
+        {rawProps.loading ? <div className="py-6 text-center text-sm surface-muted">{t('common.loading')}</div> : filteredKeys.length === 0 ? <div className="py-6 text-center text-sm surface-muted">{t('admin.channelMonitor.form.noActiveKey')}</div> : <div className="record-table-scroll max-h-96 overflow-auto surface-subcard">
           <table className="record-table record-table-compact w-full text-sm">
             <thead className="sticky top-0 z-10">
               <tr className="text-left text-xs font-medium uppercase tracking-wider surface-muted">

@@ -336,9 +336,9 @@ export default function OpsConcurrencyCard(props: Props) {
 
   return (
     <>
-      <div className={cls("glass-surface flex h-full flex-col overflow-hidden p-6", props.className)}>
-        <div className="mb-4 flex shrink-0 items-center justify-between gap-3">
-          <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
+      <div className={cls("card flex h-full flex-col overflow-hidden", props.className)}>
+        <div className="section-head flex shrink-0 items-center justify-between gap-3">
+          <h3 className="card-title flex items-center gap-2">
             <svg className="h-4 w-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
             </svg>
@@ -371,7 +371,8 @@ export default function OpsConcurrencyCard(props: Props) {
             </button>
           </div>
         </div>
-        {errorMessage ? <div className="mb-3 shrink-0 rounded-lg border border-red-200/70 bg-red-50/[0.15] p-2.5 text-xs text-red-600 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-400">{errorMessage}</div> : null}
+        <div className="section-body flex min-h-0 flex-1 flex-col gap-3">
+        {errorMessage ? <div className="shrink-0 rounded-lg border border-red-200/70 bg-red-50/[0.15] p-2.5 text-xs text-red-600 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-400">{errorMessage}</div> : null}
         {!realtimeEnabled ? <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-[var(--surface-edge)] text-sm surface-muted">{t('admin.ops.concurrency.disabledHint')}</div> : <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[var(--surface-edge)]">
           <div className="flex shrink-0 items-center justify-between border-b border-[var(--surface-edge)] px-3 py-2">
             <span className="text-[10px] font-bold uppercase tracking-wider surface-muted">{displayTitle}</span>
@@ -482,6 +483,7 @@ export default function OpsConcurrencyCard(props: Props) {
             </div>))}
           </div>}
         </div>}
+        </div>
       </div>
     </>
   )

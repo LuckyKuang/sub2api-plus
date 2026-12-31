@@ -328,7 +328,7 @@ export default function KeyUsagePage() {
   const showDatePickerArea = showDatePicker || Boolean(apiKey.trim()) || Boolean(resultData)
 
   return <div className="home-page relative flex min-h-screen flex-col gap-[var(--shell-gap)] p-[var(--shell-gutter)]">
-    <header className="shell-surface sticky top-[var(--shell-inset-top)] z-20 px-4 py-3.5 sm:px-6">
+    <header className="card sticky top-[var(--shell-inset-top)] z-20 px-4 py-3.5 sm:px-6">
       <nav className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
         <Link to="/home" className="flex min-w-0 items-center gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-inset p-1">
@@ -349,18 +349,18 @@ export default function KeyUsagePage() {
     </header>
 
     <main className="mx-auto flex w-full min-w-0 max-w-5xl flex-1 flex-col gap-[var(--shell-gap)]">
-      <div className="card px-5 py-7 text-center sm:p-8">
-        <h1 className="mb-2.5 text-2xl font-bold tracking-tight text-gray-950 dark:text-white sm:text-4xl">{t('keyUsage.title')}</h1>
-        <p className="mx-auto max-w-md text-sm leading-relaxed sm:text-base surface-muted">{t('keyUsage.subtitle')}</p>
-      </div>
-
-      <div className="card mx-auto w-full min-w-0 max-w-2xl p-4 sm:p-6">
+      <section className="card centered-card overflow-hidden" aria-labelledby="key-usage-title">
+        <div className="section-head flex-col items-center justify-center gap-2 text-center">
+          <h1 id="key-usage-title" className="text-2xl font-bold tracking-tight text-gray-950 dark:text-white sm:text-3xl">{t('keyUsage.title')}</h1>
+          <p className="max-w-md text-sm leading-relaxed surface-muted sm:text-base">{t('keyUsage.subtitle')}</p>
+        </div>
+        <div className="section-body">
         <form className="flex flex-col gap-3 sm:flex-row" onSubmit={event => { event.preventDefault(); void query() }}>
           <div className="relative min-w-0 flex-1">
             <Icon name="lock" strokeWidth={2} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 surface-muted" />
             <input id="usage-key" type={keyVisible ? 'text' : 'password'} autoComplete="off" spellCheck={false}
               aria-label={t('keyUsage.title')} placeholder={t('keyUsage.placeholder')}
-              className="input-ring h-11 w-full rounded-lg border border-[var(--surface-edge)] surface-inset pl-10 pr-10 text-sm text-gray-900 placeholder:text-gray-400 transition-all dark:text-white dark:placeholder:text-dark-500"
+              className="input-ring h-11 w-full rounded-xl border border-[var(--surface-edge)] surface-inset pl-10 pr-10 text-sm text-gray-900 placeholder:text-gray-400 transition-all dark:text-white dark:placeholder:text-dark-500"
               value={apiKey} onChange={event => setApiKey(event.target.value)}
               onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void query() } }} />
             <button type="button" aria-label={keyVisible ? t('common.hide') : t('common.show')} onClick={() => setKeyVisible(value => !value)}
@@ -389,7 +389,8 @@ export default function KeyUsagePage() {
             </div>}
           </div>
         </div>}
-      </div>
+        </div>
+      </section>
 
       {showResults && <div className="space-y-6">
         {showLoading ? <div className="space-y-6">
@@ -436,7 +437,7 @@ export default function KeyUsagePage() {
             </div>)}
           </div>}
           {detailRows.length > 0 && <div className="card fade-up fade-up-delay-3 overflow-hidden">
-            <div className="border-b border-[var(--surface-edge)] px-5 py-4 sm:px-8 sm:py-5"><h3 className="text-sm font-semibold uppercase tracking-wider surface-muted">{t('keyUsage.detailInfo')}</h3></div>
+            <div className="section-head"><h3 className="text-sm font-semibold uppercase tracking-wider surface-muted">{t('keyUsage.detailInfo')}</h3></div>
             <div className="divide-y divide-[var(--surface-edge)]">
               {detailRows.map((row, index) => <div key={index} className="flex items-center justify-between gap-4 px-5 py-4 sm:px-8">
                 <span className="text-sm surface-muted">{row.label}</span>
@@ -445,7 +446,7 @@ export default function KeyUsagePage() {
             </div>
           </div>}
           {statCells.length > 0 && <div className="card fade-up fade-up-delay-3 overflow-hidden">
-            <div className="border-b border-[var(--surface-edge)] px-5 py-4 sm:px-8 sm:py-5"><h3 className="text-sm font-semibold uppercase tracking-wider surface-muted">{t('keyUsage.tokenStats')}</h3></div>
+            <div className="section-head"><h3 className="text-sm font-semibold uppercase tracking-wider surface-muted">{t('keyUsage.tokenStats')}</h3></div>
             <div className="grid grid-cols-2 gap-px bg-[var(--surface-edge)] md:grid-cols-4">
               {statCells.map((cell, index) => <div key={index} className="surface-inset px-5 py-4 sm:px-6">
                 <div className="mb-1 text-xs surface-muted">{cell.label}</div>
@@ -454,7 +455,7 @@ export default function KeyUsagePage() {
             </div>
           </div>}
           {showDailyUsage && <div className="card fade-up fade-up-delay-4 overflow-hidden">
-            <div className="flex flex-col gap-3 border-b border-[var(--surface-edge)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-5">
+            <div className="section-head flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
               <h3 className="text-sm font-semibold uppercase tracking-wider surface-muted">{t('keyUsage.dailyDetail')}</h3>
               <div className="inline-flex rounded-lg border border-[var(--surface-edge)] surface-inset p-0.5">
                 {dailyUsageOptions.map(option => <button key={option.value} type="button" onClick={() => setDailyUsageDays(option.value)}
@@ -481,7 +482,7 @@ export default function KeyUsagePage() {
             </div> : <div className="px-8 py-8 text-center text-sm surface-muted">{t('keyUsage.noDailyUsage')}</div>}
           </div>}
           {modelStats.length > 0 && <div className="card fade-up fade-up-delay-4 overflow-hidden">
-            <div className="border-b border-[var(--surface-edge)] px-5 py-4 sm:px-8 sm:py-5"><h3 className="text-sm font-semibold uppercase tracking-wider surface-muted">{t('keyUsage.modelStats')}</h3></div>
+            <div className="section-head"><h3 className="text-sm font-semibold uppercase tracking-wider surface-muted">{t('keyUsage.modelStats')}</h3></div>
             <div className="record-table-scroll table-container overflow-x-auto">
               <table className="record-table w-full">
                 <thead><tr className="border-b border-[var(--surface-edge)] surface-inset">
@@ -503,7 +504,7 @@ export default function KeyUsagePage() {
           </div>}
         </div> : null}
       </div>}
-      {failed && !showLoading && <ErrorState title={t('keyUsage.queryFailed')} message={queryError || t('keyUsage.queryFailedRetry')} onRetry={() => void query()} />}
+      {failed && !showLoading && <ErrorState className="card state-card" title={t('keyUsage.queryFailed')} message={queryError || t('keyUsage.queryFailedRetry')} onRetry={() => void query()} />}
     </main>
 
     <footer className="shell-surface relative z-10 px-4 py-6 sm:px-6">

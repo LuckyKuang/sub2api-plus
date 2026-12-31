@@ -49,11 +49,11 @@ export default function OpenAIFastPolicySettings({ value, onChange }: { value: {
   const { t } = useTranslation()
   const rules = value.rules ?? []
   const update = (index: number, patch: Partial<OpenAIFastPolicyRule>) => onChange({ ...value, rules: rules.map((rule, i) => i === index ? { ...rule, ...patch } : rule) })
-  return <section className="card workspace-shell space-y-4 p-5" data-testid="openai-fast-policy-settings"><div><h2 className="text-lg font-semibold">{t('admin.settings.openaiFastPolicy.title')}</h2><p className="text-sm surface-muted">{t('admin.settings.openaiFastPolicy.description')}</p></div>
+  return <section className="card workspace-shell" data-testid="openai-fast-policy-settings"><div className="section-head"><div className="card-header-stack"><h2 className="text-lg font-semibold">{t('admin.settings.openaiFastPolicy.title')}</h2><p className="text-sm surface-muted">{t('admin.settings.openaiFastPolicy.description')}</p></div></div><div className="section-body space-y-4">
     {rules.length === 0 && <p className="rounded-lg border border-dashed border-[var(--surface-edge)] p-6 text-center text-sm surface-muted">{t('admin.settings.openaiFastPolicy.empty')}</p>}
     {rules.map((rule, index) => {
       const hasModels = Boolean(rule.model_whitelist?.length)
-      return <article key={index} className="space-y-4 rounded-lg border border-[var(--surface-edge)] p-4" data-testid={`openai-fast-policy-rule-${index}`}>
+      return <article key={index} className="surface-subcard space-y-4 p-4" data-testid={`openai-fast-policy-rule-${index}`}>
         <div className="flex items-center justify-between"><h3 className="text-sm font-medium">{t('admin.settings.openaiFastPolicy.ruleHeader', { index: index + 1 })}</h3><Button variant="ghost" aria-label={t('admin.settings.openaiFastPolicy.removeRule')} onClick={() => onChange({ ...value, rules: rules.filter((_, i) => i !== index) })}>×</Button></div>
         <p className="text-xs surface-muted" data-testid={`openai-fast-policy-summary-${index}`}>{t(hasModels ? 'admin.settings.openaiFastPolicy.summaryTargetModels' : 'admin.settings.openaiFastPolicy.summaryAllModels')} → {rule.action}{hasModels ? ` · ${t('admin.settings.openaiFastPolicy.summaryOtherModels')} → ${rule.fallback_action ?? 'pass'}` : ''}</p>
         <div className="grid gap-3 md:grid-cols-3"><Select label={t('admin.settings.openaiFastPolicy.serviceTier')} value={rule.service_tier} options={options(tiers)} onChange={service_tier => update(index, { service_tier: String(service_tier) as OpenAIFastPolicyRule['service_tier'] })} /><Select label={t('admin.settings.openaiFastPolicy.action')} value={rule.action} options={options(actions)} onChange={action => update(index, { action: String(action) as OpenAIFastPolicyRule['action'] })} /><Select label={t('admin.settings.openaiFastPolicy.scope')} value={rule.scope} options={options(scopes)} onChange={scope => update(index, { scope: String(scope) as OpenAIFastPolicyRule['scope'] })} /></div>
@@ -64,5 +64,5 @@ export default function OpenAIFastPolicySettings({ value, onChange }: { value: {
       </article>
     })}
     <Button variant="secondary" onClick={() => onChange({ ...value, rules: [...rules, { service_tier: 'all', action: 'pass', scope: 'all', user_ids: [], model_whitelist: [] }] })}>{t('admin.settings.openaiFastPolicy.addRule')}</Button>
-  </section>
+  </div></section>
 }

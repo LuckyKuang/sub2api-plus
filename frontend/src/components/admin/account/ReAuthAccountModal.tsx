@@ -766,7 +766,7 @@ export default function ReAuthAccountModal(props: Props) {
                     onCompleted={handleNativeReauthorized}
                     key={reauthGeneration} />
                 </div> : props.account && hasLegacyOAuthFlow ? <div className="space-y-4">
-                  <div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-4">
+                  <div className="surface-subcard p-4">
                     <div className="flex items-center gap-3">
                       <div className={cls([
                     'flex h-10 w-10 items-center justify-center rounded-lg bg-linear-to-br',
@@ -817,7 +817,7 @@ export default function ReAuthAccountModal(props: Props) {
                         </label>
                       </div>
                     </fieldset> : null}
-                  {isGemini ? <div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-4">
+                  {isGemini ? <div className="surface-subcard p-4">
                       <div className="mb-2 text-sm font-medium surface-muted">{t('admin.accounts.oauth.gemini.oauthTypeLabel')}</div>
                       <div className="flex items-center gap-3">
                         <div className={cls([

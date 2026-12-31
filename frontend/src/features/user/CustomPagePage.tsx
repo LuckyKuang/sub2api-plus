@@ -192,7 +192,7 @@ export default function CustomPagePage() {
   </div></Workspace>
   if (!item || (!slug && !validUrl)) return <Workspace>
     <div className="flex h-full items-center justify-center p-10 text-center">
-      <div className="max-w-md">
+      <div className="state-card max-w-md">
         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full surface-inset">
           <Icon name="link" size="lg" className="text-gray-400" />
         </div>

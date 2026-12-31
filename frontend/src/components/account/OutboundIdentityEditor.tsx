@@ -117,7 +117,7 @@ export default function OutboundIdentityEditor(props: Props) {
 
   return (
     <>
-      {visible ? <section className="space-y-3 rounded-lg border border-[var(--surface-edge)] p-4">
+      {visible ? <section className="modal-section">
         <h3 className="text-sm font-semibold">{t('admin.settings.outboundIdentity.title')}</h3>
         {!policy && !policyError ? <p className="text-xs surface-muted">{t('common.loading')}</p> : null}
         {policyError ? <p className="text-xs text-red-600" role="alert">{t('admin.settings.outboundIdentity.loadFailed')}</p> : null}

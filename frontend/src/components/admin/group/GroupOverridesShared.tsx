@@ -17,7 +17,7 @@ export const platformColorClass = (platform?: string) => {
 
 export function GroupOverridesSummary({ group, labelKey, value }: { group: AdminGroup; labelKey: string; value: string | number }) {
   const { t } = useTranslation()
-  return <div className="flex flex-wrap items-center gap-3 rounded-lg surface-inset px-4 py-2.5 text-sm">
+  return <div className="flex flex-wrap items-center gap-3 surface-subcard px-4 py-2.5 text-sm">
     <span className={`inline-flex items-center gap-1.5 ${platformColorClass(group.platform)}`}>
       <PlatformIcon platform={group.platform} size="sm" />
       {t('admin.groups.platforms.' + group.platform, platformLabel(group.platform))}

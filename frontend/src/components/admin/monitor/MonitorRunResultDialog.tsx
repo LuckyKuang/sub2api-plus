@@ -27,7 +27,7 @@ export default function MonitorRunResultDialog(props: Props) {
       footer={<><div className="flex justify-end">
         <button className="btn btn-primary" onClick={() => emit('close')}>{t('common.close')}</button>
       </div></>}>
-      <div className="space-y-2">
+      <div className="modal-section">
         {props.results.map(r => (
           <div className="surface-subcard flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm" key={r.model}>
             <div className="flex flex-col">

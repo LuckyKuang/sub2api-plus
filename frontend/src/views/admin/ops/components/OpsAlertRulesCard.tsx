@@ -386,10 +386,10 @@ export default function OpsAlertRulesCard(props: any) {
 
   return (
     <>
-      <div className={cls("glass-surface p-6", props.className)}>
-              <div className="mb-4 flex flex-wrap items-start justify-between gap-3 sm:gap-4">
+      <div className={cls("card", props.className)}>
+              <div className="section-head flex flex-wrap items-start justify-between gap-3 sm:gap-4">
                 <div>
-                  <h3 className="text-sm font-bold text-gray-900 dark:text-white">{t('admin.ops.alertRules.title')}</h3>
+                  <h3 className="card-title">{t('admin.ops.alertRules.title')}</h3>
                   <p className="mt-1 text-xs surface-muted">{t('admin.ops.alertRules.description')}</p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -408,7 +408,8 @@ export default function OpsAlertRulesCard(props: any) {
                   </button>
                 </div>
               </div>
-              {loading ? <div className="py-10 text-center text-sm surface-muted">{t('admin.ops.alertRules.loading')}</div> : sortedRules.length === 0 ? <div className="rounded-lg border border-dashed border-[var(--surface-edge)] p-8 text-center text-sm surface-muted">{t('admin.ops.alertRules.empty')}</div> : <div className="max-h-[520px] overflow-hidden rounded-lg border border-[var(--surface-edge)]">
+              <div className="section-body flex min-h-0 flex-1 flex-col">
+              {loading ? <div className="py-10 text-center text-sm surface-muted">{t('admin.ops.alertRules.loading')}</div> : sortedRules.length === 0 ? <div className="state-card text-sm surface-muted">{t('admin.ops.alertRules.empty')}</div> : <div className="max-h-[520px] overflow-hidden rounded-lg border border-[var(--surface-edge)]">
                   <div className="record-table-scroll max-h-[520px] overflow-y-auto">
                     {!isDesktopViewport ? <div className="divide-y divide-[var(--surface-edge)]">
                         {sortedRules.map((row) => (<div className="space-y-2 p-4" key={row.id}>
@@ -466,6 +467,7 @@ export default function OpsAlertRulesCard(props: any) {
                       </table>}
                   </div>
                 </div>}
+              </div>
               <BaseDialog open={showEditor}
                 title={editingId ? t('admin.ops.alertRules.editTitle') : t('admin.ops.alertRules.createTitle')}
                 width="wide"

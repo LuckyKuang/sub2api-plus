@@ -145,12 +145,12 @@ export default function ImportDataModal(props: Props) {
             </div>
             <input className="hidden" type="file" accept="application/json,.json" onChange={handleFileChange} ref={fileInput} />
           </div>
-          {result ? <div className="space-y-2 rounded-lg border border-[var(--surface-edge)] p-4">
+          {result ? <div className="modal-section">
             <div className="text-sm font-medium text-gray-900 dark:text-white">{t('admin.proxies.dataImportResult')}</div>
             <div className="text-sm surface-muted">{t('admin.proxies.dataImportResultSummary', result as unknown as Record<string, unknown>)}</div>
             {errorItems.length ? <div className="mt-2">
               <div className="text-sm font-medium text-red-600 dark:text-red-400">{t('admin.proxies.dataImportErrors')}</div>
-              <div className="mt-2 max-h-48 overflow-auto rounded-lg surface-inset p-3 font-mono text-xs">
+              <div className="mt-2 max-h-48 overflow-auto surface-subcard p-3 font-mono text-xs">
                 {errorItems.map((item, idx) => (<div className="whitespace-pre-wrap" key={idx}>{item.kind}{" "}{item.name || item.proxy_key || '-'}{" — "}{item.message}</div>))}
               </div>
             </div> : null}

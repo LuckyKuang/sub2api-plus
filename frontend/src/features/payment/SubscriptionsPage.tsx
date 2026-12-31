@@ -128,10 +128,10 @@ export default function SubscriptionsPage() {
   ]
 
   return <div className="workspace-page subscriptions-page">
-    <header className="card workspace-fixed subscriptions-heading flex flex-wrap items-center justify-between gap-3 p-4" data-testid="subscriptions-heading">
-      <div>
-        <h2 className="text-[15px] font-semibold">{t('userSubscriptions.title')}</h2>
-        <p className="mt-0.5 text-xs surface-muted">{t('userSubscriptions.description')}</p>
+    <header className="card workspace-fixed page-head-card subscriptions-heading" data-testid="subscriptions-heading">
+      <div className="page-head-copy">
+        <h2 className="page-head-title">{t('userSubscriptions.title')}</h2>
+        <p className="page-head-desc">{t('userSubscriptions.description')}</p>
       </div>
     </header>
     <UserCardScroll label={t('userSubscriptions.title')} data-testid="subscriptions-activity">
@@ -145,24 +145,24 @@ export default function SubscriptionsPage() {
       {loading ? <div role="status" className="flex justify-center py-10">
         <span className="sr-only">{t('common.loading')}</span>
         <div className="h-7 w-7 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" />
-      </div> : current.length === 0 ? <div className="card workspace-shell p-8 text-center">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full surface-inset">
+      </div> : current.length === 0 ? <div className="card workspace-shell state-card">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl surface-inset">
           <Icon name="creditCard" size="lg" className="text-gray-400" />
         </div>
-        <h4 className="mb-1.5 text-base font-semibold text-gray-900 dark:text-white">{t('userSubscriptions.noActiveSubscriptions')}</h4>
+        <h4 className="text-base font-semibold text-gray-900 dark:text-white">{t('userSubscriptions.noActiveSubscriptions')}</h4>
         <p className="text-[13px] surface-muted">{t('userSubscriptions.noActiveSubscriptionsDesc')}</p>
       </div> : <section aria-labelledby="current-subscriptions-title" className="subscriptions-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {current.map(subscription => {
           const platform = subscription.group?.platform || ''
           const group = subscription.group
-          return <div key={subscription.id} data-testid="subscription-card" className={cx('glass-surface overflow-hidden border', platformBorderClass(platform))}>
+          return <div key={subscription.id} data-testid="subscription-card" className={cx('card overflow-hidden', platformBorderClass(platform))}>
             <div className="flex flex-col items-stretch gap-2.5 border-b border-[var(--surface-edge)] p-3.5">
               <div className="flex min-w-0 flex-1 items-start gap-2.5">
                 <div className={cx('console-data-mark h-1.5 w-1.5 shrink-0 rounded-full', platformAccentDotClass(platform))} />
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <h3 className="break-words text-[13px] font-semibold text-gray-900 dark:text-white [overflow-wrap:anywhere]">{group?.name || `Group #${subscription.group_id}`}</h3>
-                    <span className={cx('rounded-md border px-1.5 py-0.5 text-[11px] font-medium', platformBadgeClass(platform))}>{platformLabel(platform)}</span>
+                    <span className={cx('rounded-lg border px-1.5 py-0.5 text-[11px] font-medium', platformBadgeClass(platform))}>{platformLabel(platform)}</span>
                   </div>
                   {group?.description && <p className="mt-0.5 break-words text-xs surface-muted [overflow-wrap:anywhere]">{group.description}</p>}
                   <div className="mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5 text-[11px] tabular-nums surface-muted">
@@ -174,12 +174,12 @@ export default function SubscriptionsPage() {
                 </div>
               </div>
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-                <span className={cx('rounded-md px-1.5 py-0.5 text-[11px] font-medium', subscription.status === 'active'
+                <span className={cx('rounded-lg px-1.5 py-0.5 text-[11px] font-medium', subscription.status === 'active'
                   ? 'bg-emerald-100/[0.15] text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
                   : 'bg-red-100/[0.15] text-red-700 dark:bg-red-900/40 dark:text-red-300')}>
                   {t(`userSubscriptions.status.${subscription.status}`)}
                 </span>
-                {subscription.status === 'active' && <button className={cx('rounded-lg px-2.5 py-1 text-xs font-semibold text-white transition-colors', platformButtonClass(platform))}
+                {subscription.status === 'active' && <button className={cx('rounded-xl px-2.5 py-1 text-xs font-semibold text-white transition-colors', platformButtonClass(platform))}
                   onClick={() => navigate({ pathname: '/purchase', search: `?tab=subscription&group=${encodeURIComponent(String(subscription.group_id))}` })}>
                   {t('payment.renewNow')}
                 </button>}

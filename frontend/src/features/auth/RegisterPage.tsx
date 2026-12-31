@@ -125,10 +125,12 @@ export default function RegisterPage() {
     } catch (err) { useAppStore.getState().showError(requestMessage(err, t('auth.turnstileFailed'))) } finally { setBusy(false); resetCaptcha() }
   }
   return <AuthLayout title={t('auth.createAccount')} subtitle={t('auth.signUpToStart', { siteName: settings?.site_name || 'Sub2API Plus' })} footer={<>{t('auth.alreadyHaveAccount')} <Link className="font-medium text-primary-600 transition-colors hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300" to="/login">{t('auth.signIn')}</Link></>}>
-    {settings && !settings.registration_enabled ? <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50/[0.15] p-3 dark:border-amber-800/50 dark:bg-amber-900/20">
-      <Icon name="exclamationCircle" className="shrink-0 text-amber-500" />
-      <p className="text-[13px] text-amber-700 dark:text-amber-400">{t('auth.registrationDisabled')}</p>
-    </div> : <form onSubmit={submit} className="space-y-3.5" noValidate>
+    {settings && !settings.registration_enabled ? <div role="alert" className="modal-section border-amber-200 bg-amber-50/[0.15] dark:border-amber-800/50 dark:bg-amber-900/20">
+      <div className="flex items-start gap-2.5">
+        <Icon name="exclamationCircle" className="shrink-0 text-amber-500" />
+        <p className="text-[13px] text-amber-700 dark:text-amber-400">{t('auth.registrationDisabled')}</p>
+      </div>
+    </div> : <form onSubmit={submit} className="space-y-4" noValidate>
       <div>
         <label htmlFor="register-email" className="input-label">{t('auth.emailLabel')}</label>
         <div className="relative">

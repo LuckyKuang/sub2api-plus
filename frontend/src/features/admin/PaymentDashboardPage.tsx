@@ -65,10 +65,10 @@ export default function PaymentDashboardPage() {
   useEffect(() => { void loadDashboard(days, sourceFilter) }, [days, sourceFilter]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return <div className="space-y-6">
-    <div className="card px-3.5 py-2.5" data-testid="payment-dashboard-toolbar">
+    <div className="card px-4 py-3" data-testid="payment-dashboard-toolbar">
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Select value={sourceFilter} options={sourceFilters} className="w-36" onChange={value => setSourceFilter(String(value ?? ''))} />
-        <div className="inline-flex h-[var(--control-height)] overflow-hidden rounded-lg border border-[var(--surface-edge)]">
+        <div className="inline-flex h-[var(--control-height)] overflow-hidden rounded-[var(--surface-radius-control)] border border-[var(--surface-edge)]">
           {DAYS_OPTIONS.map(d => <button key={d} type="button"
             className={'inline-flex h-full items-center px-3 text-xs font-medium transition-colors surface-control ' + (days === d
               ? 'bg-primary-600 text-white'
@@ -83,44 +83,48 @@ export default function PaymentDashboardPage() {
       </div>
     </div>
     {loading
-      ? <div className="flex items-center justify-center py-12"><LoadingSpinner /></div>
+      ? <div className="card state-card"><LoadingSpinner /></div>
       : stats && <>
         <OrderStatsCards stats={stats} />
         <DailyRevenueChart data={stats.daily_series || []} loading={loading} />
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div className="card p-4">
-            <h3 className="mb-4 text-sm font-semibold text-gray-900 dark:text-white">{t('payment.admin.paymentDistribution')}</h3>
-            {!stats.payment_methods?.length
-              ? <div className="flex h-32 items-center justify-center text-sm surface-muted">{t('payment.admin.noData')}</div>
-              : <div className="space-y-3">
-                {stats.payment_methods.map(method => <div key={method.type} className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className={'console-data-mark inline-block h-3 w-3 rounded-full ' + methodColor(method.type)}></span>
-                    <span className="text-sm surface-muted">{t('payment.methods.' + method.type, method.type)}</span>
-                  </div>
-                  <div className="space-y-1 text-right">
-                    {sortedAmounts(method.amount).map(([currency, amount]) => <span key={currency} className="block text-sm font-medium text-gray-900 dark:text-white">{formatMoney(currency, amount)}</span>)}
-                    <span className="ml-2 text-xs surface-muted">({method.count})</span>
-                  </div>
-                </div>)}
-              </div>}
-          </div>
-          <div className="card p-4">
-            <h3 className="mb-4 text-sm font-semibold text-gray-900 dark:text-white">{t('payment.admin.topUsers')}</h3>
-            {!hasTopUsers(stats.top_users)
-              ? <div className="flex h-32 items-center justify-center text-sm surface-muted">{t('payment.admin.noData')}</div>
-              : <div className="space-y-2">
-                {sortedTopUsers(stats.top_users).map(([currency, users]) => <div key={currency} className="space-y-2">
-                  <p className="text-xs font-semibold surface-muted">{currency}</p>
-                  {users.map((user, idx) => <div key={user.user_id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 hover:surface-hover">
-                    <div className="flex min-w-0 flex-1 items-center gap-3">
-                      <span className={'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ' + rankClass(idx)}>{idx + 1}</span>
-                      <span className="min-w-0 break-all text-sm surface-muted">{user.email}</span>
+          <div className="card">
+            <div className="section-head"><h3 className="card-title">{t('payment.admin.paymentDistribution')}</h3></div>
+            <div className="section-body">
+              {!stats.payment_methods?.length
+                ? <div className="state-card text-sm surface-muted">{t('payment.admin.noData')}</div>
+                : <div className="space-y-3">
+                  {stats.payment_methods.map(method => <div key={method.type} className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className={'console-data-mark inline-block h-3 w-3 rounded-full ' + methodColor(method.type)}></span>
+                      <span className="text-sm surface-muted">{t('payment.methods.' + method.type, method.type)}</span>
                     </div>
-                    <span className="text-sm font-medium text-gray-900 dark:text-white">{formatMoney(currency, user.amount)}</span>
+                    <div className="space-y-1 text-right">
+                      {sortedAmounts(method.amount).map(([currency, amount]) => <span key={currency} className="block text-sm font-medium text-gray-900 dark:text-white">{formatMoney(currency, amount)}</span>)}
+                      <span className="ml-2 text-xs surface-muted">({method.count})</span>
+                    </div>
                   </div>)}
-                </div>)}
-              </div>}
+                </div>}
+            </div>
+          </div>
+          <div className="card">
+            <div className="section-head"><h3 className="card-title">{t('payment.admin.topUsers')}</h3></div>
+            <div className="section-body">
+              {!hasTopUsers(stats.top_users)
+                ? <div className="state-card text-sm surface-muted">{t('payment.admin.noData')}</div>
+                : <div className="space-y-2">
+                  {sortedTopUsers(stats.top_users).map(([currency, users]) => <div key={currency} className="space-y-2">
+                    <p className="text-xs font-semibold surface-muted">{currency}</p>
+                    {users.map((user, idx) => <div key={user.user_id} className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--surface-radius-item)] px-3 py-2 hover:surface-hover">
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <span className={'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ' + rankClass(idx)}>{idx + 1}</span>
+                        <span className="min-w-0 break-all text-sm surface-muted">{user.email}</span>
+                      </div>
+                      <span className="text-sm font-medium text-gray-900 dark:text-white">{formatMoney(currency, user.amount)}</span>
+                    </div>)}
+                  </div>)}
+                </div>}
+            </div>
           </div>
         </div>
       </>}

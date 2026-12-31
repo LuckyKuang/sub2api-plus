@@ -41,13 +41,13 @@ export default function ForgotPasswordPage() {
   }
   return <AuthLayout spacious title={t('auth.forgotPasswordTitle')} subtitle={t('auth.forgotPasswordHint')} footer={<>{t('auth.rememberedPassword')} <Link className="text-primary-600 dark:text-primary-400" to="/login">{t('auth.signIn')}</Link></>}>
     {sent ? <div role="status" className="space-y-6 text-center">
-      <div className="rounded-lg border border-green-200 bg-green-50/[0.15] p-6 dark:border-green-800/50 dark:bg-green-900/20">
-        <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-green-100/[0.15] text-green-600 dark:bg-green-800/50 dark:text-green-400"><Icon name="checkCircle" size="md" /></span>
+      <div className="modal-section state-card border-green-200 bg-green-50/[0.15] dark:border-green-800/50 dark:bg-green-900/20">
+        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-green-100/[0.15] text-green-600 dark:bg-green-800/50 dark:text-green-400"><Icon name="checkCircle" size="md" /></span>
         <h3 className="text-lg font-semibold text-green-800 dark:text-green-200">{t('auth.resetEmailSent')}</h3>
-        <p className="mt-2 text-sm text-green-700 dark:text-green-300">{t('auth.resetEmailSentHint')}</p>
+        <p className="text-sm text-green-700 dark:text-green-300">{t('auth.resetEmailSentHint')}</p>
       </div>
       <Link to="/login" className="inline-flex items-center gap-2 font-medium text-primary-600 dark:text-primary-400"><Icon name="arrowLeft" />{t('auth.backToLogin')}</Link>
-    </div> : <form className="space-y-5" onSubmit={submit} noValidate>
+    </div> : <form className="space-y-4" onSubmit={submit} noValidate>
       <div>
         <label htmlFor="email" className="input-label">{t('auth.emailLabel')}</label>
         <div className="relative">

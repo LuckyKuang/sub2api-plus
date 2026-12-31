@@ -251,7 +251,7 @@ export default function RegistrationEmailBlacklistEditor(props: any) {
               onClick={save}>{saving ? t('common.saving') : t('admin.settings.registration.emailBlacklist.save')}</button>
           </div></Fragment>}>
           <div className="space-y-5">
-            <section>
+            <section className="modal-section">
               <label className="text-sm font-medium text-gray-700 dark:text-gray-300" htmlFor="email-blacklist-bulk">{t('admin.settings.registration.emailBlacklist.bulkLabel')}</label>
               <textarea className="input mt-2 w-full font-mono text-sm"
                 id="email-blacklist-bulk"
@@ -284,7 +284,7 @@ export default function RegistrationEmailBlacklistEditor(props: any) {
                 })}
               </p> : null}
             </section>
-            <section>
+            <section className="modal-section">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="text-sm font-medium text-gray-700 dark:text-gray-300">
                   {t('admin.settings.registration.emailBlacklist.listLabel', { count: formatCount(draft.length) })}
@@ -310,7 +310,7 @@ export default function RegistrationEmailBlacklistEditor(props: any) {
                     onClick={clearDraft}>{t('admin.settings.registration.emailBlacklist.clear')}</button>
                 </div>
               </div>
-              <div className="mt-2 max-h-80 overflow-y-auto rounded-lg border border-[var(--surface-edge)]">
+              <div className="mt-2 max-h-80 overflow-y-auto surface-subcard">
                 {draft.length === 0 ? <p className="p-4 text-sm text-gray-500 dark:text-gray-400">{t('admin.settings.registration.emailBlacklist.empty')}</p> : filtered.length === 0 ? <p className="p-4 text-sm text-gray-500 dark:text-gray-400">{t('admin.settings.registration.emailBlacklist.noMatch')}</p> : <ul className="divide-y divide-[var(--surface-edge)]">
                   {visible.map((email) => (<li className="flex items-center justify-between gap-3 px-3 py-1.5" data-testid="email-blacklist-row" key={email}>
                     <span className="min-w-0 truncate font-mono text-sm text-gray-800 dark:text-gray-200" title={email}>
@@ -365,7 +365,7 @@ export default function RegistrationEmailBlacklistEditor(props: any) {
             <p className="text-sm text-gray-600 dark:text-gray-400">
               {t('admin.settings.registration.emailBlacklist.disableMessage', { count: formatCount(matchedUsers.length) })}
             </p>
-            <ul className="max-h-72 divide-y divide-[var(--surface-edge)] overflow-y-auto rounded-lg border border-[var(--surface-edge)]"
+            <ul className="max-h-72 divide-y divide-[var(--surface-edge)] overflow-y-auto surface-subcard"
               data-testid="email-blacklist-matched-users">
               {matchedUsers.map((user) => (<li className="flex items-center justify-between gap-3 px-3 py-1.5 text-sm" key={user.id}>
                 <span className="min-w-0 truncate font-mono text-gray-800 dark:text-gray-200" title={user.email}>{user.email}</span>

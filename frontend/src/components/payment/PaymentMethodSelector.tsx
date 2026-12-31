@@ -53,7 +53,7 @@ export function PaymentMethodSelector({ methods, selected, onSelect }: { methods
     <label className="mb-2 block text-sm font-medium surface-muted">{t('payment.paymentMethod')}</label>
     <div data-testid="payment-method-grid" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
       {sortedMethods.map(method => <button key={method.type} type="button" title={methodLabel(method)} disabled={!method.available} aria-pressed={selected === method.type}
-        className={cx('relative flex h-[60px] min-w-0 flex-col items-center justify-center rounded-lg border px-3 transition-all',
+        className={cx('relative flex h-[60px] min-w-0 flex-col items-center justify-center rounded-xl border px-3 transition-all',
           !method.available ? 'cursor-not-allowed border-[var(--surface-edge)] surface-inset opacity-50'
             : selected === method.type ? methodSelectedClass(method.type)
               : 'border-[var(--surface-edge)] surface-inset text-gray-700 hover:border-gray-400 dark:text-gray-200 dark:hover:border-dark-500')}

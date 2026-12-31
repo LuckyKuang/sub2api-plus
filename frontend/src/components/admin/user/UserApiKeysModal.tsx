@@ -213,7 +213,7 @@ export default function UserApiKeysModal(props: Props) {
     <>
       <BaseDialog open={props.show} title={t('admin.users.userApiKeys')} width="wide" onClose={handleClose}>
         {props.user ? <div className="space-y-4">
-          <div className="flex items-center gap-3 rounded-lg surface-inset p-4">
+          <div className="flex items-center gap-3 surface-subcard p-4">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100/[0.15] dark:bg-primary-900/30">
               <span className="text-lg font-medium text-primary-700 dark:text-primary-300">{props.user.email.charAt(0).toUpperCase()}</span>
             </div>
@@ -230,7 +230,7 @@ export default function UserApiKeysModal(props: Props) {
                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
             </svg>
           </div> : apiKeys.length === 0 ? <div className="py-8 text-center"><p className="text-sm surface-muted">{t('admin.users.noApiKeys')}</p></div> : <div className="max-h-96 space-y-3 overflow-y-auto" onScroll={closeGroupSelector} ref={scrollContainerRef}>
-            {apiKeys.map((key) => (<div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-4" key={key.id}>
+            {apiKeys.map((key) => (<div className="surface-subcard p-4" key={key.id}>
               <div className="flex items-start justify-between">
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 flex items-center gap-2">

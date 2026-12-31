@@ -90,8 +90,9 @@ cleanup, including React StrictMode remounts.
 Reuse the existing token ladder and the CSS-first Tailwind v4 theme in
 `src/style.css` (`tailwind-base.css`, `tailwind-components.css` and
 `tailwind-utilities.css` preserve the v3 cascade order). The default ocean-breeze
-theme uses a white canvas, the `#2563eb` blue accent, a 20/16/12/8/6 radius
-ladder and the self-hosted Plus Jakarta Sans face; the configured accent,
+theme uses a soft neutral canvas (`#f2f4f1`), the `#2563eb` blue accent, a
+20/16/12/8/6 radius ladder and the self-hosted Plus Jakarta Sans face; the
+configured accent,
 card transparency and background image settings remain compatible. The v3 sRGB
 palette, preflight defaults, radius/shadow ladder and `space-y-*` sibling spacing
 are pinned for equivalence; new component CSS that uses `@apply` outside the main

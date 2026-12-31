@@ -92,7 +92,7 @@ export default function UserCreateModal(props: Props) {
           <button className="btn btn-secondary" onClick={() => emit('close')} type="button">{t('common.cancel')}</button>
           <button className="btn btn-primary" type="submit" form="create-user-form" disabled={loading}>{loading ? t('admin.users.creating') : t('common.create')}</button>
         </div></Fragment>}>
-        <form className="space-y-5" id="create-user-form" onSubmit={($event: any) => { $event.preventDefault(); submit() }}>
+        <form className="modal-section" id="create-user-form" onSubmit={($event: any) => { $event.preventDefault(); submit() }}>
           <div>
             <label className="input-label">{t('admin.users.email')}</label>
             <input className="input"

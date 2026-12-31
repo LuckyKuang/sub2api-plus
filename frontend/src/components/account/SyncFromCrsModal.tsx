@@ -166,8 +166,9 @@ export default function SyncFromCrsModal(props: Props) {
           id="sync-from-crs-form"
           onSubmit={($event: any) => { $event.preventDefault(); handlePreview() }}>
           <div className="text-sm surface-muted">{t('admin.accounts.syncFromCrsDesc')}</div>
-          <div className="rounded-lg surface-inset p-3 text-xs surface-muted">{t('admin.accounts.crsUpdateBehaviorNote')}</div>
+          <div className="surface-subcard p-3 text-xs surface-muted">{t('admin.accounts.crsUpdateBehaviorNote')}</div>
           <div className="rounded-lg border border-amber-200 bg-amber-50/[0.15] p-3 text-xs text-amber-600 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-400">{t('admin.accounts.crsVersionRequirement')}</div>
+          <section className="modal-section">
           <div className="grid grid-cols-1 gap-4">
             <div>
               <label className="input-label" htmlFor="crs-base-url">{t('admin.accounts.crsBaseUrl')}</label>
@@ -210,6 +211,7 @@ export default function SyncFromCrsModal(props: Props) {
               {t('admin.accounts.syncProxies')}
             </label>
           </div>
+          </section>
         </form> : currentStep === 'preview' && previewResult ? <div className="space-y-4">
           {previewResult.existing_accounts.length ? <div className="rounded-lg surface-inset p-3">
             <div className="mb-2 text-sm font-medium surface-muted">
@@ -238,7 +240,7 @@ export default function SyncFromCrsModal(props: Props) {
                 <button className="text-xs hover:text-gray-600 surface-control surface-muted" type="button" onClick={selectNone}>{t('admin.accounts.crsSelectNone')}</button>
               </div>
             </div>
-            <div className="max-h-48 overflow-auto rounded-lg border border-[var(--surface-edge)] p-2">
+            <div className="surface-subcard max-h-48 overflow-auto p-2">
               {previewResult.new_accounts.map((acc) => (<label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:surface-hover" key={acc.crs_account_id}>
                 <input className="rounded border-[var(--surface-edge)]"
                   type="checkbox"
@@ -254,7 +256,7 @@ export default function SyncFromCrsModal(props: Props) {
             <span>{t('admin.accounts.syncProxies')}:</span>
             <span className={cls(form.sync_proxies ? 'text-green-600 dark:text-green-400' : 'surface-muted')}>{form.sync_proxies ? t('common.yes') : t('common.no')}</span>
           </div>
-          {!previewResult.new_accounts.length ? <div className="rounded-lg surface-inset p-4 text-center text-sm surface-muted">
+          {!previewResult.new_accounts.length ? <div className="surface-subcard p-4 text-center text-sm surface-muted">
             {t('admin.accounts.crsNoNewAccounts')}
             {" "}
             {previewResult.existing_accounts.length ? <span>
@@ -262,12 +264,12 @@ export default function SyncFromCrsModal(props: Props) {
             </span> : null}
           </div> : null}
         </div> : currentStep === 'result' && result ? <div className="space-y-4">
-          <div className="space-y-2 rounded-lg border border-[var(--surface-edge)] p-4">
+          <div className="modal-section">
             <div className="text-sm font-medium text-gray-900 dark:text-white">{t('admin.accounts.syncResult')}</div>
             <div className="text-sm surface-muted">{t('admin.accounts.syncResultSummary', result as unknown as Record<string, unknown>)}</div>
             {errorItems.length ? <div className="mt-2">
               <div className="text-sm font-medium text-red-600 dark:text-red-400">{t('admin.accounts.syncErrors')}</div>
-              <div className="mt-2 max-h-48 overflow-auto rounded-lg surface-inset p-3 font-mono text-xs">
+              <div className="mt-2 max-h-48 overflow-auto surface-subcard p-3 font-mono text-xs">
                 {errorItems.map((item, idx) => (<div className="whitespace-pre-wrap" key={idx}>
                   {item.kind}
                   {" "}

@@ -70,9 +70,9 @@ export function OpsConcurrencyCard({ platform, groupId }: { platform: string; gr
   })
   const rows = query.data?.rows ?? []
   const dimension = users ? 'byUser' : groupId ? 'byAccount' : platform ? 'byGroup' : 'byPlatform'
-  return <div data-testid="ops-concurrency-card" className="glass-surface flex h-[360px] min-w-0 flex-col overflow-hidden p-6">
-    <div className="mb-4 flex shrink-0 items-center justify-between gap-3">
-      <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white"><Icon name="bolt" className="text-blue-500" />{t('admin.ops.concurrency.title')}</h3>
+  return <div data-testid="ops-concurrency-card" className="card flex h-[360px] min-w-0 flex-col overflow-hidden">
+    <div className="section-head flex shrink-0 items-center justify-between gap-3">
+      <h3 className="card-title flex items-center gap-2"><Icon name="bolt" className="text-blue-500" />{t('admin.ops.concurrency.title')}</h3>
       <div className="flex items-center gap-2">
         <button type="button" className="surface-control flex rounded-lg px-2 py-1 hover:surface-hover" aria-pressed={users}
           title={t(users ? 'admin.ops.concurrency.switchToPlatform' : 'admin.ops.concurrency.switchToUser')} onClick={() => setUsers(!users)}><Icon name="user" size="xs" /></button>
@@ -80,7 +80,8 @@ export function OpsConcurrencyCard({ platform, groupId }: { platform: string; gr
           title={t('common.refresh')} onClick={() => void query.refetch()}><Icon name="refresh" size="xs" className={query.isFetching ? 'animate-spin' : ''} /></button>
       </div>
     </div>
-    {query.error && <p role="alert" className="mb-3 text-xs text-red-600">{t('admin.ops.concurrency.loadFailed')}</p>}
+    <div className="section-body flex min-h-0 flex-1 flex-col gap-3">
+    {query.error && <p role="alert" className="text-xs text-red-600">{t('admin.ops.concurrency.loadFailed')}</p>}
     {query.data?.enabled === false ? <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-[var(--surface-edge)] text-sm surface-muted">{t('admin.ops.concurrency.disabledHint')}</div> :
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[var(--surface-edge)]">
         <div className="flex shrink-0 items-center justify-between border-b border-[var(--surface-edge)] px-3 py-2 text-[10px] surface-muted">
@@ -110,5 +111,6 @@ export function OpsConcurrencyCard({ platform, groupId }: { platform: string; gr
             </div>
           })}</div>}
       </div>}
+    </div>
   </div>
 }

@@ -55,7 +55,7 @@ export default function CNOAuthPanel(props: Props) {
   }
 
   return (
-    <div className={cls("space-y-3 rounded-lg border border-[var(--surface-edge)] p-4", props.className)}
+    <div className={cls("modal-section", props.className)}
       data-testid="cn-oauth-panel">
       <p className="text-sm font-medium">{t('admin.accounts.oauth.domestic.title', { platform: label })}</p>
       <p className="input-hint">

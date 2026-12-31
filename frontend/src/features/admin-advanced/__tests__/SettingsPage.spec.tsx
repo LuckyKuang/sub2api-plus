@@ -1170,7 +1170,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     fireEvent.click(within(promptSection).getByText('admin.settings.gatewayForwarding.addSystemBlock'))
     const blocks = within(promptSection).getAllByRole('textbox')
     fireEvent.change(blocks[3]!, { target: { value: 'Custom fourth block' } })
-    const addedCard = within(promptSection).getAllByText(/admin.settings.gatewayForwarding.systemBlockTitle/).at(-1)!.closest('.rounded-lg') as HTMLElement
+    const addedCard = within(promptSection).getAllByText(/admin.settings.gatewayForwarding.systemBlockTitle/).at(-1)!.closest('.surface-subcard') as HTMLElement
     expect(within(addedCard).getAllByRole('button')[2]).toBeDisabled()
     fireEvent.click(within(promptSection).getByText('admin.settings.gatewayForwarding.resetSystemBlocks'))
     expect(within(promptSection).getAllByRole('textbox')).toHaveLength(3)
@@ -1184,11 +1184,11 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
   it('serializes Claude prompt block disable, removal and addition before saving', async () => {
     renderWithQuery(<MemoryRouter><Harness /></MemoryRouter>)
     await tab('gateway')
-    const cards = screen.getAllByText(/admin.settings.gatewayForwarding.systemBlockTitle/).map(node => node.closest('.rounded-lg') as HTMLElement)
+    const cards = screen.getAllByText(/admin.settings.gatewayForwarding.systemBlockTitle/).map(node => node.closest('.surface-subcard') as HTMLElement)
     fireEvent.click(within(cards[2]!).getAllByRole('switch')[0]!)
     fireEvent.click(within(cards[1]!).getAllByRole('button')[3]!)
     fireEvent.click(screen.getByText('admin.settings.gatewayForwarding.addSystemBlock'))
-    const added = screen.getAllByText(/admin.settings.gatewayForwarding.systemBlockTitle/).map(node => node.closest('.rounded-lg') as HTMLElement).at(-1)!
+    const added = screen.getAllByText(/admin.settings.gatewayForwarding.systemBlockTitle/).map(node => node.closest('.surface-subcard') as HTMLElement).at(-1)!
     fireEvent.change(within(added).getByRole('textbox'), { target: { value: 'Tail block' } })
     await act(async () => submit())
     await waitFor(() => expect(api.update).toHaveBeenCalledOnce())
@@ -1261,7 +1261,7 @@ describe('admin SettingsView payment visible method controls', { timeout: 30_000
     expect(screen.getByText('Tavily')).toBeInTheDocument()
     expect(screen.queryByDisplayValue('secret-key')).not.toBeInTheDocument()
     fireEvent.click(screen.getAllByText('admin.settings.webSearchEmulation.removeProvider')[0]!.closest('.cursor-pointer') as HTMLElement)
-    const tavilyCard = screen.getByText('Tavily').closest('.rounded-lg') as HTMLElement
+    const tavilyCard = screen.getByText('Tavily').closest('.surface-subcard') as HTMLElement
     fireEvent.click(tavilyCard.querySelector('.date-time-trigger') as HTMLElement)
     const dateDialog = await screen.findByRole('dialog')
     fireEvent.click(within(dateDialog).getAllByRole('button')[1]!)

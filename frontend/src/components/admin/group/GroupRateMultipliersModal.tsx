@@ -313,8 +313,8 @@ export default function GroupRateMultipliersModal(props: Props) {
   return (
     <>
       <BaseDialog open={props.show} title={t('admin.groups.rateMultipliersTitle')} width="wide" onClose={handleClose}>
-              {props.group ? <div className="space-y-4">
-                  <div className="flex flex-wrap items-center gap-3 rounded-lg surface-inset px-4 py-2.5 text-sm">
+              {props.group ? <div className="modal-section">
+                  <div className="flex flex-wrap items-center gap-3 surface-subcard px-4 py-2.5 text-sm">
                     <span className={cls("inline-flex items-center gap-1.5", platformColorClass)}>
                       <PlatformIcon platform={props.group.platform} size="sm" />
                       {" "}
@@ -325,7 +325,7 @@ export default function GroupRateMultipliersModal(props: Props) {
                     <span className="surface-muted">|</span>
                     <span className="surface-muted">{t('admin.groups.columns.rateMultiplier')}{": "}{props.group.rate_multiplier}{"x "}</span>
                   </div>
-                  <div className="rounded-lg border border-[var(--surface-edge)] p-3">
+                  <div className="surface-subcard p-3">
                     <h4 className="mb-2 text-sm font-medium surface-muted">{t('admin.groups.addUserRate')}</h4>
                     <div className="flex items-end gap-2">
                       <div className="relative flex-1">
@@ -396,7 +396,7 @@ export default function GroupRateMultipliersModal(props: Props) {
                     </div> : <div>
                       <h4 className="mb-2 text-sm font-medium surface-muted">{t('admin.groups.rateMultipliers')}{" ("}{localEntries.length}{") "}</h4>
                       {localEntries.length === 0 ? <div className="py-6 text-center text-sm surface-muted">{t('admin.groups.noRateMultipliers')}</div> : <div>
-                          <div className="overflow-hidden rounded-lg border border-[var(--surface-edge)]">
+                          <div className="overflow-hidden surface-subcard">
                             <div className="record-table-scroll max-h-[420px] overflow-auto">
                               <table className="record-table w-full min-w-max text-sm">
                                 <thead className="sticky top-0 z-[1]">

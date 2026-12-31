@@ -371,7 +371,7 @@ export default function ClientDisconnectEventsPanel({ workspace = false, filters
   }
 
   const userOptions = showUserDropdown && userResults.length > 0 ? <div
-    className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-[var(--surface-edge)] shadow-lg surface-panel"
+    className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-[var(--surface-radius-panel)] border border-[var(--surface-edge)] shadow-lg surface-panel"
     style={workspace ? userDropdownStyle : undefined}
     data-testid="disconnect-user-options"
     onClick={event => event.stopPropagation()}
@@ -388,7 +388,7 @@ export default function ClientDisconnectEventsPanel({ workspace = false, filters
   </div> : null
 
   const apiKeyOptions = showAPIKeyDropdown && apiKeyResults.length > 0 ? <div
-    className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-[var(--surface-edge)] shadow-lg surface-panel"
+    className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-[var(--surface-radius-panel)] border border-[var(--surface-edge)] shadow-lg surface-panel"
     style={workspace ? apiKeyDropdownStyle : undefined}
     data-testid="disconnect-api-key-options"
     onClick={event => event.stopPropagation()}

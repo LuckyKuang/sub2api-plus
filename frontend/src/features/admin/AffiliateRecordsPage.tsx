@@ -38,7 +38,7 @@ function NullableAmountText({ value }: { value?: number | null }) {
   return value === null || value === undefined ? <span className="text-sm surface-muted">-</span> : <AmountText value={value} />
 }
 function OverviewStat({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
-  return <div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-3">
+  return <div className="surface-subcard p-3">
     <div className="text-sm surface-muted">{label}</div>
     <div className={mono ? 'mt-1 font-mono text-base font-semibold text-gray-900 dark:text-white' : 'mt-1 text-base font-semibold text-gray-900 dark:text-white'}>{value}</div>
   </div>
@@ -191,12 +191,12 @@ export default function AffiliateRecordsPage({ type }: { type: RecordType }) {
     <Dialog open={overviewDialog} title={t('admin.affiliates.overview.title')} width="normal" onClose={closeOverview}>
       {overviewLoading ? <div className="flex justify-center py-8"><div className="h-6 w-6 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" /></div>
         : selectedOverview && <div className="space-y-4">
-          <div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-4">
+          <div className="modal-section">
             <div className="font-mono text-sm text-gray-900 dark:text-white">#{selectedOverview.user_id}</div>
             <div className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{selectedOverview.email || '-'}</div>
             <div className="mt-0.5 text-sm surface-muted">{selectedOverview.username || '-'}</div>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="modal-section grid gap-3 sm:grid-cols-2">
             <OverviewStat label={t('admin.affiliates.overview.affCode')} value={selectedOverview.aff_code || '-'} mono />
             <OverviewStat label={t('admin.affiliates.overview.rebateRate')} value={formatPercent(selectedOverview.rebate_rate_percent)} />
             <OverviewStat label={t('admin.affiliates.overview.invitedCount')} value={String(selectedOverview.invited_count)} />

@@ -1250,25 +1250,23 @@ export default function UsersView() {
                         <span className="hidden md:inline">{t('admin.users.attributes.configButton')}</span>
                       </button>
                     </div>
-                    {selectedCount > 0 ? <button className="btn btn-secondary min-w-max flex-1 whitespace-nowrap md:flex-initial"
-                        data-test="bulk-edit-limits"
-                        onClick={() => update({ showBulkEditModal: true })}>
-                        <Icon className="mr-2" name="users" size="md" />
-                        {" "}
-                        {t('admin.users.bulkLimits.action', { count: selectedCount })}
-                      </button> : null}
-                    {selectedCount > 0 ? <button className="btn btn-danger min-w-max flex-1 whitespace-nowrap md:flex-initial"
-                        data-test="bulk-delete-users"
-                        disabled={state.bulkDeleting}
-                        onClick={() => update({ bulkDeleteIds: [...stateRef.current.selectedIds] })}>
-                        <Icon className="mr-2" name="trash" size="md" />
-                        {" "}
-                        {t('admin.users.bulkDelete.action', { count: selectedCount })}
-                      </button> : null}
                     <button className="btn btn-primary min-w-max flex-1 whitespace-nowrap md:flex-initial"
                       onClick={() => update({ showCreateModal: true })}><Icon className="mr-2" name="plus" size="md" />{" "}{t('admin.users.createUser')}</button>
                   </div>
                 </div></Fragment>}
+              bulkActions={selectedCount > 0 ? <div className="bulk-bar-card justify-between" data-test="users-bulk-actions">
+                <span className="text-sm font-medium text-primary-800 dark:text-primary-200">{t('adminConsole.selectedCount', { count: selectedCount })}</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button className="btn btn-secondary btn-sm" data-test="bulk-edit-limits" onClick={() => update({ showBulkEditModal: true })}>
+                    <Icon name="users" size="md" />
+                    {t('admin.users.bulkLimits.action', { count: selectedCount })}
+                  </button>
+                  <button className="btn btn-danger btn-sm" data-test="bulk-delete-users" disabled={state.bulkDeleting} onClick={() => update({ bulkDeleteIds: [...stateRef.current.selectedIds] })}>
+                    <Icon name="trash" size="md" />
+                    {t('admin.users.bulkDelete.action', { count: selectedCount })}
+                  </button>
+                </div>
+              </div> : undefined}
               table={<Fragment><DataTable columns={columns}
                   data={state.users}
                   loading={state.loading}

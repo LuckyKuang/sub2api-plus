@@ -52,11 +52,13 @@ export default function ProfileTotpCard(props: any) {
 
   return (
     <div data-support-readonly="" className={cls("card", props.className)}>
-      <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-        <h2 className="text-lg font-medium text-gray-900 dark:text-white">{t('profile.totp.title')}</h2>
-        <p className="mt-1 text-sm surface-muted">{t('profile.totp.description')}</p>
+      <div className="section-head">
+        <div className="card-header-stack">
+          <h2 className="card-title">{t('profile.totp.title')}</h2>
+          <p className="card-desc">{t('profile.totp.description')}</p>
+        </div>
       </div>
-      <div className="px-6 py-6">
+      <div className="section-body">
         {loading ? <div className="flex items-center justify-center py-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div></div> : status && !status.feature_enabled ? <div className="flex items-center gap-4 py-4">
           <div className="shrink-0 rounded-full surface-inset p-3">
             <svg className="h-6 w-6 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">

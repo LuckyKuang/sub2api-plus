@@ -33,11 +33,11 @@ export default function AirwallexPaymentPage() {
     void init()
     return () => { active = false }
   }, [params, i18n.language, loadFailed, missingParams])
-  return <div className="mx-auto max-w-lg space-y-6 px-4 py-8">
+  return <div className="centered-card space-y-6 px-4 py-8">
     {loading ? <div className="flex items-center justify-center py-20">
       <div className="h-8 w-8 animate-spin rounded-full border-4 border-emerald-500 border-t-transparent" role="status" />
     </div> : error ? <PaymentLoadError title={t('payment.airwallexLoadFailed')} message={error} workspace /> :
-      <div className="card workspace-shell p-6">
+      <div className="card workspace-shell state-card">
         <div className="flex flex-col items-center space-y-4 py-4">
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-emerald-500 border-t-transparent" role="status" />
           <p className="text-sm surface-muted">{t('payment.qr.payInNewWindowHint')}</p>

@@ -166,39 +166,39 @@ export default function TempUnschedStatusModal(props: Props) {
                 fill="currentColor"
                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
             </svg>
-          </div> : !isActive ? <div className="rounded-lg border border-[var(--surface-edge)] p-4 text-sm surface-muted">{t('admin.accounts.tempUnschedulable.notActive')}</div> : <div className="space-y-4">
+          </div> : !isActive ? <div className="surface-subcard p-4 text-sm surface-muted">{t('admin.accounts.tempUnschedulable.notActive')}</div> : <div className="space-y-4">
             <div className="rounded-lg border border-emerald-200 bg-emerald-50/[0.15] p-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">{t('admin.accounts.recoverStateHint')}</div>
-            <div className="rounded-lg border border-[var(--surface-edge)] p-4">
+            <div className="surface-subcard p-4">
               <p className="text-xs surface-muted">{t('admin.accounts.tempUnschedulable.accountName')}</p>
               <p className="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">{props.account?.name || '-'}</p>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border border-[var(--surface-edge)] p-3">
+              <div className="surface-subcard p-3">
                 <p className="text-xs surface-muted">{t('admin.accounts.tempUnschedulable.triggeredAt')}</p>
                 <p className="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">{triggeredAtText}</p>
               </div>
-              <div className="rounded-lg border border-[var(--surface-edge)] p-3">
+              <div className="surface-subcard p-3">
                 <p className="text-xs surface-muted">{t('admin.accounts.tempUnschedulable.until')}</p>
                 <p className="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">{untilText}</p>
               </div>
-              <div className="rounded-lg border border-[var(--surface-edge)] p-3">
+              <div className="surface-subcard p-3">
                 <p className="text-xs surface-muted">{t('admin.accounts.tempUnschedulable.remaining')}</p>
                 <p className="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">{remainingText}</p>
               </div>
-              <div className="rounded-lg border border-[var(--surface-edge)] p-3">
+              <div className="surface-subcard p-3">
                 <p className="text-xs surface-muted">{t('admin.accounts.tempUnschedulable.errorCode')}</p>
                 <p className="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">{state?.status_code || '-'}</p>
               </div>
-              <div className="rounded-lg border border-[var(--surface-edge)] p-3">
+              <div className="surface-subcard p-3">
                 <p className="text-xs surface-muted">{t('admin.accounts.tempUnschedulable.matchedKeyword')}</p>
                 <p className="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">{state?.matched_keyword || '-'}</p>
               </div>
-              <div className="rounded-lg border border-[var(--surface-edge)] p-3">
+              <div className="surface-subcard p-3">
                 <p className="text-xs surface-muted">{t('admin.accounts.tempUnschedulable.ruleOrder')}</p>
                 <p className="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">{ruleIndexDisplay}</p>
               </div>
             </div>
-            <div className="rounded-lg border border-[var(--surface-edge)] p-3">
+            <div className="surface-subcard p-3">
               <p className="text-xs surface-muted">{t('admin.accounts.tempUnschedulable.errorMessage')}</p>
               <div className="mt-2 rounded surface-inset p-2 text-xs surface-muted">{state?.error_message || '-'}</div>
             </div>

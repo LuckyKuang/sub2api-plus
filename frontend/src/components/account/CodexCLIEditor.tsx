@@ -213,7 +213,7 @@ export default function CodexCLIEditor(props: Props) {
 
   return (
     <>
-      {eligible && active && runtime?.bridge_enabled ? <section className="space-y-4 border-t border-[var(--surface-edge)] pt-4" data-testid="codex-cli-editor">
+      {eligible && active && runtime?.bridge_enabled ? <section className="modal-section border-t" data-testid="codex-cli-editor">
         <div className="flex items-center justify-between gap-4">
           <div>
             <h3 className="input-label mb-0">{t('codexCli.account.title')}</h3>

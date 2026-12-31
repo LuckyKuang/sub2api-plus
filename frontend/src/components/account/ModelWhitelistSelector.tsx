@@ -287,7 +287,7 @@ export default function ModelWhitelistSelector(props: Props) {
       <div className={cls(props.className)} style={props.style}>
         {props.platform === 'stepfun' ? <p className="input-hint mb-3">{t('admin.accounts.stepfunModelDiscoveryHint')}</p> : null}
         <div className="relative mb-3">
-          <div className="cursor-pointer rounded-lg border border-[var(--surface-edge)] surface-inset px-3 py-2"
+          <div className="surface-subcard cursor-pointer px-3 py-2"
             onClick={toggleDropdown}>
             <div className="grid grid-cols-2 gap-1.5">
               {props.modelValue.map((model) => (<span className="inline-flex items-center justify-between gap-1 rounded surface-inset px-2 py-1 text-xs surface-muted"

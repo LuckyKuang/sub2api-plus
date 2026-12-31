@@ -131,8 +131,8 @@ export default function BulkEditUserModal(props: Props) {
           id="bulk-edit-user-limits-form"
           onSubmit={($event: any) => { $event.preventDefault(); handleSubmit() }}>
           <p className="text-sm font-medium surface-muted">{t('admin.users.bulkLimits.selectedCount', { count: props.selectedIds.length })}</p>
-          <div className="divide-y divide-[var(--surface-edge)] border-y border-[var(--surface-edge)]">
-            <div className="space-y-3 py-4">
+          <div className="modal-section">
+            <div className="space-y-3">
               <div className="flex items-center justify-between gap-4">
                 <label className="input-label mb-0" htmlFor="bulk-concurrency">{t('admin.users.columns.concurrency')}</label>
                 <Toggle aria-label={t('admin.users.bulkLimits.enableConcurrency')}
@@ -149,7 +149,7 @@ export default function BulkEditUserModal(props: Props) {
                 value={concurrencyValue ?? ''}
                 onChange={($event: any) => setConcurrencyValue(Number($event.target.value))} /> : null}
             </div>
-            <div className="space-y-3 py-4">
+            <div className="space-y-3">
               <div className="flex items-center justify-between gap-4">
                 <label className="input-label mb-0" htmlFor="bulk-rpm-limit">{t('admin.users.form.rpmLimit')}</label>
                 <Toggle aria-label={t('admin.users.bulkLimits.enableRPMLimit')}

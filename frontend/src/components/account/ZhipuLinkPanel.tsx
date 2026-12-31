@@ -107,7 +107,7 @@ export default function ZhipuLinkPanel(props: Props) {
 
   return (
     <>
-      <div className={cls("rounded-lg border border-[var(--surface-edge)] p-4", props.className)}>
+      <div className={cls("modal-section", props.className)}>
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-sm font-medium text-gray-900 dark:text-white">{t('admin.accounts.oauth.zhipu.title')}</p>
@@ -117,7 +117,7 @@ export default function ZhipuLinkPanel(props: Props) {
                     data-testid="zhipu-link-polling">{t('admin.accounts.oauth.zhipu.waiting')}</span> : ready ? <span className="shrink-0 rounded bg-emerald-50/[0.15] px-2 py-0.5 text-xs text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
                     data-testid="zhipu-link-ready">{ready.user.user_name || ready.user.user_email || ready.user.user_id}</span> : null}
               </div>
-              {!capabilities?.enabled ? <p className="mt-3 text-xs surface-muted">{t('admin.accounts.oauth.zhipu.unavailable')}</p> : <Fragment>{expired ? <p className="mt-3 text-sm text-red-600" role="alert">{t('admin.accounts.oauth.zhipu.expired')}</p> : null}<div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {!capabilities?.enabled ? <p className="text-xs surface-muted">{t('admin.accounts.oauth.zhipu.unavailable')}</p> : <Fragment>{expired ? <p className="text-sm text-red-600" role="alert">{t('admin.accounts.oauth.zhipu.expired')}</p> : null}<div className="grid gap-3 sm:grid-cols-2">
                     <div>
                       <label className="input-label">{t('admin.accounts.oauth.zhipu.providerLabel')}</label>
                       <Select disabled={!!session}
@@ -136,7 +136,7 @@ export default function ZhipuLinkPanel(props: Props) {
                         value={planKind}
                         onChange={(v) => { if (v === 'individual-coding-plan' || v === 'team-coding-plan' || v === 'start-plan' || v === 'off-peak') setPlanKind(v) }} />
                     </div>
-                  </div>{needsTeamScope ? <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  </div>{needsTeamScope ? <div className="grid gap-3 sm:grid-cols-2">
                       <div>
                         <label className="input-label">{t('admin.accounts.oauth.zhipu.teamOrganization')}</label>
                         <input className="input"
@@ -154,7 +154,7 @@ export default function ZhipuLinkPanel(props: Props) {
                           onChange={($event: any) => { setTeamProject($event.target.value) }} />
                       </div>
                       <p className="input-hint sm:col-span-2">{t('admin.accounts.oauth.zhipu.teamScopeHint')}</p>
-                    </div> : null}{session ? <div className="mt-3 space-y-2">
+                    </div> : null}{session ? <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <a className="btn btn-secondary btn-sm"
                           href={session.authorize_url}
@@ -166,7 +166,7 @@ export default function ZhipuLinkPanel(props: Props) {
                       </div>
                       <p className="break-all rounded surface-inset p-2 font-mono text-[11px] leading-relaxed surface-muted">{session.authorize_url}</p>
                       <p className="input-hint">{t('admin.accounts.oauth.zhipu.browserHint')}</p>
-                    </div> : null}{!ready ? <div className="mt-3 space-y-2">
+                    </div> : null}{!ready ? <div className="space-y-2">
                       <button className="text-xs text-indigo-600 hover:underline dark:text-indigo-400 surface-control"
                         type="button"
                         onClick={() => setShowFallback(!showFallback)}>
@@ -181,7 +181,7 @@ export default function ZhipuLinkPanel(props: Props) {
                             onChange={($event: any) => { setCallback($event.target.value) }}></textarea>
                           <button className="btn btn-secondary btn-sm" type="button" disabled={loading || !session} onClick={submitCallback}>{t('admin.accounts.oauth.zhipu.fallbackSubmit')}</button>
                         </div> : null}
-                    </div> : null}<div className="mt-3 grid gap-3 sm:grid-cols-3">
+                    </div> : null}<div className="grid gap-3 sm:grid-cols-3">
                     <div className="sm:col-span-3">
                       <label className="input-label">{t('admin.accounts.oauth.zhipu.name')}</label>
                       <input className="input"
@@ -205,7 +205,7 @@ export default function ZhipuLinkPanel(props: Props) {
                         value={priority ?? ''}
                         onChange={($event: any) => { setPriority(Number($event.target.value)) }} />
                     </div>
-                  </div><div className="mt-3 flex flex-wrap items-center gap-3">
+                  </div><div className="flex flex-wrap items-center gap-3">
                     {!session ? <button className="btn btn-primary" type="button" disabled={loading} data-testid="zhipu-link-start" onClick={start}>
                         {loading ? t('admin.accounts.oauth.zhipu.starting') : t('admin.accounts.oauth.zhipu.start')}
                       </button> : <button className="btn btn-primary" type="button" disabled={loading || !ready} data-testid="zhipu-link-create" onClick={create}>{t('admin.accounts.oauth.zhipu.create')}</button>}

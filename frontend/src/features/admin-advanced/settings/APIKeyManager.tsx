@@ -23,7 +23,7 @@ export default function APIKeyManager({ count = 0, statuses = [], value, onChang
   const keys = parseAPIKeys(value.keys)
   const effectiveCount = Math.max(0, count - value.deletedHashes.length)
   const setMode = (mode: 'append' | 'replace') => onChange({ ...value, mode, clear: false })
-  return <section className="space-y-3 rounded-lg border border-[var(--surface-edge)] p-4" data-testid="api-key-manager">
+  return <section className="surface-subcard space-y-3 p-4" data-testid="api-key-manager">
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{t('admin.riskControl.apiKeys')}</h3><span className="text-xs surface-muted">{t('admin.riskControl.storedApiKeyCount', { count: effectiveCount })} · {t('admin.riskControl.inputApiKeyCount', { count: keys.length })}</span></div>
     <div className="flex flex-wrap gap-2"><Button size="sm" variant={value.mode === 'append' ? 'primary' : 'secondary'} disabled={value.clear} onClick={() => setMode('append')}>{t('admin.riskControl.apiKeysModeAppend')}</Button><Button size="sm" variant={value.mode === 'replace' ? 'primary' : 'secondary'} disabled={value.clear} onClick={() => setMode('replace')}>{t('admin.riskControl.apiKeysModeReplace')}</Button><Button size="sm" variant="secondary" onClick={() => onChange({ ...value, clear: !value.clear, mode: value.clear ? value.mode : 'append', deletedHashes: value.clear ? value.deletedHashes : [] })}>{t(value.clear ? 'admin.riskControl.keepApiKey' : 'admin.riskControl.clearApiKey')}</Button></div>
     <p className="text-xs surface-muted">{t(value.mode === 'replace' ? 'admin.riskControl.apiKeysModeReplaceHint' : 'admin.riskControl.apiKeysModeAppendHint')}</p>

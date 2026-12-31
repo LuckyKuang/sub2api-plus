@@ -94,9 +94,9 @@ export default function OpsErrorDistributionChart(props: Props) {
   }
 
   return (
-    <div className={cls("glass-surface flex flex-col p-6 md:h-full", props.className)} data-testid="ops-error-distribution-chart">
-      <div className="mb-4 flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
+    <div className={cls("card flex flex-col md:h-full", props.className)} data-testid="ops-error-distribution-chart">
+      <div className="section-head shrink-0">
+        <h3 className="card-title flex items-center gap-2">
           <svg className="h-4 w-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round"
               strokeLinejoin="round"
@@ -114,27 +114,29 @@ export default function OpsErrorDistributionChart(props: Props) {
           title={t('admin.ops.errorTrend')}
           onClick={() => emit('openDetails')}>{t('admin.ops.requestDetails.details')}</button>
       </div>
-      <div className="relative md:flex-1 md:min-h-0">
-        {state === 'ready' && chartData ? <div className="flex flex-col md:h-full">
-          <div className="ops-chart-plot md:flex-1 md:min-h-0" data-testid="ops-error-distribution-plot"><Doughnut data={chartData} options={{ ...options, cutout: '65%' }} /></div>
-          <div className="mt-4 flex flex-col items-center gap-2">
-            {topReason ? <div className="text-xs font-bold text-gray-900 dark:text-white">
-              {t('admin.ops.top')}
-              {": "}
-              <span style={{ color: topReason.color }}>{topReason.label}</span>
-            </div> : null}
-            <div className="flex flex-wrap justify-center gap-3">
-              {categories.map(item => (
-                <div className="flex items-center gap-1.5 text-xs tabular-nums" key={item.label}>
-                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }}></span>
-                  <span className="surface-muted">{item.label}{" "}{item.count}</span>
-                </div>
-              ))}
+      <div className="section-body flex min-h-0 flex-1 flex-col">
+        <div className="relative md:flex-1 md:min-h-0">
+          {state === 'ready' && chartData ? <div className="flex flex-col md:h-full">
+            <div className="ops-chart-plot md:flex-1 md:min-h-0" data-testid="ops-error-distribution-plot"><Doughnut data={chartData} options={{ ...options, cutout: '65%' }} /></div>
+            <div className="mt-4 flex flex-col items-center gap-2">
+              {topReason ? <div className="text-xs font-bold text-gray-900 dark:text-white">
+                {t('admin.ops.top')}
+                {": "}
+                <span style={{ color: topReason.color }}>{topReason.label}</span>
+              </div> : null}
+              <div className="flex flex-wrap justify-center gap-3">
+                {categories.map(item => (
+                  <div className="flex items-center gap-1.5 text-xs tabular-nums" key={item.label}>
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }}></span>
+                    <span className="surface-muted">{item.label}{" "}{item.count}</span>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        </div> : <div className="flex min-h-[200px] items-center justify-center md:h-full md:min-h-0">
-          {state === 'loading' ? <div className="animate-pulse text-sm text-gray-400">{t('common.loading')}</div> : <EmptyState title={t('common.noData')} description={t('admin.ops.charts.emptyError')} />}
-        </div>}
+          </div> : <div className="flex min-h-[200px] items-center justify-center md:h-full md:min-h-0">
+            {state === 'loading' ? <div className="animate-pulse text-sm text-gray-400">{t('common.loading')}</div> : <EmptyState title={t('common.noData')} description={t('admin.ops.charts.emptyError')} />}
+          </div>}
+        </div>
       </div>
     </div>
   )

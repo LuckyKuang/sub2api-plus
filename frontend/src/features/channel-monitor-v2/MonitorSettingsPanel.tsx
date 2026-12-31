@@ -202,7 +202,7 @@ export default function MonitorSettingsPanel(props: any) {
   return (
     <>
       <section className={cls("w-full space-y-5 py-2", props.className)}>
-        <header className="page-header glass-surface workspace-shell mb-0 flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
+        <header className="page-header page-head-card card workspace-shell mb-0 flex flex-wrap items-center justify-between gap-3 max-md:items-stretch">
           <div className="min-w-0">
             <h2 className="page-title flex items-center gap-2 text-xl font-black text-gray-900 dark:text-white">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50/[0.15] text-blue-500 dark:bg-blue-900/30 dark:text-blue-400"><Icon name="chart" size="sm" /></span>
@@ -222,7 +222,7 @@ export default function MonitorSettingsPanel(props: any) {
           {" "}
           <RouterLink className="ml-1 font-medium underline" to="/admin/settings">{t('admin.settings.tabs.features')}</RouterLink>
         </div> : null}
-        {loading ? <div className="card workspace-shell flex min-h-[200px] items-center justify-center text-sm surface-muted"><span className="animate-pulse">{t('channelMonitorV2.settings.loading')}</span></div> : !draft ? <div className="card workspace-shell p-5">
+        {loading ? <div className="card workspace-shell flex min-h-[200px] items-center justify-center text-sm surface-muted"><span className="animate-pulse">{t('channelMonitorV2.settings.loading')}</span></div> : !draft ? <div className="card workspace-shell state-card">
           <button className="btn btn-secondary" type="button" onClick={load}>{t('channelMonitorV2.settings.retry')}</button>
         </div> : <fieldset className="min-w-0 space-y-5" disabled={saving}>
           {saveConflict ? <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-100"

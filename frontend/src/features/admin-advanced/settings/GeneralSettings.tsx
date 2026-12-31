@@ -19,7 +19,7 @@ function CustomEndpoints({ items, onChange }: { items: CustomEndpoint[]; onChang
     <h3 className={label}>{text('title')}</h3>
     <p className="mb-3 text-xs surface-muted">{text('description')}</p>
     <div className="space-y-3">
-      {items.map((item, index) => <div key={index} className="rounded-lg border border-[var(--surface-edge)] p-4">
+      {items.map((item, index) => <div key={index} className="surface-subcard p-4">
         <div className="mb-3 flex items-center justify-between">
           <span className="text-sm font-medium surface-muted">{t('admin.settings.site.customEndpoints.itemLabel', { n: index + 1 })}</span>
           <button type="button" className={removeButton} aria-label={t('common.remove') + ' ' + (item.name || index + 1)}
@@ -51,14 +51,16 @@ function CustomMenus({ items, onChange }: { items: CustomMenuItem[]; onChange: (
     order(next)
   }
   return <section className="card workspace-shell">
-    <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-      <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{text('title')}</h2>
-      <p className="mt-1 text-sm surface-muted">{text('description')}</p>
+    <div className="section-head">
+      <div className="card-header-stack">
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{text('title')}</h2>
+        <p className="mt-1 text-sm surface-muted">{text('description')}</p>
+      </div>
     </div>
-    <div className="space-y-4 p-6">
+    <div className="section-body space-y-4">
       {items.map((item, index) => {
         const patch = (fields: Partial<CustomMenuItem>) => onChange(items.map((row, i) => i === index ? { ...row, ...fields } : row))
-        return <div key={item.id || 'new-' + index} className="rounded-lg border border-[var(--surface-edge)] p-4">
+        return <div key={item.id || 'new-' + index} className="surface-subcard p-4">
           <div className="mb-3 flex items-center justify-between">
             <span className="text-sm font-medium surface-muted">{t('admin.settings.customMenu.itemLabel', { n: index + 1 })}</span>
             <div className="flex items-center gap-2">
@@ -120,11 +122,13 @@ export default function GeneralSettings({ draft, edit }: SettingsEditorProps) {
   }
   return <>
     <section className="card workspace-shell">
-      <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{text('title')}</h2>
-        <p className="mt-1 text-sm surface-muted">{text('description')}</p>
+      <div className="section-head">
+        <div className="card-header-stack">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{text('title')}</h2>
+          <p className="mt-1 text-sm surface-muted">{text('description')}</p>
+        </div>
       </div>
-      <div className="space-y-6 p-6">
+      <div className="section-body space-y-6">
         <div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50/[0.15] p-4 dark:border-amber-800 dark:bg-amber-900/20">
           <div>
             <h3 className="text-sm font-medium text-gray-900 dark:text-white">{text('backendMode')}</h3>

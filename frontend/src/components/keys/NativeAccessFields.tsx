@@ -121,7 +121,7 @@ export default function NativeAccessFields(props: Props) {
 
   return (
     <>
-      <section className={cls("surface-subcard space-y-3 p-4", props.className)} data-testid="native-access">
+      <section className={cls("modal-section", props.className)} data-testid="native-access">
         <p className="text-sm font-medium">{t('nativeAccess.title')}</p>
         <p className="input-hint">{t('nativeAccess.hint')}</p>
         {editable ? <label className="flex items-center gap-2 text-sm">

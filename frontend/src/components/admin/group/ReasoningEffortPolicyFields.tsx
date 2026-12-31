@@ -96,7 +96,7 @@ export const ReasoningEffortPolicyFields = forwardRef<ReasoningEffortPolicyField
         </button>
       </div>
       {mappings.length > 0 && <div className="space-y-2">
-        {mappings.map(group => <div key={group.id} className="space-y-3 rounded-lg border border-[var(--surface-edge)] surface-inset p-3">
+        {mappings.map(group => <div key={group.id} className="space-y-3 surface-subcard p-3">
           <div className={gridClass}>
             <div>
               <label htmlFor={`${idPrefix}-${group.id}-match-type`} className="input-label">{t('admin.groups.form.reasoningEffortMatchType')}</label>

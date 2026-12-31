@@ -8,12 +8,12 @@
   --surface-muted: #54544e;
   --surface-edge: rgb(230 230 225);
   --surface-glint: transparent;
-  --surface-shadow: 0 1px 2px rgb(0 0 0 / calc(.05 * var(--console-card-alpha, 1)));
-  --console-canvas: #ffffff;
+  --surface-shadow: 0 1px 2px rgb(20 24 20 / calc(.05 * var(--console-card-alpha, 1))), 0 10px 28px -22px rgb(20 24 20 / calc(.22 * var(--console-card-alpha, 1)));
   --console-glow: transparent;
   --console-glow-secondary: transparent;
   --console-background-mask: rgb(255 255 255 / var(--console-light-mask-alpha, .3));
   --console-control-edge: rgb(212 212 206);
+  --console-canvas: #f2f4f1;
 }
 :root.dark[data-product-ui] {
   --surface-solid: rgb(10 10 7 / var(--console-card-alpha, 1));
@@ -22,7 +22,7 @@
   --surface-text: #e6e6e1;
   --surface-muted: #a1a19b;
   --surface-edge: rgb(39 39 35);
-  --surface-shadow: 0 1px 2px rgb(0 0 0 / calc(.3 * var(--console-card-alpha, 1)));
+  --surface-shadow: 0 1px 2px rgb(0 0 0 / calc(.3 * var(--console-card-alpha, 1))), 0 14px 34px -24px rgb(0 0 0 / calc(.8 * var(--console-card-alpha, 1)));
   --console-canvas: #0a0a07;
   --console-background-mask: rgb(10 10 7 / var(--console-dark-mask-alpha, .48));
   --console-control-edge: rgb(65 65 60);
@@ -124,32 +124,6 @@
 .app-layout-user .user-record-cards .truncate { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .app-layout-user .user-record-cards [data-field] :is(.justify-end, .justify-center) { justify-content: flex-start; }
 .app-layout-user .user-record-cards .table-actions { justify-content: flex-start; }
-
-/* Controls and pagination remain visible on their own surfaces while records
-   scroll. These rules never change either console's horizontal page insets, and
-   they deliberately set no radius: the zone container owns that curve. */
-:root .app-layout .app-main .layout-section-fixed > .pagination-card,
-:root .app-layout .app-main .pagination-card {
-  flex: none;
-  margin: 0;
-  border: 1px solid var(--surface-edge) !important;
-  background-color: var(--surface-solid);
-  box-shadow: var(--surface-shadow) !important;
-}
-
-:root .app-layout.app-layout-workspace .app-main :is(.workspace-shell.card, .workspace-table-card, .workspace-fixed.card, .workspace-fixed.surface-card, .workspace-tabs:not(.workspace-tabs--embedded)) {
-  border: 1px solid var(--surface-edge) !important;
-  background-color: var(--surface-solid);
-  box-shadow: var(--surface-shadow) !important;
-}
-/* A bare fixed section that owns neither a card nor a filter bar still needs
-   its own surface; the zone container supplies the curve. */
-:root .app-layout.app-layout-workspace .table-page-layout > .layout-section-fixed:not(.table-page-pagination) {
-  padding: 8px 12px;
-  border: 1px solid var(--surface-edge) !important;
-  background-color: var(--surface-solid);
-  box-shadow: var(--surface-shadow) !important;
-}
 
 /* Administration keeps column pinning, clipping and horizontal table scrolling.
    Compact type and wrapping actions improve dense lists without losing fields. */

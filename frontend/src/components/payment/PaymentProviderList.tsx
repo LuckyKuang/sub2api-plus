@@ -37,8 +37,8 @@ export default function PaymentProviderList(props: Props) {
 
   return (
     <div className={cls("card", props.className)}>
-      <div className="border-b border-[var(--surface-edge)] px-4 py-3">
-        <div className="flex items-center justify-between">
+      <div className="section-head">
+        <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t('admin.settings.payment.providerManagement')}</h2>
             <p className="mt-0.5 text-xs surface-muted">{t('admin.settings.payment.providerManagementDesc')}</p>
@@ -58,7 +58,7 @@ export default function PaymentProviderList(props: Props) {
           </div>
         </div>
       </div>
-      <div className="p-4">
+      <div className="section-body">
         {props.loading && !props.providers.length ? <div className="flex items-center justify-center py-6">
           <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary-500 border-t-transparent"></div>
         </div> : null}

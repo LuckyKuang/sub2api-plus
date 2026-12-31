@@ -258,7 +258,7 @@ export default function CodexErrorMessagesPanel(props: any) {
 
   return (
     <>
-      <section className={cls("mt-6 rounded-lg border border-[var(--border-color)] p-4 sm:p-5", props.className)}
+      <section className={cls("mt-6 surface-subcard p-4 sm:p-5", props.className)}
         data-testid="codex-error-messages-panel">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">

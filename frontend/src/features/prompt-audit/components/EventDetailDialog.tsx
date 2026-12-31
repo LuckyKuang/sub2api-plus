@@ -201,7 +201,7 @@ export default function EventDetailDialog(props: Props) {
               </div>
               <div className="space-y-3">
                 <h4 className="text-sm font-medium text-gray-900 dark:text-white">{t('admin.promptAudit.events.riskSummaries')}</h4>
-                {props.event.issue_summaries.map((issue) => (<article className="rounded-lg border border-red-400 p-4" data-test="risk-issue" key={`${issue.scanner_id}-${issue.code}`}>
+                {props.event.issue_summaries.map((issue) => (<article className="modal-section border-red-400" data-test="risk-issue" key={`${issue.scanner_id}-${issue.code}`}>
                   <div className="flex flex-wrap items-center gap-2">
                     <h5 className="font-medium text-gray-900 dark:text-white">{issueTitle(issue)}</h5>
                     <span className="text-xs text-red-600 dark:text-red-300">{issueSeverity(issue)}{" · "}{issueAction(issue)}</span>

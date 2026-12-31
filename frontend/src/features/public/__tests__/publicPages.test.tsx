@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useAppStore } from '@/stores/app'
 import { deferred, renderPage } from './helpers'
@@ -79,6 +79,16 @@ describe('LegalDocumentPage requirement scenarios', () => {
   it('missing document is not found, not an HTML error', async () => {
     await renderPage(<LegalDocumentPage />, '/legal/missing')
     expect(await screen.findByText('Document not found')).toBeInTheDocument()
+  })
+  it('renders a table-of-contents card linking to heading anchors and skips fenced headings', async () => {
+    mocks.publicSettings.mockResolvedValue({ site_name: 'Test', login_agreement_documents: [{ id: 'terms', title: 'Terms', content_md: '# Terms\n\n## First Section\n\nBody\n\n### Nested\n\n```\n## Not a heading\n```' }] })
+    await renderPage(<LegalDocumentPage />, '/legal/terms')
+    const toc = await screen.findByRole('navigation', { name: 'Contents' })
+    expect(within(toc).getByRole('link', { name: 'First Section' })).toHaveAttribute('href', '#section-0')
+    expect(within(toc).getByRole('link', { name: 'Nested' })).toHaveAttribute('href', '#section-1')
+    expect(within(toc).queryByRole('link', { name: 'Not a heading' })).toBeNull()
+    expect(document.querySelector('#section-0')?.textContent).toBe('First Section')
+    expect(document.querySelector('#section-1')?.textContent).toBe('Nested')
   })
 })
 

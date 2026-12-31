@@ -450,7 +450,7 @@ export default function AuditLogPage() {
   ], [t, formatTime, authMethodLabel, openDetail])
 
   const filtersCard: ReactNode = (
-    <div className="card p-3 sm:px-4 sm:py-3" data-testid="audit-filters-card">
+    <div data-testid="audit-filters-card">
       <div className="filter-bar">
         <div className="filter-bar filter-bar--inline">
           <div className="filter-field filter-field--search audit-search-field">
@@ -566,7 +566,7 @@ export default function AuditLogPage() {
           </div>
         ) : detail ? (
           <div className="space-y-5 py-2">
-            <div className="surface-subcard p-5">
+            <div className="modal-section">
               <div className="flex flex-wrap items-center gap-3">
                 <span className={cx(statusBadgeClass(detail.status_code))}>
                   <span className={cx('console-data-mark h-1.5 w-1.5 rounded-full', statusDotClass(detail.status_code))}></span>
@@ -594,24 +594,24 @@ export default function AuditLogPage() {
               </div>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="surface-subcard p-4">
+              <div className="modal-section">
                 <div className="text-xs font-bold uppercase tracking-wider surface-muted">{t('admin.audit.columns.actor')}</div>
                 <div className="mt-1 break-all text-sm font-medium text-gray-900 dark:text-white">{detail.actor_email || '—'}</div>
                 <div className="mt-0.5 text-xs surface-muted">{detail.actor_role}</div>
               </div>
-              <div className="surface-subcard p-4">
+              <div className="modal-section">
                 <div className="text-xs font-bold uppercase tracking-wider surface-muted">{t('admin.audit.filters.authMethod')}</div>
                 <div className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{authMethodLabel(detail.auth_method) || '—'}</div>
                 {detail.credential_masked ? <div className="mt-0.5 break-all font-mono text-xs surface-muted">{detail.credential_masked}</div> : null}
               </div>
-              <div className="surface-subcard p-4">
+              <div className="modal-section">
                 <div className="text-xs font-bold uppercase tracking-wider surface-muted">{t('admin.audit.columns.clientIp')}</div>
                 <div className="mt-1 break-all font-mono text-sm font-medium text-gray-900 dark:text-white">{detail.client_ip || '—'}</div>
               </div>
             </div>
             <section>
               <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wider surface-muted">{t('admin.audit.detail.userAgent')}</h4>
-              <div className="surface-subcard break-all p-3 font-mono text-xs leading-relaxed surface-muted">{detail.user_agent || '—'}</div>
+              <div className="modal-section break-all font-mono text-xs leading-relaxed surface-muted">{detail.user_agent || '—'}</div>
             </section>
             {detail.request_body ? (
               <section>
@@ -644,7 +644,7 @@ export default function AuditLogPage() {
           >{t('common.confirm')}</button>
         </>}
       >
-        <div className="space-y-4 py-2">
+        <div className="modal-section">
           <div>
             <label className="input-label">{t('admin.ops.customTimeRange.startTime')}</label>
             <DateTimePicker
@@ -696,7 +696,7 @@ export default function AuditLogPage() {
           >{clearing ? t('common.loading') : t('admin.audit.clearAll')}</button>
         </>}
       >
-        <div className="py-2">
+        <div className="modal-section">
           <p className="text-sm surface-muted">{t('admin.audit.clearConfirm.totpHint')}</p>
           <input
             className="input mt-4 text-center text-lg tracking-[0.5em]"

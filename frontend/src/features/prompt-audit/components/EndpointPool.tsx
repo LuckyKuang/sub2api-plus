@@ -84,7 +84,7 @@ export default function EndpointPool(props: Props) {
         </div>
         <button className="btn btn-primary btn-sm" type="button" data-test="add-endpoint" onClick={openCreate}>{t('admin.promptAudit.pool.add')}</button>
       </div>
-      {props.endpoints.length === 0 ? <div className="mt-5 rounded-lg border border-dashed border-[var(--surface-edge)] px-5 py-10 text-center text-sm surface-muted">{t('admin.promptAudit.pool.empty')}</div> : <div className="mt-5 overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-inset">
+      {props.endpoints.length === 0 ? <div className="state-card mt-5 text-sm surface-muted">{t('admin.promptAudit.pool.empty')}</div> : <div className="surface-subcard mt-5 overflow-hidden">
         <div className="hidden grid-cols-[minmax(260px,1.45fr)_minmax(210px,1fr)_minmax(190px,.8fr)_minmax(230px,1.15fr)_auto] gap-5 border-x border-b border-x-transparent border-b-[var(--surface-edge)] surface-inset px-7 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] xl:grid surface-muted">
           <span>{t('admin.promptAudit.pool.node')}</span>
           <span>{t('admin.promptAudit.pool.model')}</span>
@@ -94,7 +94,7 @@ export default function EndpointPool(props: Props) {
         </div>
         <div className="space-y-2 p-2">
           {props.endpoints.map(endpoint => (
-            <article className="group grid gap-4 rounded-lg border border-[var(--surface-edge)] px-4 py-4 transition-[background-color,border-color] duration-200 hover:border-primary-500 hover:surface-hover sm:px-5 xl:grid-cols-[minmax(260px,1.45fr)_minmax(210px,1fr)_minmax(190px,.8fr)_minmax(230px,1.15fr)_auto] xl:items-center xl:gap-5"
+            <article className="surface-subcard group grid gap-4 px-4 py-4 transition-[background-color,border-color] duration-200 hover:border-primary-500 hover:surface-hover sm:px-5 xl:grid-cols-[minmax(260px,1.45fr)_minmax(210px,1fr)_minmax(190px,.8fr)_minmax(230px,1.15fr)_auto] xl:items-center xl:gap-5"
               data-test={`endpoint-${endpoint.id}`}
               key={endpoint.id}>
               <div className="flex min-w-0 items-center gap-3">

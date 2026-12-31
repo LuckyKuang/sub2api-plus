@@ -353,7 +353,7 @@ export default function MonitorTemplateManagerDialog(props: Props) {
                     </button>))}
                 </div>
               </div>
-              {!editing ? <div className="space-y-2">
+              {!editing ? <div className="modal-section">
                   <div className="flex justify-end">
                     <button className="btn btn-primary btn-sm" onClick={openCreateForm}>
                       <Icon className="mr-1" name="plus" size="sm" />
@@ -391,7 +391,7 @@ export default function MonitorTemplateManagerDialog(props: Props) {
                           </div>
                         </div>
                       </div>))}
-                </div> : <div className="space-y-4">
+                </div> : <div className="modal-section">
                   <div>
                     <label className="input-label">{t('admin.channelMonitor.template.form.name')}{" "}<span className="text-red-500">*</span></label>
                     <input className="input"
@@ -410,7 +410,7 @@ export default function MonitorTemplateManagerDialog(props: Props) {
                             key={opt.value}>{opt.label}</button>))}
                       </div>
                     </div> : null}
-                  {form.provider === PROVIDER_OPENAI ? <div className="rounded-lg border border-blue-100 bg-blue-50/50 p-3 dark:border-blue-500/20 dark:bg-blue-500/10">
+                  {form.provider === PROVIDER_OPENAI ? <div className="surface-subcard border-blue-100 bg-blue-50/50 p-3 dark:border-blue-500/20 dark:bg-blue-500/10">
                       <label className="input-label">{t('admin.channelMonitor.form.apiMode')}</label>
                       <div className="grid gap-3 sm:grid-cols-2">
                         {apiModeOptions.map((opt) => (<button className={cls("rounded-lg border-2 px-3 py-2 text-left transition-colors surface-control", apiModeButtonClass(opt.value))}

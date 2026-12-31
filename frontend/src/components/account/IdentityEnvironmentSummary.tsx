@@ -12,7 +12,7 @@ export default function IdentityEnvironmentSummary(props: Props) {
   const { t } = useTranslation()
   const fields = props.declarations.filter(field => identityEnvironmentHeaders.includes(field.name))
 
-  return fields.length ? <div className="space-y-2 rounded-lg surface-inset p-3" data-testid="identity-environment-summary">
+  return fields.length ? <div className="surface-subcard space-y-2 p-3" data-testid="identity-environment-summary">
     <p className="text-sm font-medium">{t('admin.settings.outboundIdentity.environment')}{" · Ubuntu 24.04 · x86_64"}</p>
     <p className="text-xs surface-muted">{t('admin.settings.outboundIdentity.environmentGroupHint')}</p>
     <dl className="grid gap-1 text-xs sm:grid-cols-[auto_1fr]">

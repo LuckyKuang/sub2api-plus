@@ -102,7 +102,7 @@ export const UserTokenRanking = forwardRef<UserTokenRankingHandle, UserTokenRank
   const tokenShare = (tokens: number | null | undefined) => formatTokenShare(tokens, totalTokens)
 
   return <div className={workspace ? 'workspace-body gap-0!' : undefined}>
-    <div className={'flex flex-wrap items-center justify-between gap-3 border-b border-[var(--surface-edge)] px-4 py-3 sm:px-6' + (workspace ? ' workspace-fixed' : '')}>
+    <div className={'section-head flex flex-wrap items-center justify-between gap-3' + (workspace ? ' workspace-fixed' : '')}>
       <p className="text-xs surface-muted">{t('admin.usage.tokenRanking.subtitle')}</p>
       <div className="flex items-center gap-3">
         {!loading && items.length > 0 ? <span className="text-xs tabular-nums surface-muted">

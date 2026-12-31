@@ -153,43 +153,43 @@ export function PaymentStatusPanel(props: PaymentStatusPanelProps) {
     document.body.appendChild(link); link.click(); link.remove()
   }
 
-  if (outcome === 'success') return <div className="card surface-card p-6 text-center">
+  if (outcome === 'success') return <div className="card centered-card state-card">
     <p className="text-lg font-bold text-green-600">{props.orderType === 'subscription' ? t('payment.result.subscriptionSuccess') : t('payment.result.success')}</p>
-    {paidOrder && <div className="surface-subcard mt-4 space-y-2 p-4 text-left text-sm">
+    {paidOrder && <div className="surface-subcard mt-2 w-full space-y-2 p-4 text-left text-sm">
       <Row label={t('payment.orders.orderId')} value={`#${paidOrder.id}`} />
       {paidOrder.out_trade_no && <Row label={t('payment.orders.orderNo')} value={paidOrder.out_trade_no} />}
       <Row label={t('payment.orders.amount')} value={`${currencySymbol('USD')}${(paidOrder.amount ?? props.amount ?? 0).toFixed(2)}`} />
       <Row label={t('payment.orders.payAmount')} value={format(paidOrder.pay_amount, normalizePaymentCurrency(paidOrder.currency))} />
     </div>}
-    <Button className="mt-5" onClick={done}>{t('common.confirm')}</Button>
+    <Button className="mt-3" onClick={done}>{t('common.confirm')}</Button>
   </div>
-  if (outcome === 'cancelled' || outcome === 'expired') return <div className="card surface-card p-6 text-center">
+  if (outcome === 'cancelled' || outcome === 'expired') return <div className="card centered-card state-card">
     <p className="text-lg font-bold">{outcome === 'cancelled' ? t('payment.qr.cancelled') : t('payment.qr.expired')}</p>
-    <p className="mt-2 text-sm surface-muted">{outcome === 'cancelled' ? t('payment.qr.cancelledDesc') : t('payment.qr.expiredDesc')}</p>
-    <Button className="mt-5" onClick={done}>{t('common.confirm')}</Button>
+    <p className="text-sm surface-muted">{outcome === 'cancelled' ? t('payment.qr.cancelledDesc') : t('payment.qr.expiredDesc')}</p>
+    <Button className="mt-3" onClick={done}>{t('common.confirm')}</Button>
   </div>
-  if (deepLink && !fallbackVisible) return <>
-    <div className="card surface-card p-6 text-center">
+  if (deepLink && !fallbackVisible) return <div className="centered-card flex flex-col gap-[var(--shell-gap)]">
+    <div className="card state-card">
       {deepLinkState === 'launching' ? <LoadingSpinner size="lg" /> : <p className="text-lg font-semibold">{t('payment.qr.alipayContinueInApp')}</p>}
-      <p className="mt-3 text-sm surface-muted">{deepLinkState === 'launching' ? t('payment.qr.alipayOpening') : t('payment.qr.alipayWaitingHint')}</p>
-      {deepLinkState === 'backgrounded' && <Button className="mt-4" onClick={reopenAlipay}>{t('payment.qr.reopenAlipay')}</Button>}
+      <p className="text-sm surface-muted">{deepLinkState === 'launching' ? t('payment.qr.alipayOpening') : t('payment.qr.alipayWaitingHint')}</p>
+      {deepLinkState === 'backgrounded' && <Button className="mt-2" onClick={reopenAlipay}>{t('payment.qr.reopenAlipay')}</Button>}
     </div>
-    <div className="card surface-card p-4 text-center"><p className="text-sm surface-muted">{t('payment.qr.expiresIn')}</p><p className="text-2xl font-bold tabular-nums">{countdown}</p><p className="text-xs surface-muted">{t('payment.qr.waitingPayment')}</p></div>
-  </>
-  return <>
-    {showQR ? <div className="card surface-card flex flex-col items-center gap-4 p-6">
+    <div className="card p-4 text-center"><p className="text-sm surface-muted">{t('payment.qr.expiresIn')}</p><p className="text-2xl font-bold tabular-nums">{countdown}</p><p className="text-xs surface-muted">{t('payment.qr.waitingPayment')}</p></div>
+  </div>
+  return <div className="centered-card flex flex-col gap-[var(--shell-gap)]">
+    {showQR ? <div className="card flex flex-col items-center gap-4 p-6">
       <p className="text-lg font-semibold">{scanTitle}</p>
-      <div className="relative rounded-lg border border-[var(--surface-edge)] surface-opaque p-4">
+      <div className="relative rounded-xl border border-[var(--surface-edge)] surface-opaque p-4">
         <canvas ref={canvasRef} className="mx-auto" />
         <span className={`pointer-events-none absolute inset-0 flex items-center justify-center`}><span className={`rounded-full p-2 shadow ring-2 ring-white ${logoBg}`}><img src={logo} alt="" className="h-5 w-5 brightness-0 invert" /></span></span>
       </div>
       {scanHint && <p className="text-center text-sm surface-muted">{scanHint}</p>}
       {props.payUrl && <Button variant="secondary" onClick={reopen}>{t('payment.qr.openPayWindow')}</Button>}
-    </div> : <div className="card surface-card flex flex-col items-center gap-4 p-6"><LoadingSpinner size="lg" /><p className="text-sm surface-muted">{t('payment.qr.payInNewWindowHint')}</p>{props.payUrl && <Button variant="secondary" onClick={reopen}>{t('payment.qr.openPayWindow')}</Button>}</div>}
-    <div className="card surface-card p-4 text-center"><p className="text-sm surface-muted">{t('payment.qr.expiresIn')}</p><p className="text-2xl font-bold tabular-nums">{countdown}</p><p className="text-xs surface-muted">{t('payment.qr.waitingPayment')}</p></div>
-    {deepLink && fallbackVisible && <div className="mb-3 grid gap-2 sm:grid-cols-2"><Button onClick={reopenAlipay}>{t('payment.qr.reopenAlipay')}</Button><Button variant="secondary" onClick={saveQR}>{t('payment.qr.saveQRCode')}</Button></div>}
+    </div> : <div className="card flex flex-col items-center gap-4 p-6"><LoadingSpinner size="lg" /><p className="text-sm surface-muted">{t('payment.qr.payInNewWindowHint')}</p>{props.payUrl && <Button variant="secondary" onClick={reopen}>{t('payment.qr.openPayWindow')}</Button>}</div>}
+    <div className="card p-4 text-center"><p className="text-sm surface-muted">{t('payment.qr.expiresIn')}</p><p className="text-2xl font-bold tabular-nums">{countdown}</p><p className="text-xs surface-muted">{t('payment.qr.waitingPayment')}</p></div>
+    {deepLink && fallbackVisible && <div className="grid gap-2 sm:grid-cols-2"><Button onClick={reopenAlipay}>{t('payment.qr.reopenAlipay')}</Button><Button variant="secondary" onClick={saveQR}>{t('payment.qr.saveQRCode')}</Button></div>}
     <Button variant="secondary" className="w-full" loading={cancelling} onClick={cancel}>{t('payment.qr.cancelOrder')}</Button>
-  </>
+  </div>
 }
 function Row({ label, value }: { label: string; value: string }) { return <div className="flex justify-between gap-3"><span className="surface-muted">{label}</span><span className="min-w-0 break-all text-right font-medium">{value}</span></div> }
 function buildAlipayLink(qr: string) { return `alipays://platformapi/startapp?saId=10000007&qrcode=${encodeURIComponent(qr)}` }

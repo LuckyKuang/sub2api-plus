@@ -163,12 +163,12 @@ export default function BulkSubscriptionActionDialog({ show, action, subscriptio
       </button> : null}
     </div>}
   >
-    <form id="bulk-subscription-action-form" className="space-y-4" noValidate onSubmit={event => { event.preventDefault(); void submit() }}>
+    <form id="bulk-subscription-action-form" className="modal-section" noValidate onSubmit={event => { event.preventDefault(); void submit() }}>
       <div>
         <p className="mb-2 text-sm font-medium text-gray-900 dark:text-gray-100">
           {t('admin.subscriptions.bulk.confirmTargets', { count: targets.length })}
         </p>
-        <ul className="max-h-48 divide-y divide-[var(--surface-edge)] overflow-y-auto rounded-lg border border-[var(--surface-edge)]">
+        <ul className="max-h-48 divide-y divide-[var(--surface-edge)] overflow-y-auto surface-subcard">
           {targets.map(subscription => <li key={subscription.id} className="px-3 py-2 text-sm">
             <div className="break-all text-gray-900 dark:text-gray-100">
               {subscription.email || `#${subscription.id}`}
@@ -222,7 +222,7 @@ export default function BulkSubscriptionActionDialog({ show, action, subscriptio
           <p className="text-xs surface-muted">
             {t('admin.subscriptions.bulk.resetHint')}
           </p>
-        </> : <p className="rounded-lg bg-amber-50/[0.15] p-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+        </> : <p className="surface-subcard bg-amber-50/[0.15] p-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
           {t(`admin.subscriptions.bulk.${currentAction}Hint`)}
         </p>}
       </fieldset>
@@ -231,17 +231,17 @@ export default function BulkSubscriptionActionDialog({ show, action, subscriptio
         {validationError}
       </p> : null}
 
-      {requestError ? <div role="alert" className="space-y-2 rounded-lg bg-red-50/[0.15] p-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">
+      {requestError ? <div role="alert" className="space-y-2 surface-subcard bg-red-50/[0.15] p-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">
         <p>{requestError}</p>
         {pendingOperation ? <p>{t('admin.subscriptions.bulk.retryHint')}</p> : null}
       </div> : null}
 
       {result ? <div aria-live="polite" className="space-y-3">
-        <p className="rounded-lg surface-inset p-3 text-sm font-medium text-gray-900 dark:text-gray-100">
+        <p className="surface-subcard p-3 text-sm font-medium text-gray-900 dark:text-gray-100">
           {t('admin.subscriptions.bulk.result', { success: result.success_count, failed: result.failed_count })}
         </p>
         {failedResults.length ? <ul className="max-h-48 space-y-2 overflow-y-auto">
-          {failedResults.map(item => <li key={item.subscription_id} className="rounded-lg bg-red-50/[0.15] p-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">
+          {failedResults.map(item => <li key={item.subscription_id} className="surface-subcard bg-red-50/[0.15] p-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">
             <p className="break-all font-medium">{failedTargetLabel(item.subscription_id)}</p>
             <p className="mt-1 break-words">{item.error || t('admin.subscriptions.bulk.itemFailed')}</p>
           </li>)}

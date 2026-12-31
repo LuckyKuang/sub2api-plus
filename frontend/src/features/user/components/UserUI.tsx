@@ -72,11 +72,11 @@ export function PageSkeleton() {
 }
 
 export function SectionCard({ title, description, children, actions, className, style }: { title?: ReactNode; description?: ReactNode; children: ReactNode; actions?: ReactNode; className?: string; style?: CSSProperties }) {
-  return <section className={cx('surface-card rounded-xl', className)} style={style}>
-    {(title || actions) && <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--surface-edge)] p-4 sm:p-5">
-      <div>{title && <h2 className="font-semibold">{title}</h2>}{description && <p className="mt-1 text-sm surface-muted">{description}</p>}</div>{actions}
+  return <section className={cx('card', className)} style={style}>
+    {(title || actions) && <header className="section-head">
+      <div className="card-header-stack">{title && <h2 className="card-title">{title}</h2>}{description && <p className="card-desc">{description}</p>}</div>{actions}
     </header>}
-    <div className="p-4 sm:p-5">{children}</div>
+    <div className="section-body">{children}</div>
   </section>
 }
 

@@ -24,15 +24,17 @@ export default function ChannelMonitorPage() {
     ? t('channelMonitorV3.modeV3Hint')
     : isV1Mode ? t('channelMonitorV2.admin.descriptionV1') : t('channelMonitorV2.admin.descriptionV2')
   return <div className="workspace-page">
-    <header className="workspace-fixed glass-surface page-header mb-0 p-5 sm:p-6">
-      <h1 className="page-title flex items-center gap-2 text-xl font-black text-gray-900 dark:text-white">
-        <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50/[0.15] text-blue-500 dark:bg-blue-900/30 dark:text-blue-400">
-          <Icon name="chart" size="sm" />
-        </span>
-        {t('admin.channelMonitor.title')}
-      </h1>
-      <p className="page-description mt-1.5 text-xs surface-muted">{description}</p>
-      <div className="mt-4 w-full">
+    <header className="workspace-fixed card page-head-card">
+      <div className="page-head-copy min-w-0 flex-1">
+        <h1 className="page-head-title flex items-center gap-2">
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50/[0.15] text-blue-500 dark:bg-blue-900/30 dark:text-blue-400">
+            <Icon name="chart" size="sm" />
+          </span>
+          {t('admin.channelMonitor.title')}
+        </h1>
+        <p className="page-head-desc">{description}</p>
+      </div>
+      <div className="min-w-0 w-full">
         <WorkspaceTabs embedded value={tab} tabs={tabs} label={t('channelMonitorV2.admin.tabAria')} onChange={value => setTab(value as MonitorTab)} />
       </div>
     </header>

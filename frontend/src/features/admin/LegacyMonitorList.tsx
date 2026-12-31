@@ -149,7 +149,7 @@ export default function LegacyMonitorList() {
   const providerOptions = [{ value: '', label: t('admin.channelMonitor.allProviders') }, ...providers.map(value => ({ value, label: providerLabel(value) }))]
   const enabledOptions = [{ value: '', label: t('admin.channelMonitor.allStatus') }, { value: 'true', label: t('admin.channelMonitor.onlyEnabled') }, { value: 'false', label: t('admin.channelMonitor.onlyDisabled') }]
   const filters = <>
-    {!activeProbesEnabled && <p className="monitor-legacy-notice mb-3 rounded-lg border border-amber-200/70 bg-amber-50/[0.15] p-3 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200" role="status">{t('admin.channelMonitor.probesDisabledHint')}</p>}
+    {!activeProbesEnabled && <p className="monitor-legacy-notice mb-3 surface-subcard border-amber-200/70 bg-amber-50/[0.15] p-3 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200" role="status">{t('admin.channelMonitor.probesDisabledHint')}</p>}
     <div className="monitor-filters-bar flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
       <div className="filter-bar flex-1">
         <div className="filter-field filter-field--search relative">

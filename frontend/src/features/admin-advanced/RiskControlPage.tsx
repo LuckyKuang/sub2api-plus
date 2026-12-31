@@ -1547,11 +1547,14 @@ export default function RiskControlView(props: any) {
   return (
     <>
       <div className={cls("workspace-page", props.className)}>
-              {loading ? <div className="flex items-center justify-center py-16"><div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-600"></div></div> : <Fragment><div className="card workspace-fixed flex flex-col gap-3 px-5 py-4 sm:px-6" data-testid="risk-page-heading">
+              {loading ? <div className="flex items-center justify-center py-16"><div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-600"></div></div> : <Fragment><div className="card workspace-fixed" data-testid="risk-page-heading">
+                    <div className="section-head">
                     <div className="min-w-0">
                       <h1 className="text-xl font-semibold text-gray-900 dark:text-white">{t('admin.riskControl.title')}</h1>
                       <p className="mt-1 text-sm surface-muted">{t('admin.riskControl.description')}</p>
                     </div>
+                    </div>
+                    <div className="section-body">
                     <div className="flex flex-wrap items-center justify-between gap-2" data-testid="risk-page-toolbar">
                       <WorkspaceTabs embedded
                         tabs={pageTabs}
@@ -1571,6 +1574,7 @@ export default function RiskControlView(props: any) {
                           type="button"
                           onClick={openSettings}><Icon name="cog" size="sm" />{" "}{t('admin.riskControl.openSettings')}</button>
                       </div>
+                    </div>
                     </div>
                   </div><div className="workspace-shell workspace-scroll"
                     id="risk-overview-panel"
@@ -1596,7 +1600,7 @@ export default function RiskControlView(props: any) {
                             </div>
                           </div>))}
                       </div>
-                      <section className="card px-4 py-4" data-test="content-extraction-runtime">
+                      <section className="card section-body" data-test="content-extraction-runtime">
                         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                           <div className="max-w-xl">
                             <h2 className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.riskControl.extractionStatus')}</h2>
@@ -1612,14 +1616,14 @@ export default function RiskControlView(props: any) {
                       </section>
                       {showPreBlockRuntimeCard ? <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]" data-test="pre-block-runtime-cards">
                           <div className="card" data-test="pre-block-sync-card">
-                            <div className="flex flex-col gap-4 border-b border-[var(--surface-edge)] px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
+                            <div className="section-head flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                               <div>
                                 <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.riskControl.preBlockSyncStatus')}</h2>
                                 <p className="mt-1 text-sm surface-muted">{t('admin.riskControl.preBlockSyncHint')}</p>
                               </div>
                               <span className="inline-flex w-fit items-center rounded-md border border-[var(--surface-edge)] px-2.5 py-1 text-xs font-medium surface-muted">{modeLabel(status?.mode ?? configForm.mode)}</span>
                             </div>
-                            <div className="p-6">
+                            <div className="section-body">
                               <div className="grid grid-cols-2 gap-3 md:grid-cols-3" data-test="pre-block-metric-grid">
                                 {preBlockMetricItems.map((item) => (<div className={cls("rounded-lg p-4", item.class)} key={item.key}>
                                     <p className="text-xs surface-muted">{item.label}</p>
@@ -1630,14 +1634,14 @@ export default function RiskControlView(props: any) {
                             </div>
                           </div>
                           <div className="card" data-test="pre-block-api-key-load-card">
-                            <div className="flex flex-col gap-4 border-b border-[var(--surface-edge)] px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
+                            <div className="section-head flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                               <div>
                                 <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.riskControl.preBlockAPIKeyLoad')}</h2>
                                 <p className="mt-1 text-sm surface-muted">{t('admin.riskControl.preBlockAPIKeyLoadHint')}</p>
                               </div>
                               <span className="inline-flex w-fit items-center rounded-md border border-[var(--surface-edge)] px-2.5 py-1 text-xs font-medium surface-muted">{preBlockAPIKeyLoadSummaryText}</span>
                             </div>
-                            <div className="p-6">
+                            <div className="section-body">
                               {preBlockAPIKeyLoads.length > 0 ? <div className="max-h-[280px] space-y-3 overflow-y-auto pr-1" data-test="pre-block-api-key-load-list">
                                   {preBlockAPIKeyLoads.map((item) => (<div className="surface-subcard p-3" key={item.key_hash || item.index}>
                                       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -1679,7 +1683,7 @@ export default function RiskControlView(props: any) {
                           </div>
                         </div> : null}
                       {showWorkerRuntimeCard ? <div className="card">
-                          <div className="flex flex-col gap-4 border-b border-[var(--surface-edge)] px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
+                          <div className="section-head flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                             <div>
                               <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.riskControl.workerStatus')}</h2>
                               <p className="mt-1 text-sm surface-muted">{t('admin.riskControl.workerStatusHint')}</p>
@@ -1691,7 +1695,7 @@ export default function RiskControlView(props: any) {
                                 </span> : null}
                             </div>
                           </div>
-                          <div className="grid grid-cols-1 gap-6 p-6 xl:grid-cols-[minmax(0,360px)_1fr]">
+                          <div className="section-body grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,360px)_1fr]">
                             <div className="space-y-4">
                               <div className="surface-subcard p-4">
                                 <div className="flex items-center justify-between gap-3">
@@ -1914,13 +1918,15 @@ export default function RiskControlView(props: any) {
                     </button>
                   </div></Fragment>}>
                 <div className="space-y-6">
-                  <div className="card-tabs overflow-x-auto pb-3" role="tablist" aria-label={t('admin.riskControl.settingsTitle')}>
+                  <div className="card p-1.5">
+                  <div className="card-tabs overflow-x-auto" role="tablist" aria-label={t('admin.riskControl.settingsTitle')}>
                     {settingsTabs.map((tab) => (<button className="card-tab"
                         type="button"
                         role="tab"
                         aria-selected={activeSettingsTab === tab.id}
                         onClick={() => update({ activeSettingsTab: tab.id })}
                         key={tab.id}>{tab.label}</button>))}
+                  </div>
                   </div>
                   {activeSettingsTab === 'basic' ? <div className="space-y-5">
                       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

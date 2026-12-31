@@ -12,13 +12,22 @@
 .admin-dashboard .dashboard-cache-popover {
   border-radius: var(--surface-radius-panel);
 }
+.admin-dashboard .dashboard-resource-card {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+}
+.admin-dashboard .dashboard-resource-card .kpi-icon { width: 28px; height: 28px; }
 @media (min-width: 1024px) {
   .admin-dashboard .dashboard-overview { padding: 12px 14px; }
   .admin-dashboard .dashboard-charts { display: flex; min-height: 0; flex-direction: column; gap: 10px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; }
   .admin-dashboard .dashboard-charts > * { flex: none; }
   .admin-dashboard .dashboard-chart-grid { min-height: 300px; gap: 10px; align-items: stretch; }
-  .admin-dashboard .dashboard-user-trend { display: flex; flex-direction: column; overflow: hidden; min-height: 280px; padding: 14px; }
-  .admin-dashboard .dashboard-user-trend > div:first-child { flex: none; margin-bottom: 10px; }
+  .admin-dashboard .dashboard-user-trend { display: flex; flex-direction: column; overflow: hidden; min-height: 280px; }
+  .admin-dashboard .dashboard-user-trend > .section-head { flex: none; padding: 12px 14px; }
+  .admin-dashboard .dashboard-user-trend > .section-body { padding: 12px 14px 14px; }
   .admin-dashboard .dashboard-line-canvas { position: relative; height: 256px; min-height: 0; flex: none; }
 }
 @media (min-width: 1024px) and (max-height: 799px) {

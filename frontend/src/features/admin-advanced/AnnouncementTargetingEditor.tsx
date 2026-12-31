@@ -124,7 +124,7 @@ export default function AnnouncementTargetingEditor({ value, groups, onChange }:
     }
   }
 
-  return <div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-4">
+  return <div className="modal-section">
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <div className="text-sm font-medium text-gray-900 dark:text-white">
@@ -166,7 +166,7 @@ export default function AnnouncementTargetingEditor({ value, groups, onChange }:
         {t('admin.announcements.form.targetingCustom')}: {t('admin.announcements.form.addOrGroup')}
       </div>}
 
-      {anyOf.map((group, groupIndex) => <div key={groupIndex} className="glass-surface border p-4">
+      {anyOf.map((group, groupIndex) => <div key={groupIndex} className="surface-subcard p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="text-sm font-medium text-gray-900 dark:text-white">
@@ -184,7 +184,7 @@ export default function AnnouncementTargetingEditor({ value, groups, onChange }:
         </div>
 
         <div className="mt-4 space-y-3">
-          {(group.all_of || []).map((cond, condIndex) => <div key={condIndex} className="rounded-lg border border-[var(--surface-edge)] surface-inset p-3">
+          {(group.all_of || []).map((cond, condIndex) => <div key={condIndex} className="border-t border-[var(--surface-edge)] pt-3">
             <div className="flex flex-col gap-3 md:flex-row md:items-end">
               <div className="w-full md:w-52">
                 <label className="input-label">{t('admin.announcements.form.conditionType')}</label>

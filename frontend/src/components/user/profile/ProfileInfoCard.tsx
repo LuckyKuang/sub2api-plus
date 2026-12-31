@@ -210,7 +210,7 @@ export default function ProfileInfoCard2(props: Props) {
     <>
       <div className={cls("space-y-6", props.className)}>
         <section className="card workspace-shell overflow-hidden" data-testid="profile-overview-hero">
-          <div className="px-6 py-6 md:px-8">
+          <div className="section-body md:px-8">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
               <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-linear-to-br from-primary-500 to-primary-600 text-2xl font-bold text-white shadow-sm">
                 {avatarUrl ? <img className="h-full w-full object-cover" src={avatarUrl} alt={displayName} /> : <span>{avatarInitial}</span>}
@@ -257,19 +257,19 @@ export default function ProfileInfoCard2(props: Props) {
         </section>
         <div className="space-y-6">
           <div className="space-y-6" data-testid="profile-main-column">
-            <section className="card workspace-shell p-6" data-testid="profile-basics-panel">
-              <div className="mb-5 flex items-start justify-between gap-4">
-                <div>
-                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{t('profile.basicsTitle')}</h3>
-                  <p className="mt-1 text-sm surface-muted">{t('profile.basicsDescription')}</p>
+            <section className="card workspace-shell overflow-hidden" data-testid="profile-basics-panel">
+              <div className="section-head">
+                <div className="card-header-stack">
+                  <h3 className="card-title">{t('profile.basicsTitle')}</h3>
+                  <p className="card-desc">{t('profile.basicsDescription')}</p>
                 </div>
               </div>
-              <div className="grid gap-5 sm:grid-cols-1 md:grid-cols-2">
+              <div className="section-body grid gap-5 sm:grid-cols-1 md:grid-cols-2">
                 <div className="surface-subcard p-5"><ProfileAvatarCard user={props.user} embedded /></div>
                 <div className="surface-subcard p-5"><ProfileEditForm initialUsername={props.user?.username || ''} embedded /></div>
               </div>
             </section>
-            <section className="card workspace-shell p-6" data-testid="profile-auth-bindings-panel">
+            <section className="card workspace-shell overflow-hidden" data-testid="profile-auth-bindings-panel">
               <ProfileIdentityBindingsSection user={props.user}
                 linuxdoEnabled={linuxdoEnabled}
                 dingtalkEnabled={dingtalkEnabled}
@@ -279,16 +279,21 @@ export default function ProfileInfoCard2(props: Props) {
                 wechatOpenEnabled={wechatOpenEnabled}
                 wechatMpEnabled={wechatMpEnabled}
                 embedded
-                compact />
+                compact
+                className="section-body" />
             </section>
           </div>
           <div className="space-y-6"
             data-testid="profile-side-column"
             style={sty({ display: (sourceHints.length > 0) ? undefined : 'none' })}>
-            {sourceHints.length ? <section className="card workspace-shell p-6">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{t('profile.linkedProfileSources')}</h3>
-              <p className="mt-1 text-sm surface-muted">{t('profile.linkedProfileSourcesDescription')}</p>
-              <div className="mt-5 grid gap-3">
+            {sourceHints.length ? <section className="card workspace-shell overflow-hidden">
+              <div className="section-head">
+                <div className="card-header-stack">
+                  <h3 className="card-title">{t('profile.linkedProfileSources')}</h3>
+                  <p className="card-desc">{t('profile.linkedProfileSourcesDescription')}</p>
+                </div>
+              </div>
+              <div className="section-body grid gap-3">
                 {sourceHints.map((hint) => (<div className="surface-subcard flex items-start gap-3 px-4 py-3 text-sm surface-muted" key={hint.key}><Icon className="mt-0.5 surface-muted" name="link" size="sm" /><span>{hint.text}</span></div>))}
               </div>
             </section> : null}

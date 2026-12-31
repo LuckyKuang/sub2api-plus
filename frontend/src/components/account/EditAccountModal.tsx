@@ -3356,6 +3356,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                     codexUserAgent={openaiAccountUserAgent}
                     modelValue={outboundIdentitySelection}
                     onUpdateModelValue={(v: any) => { update({ outboundIdentitySelection: v })}} />
+                  <section className="modal-section">
                   <div>
                     <label className="input-label">{t('common.name')}</label>
                     <input className="input"
@@ -3374,7 +3375,8 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                       onChange={($event: any) => { updateForm({ notes: $event.target.value })}}></textarea>
                     <p className="input-hint">{t('admin.accounts.notesHint')}</p>
                   </div>
-                  {props.account.type === 'apikey' ? <div className="space-y-4">
+                  </section>
+                  {props.account.type === 'apikey' ? <div className="modal-section">
                       {!isCNApiKeyAccount || editApiProtocol !== 'adaptive' ? <div>
                           <label className="input-label">{t('admin.accounts.baseUrl')}</label>
                           <input className="input"
@@ -3841,7 +3843,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           </div> : null}
                       </div>
                     </div> : null}
-                  {isGrokOAuthAccount ? <div className="border-t border-[var(--surface-edge)] pt-4" data-testid="grok-media-eligibility-card">
+                  {isGrokOAuthAccount ? <div className="modal-section border-t" data-testid="grok-media-eligibility-card">
                       <div className="space-y-3">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.grokMediaEligibility.title')}</label>
@@ -3870,7 +3872,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           </div> : grokMediaEligibilityMode === 'auto' ? <p className="text-xs surface-muted">{t('admin.accounts.grokMediaEligibility.autoHint')}</p> : null}
                       </div>
                     </div> : null}
-                  {props.account.platform === 'grok' && props.account.type === 'oauth' ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account.platform === 'grok' && props.account.type === 'oauth' ? <div className="modal-section border-t">
                       <div className="mb-3 flex items-center justify-between">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.grokCustomBaseUrl.title')}</label>
@@ -3890,7 +3892,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           <GrokBaseUrlPresets onSelect={($event: any) => update({ grokOAuthBaseUrl: $event })} />
                         </div> : null}
                     </div> : null}
-                  {headerOverrideCapable ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {headerOverrideCapable ? <div className="modal-section border-t">
                       <div className="mb-3 flex items-center justify-between">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.headerOverride.title')}</label>
@@ -3911,7 +3913,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                             onUpdateRows={($event: any) => update({ headerOverrideRows: $event })} />
                         </div> : null}
                     </div> : null}
-                  {(props.account.platform === 'openai' || props.account.platform === 'grok' || props.account.platform === 'stepfun') && props.account.type === 'oauth' ? <div className="border-t border-[var(--surface-edge)] pt-4"
+                  {(props.account.platform === 'openai' || props.account.platform === 'grok' || props.account.platform === 'stepfun') && props.account.type === 'oauth' ? <div className="modal-section border-t"
                       data-testid={props.account.platform === 'grok' ? 'grok-model-settings' : undefined}>
                       <label className="input-label">{t('admin.accounts.modelRestriction')}</label>
                       {isOpenAIModelRestrictionDisabled ? <div className="mb-3 rounded-lg bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
@@ -4033,7 +4035,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                               </div>
                             </div>}</Fragment>}
                     </div> : null}
-                  {props.account.type === 'upstream' ? <div className="space-y-4">
+                  {props.account.type === 'upstream' ? <div className="modal-section">
                       <div>
                         <label className="input-label">{t('admin.accounts.upstream.baseUrl')}</label>
                         <input className="input"
@@ -4053,7 +4055,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                         <p className="input-hint">{t('admin.accounts.leaveEmptyToKeep')}</p>
                       </div>
                     </div> : null}
-                  {(props.account.platform === 'gemini' || props.account.platform === 'anthropic') && props.account.type === 'service_account' ? <div className="space-y-4">
+                  {(props.account.platform === 'gemini' || props.account.platform === 'anthropic') && props.account.type === 'service_account' ? <div className="modal-section">
                       {isVertexAPIKeyMode ? <div>
                           <label className="input-label">API Key</label>
                           <input className="input font-mono"
@@ -4196,7 +4198,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           </div>}
                       </div>
                     </div> : null}
-                  {props.account.type === 'bedrock' ? <div className="space-y-4">
+                  {props.account.type === 'bedrock' ? <div className="modal-section">
                       {!isBedrockAPIKeyMode ? <Fragment><div>
                             <label className="input-label">{t('admin.accounts.bedrockAccessKeyId')}</label>
                             <input className="input font-mono"
@@ -4351,7 +4353,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           </div> : null}
                       </div>
                     </div> : null}
-                  {props.account.platform === 'antigravity' && props.account.type === 'oauth' ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account.platform === 'antigravity' && props.account.type === 'oauth' ? <div className="modal-section border-t">
                       <label className="input-label">{t('admin.accounts.antigravityProjectIdLabel')}</label>
                       <input className="input font-mono"
                         data-testid="antigravity-project-id-input"
@@ -4361,7 +4363,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                         onChange={($event: any) => { update({ antigravityProjectId: $event.target.value })}} />
                       <p className="input-hint">{t('admin.accounts.antigravityProjectIdHint')}</p>
                     </div> : null}
-                  {props.account.platform === 'antigravity' ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account.platform === 'antigravity' ? <div className="modal-section border-t">
                       <label className="input-label">{t('admin.accounts.modelRestriction')}</label>
                       <div>
                         <div className="mb-3 rounded-lg bg-purple-50/[0.15] p-3 dark:bg-purple-900/20">
@@ -4430,7 +4432,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                         </div>
                       </div>
                     </div> : null}
-                  <div className="border-t border-[var(--surface-edge)] pt-4 space-y-4">
+                  <div className="modal-section border-t">
                     <div className="mb-3 flex items-center justify-between">
                       <div>
                         <label className="input-label mb-0">{t('admin.accounts.tempUnschedulable.title')}</label>
@@ -4453,7 +4455,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                               key={preset.label}>{" + "}{preset.label}</button>))}
                         </div>
                         {tempUnschedRules.length > 0 ? <div className="space-y-3">
-                            {tempUnschedRules.map((rule, index) => (<div className="rounded-lg border border-[var(--surface-edge)] p-3" key={getTempUnschedRuleKey(rule)}>
+                            {tempUnschedRules.map((rule, index) => (<div className="surface-subcard p-3" key={getTempUnschedRuleKey(rule)}>
                                 <div className="mb-2 flex items-center justify-between">
                                   <span className="text-xs font-medium surface-muted">{t('admin.accounts.tempUnschedulable.ruleIndex', { index: index + 1 })}</span>
                                   <div className="flex items-center gap-2">
@@ -4556,7 +4558,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                         </button>
                       </div> : null}
                   </div>
-                  {supportsAccountSchedulingThresholdOverride ? <div className="border-t border-[var(--surface-edge)] pt-4" data-testid="account-scheduling-threshold-section">
+                  {supportsAccountSchedulingThresholdOverride ? <div className="modal-section border-t" data-testid="account-scheduling-threshold-section">
                       <div className="mb-3 flex items-center justify-between">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.accountSchedulingThresholdOverride')}</label>
@@ -4580,7 +4582,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           <p className="input-hint">{t('admin.accounts.accountSchedulingThresholdOverrideDisabledHint')}</p>
                         </div> : null}
                     </div> : null}
-                  {props.account?.platform === 'anthropic' || props.account?.platform === 'antigravity' ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'anthropic' || props.account?.platform === 'antigravity' ? <div className="modal-section border-t">
                       <div className="flex items-center justify-between">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.interceptWarmupRequests')}</label>
@@ -4589,6 +4591,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                         <Toggle modelValue={interceptWarmupRequests} onChange={(v: any) => { update({ interceptWarmupRequests: v })}} />
                       </div>
                     </div> : null}
+                  <section className="modal-section">
                   {!isSparkShadow ? <div>
                       <label className="input-label">{t('admin.accounts.proxy')}</label>
                       <ProxySelector proxies={props.proxies} modelValue={form.proxy_id} onUpdateModelValue={(v: any) => { updateForm({ proxy_id: v })}} />
@@ -4652,7 +4655,8 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                       <p className="input-hint">{t('admin.accounts.billingRateMultiplierHint')}</p>
                     </div>
                   </div>
-                  <div className="border-t border-[var(--surface-edge)] pt-4">
+                  </section>
+                  <div className="modal-section border-t">
                     <label className="input-label">{t('admin.accounts.expiresAt')}</label>
                     <DateTimePicker className="input"
                       aria-label={t('admin.accounts.expiresAt')}
@@ -4673,7 +4677,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                       {t('admin.accounts.expiresAtTimezoneHint', { timezone: browserTimeZone })}
                     </p>
                   </div>
-                  {props.account?.platform === 'openai' && (props.account?.type === 'oauth' || props.account?.type === 'setup-token' || props.account?.type === 'apikey') ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'openai' && (props.account?.type === 'oauth' || props.account?.type === 'setup-token' || props.account?.type === 'apikey') ? <div className="modal-section border-t">
                       <div className="flex items-center justify-between">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.openai.oauthPassthrough')}</label>
@@ -4697,7 +4701,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           </span>
                         </label> : null}
                     </div> : null}
-                  {props.account?.platform === 'openai' && !isSparkShadow ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'openai' && !isSparkShadow ? <div className="modal-section border-t">
                       <label className="input-label" htmlFor="edit-openai-account-user-agent">{t('admin.accounts.openai.accountUserAgent')}</label>
                       <input className="input"
                         id="edit-openai-account-user-agent"
@@ -4710,7 +4714,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                       <p className="input-hint">{t('admin.accounts.openai.accountUserAgentDesc')}</p>
                     </div> : null}
                   {props.account ? <CodexCLIEditor account={props.account} active={props.show} disabled={submitting} ref={codexCLIEditor} /> : null}
-                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' && !isSparkShadow ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' && !isSparkShadow ? <div className="modal-section border-t">
                       <div className="flex items-center justify-between gap-4">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.openai.oauthSessionSharing')}</label>
@@ -4721,7 +4725,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                       </div>
                       {openaiOAuthSessionSharingEnabled ? <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">{t('admin.accounts.openai.oauthSessionSharingGroupsHint')}</p> : null}
                     </div> : null}
-                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' ? <div className="modal-section border-t">
                       <div className="flex items-center justify-between">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.openai.flattenNamespaces')}</label>
@@ -4732,7 +4736,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           onChange={(v: any) => { update({ openaiFlattenNamespacesEnabled: v })}} />
                       </div>
                     </div> : null}
-                  {props.account?.platform === 'openai' && (props.account?.type === 'oauth' || codexCLITaskOnlyEnabled) ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'openai' && (props.account?.type === 'oauth' || codexCLITaskOnlyEnabled) ? <div className="modal-section border-t">
                       <div className="flex items-center justify-between gap-4">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.openai.codexCliTaskOnly')}</label>
@@ -4745,7 +4749,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           onChange={(v: any) => { update({ codexCLITaskOnlyEnabled: v })}} />
                       </div>
                     </div> : null}
-                  {props.account?.platform === 'openai' && (props.account?.type === 'oauth' || props.account?.type === 'setup-token' || props.account?.type === 'apikey') ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'openai' && (props.account?.type === 'oauth' || props.account?.type === 'setup-token' || props.account?.type === 'apikey') ? <div className="modal-section border-t">
                       <div className="overflow-hidden rounded-lg border border-sky-100 bg-sky-50/60 shadow-sm dark:border-sky-900/50 dark:bg-sky-950/20">
                         <div className="flex items-start gap-3 px-4 py-3">
                           <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md surface-inset text-sky-600 shadow-sm ring-1 ring-sky-100 dark:text-sky-300 dark:ring-sky-900/60"><Icon name="sparkles" size="sm" /></div>
@@ -4784,7 +4788,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                         </div>
                       </div>
                     </div> : null}
-                  {props.account?.platform === 'openai' && (props.account?.type === 'oauth' || props.account?.type === 'setup-token' || props.account?.type === 'apikey') ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'openai' && (props.account?.type === 'oauth' || props.account?.type === 'setup-token' || props.account?.type === 'apikey') ? <div className="modal-section border-t">
                       <div className="flex items-center justify-between">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.openai.wsMode')}</label>
@@ -4799,7 +4803,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                         </div>
                       </div>
                     </div> : null}
-                  {props.account?.platform === 'openai' && props.account?.type === 'apikey' ? <div className="space-y-4 border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'openai' && props.account?.type === 'apikey' ? <div className="modal-section border-t">
                       <div className="flex items-center justify-between gap-4">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.openai.responsesMode')}</label>
@@ -4840,7 +4844,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                         <p className="input-hint">{t('admin.accounts.openai.endpointCapabilitiesDesc')}</p>
                       </div>
                     </div> : null}
-                  {props.account?.platform === 'openai' ? <div className="space-y-4 border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'openai' ? <div className="modal-section border-t">
                       <div className="flex items-center justify-between gap-4">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.openai.imageGenerationEnabled')}</label>
@@ -4854,7 +4858,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                       {openAIImageGenerationEnabled ? <OpenAIImageSizeTiersField modelValue={openAIImageSizeTiers} onUpdateModelValue={(v: any) => { update({ openAIImageSizeTiers: v })}} /> : null}
                     </div> : null}
                   {props.account?.ollama_cloud_usage?.eligible ? <OllamaCloudUsageSettings account={props.account} onUpdated={handleOllamaCloudUsageUpdated} /> : null}
-                  {props.account?.platform === 'anthropic' && props.account?.type === 'apikey' ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'anthropic' && props.account?.type === 'apikey' ? <div className="modal-section border-t">
                       <div className="flex items-center justify-between">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.anthropic.apiKeyPassthrough')}</label>
@@ -4863,7 +4867,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                         <Toggle modelValue={anthropicPassthroughEnabled} onChange={(v: any) => { update({ anthropicPassthroughEnabled: v })}} />
                       </div>
                     </div> : null}
-                  {props.account?.platform === 'anthropic' && props.account?.type === 'apikey' ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'anthropic' && props.account?.type === 'apikey' ? <div className="modal-section border-t">
                       <div className="flex items-center justify-between gap-4">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.anthropic.apiKeyAuthScheme')}</label>
@@ -4877,7 +4881,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           onChange={(v: any) => { update({ anthropicAPIKeyAuthScheme: v })}} />
                       </div>
                     </div> : null}
-                  {(props.account?.platform === 'anthropic' || props.account?.platform === 'openai') && props.account?.type === 'apikey' && webSearchGlobalEnabled ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {(props.account?.platform === 'anthropic' || props.account?.platform === 'openai') && props.account?.type === 'apikey' && webSearchGlobalEnabled ? <div className="modal-section border-t">
                       <div className="flex items-center justify-between">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.anthropic.webSearchEmulation')}</label>
@@ -4891,7 +4895,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           onChange={(v: any) => { update({ webSearchEmulationMode: v })}} />
                       </div>
                     </div> : null}
-                  {props.account?.platform === 'anthropic' && (props.account?.type === 'apikey' || props.account?.type === 'bedrock') ? <div className="border-t border-[var(--surface-edge)] pt-4 space-y-4">
+                  {props.account?.platform === 'anthropic' && (props.account?.type === 'apikey' || props.account?.type === 'bedrock') ? <div className="modal-section border-t">
                       <div className="mb-3">
                         <h3 className="input-label mb-0 text-base font-semibold">{t('admin.accounts.quotaControl.title')}</h3>
                         <p className="mt-1 text-xs surface-muted">{t('admin.accounts.quotaControl.hint')}</p>
@@ -4976,7 +4980,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                         onUpdateQuotaNotifyTotalThreshold={($event: any) => setQuotaNotifyDim('total', { threshold: $event })}
                         onUpdateQuotaNotifyTotalThresholdType={($event: any) => setQuotaNotifyDim('total', { thresholdType: $event })} />
                     </div> : null}
-                  {props.account?.platform === 'openai' && !isSparkShadow && !hideAccountLongContextBilling && (props.account?.type === 'oauth' || props.account?.type === 'setup-token' || props.account?.type === 'apikey') ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'openai' && !isSparkShadow && !hideAccountLongContextBilling && (props.account?.type === 'oauth' || props.account?.type === 'setup-token' || props.account?.type === 'apikey') ? <div className="modal-section border-t">
                       <div className="flex items-center justify-between gap-4">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.openai.longContextBilling')}</label>
@@ -4987,7 +4991,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           onChange={(v: any) => { update({ openAILongContextBillingEnabled: v })}} />
                       </div>
                     </div> : null}
-                  {props.account?.platform === 'openai' && props.account?.type === 'apikey' ? <div className="border-t border-gray-200 pt-4 dark:border-dark-600">
+                  {props.account?.platform === 'openai' && props.account?.type === 'apikey' ? <div className="modal-section border-t">
                       <div className="flex items-center justify-between gap-4">
                         <div>
                           <label className="input-label mb-0" id="edit-openai-ignore-default-service-tier-downgrade-label">{t('admin.accounts.openai.ignoreDefaultServiceTierDowngrade')}</label>
@@ -5014,7 +5018,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                       {isCustomOpenAIBaseUrl(editBaseUrl) && !openAIIgnoreDefaultServiceTierDowngradeEnabled ? <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
                           data-testid="openai-ignore-default-service-tier-downgrade-custom-base-url-hint">{t('admin.accounts.openai.ignoreDefaultServiceTierDowngradeCustomBaseUrlHint')}</p> : null}
                     </div> : null}
-                  {props.account?.platform === 'openai' && (props.account?.type === 'oauth' || props.account?.type === 'setup-token') ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'openai' && (props.account?.type === 'oauth' || props.account?.type === 'setup-token') ? <div className="modal-section border-t">
                       <div className="flex items-center justify-between">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.openai.codexCLIOnly')}</label>
@@ -5023,7 +5027,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                         <Toggle modelValue={codexCLIOnlyEnabled} onChange={(v: any) => { update({ codexCLIOnlyEnabled: v })}} />
                       </div>
                     </div> : null}
-                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' && !isSparkShadow ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' && !isSparkShadow ? <div className="modal-section border-t">
                       <div className="flex items-center justify-between gap-4">
                         <div className="min-w-0">
                           <label className="input-label mb-0">{t('admin.accounts.openai.codexFingerprintMode')}</label>
@@ -5037,7 +5041,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                         </div>
                       </div>
                     </div> : null}
-                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' && !isSparkShadow ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' && !isSparkShadow ? <div className="modal-section border-t">
                       <div className="space-y-2">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.openai.codexEnvironmentTimezone')}</label>
@@ -5059,7 +5063,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           onChange={(v: any) => { update({ codexEgressCountry: v })}} />
                       </div>
                     </div> : null}
-                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' && !isSparkShadow ? <div className="border-t border-[var(--surface-edge)] pt-4">
+                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' && !isSparkShadow ? <div className="modal-section border-t">
                       <div className="flex items-center justify-between gap-4">
                         <div className="min-w-0">
                           <label className="input-label mb-0">{t('admin.accounts.openai.planType')}</label>
@@ -5070,7 +5074,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                         </div>
                       </div>
                     </div> : null}
-                  {props.account?.platform === 'openai' && (props.account?.type === 'oauth' || props.account?.type === 'setup-token' || props.account?.type === 'apikey') ? <div className="border-t border-[var(--surface-edge)] pt-4 space-y-4">
+                  {props.account?.platform === 'openai' && (props.account?.type === 'oauth' || props.account?.type === 'setup-token' || props.account?.type === 'apikey') ? <div className="modal-section border-t">
                       <div className="flex items-center justify-between">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.openai.compactMode')}</label>
@@ -5123,7 +5127,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                       <Toggle modelValue={autoPauseOnExpired} onChange={(v: any) => { update({ autoPauseOnExpired: v })}} />
                     </div>
                   </div>
-                  {props.account?.platform === 'openai' ? <div className="border-t border-[var(--surface-edge)] pt-4 space-y-4">
+                  {props.account?.platform === 'openai' ? <div className="modal-section border-t">
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
                           <label className="input-label mb-0">{t('admin.accounts.autoPause5hDisabled')}</label>
@@ -5169,7 +5173,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                         <p className="input-hint">{t('admin.accounts.autoPauseThresholdHint')}</p>
                       </div>
                     </div> : null}
-                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' && !isSparkShadow ? <div className="space-y-4 border-t border-[var(--surface-edge)] pt-4" data-testid="auto-reset-credit-settings">
+                  {props.account?.platform === 'openai' && props.account?.type === 'oauth' && !isSparkShadow ? <div className="modal-section border-t" data-testid="auto-reset-credit-settings">
                       <div className="flex items-center justify-between gap-4">
                         <div className="min-w-0">
                           <label className="input-label mb-0">{t('admin.accounts.autoResetCredit.title')}</label>
@@ -5227,12 +5231,12 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                       </div>
                       <p className="input-hint">{t('admin.accounts.autoResetCredit.thresholdHint')}</p>
                     </div> : null}
-                  {props.account?.platform === 'anthropic' && (props.account?.type === 'oauth' || props.account?.type === 'setup-token') ? <div className="border-t border-[var(--surface-edge)] pt-4 space-y-4">
+                  {props.account?.platform === 'anthropic' && (props.account?.type === 'oauth' || props.account?.type === 'setup-token') ? <div className="modal-section border-t">
                       <div className="mb-3">
                         <h3 className="input-label mb-0 text-base font-semibold">{t('admin.accounts.quotaControl.title')}</h3>
                         <p className="mt-1 text-xs surface-muted">{t('admin.accounts.quotaControl.hint')}</p>
                       </div>
-                      <div className="rounded-lg border border-[var(--surface-edge)] p-4">
+                      <div className="surface-subcard p-4">
                         <div className="mb-3 flex items-center justify-between">
                           <div>
                             <label className="input-label mb-0">{t('admin.accounts.quotaControl.windowCost.label')}</label>
@@ -5271,7 +5275,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                             </div>
                           </div> : null}
                       </div>
-                      <div className="rounded-lg border border-[var(--surface-edge)] p-4">
+                      <div className="surface-subcard p-4">
                         <div className="mb-3 flex items-center justify-between">
                           <div>
                             <label className="input-label mb-0">{t('admin.accounts.quotaControl.sessionLimit.label')}</label>
@@ -5307,7 +5311,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                             </div>
                           </div> : null}
                       </div>
-                      <div className="rounded-lg border border-[var(--surface-edge)] p-4">
+                      <div className="surface-subcard p-4">
                         <div className="mb-3 flex items-center justify-between">
                           <div>
                             <label className="input-label mb-0">{t('admin.accounts.quotaControl.rpmLimit.label')}</label>
@@ -5387,7 +5391,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           </div>
                         </div>
                       </div>
-                      <div className="rounded-lg border border-[var(--surface-edge)] p-4">
+                      <div className="surface-subcard p-4">
                         <div className="flex items-center justify-between">
                           <div>
                             <label className="input-label mb-0">{t('admin.accounts.quotaControl.sessionIdMasking.label')}</label>
@@ -5396,7 +5400,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           <Toggle modelValue={sessionIdMaskingEnabled} onChange={(v: any) => { update({ sessionIdMaskingEnabled: v })}} />
                         </div>
                       </div>
-                      <div className="rounded-lg border border-[var(--surface-edge)] p-4">
+                      <div className="surface-subcard p-4">
                         <div className="flex items-center justify-between">
                           <div>
                             <label className="input-label mb-0">{t('admin.accounts.quotaControl.cacheTTLOverride.label')}</label>
@@ -5414,7 +5418,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                             <p className="mt-1 text-xs surface-muted">{t('admin.accounts.quotaControl.cacheTTLOverride.targetHint')}</p>
                           </div> : null}
                       </div>
-                      <div className="rounded-lg border border-[var(--surface-edge)] p-4">
+                      <div className="surface-subcard p-4">
                         <div className="flex items-center justify-between">
                           <div>
                             <label className="input-label mb-0">{t('admin.accounts.quotaControl.customBaseUrl.label')}</label>
@@ -5431,7 +5435,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           </div> : null}
                       </div>
                     </div> : null}
-                  {tlsFingerprintEligible ? <div className="border-t border-[var(--surface-edge)] pt-4" data-testid="edit-tls-fingerprint">
+                  {tlsFingerprintEligible ? <div className="modal-section border-t" data-testid="edit-tls-fingerprint">
                       <div className="flex items-center justify-between gap-4">
                         <div>
                           <label className="input-label mb-0">{t('admin.accounts.quotaControl.tlsFingerprint.label')}</label>
@@ -5448,7 +5452,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                             onChange={(v: any) => { update({ tlsFingerprintProfileId: v })}} />
                         </div> : null}
                     </div> : null}
-                  <div className="border-t border-[var(--surface-edge)] pt-4">
+                  <div className="modal-section border-t">
                     <div>
                       <label className="input-label">{t('common.status')}</label>
                       <Select options={statusOptions} value={form.status} onChange={(v: any) => { updateForm({ status: v })}} />

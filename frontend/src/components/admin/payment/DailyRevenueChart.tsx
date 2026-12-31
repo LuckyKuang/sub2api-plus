@@ -79,14 +79,16 @@ export function DailyRevenueChart({ data, loading = false }: { data: DailyPaymen
       tooltip: tooltipStyle,
     },
   }), [t, isDarkMode, tooltipStyle])
-  return <div className="card p-4">
-    <h3 className="mb-4 text-sm font-semibold text-gray-900 dark:text-white">{t('payment.admin.dailyRevenue')}</h3>
-    <div className="h-64">
-      {loading
-        ? <div className="flex h-full items-center justify-center"><LoadingSpinner size="md" /></div>
-        : chartData
-          ? <Line data={chartData} options={chartOptions} />
-          : <div className="flex h-full items-center justify-center text-sm surface-muted">{t('payment.admin.noData')}</div>}
+  return <div className="card">
+    <div className="section-head"><h3 className="card-title">{t('payment.admin.dailyRevenue')}</h3></div>
+    <div className="section-body">
+      <div className="h-64">
+        {loading
+          ? <div className="flex h-full items-center justify-center"><LoadingSpinner size="md" /></div>
+          : chartData
+            ? <Line data={chartData} options={chartOptions} />
+            : <div className="flex h-full items-center justify-center text-sm surface-muted">{t('payment.admin.noData')}</div>}
+      </div>
     </div>
   </div>
 }

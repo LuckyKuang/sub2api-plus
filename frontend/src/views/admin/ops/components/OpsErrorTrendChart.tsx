@@ -132,9 +132,9 @@ export default function OpsErrorTrendChart(props: Props) {
   }
 
   return (
-    <div className={cls("glass-surface flex flex-col p-6 md:h-full", props.className)} data-testid="ops-error-trend-chart">
-      <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
+    <div className={cls("card flex flex-col md:h-full", props.className)} data-testid="ops-error-trend-chart">
+      <div className="section-head shrink-0">
+        <h3 className="card-title flex items-center gap-2">
           <svg className="h-4 w-4 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"></path>
           </svg>
@@ -154,10 +154,12 @@ export default function OpsErrorTrendChart(props: Props) {
             onClick={() => emit('openUpstreamErrors')}>{t('admin.ops.errorDetails.upstreamErrors')}</button>
         </div>
       </div>
-      <div className="ops-chart-plot md:flex-1 md:min-h-0" data-testid="ops-error-trend-plot">
-        {state === 'ready' && chartData ? <Line data={chartData} options={options} /> : <div className="flex h-full items-center justify-center">
-          {state === 'loading' ? <div className="animate-pulse text-sm text-gray-400">{t('common.loading')}</div> : <EmptyState title={t('common.noData')} description={t('admin.ops.charts.emptyError')} />}
-        </div>}
+      <div className="section-body flex min-h-0 flex-1 flex-col">
+        <div className="ops-chart-plot md:flex-1 md:min-h-0" data-testid="ops-error-trend-plot">
+          {state === 'ready' && chartData ? <Line data={chartData} options={options} /> : <div className="flex h-full items-center justify-center">
+            {state === 'loading' ? <div className="animate-pulse text-sm text-gray-400">{t('common.loading')}</div> : <EmptyState title={t('common.noData')} description={t('admin.ops.charts.emptyError')} />}
+          </div>}
+        </div>
       </div>
     </div>
   )

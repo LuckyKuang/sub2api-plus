@@ -763,7 +763,7 @@ export default function RedeemPage() {
         onSortChange={handleSort}
       />}
       pagination={<>
-        {selectedCount > 0 && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-primary-50/[0.15] p-3 dark:bg-primary-900/20">
+        {selectedCount > 0 && <div className="bulk-bar-card mb-4 justify-between">
           <span className="text-sm font-medium text-primary-900 dark:text-primary-100">
             {t('admin.redeem.selectedCount', { count: selectedCount })}
           </span>
@@ -832,7 +832,7 @@ export default function RedeemPage() {
         </button>
       </div>}
     >
-      <form id="generate-redeem-codes-form" onSubmit={event => void handleGenerateCodes(event)} className="space-y-4">
+      <form id="generate-redeem-codes-form" onSubmit={event => void handleGenerateCodes(event)} className="modal-section">
         <div>
           <label className="input-label">{t('admin.redeem.codeType')}</label>
           <Select value={generateForm.type} options={typeOptions} onChange={updateGenerateType} />
@@ -1043,7 +1043,7 @@ export default function RedeemPage() {
       <p className="mb-4 text-sm surface-muted">
         {t('admin.redeem.selectedCount', { count: selectedCount })}
       </p>
-      <form id="batch-update-redeem-codes-form" data-test="batch-update-form" className="space-y-4" onSubmit={event => void handleBatchUpdate(event)}>
+      <form id="batch-update-redeem-codes-form" data-test="batch-update-form" className="modal-section" onSubmit={event => void handleBatchUpdate(event)}>
         <div className="space-y-2">
           <label className="flex items-center gap-2 text-sm font-medium surface-muted">
             <input
@@ -1163,7 +1163,7 @@ export default function RedeemPage() {
           readOnly
           value={generatedCodesText}
           style={{ height: textareaHeight }}
-          className="w-full resize-none rounded-lg border border-[var(--surface-edge)] surface-inset p-3 font-mono text-sm text-gray-800 focus:outline-hidden dark:text-gray-200"
+          className="w-full resize-none surface-subcard p-3 font-mono text-sm text-gray-800 focus:outline-hidden dark:text-gray-200"
         />
       </div>
     </Dialog>

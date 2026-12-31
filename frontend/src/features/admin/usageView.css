@@ -4,8 +4,10 @@
   .usage-detail-tabs > button { flex: none; white-space: nowrap; }
 }
 @media (min-width: 1024px) and (max-height: 799px) {
-  .usage-query-card { padding-block: 8px; gap: 8px; --filter-control-height: 32px; }
-  .usage-query-card .usage-detail-tabs { min-height: 38px; margin-bottom: 8px; }
+  .usage-query-card { gap: 0; --filter-control-height: 32px; }
+  .usage-query-card > .section-head { padding: 8px 16px; }
+  .usage-query-card > .section-body { padding: 8px 16px; }
+  .usage-query-card .usage-detail-tabs { min-height: 38px; margin-bottom: 0; }
   .usage-workspace .pagination-card { padding: 8px 12px; }
   .usage-workspace .pagination-desktop { gap: 6px; }
   .usage-workspace .pagination-card .input,

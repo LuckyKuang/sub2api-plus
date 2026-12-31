@@ -416,24 +416,22 @@ export default function QualityInspectionView(props: any) {
   return (
     <>
       <div className={cls("workspace-page min-w-0", props.className)} data-testid="quality-inspection">
-              <header className="workspace-fixed card p-5 sm:p-6">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <h1 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-gray-900 dark:text-white">
-                      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-500/15 text-primary-600 dark:text-primary-400"><Icon name="shield" size="sm" /></span>
-                      <span className="truncate">{copy.title}</span>
-                    </h1>
-                    <p className="mt-1.5 text-sm surface-muted">{copy.subtitle}</p>
-                  </div>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    <button className="btn btn-secondary" type="button" disabled={loading} onClick={reload}>
-                      <Icon className={cls({ 'animate-spin': loading })} name="refresh" size="sm" />
-                      <span>{copy.refresh}</span>
-                    </button>
-                    <button className="btn btn-primary" type="button" disabled={loading || !settings?.enabled} onClick={startCreate}><Icon name="plus" size="sm" /><span>{copy.newPlan}</span></button>
-                  </div>
+              <header className="workspace-fixed card page-head-card">
+                <div className="page-head-copy min-w-0 flex-1">
+                  <h1 className="page-head-title flex items-center gap-2.5">
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-500/15 text-primary-600 dark:text-primary-400"><Icon name="shield" size="sm" /></span>
+                    <span className="truncate">{copy.title}</span>
+                  </h1>
+                  <p className="page-head-desc">{copy.subtitle}</p>
                 </div>
-                {!loading && !settings?.enabled ? <div className="surface-subcard mt-4 flex flex-wrap items-center justify-between gap-3 border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-sm text-amber-800 dark:text-amber-200"
+                <div className="page-head-actions shrink-0">
+                  <button className="btn btn-secondary" type="button" disabled={loading} onClick={reload}>
+                    <Icon className={cls({ 'animate-spin': loading })} name="refresh" size="sm" />
+                    <span>{copy.refresh}</span>
+                  </button>
+                  <button className="btn btn-primary" type="button" disabled={loading || !settings?.enabled} onClick={startCreate}><Icon name="plus" size="sm" /><span>{copy.newPlan}</span></button>
+                </div>
+                {!loading && !settings?.enabled ? <div className="surface-subcard flex w-full flex-wrap items-center justify-between gap-3 border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-sm text-amber-800 dark:text-amber-200"
                     role="status">
                     <div className="flex min-w-0 items-start gap-2">
                       <Icon className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" name="exclamationTriangle" size="sm" />
@@ -442,7 +440,7 @@ export default function QualityInspectionView(props: any) {
                     <RouterLink className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-amber-800 hover:underline dark:text-amber-200"
                       to="/admin/settings"><span>{copy.settingsLink}</span><Icon name="arrowRight" size="xs" /></RouterLink>
                   </div> : null}
-                <div className="surface-subcard mt-3 flex items-start gap-2 px-3.5 py-2.5 text-xs surface-muted">
+                <div className="surface-subcard flex w-full items-start gap-2 px-3.5 py-2.5 text-xs surface-muted">
                   <Icon className="mt-0.5 shrink-0 opacity-80" name="infoCircle" size="sm" />
                   <p className="leading-relaxed">{copy.limitations}</p>
                 </div>
@@ -562,7 +560,7 @@ export default function QualityInspectionView(props: any) {
                           <Icon className="mt-0.5 shrink-0" name="exclamationCircle" size="sm" />
                           <span>{error}</span>
                         </div> : null}
-                      <section className="surface-subcard space-y-4 p-4">
+                      <section className="modal-section">
                         <h3 className="text-xs font-semibold uppercase tracking-wider surface-muted">{copy.sectionTarget}</h3>
                         <div className="grid gap-4 md:grid-cols-2">
                           <label className="block">
@@ -605,7 +603,7 @@ export default function QualityInspectionView(props: any) {
                         </div>
                         <p className="text-xs surface-muted">{copy.endpointHint}</p>
                       </section>
-                      <section className="surface-subcard space-y-4 p-4">
+                      <section className="modal-section">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <h3 className="text-xs font-semibold uppercase tracking-wider surface-muted">{copy.sectionSchedule}</h3>
                           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -696,7 +694,7 @@ export default function QualityInspectionView(props: any) {
                           </label>
                         </div>
                       </section>
-                      <section className="space-y-3">
+                      <section className="modal-section">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <h3 className="text-sm font-medium text-gray-900 dark:text-white">{copy.questions}</h3>
                           <span className="badge badge-gray tabular-nums">

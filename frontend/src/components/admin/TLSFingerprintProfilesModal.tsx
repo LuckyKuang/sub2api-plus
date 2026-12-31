@@ -354,7 +354,7 @@ export default function TLSFingerprintProfilesModal(props: Props) {
                     <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full surface-inset"><Icon className="text-gray-400" name="shield" size="lg" /></div>
                     <h4 className="mb-1 text-sm font-medium text-gray-900 dark:text-white">{t('admin.tlsFingerprintProfiles.noProfiles')}</h4>
                     <p className="text-sm surface-muted">{t('admin.tlsFingerprintProfiles.createFirstProfile')}</p>
-                  </div> : <div className="record-table-scroll max-h-96 overflow-auto rounded-lg border border-[var(--surface-edge)]">
+                  </div> : <div className="record-table-scroll max-h-96 overflow-auto surface-subcard">
                     <table className="record-table min-w-full divide-y divide-[var(--surface-edge)]">
                       <thead className="sticky top-0 surface-panel">
                         <tr>
@@ -410,7 +410,7 @@ export default function TLSFingerprintProfilesModal(props: Props) {
                     </button>
                   </div></Fragment>}>
                 <form className="space-y-4" onSubmit={($event: any) => { $event.preventDefault(); handleSubmit() }}>
-                  <div>
+                  <section className="modal-section">
                     <label className="input-label">{t('admin.tlsFingerprintProfiles.form.pasteYaml')}</label>
                     <textarea className="input font-mono text-xs"
                       rows={4}
@@ -422,8 +422,8 @@ export default function TLSFingerprintProfilesModal(props: Props) {
                       <button className="btn btn-secondary btn-sm" type="button" onClick={parseYamlInput}>{t('admin.tlsFingerprintProfiles.form.parseYaml')}</button>
                       <p className="text-xs surface-muted">{t('admin.tlsFingerprintProfiles.form.pasteYamlHint')}</p>
                     </div>
-                  </div>
-                  <hr className="border-[var(--surface-edge)]" />
+                  </section>
+                  <section className="modal-section">
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="input-label">{t('admin.tlsFingerprintProfiles.form.name')}</label>
@@ -450,6 +450,8 @@ export default function TLSFingerprintProfilesModal(props: Props) {
                       <p className="text-xs surface-muted">{t('admin.tlsFingerprintProfiles.form.enableGreaseHint')}</p>
                     </div>
                   </div>
+                  </section>
+                  <section className="modal-section">
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="input-label text-xs">{t('admin.tlsFingerprintProfiles.form.cipherSuites')}</label>
@@ -526,6 +528,7 @@ export default function TLSFingerprintProfilesModal(props: Props) {
                       value={fieldInputs.alpn_protocols ?? ''}
                       onChange={($event: any) => { setFieldInputs(current => ({ ...current, alpn_protocols: $event.target.value })) }}></textarea>
                   </div>
+                  </section>
                 </form>
               </BaseDialog>
               <ConfirmDialog open={showDeleteDialog}

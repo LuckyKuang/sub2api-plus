@@ -205,7 +205,7 @@ export default function PlazaModelPricingTable(props: Props) {
                     <button className="min-w-0 break-all text-left font-medium text-gray-900 hover:underline focus-visible:underline dark:text-white"
                       type="button"
                       onClick={() => emit('open', m)}>{m.name}</button>
-                    <button className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-dark-300 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                    <button className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-dark-300 dark:hover:bg-dark-700 dark:hover:text-primary-400"
                       type="button"
                       title={t('modelPlaza.table.copyModelId', { model: m.name })}
                       aria-label={t('modelPlaza.table.copyModelId', { model: m.name })}

@@ -109,6 +109,7 @@ export function PlanEditDialog({ show, plan, groups, paymentConfig, onClose, onS
       <button type="submit" form="plan-form" disabled={saving} className="btn btn-primary">{saving ? t('common.saving') : t('common.save')}</button>
     </div>}>
     <form id="plan-form" onSubmit={event => void handleSavePlan(event)} className="space-y-4">
+      <div className="modal-section">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className="input-label" htmlFor="plan-name">{t('payment.admin.planName')} <span className="text-red-500">*</span></label>
@@ -128,7 +129,7 @@ export function PlanEditDialog({ show, plan, groups, paymentConfig, onClose, onS
         </div>
       </div>
 
-      {selectedGroupInfo && <div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-3">
+      {selectedGroupInfo && <div className="surface-subcard p-3">
         <div className="mb-2 flex items-center gap-2">
           <GroupBadge name={selectedGroupInfo.name} platform={selectedGroupInfo.platform} rateMultiplier={selectedGroupInfo.rate_multiplier} />
         </div>
@@ -142,6 +143,8 @@ export function PlanEditDialog({ show, plan, groups, paymentConfig, onClose, onS
 
       <div><label className="input-label" htmlFor="plan-description">{t('payment.admin.planDescription')} <span className="text-red-500">*</span></label>
         <textarea id="plan-description" value={planForm.description} onChange={event => patch({ description: event.target.value })} rows={2} className="input" required /></div>
+      </div>
+      <div className="modal-section">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className="input-label" htmlFor="plan-price">{t('payment.admin.price')} <span className="text-red-500">*</span></label>
@@ -171,6 +174,8 @@ export function PlanEditDialog({ show, plan, groups, paymentConfig, onClose, onS
           <p className="mt-1 text-xs surface-muted">{t('payment.admin.currencyHint')}</p>
         </div>
       </div>
+      </div>
+      <div className="modal-section">
       <div>
         <label className="input-label" htmlFor="plan-features">{t('payment.admin.features')}</label>
         <textarea id="plan-features" value={planFeaturesText} onChange={event => setPlanFeaturesText(event.target.value)} rows={3} className="input" placeholder={t('payment.admin.featuresPlaceholder')} />
@@ -179,6 +184,7 @@ export function PlanEditDialog({ show, plan, groups, paymentConfig, onClose, onS
       <div className="flex items-center gap-3">
         <label className="text-sm surface-muted">{t('payment.admin.forSale')}</label>
         <Toggle aria-label={t('payment.admin.forSale')} modelValue={planForm.for_sale} onChange={value => patch({ for_sale: value })} />
+      </div>
       </div>
     </form>
   </Dialog>

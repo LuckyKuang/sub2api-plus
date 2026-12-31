@@ -443,7 +443,7 @@ export default function PromoCodesPage() {
         </button>
       </div>}
     >
-      <form id="create-promo-form" onSubmit={event => void handleCreate(event)} className="space-y-4">
+      <form id="create-promo-form" onSubmit={event => void handleCreate(event)} className="modal-section">
         <div>
           <label className="input-label">
             {t('admin.promo.code')}
@@ -523,7 +523,7 @@ export default function PromoCodesPage() {
         </button>
       </div>}
     >
-      <form id="edit-promo-form" onSubmit={event => void handleUpdate(event)} className="space-y-4">
+      <form id="edit-promo-form" onSubmit={event => void handleUpdate(event)} className="modal-section">
         <div>
           <label className="input-label">{t('admin.promo.code')}</label>
           <input
@@ -608,7 +608,7 @@ export default function PromoCodesPage() {
             {t('admin.promo.noUsages')}
           </div>
           : <div className="space-y-3">
-            {usages.map(usage => <div key={usage.id} className="flex items-center justify-between rounded-lg border border-[var(--surface-edge)] p-3">
+            {usages.map(usage => <div key={usage.id} className="flex items-center justify-between surface-subcard p-3">
               <div className="flex items-center gap-3">
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-100/[0.15] dark:bg-green-900/30">
                   <Icon name="user" size="sm" className="text-green-600 dark:text-green-400" />

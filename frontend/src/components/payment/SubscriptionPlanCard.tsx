@@ -96,7 +96,7 @@ export function SubscriptionPlanCard({ plan, activeSubscriptions, catalog, onSel
           </div>
           {plan.original_price ? <div className="mt-0.5 flex items-center justify-end gap-1.5">
             <span className="text-xs line-through surface-muted">{currencySymbol(plan.currency || 'USD')}{plan.original_price}{plan.currency}</span>
-            <span className={cx('rounded px-1 py-0.5 text-[10px] font-semibold', platformDiscountClass(platform))}>{discountText}</span>
+            <span className={cx('rounded-md px-1 py-0.5 text-[10px] font-semibold', platformDiscountClass(platform))}>{discountText}</span>
           </div> : null}
         </div>
       </div>
@@ -129,7 +129,7 @@ export function SubscriptionPlanCard({ plan, activeSubscriptions, catalog, onSel
         {modelScopeLabels.length > 0 && <div className="flex items-center justify-between gap-2">
           <span className="surface-muted">{t('payment.planCard.models')}</span>
           <div className="flex flex-wrap justify-end gap-1">
-            {modelScopeLabels.map(scope => <span key={scope} className="rounded surface-inset px-1.5 py-0.5 text-[10px] font-medium surface-muted">{scope}</span>)}
+            {modelScopeLabels.map(scope => <span key={scope} className="rounded-md surface-inset px-1.5 py-0.5 text-[10px] font-medium surface-muted">{scope}</span>)}
           </div>
         </div>}
       </div>

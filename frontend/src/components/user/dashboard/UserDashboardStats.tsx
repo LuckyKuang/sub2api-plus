@@ -1,11 +1,13 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { cls } from '@/utils/classNames'
 import { usageMoney } from '@/utils/usageInspection'
 import { formatTokenShare, sumTokenBuckets } from '@/utils/tokenShare'
 import type { PlatformDashboardStats, UserDashboardStats as UserStatsType } from '@/api/usage'
 import type { PlatformQuotaItem } from '@/types'
 import type { GroupBalanceSummary } from '@/api/redeem'
 import { GroupBalanceList } from '@/components/user/GroupBalanceList'
+import { Icon } from '@/components/common/Icon'
 import './userDashboard.css'
 
 interface FusedPlatformCard {
@@ -79,7 +81,8 @@ export function UserDashboardStats({ section = 'all', workspace = false, stats, 
   const showSummary = section === 'all' || section === 'summary' || section === 'overview'
   const showPerformance = section === 'all' || section === 'details' || section === 'overview'
   const showPlatforms = section === 'all' || section === 'details' || section === 'platforms'
-  const kpiCardClass = section === 'overview' ? 'surface-subcard min-w-0 rounded-lg p-3 sm:p-3.5' : 'card p-3.5 sm:p-4'
+  const kpiCardClass = section === 'overview' ? 'surface-subcard min-w-0 p-3 sm:p-3.5' : 'card kpi-card'
+  const kpiValueClass = section === 'overview' ? 'stat-value mt-2 text-xl font-semibold tabular-nums' : 'kpi-value'
 
   const platformCards = useMemo<FusedPlatformCard[]>(() => {
     const byPlat = new Map<string, PlatformDashboardStats>()
@@ -133,24 +136,36 @@ export function UserDashboardStats({ section = 'all', workspace = false, stats, 
   return <>
     {showSummary && <div className={['grid grid-cols-1 gap-3 sm:grid-cols-2', section === 'overview' ? 'mt-3' : '', workspace && section !== 'overview' ? 'dashboard-kpis workspace-fixed' : '', isSimple ? 'xl:grid-cols-3' : 'xl:grid-cols-4'].filter(Boolean).join(' ')}>
       {!isSimple && <div className={kpiCardClass} data-testid="kpi-card">
-        <p className="text-xs sm:text-[13px] surface-muted">{t('dashboard.balance')} · {t('common.available')}</p>
-        <p className="stat-value mt-2 text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">${balanceFormat.format(balance)}</p>
-        {!!frozenBalance && <p className="mt-1.5 text-xs text-amber-600">{t('inspection.frozen')} ${balanceFormat.format(frozenBalance)}</p>}
+        <div className="kpi-top">
+          <span>{t('dashboard.balance')} · {t('common.available')}</span>
+          <span className="kpi-icon"><Icon name="creditCard" size="sm" /></span>
+        </div>
+        <p className={cls(kpiValueClass, 'text-emerald-600 dark:text-emerald-400')}>${balanceFormat.format(balance)}</p>
+        {!!frozenBalance && <p className="kpi-meta text-amber-600">{t('inspection.frozen')} ${balanceFormat.format(frozenBalance)}</p>}
       </div>}
       <div className={kpiCardClass} data-testid="kpi-card">
-        <p className="text-xs sm:text-[13px] surface-muted">{t('inspection.todayRecords')}</p>
-        <p className="stat-value mt-2 text-xl font-semibold tabular-nums">{formatNumber(stats.today_requests)}</p>
-        <p className="mt-1.5 text-xs surface-muted">{t('inspection.recordsHint')}</p>
+        <div className="kpi-top">
+          <span>{t('inspection.todayRecords')}</span>
+          <span className="kpi-icon"><Icon name="chart" size="sm" /></span>
+        </div>
+        <p className={kpiValueClass}>{formatNumber(stats.today_requests)}</p>
+        <p className="kpi-meta">{t('inspection.recordsHint')}</p>
       </div>
       <div className={kpiCardClass} data-testid="kpi-card">
-        <p className="text-xs sm:text-[13px] surface-muted">{t('dashboard.todayCost')} · {t('dashboard.actual')}</p>
-        <p className="stat-value mt-2 text-xl font-semibold tabular-nums">{usageMoney(stats.today_actual_cost)}</p>
-        <p className="mt-1.5 text-xs surface-muted">{t('dashboard.standard')} ${formatCost(stats.today_cost)}</p>
+        <div className="kpi-top">
+          <span>{t('dashboard.todayCost')} · {t('dashboard.actual')}</span>
+          <span className="kpi-icon"><Icon name="dollar" size="sm" /></span>
+        </div>
+        <p className={kpiValueClass}>{usageMoney(stats.today_actual_cost)}</p>
+        <p className="kpi-meta">{t('dashboard.standard')} ${formatCost(stats.today_cost)}</p>
       </div>
       <div className={kpiCardClass} data-testid="kpi-card">
-        <p className="text-xs sm:text-[13px] surface-muted">{t('dashboard.todayTokens')}</p>
-        <p className="stat-value mt-2 text-xl font-semibold tabular-nums">{formatTokens(stats.today_tokens)}</p>
-        <div className="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 text-xs tabular-nums surface-muted">
+        <div className="kpi-top">
+          <span>{t('dashboard.todayTokens')}</span>
+          <span className="kpi-icon"><Icon name="cube" size="sm" /></span>
+        </div>
+        <p className={kpiValueClass}>{formatTokens(stats.today_tokens)}</p>
+        <div className="kpi-meta tabular-nums">
           <span>{t('dashboard.input')}: {formatTokens(stats.today_input_tokens)}{share(todayTokenShare(stats.today_input_tokens))}</span>
           <span>{t('dashboard.output')}: {formatTokens(stats.today_output_tokens)}{share(todayTokenShare(stats.today_output_tokens))}</span>
           <span>{t('dashboard.cache')}: {formatTokens(todayCacheTokens)}{share(todayTokenShare(todayCacheTokens))}</span>
@@ -160,9 +175,9 @@ export function UserDashboardStats({ section = 'all', workspace = false, stats, 
     {showSummary && groupBalances.length > 0 && <div className="mt-3" data-testid="dashboard-group-balances">
       <GroupBalanceList balances={groupBalances} compact />
     </div>}
-    {showPerformance && <section className={section === 'overview' ? 'mt-3 border-t border-[var(--surface-edge)] pt-3' : 'card p-3.5 sm:p-4'}
+    {showPerformance && <section className={section === 'overview' ? 'mt-3 border-t border-[var(--surface-edge)] pt-3' : 'card section-body'}
       data-testid="dashboard-performance" aria-label={t('dashboard.performance')}>
-      <h3 className={section === 'overview' ? 'mb-2 text-xs font-semibold surface-muted' : 'mb-2.5 text-sm font-semibold text-gray-900 dark:text-white'}>{t('dashboard.performance')}</h3>
+      <h3 className={section === 'overview' ? 'mb-2 text-xs font-semibold surface-muted' : 'card-title mb-2.5'}>{t('dashboard.performance')}</h3>
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         <div data-testid="performance-card" className="surface-subcard min-w-0 rounded-lg p-3"><p className="text-xs surface-muted">{t('dashboard.apiKeys')}</p><p className="mt-1 text-base font-semibold tabular-nums text-gray-900 dark:text-white">{stats.active_api_keys} / {stats.total_api_keys}</p></div>
         <div data-testid="performance-card" className="surface-subcard min-w-0 rounded-lg p-3"><p className="text-xs surface-muted">RPM / TPM</p><p className="mt-1 text-base font-semibold tabular-nums text-gray-900 dark:text-white">{formatNumber(stats.rpm)} / {formatTokens(stats.tpm)}</p><p className="mt-1 text-xs surface-muted">{t('inspection.performanceHint')}</p></div>
@@ -170,12 +185,12 @@ export function UserDashboardStats({ section = 'all', workspace = false, stats, 
         <div data-testid="performance-card" className="surface-subcard min-w-0 rounded-lg p-3"><p className="text-xs surface-muted">{t('dashboard.totalTokens')}</p><p className="mt-1 text-base font-semibold tabular-nums text-gray-900 dark:text-white">{formatTokens(stats.total_tokens)}</p><p className="mt-1 text-xs tabular-nums surface-muted">{t('dashboard.cache')} {formatTokens(totalCacheTokens)}{share(totalTokenShare(totalCacheTokens))}</p></div>
       </div>
     </section>}
-    {showPlatforms && !isSimple && platformCards.length > 0 && <div className="card p-3.5 sm:p-4">
-      <div className="mb-2.5 flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('dashboard.platformBreakdown')}</h3>
+    {showPlatforms && !isSimple && platformCards.length > 0 && <div className="card">
+      <div className="section-head">
+        <h3 className="card-title">{t('dashboard.platformBreakdown')}</h3>
         <span className="badge badge-gray">{t('dashboard.platformCount', { count: platformCount })}</span>
       </div>
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
+      <div className="section-body grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
         {platformCards.map(item => <div key={item.platform} data-testid="platform-card" data-platform={item.platform}
           className={'surface-subcard min-w-0 p-3' + (item.isOther ? ' border-dashed' : '')}>
           <div className="flex items-center justify-between">

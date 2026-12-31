@@ -190,13 +190,16 @@ export default function AdminAccessKeysSettings(props: any) {
   useEffect(() => { void load() }, [])
 
   return (
-    <section className={cls("card space-y-4 p-6", props.className)} aria-label={t('adminAccessKeys.title')}>
+    <section className={cls("card workspace-shell", props.className)} aria-label={t('adminAccessKeys.title')}>
+      <div className="section-head"><div className="card-header-stack">
       <h2 className="text-lg font-semibold">{t('adminAccessKeys.title')}</h2>
       <p className="text-sm text-gray-500">{t('adminAccessKeys.authorizationHint')}</p>
+      </div></div>
+      <div className="section-body space-y-4">
       <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">{t('adminAccessKeys.sharedAccountWarning')}</p>
       {error ? <p className="text-sm text-red-600" role="alert">{error}</p> : null}
       {notice ? <p className="text-sm text-green-600" role="status">{notice}</p> : null}
-      {secret ? <div className="space-y-2 rounded-lg border border-amber-300 p-4">
+      {secret ? <div className="surface-subcard space-y-2 border-amber-300 p-4">
         <p>{t('adminAccessKeys.secretWarning')}</p>
         <code className="block select-all break-all">{secret}</code>
         <button className="btn btn-secondary btn-sm" type="button" onClick={copySecret}>{t('adminAccessKeys.copySecret')}</button>
@@ -215,7 +218,7 @@ export default function AdminAccessKeysSettings(props: any) {
       </div>
       {loading ? <p>{t('adminAccessKeys.loading')}</p> : null}
       {items.map(item => (
-        <div className="space-y-2 rounded-lg border border-[var(--surface-edge)] p-4" key={item.id}>
+        <div className="surface-subcard space-y-2 p-4" key={item.id}>
           <p className="font-medium">{item.name}{" "}<code>{item.key_prefix}…</code>{" · "}{status(item)}</p>
           <p className="text-sm text-gray-500">
             {item.description || t('adminAccessKeys.noDescription')}
@@ -250,7 +253,7 @@ export default function AdminAccessKeysSettings(props: any) {
           </div>}
         </div>
       ))}
-      {draft ? <div className="space-y-4 rounded-lg border border-[var(--surface-edge)] p-4">
+      {draft ? <div className="surface-subcard space-y-4 p-4">
         <h3 className="font-semibold">{editingID ? t('adminAccessKeys.editTitle') : t('adminAccessKeys.createTitle')}</h3>
         <label className="block">
           {t('adminAccessKeys.name')}
@@ -287,7 +290,7 @@ export default function AdminAccessKeysSettings(props: any) {
             onChange={($event: any) => { const checked = $event.target.checked; setDraft(d => d ? { ...d, enabled: checked } : d) }} />
           {t('adminAccessKeys.enabled')}
         </label>
-        <div className="space-y-2 rounded-lg border border-red-300 p-3">
+        <div className="surface-subcard space-y-2 border-red-300 p-3">
           <label className="flex gap-2">
             <input data-test="full-access"
               type="checkbox"
@@ -301,7 +304,7 @@ export default function AdminAccessKeysSettings(props: any) {
         </div>
         <fieldset className="space-y-4" disabled={busy || !!draft.policy.full_access}>
           {draft.policy.rules.map((rule, index) => (
-            <fieldset className="space-y-3 rounded-lg border border-[var(--surface-edge)] p-3" key={index}>
+            <fieldset className="surface-subcard space-y-3 p-3" key={index}>
               <legend>{t('adminAccessKeys.ruleLegend', { index: index + 1 })}</legend>
               <label className="flex gap-2">
                 <input type="checkbox"
@@ -361,7 +364,7 @@ export default function AdminAccessKeysSettings(props: any) {
                   ))}
                 </div>
               </div>
-              {groupPermissions.length ? <div className="space-y-2 rounded border border-amber-300 p-3">
+              {groupPermissions.length ? <div className="surface-subcard space-y-2 border-amber-300 p-3">
                 <p>{t('adminAccessKeys.groupOperations')}</p>
                 <p className="text-sm text-amber-700 dark:text-amber-300">{t('adminAccessKeys.modelAllowlistHint')}</p>
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -385,10 +388,10 @@ export default function AdminAccessKeysSettings(props: any) {
             type="button"
             data-test="add-rule"
             onClick={addRule}>{t('adminAccessKeys.addRule')}</button>
-          <fieldset className="space-y-3 rounded-lg border border-amber-300 p-3">
+          <fieldset className="surface-subcard space-y-3 border-amber-300 p-3">
             <legend>{t('adminAccessKeys.globalPermissions')}</legend>
             {globalCategories.map(category => (
-              <fieldset className="space-y-2 rounded border border-[var(--surface-edge)] p-3" key={category.name}>
+              <fieldset className="surface-subcard space-y-2 p-3" key={category.name}>
                 <legend className="text-sm font-medium">{category.name}</legend>
                 {category.permissions.map(permission => (
                   <label className="flex gap-2" key={permission.id}>
@@ -434,6 +437,7 @@ export default function AdminAccessKeysSettings(props: any) {
         </label>
       </BaseDialog>
       <TotpStepUpDialog controller={stepUp} />
+      </div>
     </section>
   )
 }

@@ -69,40 +69,32 @@ export default function ResetPasswordPage() {
       {' '}
       <Link to="/login" className="font-medium text-primary-600 transition-colors hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300">{t('auth.signIn')}</Link>
     </p>}>
-    {invalid ? <form onSubmit={event => event.preventDefault()} className="space-y-6">
-      <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50/[0.15] p-6 dark:border-amber-800/50 dark:bg-amber-900/20">
-        <div className="flex flex-col items-center gap-4 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-100/[0.15] dark:bg-amber-800/50">
-            <Icon name="exclamationCircle" size="lg" className="text-amber-600 dark:text-amber-400" />
-          </div>
-          <div>
-            <h3 className="text-lg font-semibold text-amber-800 dark:text-amber-200">{t('auth.invalidResetLink')}</h3>
-            <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">{t('auth.invalidResetLinkHint')}</p>
-          </div>
+    {invalid ? <form onSubmit={event => event.preventDefault()} className="space-y-4">
+      <div role="alert" className="modal-section state-card border-amber-200 bg-amber-50/[0.15] dark:border-amber-800/50 dark:bg-amber-900/20">
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100/[0.15] dark:bg-amber-800/50">
+          <Icon name="exclamationCircle" size="lg" className="text-amber-600 dark:text-amber-400" />
         </div>
+        <h3 className="text-lg font-semibold text-amber-800 dark:text-amber-200">{t('auth.invalidResetLink')}</h3>
+        <p className="text-sm text-amber-700 dark:text-amber-300">{t('auth.invalidResetLinkHint')}</p>
       </div>
       <div className="text-center">
         <Link to="/forgot-password" className="inline-flex items-center gap-2 font-medium text-primary-600 transition-colors hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300">{t('auth.requestNewResetLink')}</Link>
       </div>
       <button type="submit" disabled className="btn btn-primary w-full">{t('auth.resetPassword')}</button>
-    </form> : success ? <div className="space-y-6">
-      <div className="rounded-lg border border-green-200 bg-green-50/[0.15] p-6 dark:border-green-800/50 dark:bg-green-900/20">
-        <div className="flex flex-col items-center gap-4 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-100/[0.15] dark:bg-green-800/50">
-            <Icon name="checkCircle" size="lg" className="text-green-600 dark:text-green-400" />
-          </div>
-          <div>
-            <h3 className="text-lg font-semibold text-green-800 dark:text-green-200">{t('auth.passwordResetSuccess')}</h3>
-            <p className="mt-2 text-sm text-green-700 dark:text-green-300">{t('auth.passwordResetSuccessHint')}</p>
-          </div>
+    </form> : success ? <div className="space-y-4">
+      <div role="status" className="modal-section state-card border-green-200 bg-green-50/[0.15] dark:border-green-800/50 dark:bg-green-900/20">
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-green-100/[0.15] dark:bg-green-800/50">
+          <Icon name="checkCircle" size="lg" className="text-green-600 dark:text-green-400" />
         </div>
+        <h3 className="text-lg font-semibold text-green-800 dark:text-green-200">{t('auth.passwordResetSuccess')}</h3>
+        <p className="text-sm text-green-700 dark:text-green-300">{t('auth.passwordResetSuccessHint')}</p>
       </div>
       <div className="text-center">
         <Link to="/login" className="btn btn-primary inline-flex items-center gap-2">
           <Icon name="login" size="md" />{t('auth.signIn')}
         </Link>
       </div>
-    </div> : <form onSubmit={handleSubmit} className="space-y-5">
+    </div> : <form onSubmit={handleSubmit} className="space-y-4">
       <div>
         <label htmlFor="email" className="input-label">{t('auth.emailLabel')}</label>
         <div className="relative">

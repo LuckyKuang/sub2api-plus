@@ -50,7 +50,7 @@ export function RemoteAccountPicker({ label, value, onChange, hint, single = fal
     {query && results.isLoading && <p role="status" className="text-xs surface-muted">Searching accounts…</p>}
     {query && results.error && <p role="alert" className="text-xs text-red-600">{results.error.message}</p>}
     {query && !results.isLoading && !options.length && <p className="text-xs surface-muted">{t('adminConsole.noMatchingAccounts', { defaultValue: 'No matching accounts.' })}</p>}
-    {!!options.length && <div className="max-h-48 space-y-1 overflow-auto rounded-lg border border-[var(--surface-edge)] p-2">
+    {!!options.length && <div className="max-h-48 space-y-1 overflow-auto surface-subcard p-2">
       {options.map(account => <button key={account.id} type="button" className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-sm hover:surface-hover" disabled={readOnly || value.includes(account.id)} onClick={() => {
         setNames(current => ({ ...current, [account.id]: account.name }))
         onChange(single ? [account.id] : [...value, account.id])

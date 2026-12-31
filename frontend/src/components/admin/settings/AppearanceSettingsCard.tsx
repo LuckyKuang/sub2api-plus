@@ -117,11 +117,13 @@ export default function AppearanceSettingsCard({ active }: { active: boolean }) 
   if (!active) return null
   return <section className="card workspace-shell" aria-labelledby={id+'-title'} aria-busy={busy}
     onKeyDown={event => { if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault() }}>
-    <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-      <h2 id={id+'-title'} className="text-lg font-semibold">{label('title')}</h2>
-      <p className="mt-1 text-sm surface-muted">{label('description')}</p>
+    <div className="section-head">
+      <div className="card-header-stack">
+        <h2 id={id+'-title'} className="text-lg font-semibold">{label('title')}</h2>
+        <p className="mt-1 text-sm surface-muted">{label('description')}</p>
+      </div>
     </div>
-    <div className="space-y-5 p-6">
+    <div className="section-body space-y-5">
       {operation === 'loading' && <p>{t('common.loading')}</p>}
       {saved && <>
         <div className="grid gap-4 sm:grid-cols-2">

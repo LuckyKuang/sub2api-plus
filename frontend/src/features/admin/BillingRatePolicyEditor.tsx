@@ -29,14 +29,14 @@ export function BillingRatePolicyEditor({ value, onChange, platform, title = 'St
   const longContext = (index: number, patch: Partial<LongContextModelRule>) => update({ long_context_models: (policy.long_context_models ?? []).map((row, position) => position === index ? { ...row, ...patch } : row) })
   const error = billingRatePolicyError(policy)
   const platforms = listPlatforms().map(item => ({ value: item.id, label: item.display_name || item.id }))
-  return <fieldset className="space-y-4 rounded-lg border border-[var(--surface-edge)] p-4">
+  return <fieldset className="space-y-4 surface-subcard p-4">
     <legend className="input-label">{title}</legend>
     <p className="text-xs surface-muted">{t('adminConsole.theseRulesUseTheSameVersionedPolicy', { defaultValue: 'These rules use the same versioned policy sent to the backend. Unknown policy fields are preserved.' })}</p>
     <NumberMapField label={t('adminConsole.platformMultipliers', { defaultValue: 'Platform multipliers' })} value={policy.platform_multipliers} onChange={platform_multipliers => update({ platform_multipliers })} />
     <NumberMapField label={t('adminConsole.longContextPlatformThresholds', { defaultValue: 'Long-context platform thresholds' })} value={policy.long_context_platforms} onChange={long_context_platforms => update({ long_context_platforms })} />
     <div className="space-y-3">
       <SectionTitle title={t('adminConsole.modelMultipliers', { defaultValue: 'Model multipliers' })} description={t('adminConsole.modelMatchingSupportsOneTrailingWildcardLeave', { defaultValue: 'Model matching supports one trailing wildcard. Leave billing unit blank for the default unit.' })} />
-      {policy.model_multipliers.map((row, index) => <div key={index} className="grid gap-2 rounded-lg surface-inset p-3 md:grid-cols-2 xl:grid-cols-5">
+      {policy.model_multipliers.map((row, index) => <div key={index} className="grid gap-2 surface-subcard p-3 md:grid-cols-2 xl:grid-cols-5">
         <ChoiceField label={`Platform ${index + 1}`} value={row.platform} onChange={next => model(index, { platform: next })} options={platforms} disabled={readOnly} />
         <Input label={`Model ${index + 1}`} value={row.model} onChange={next => model(index, { model: next })} disabled={readOnly} />
         <NumberField label={`Multiplier ${index + 1}`} value={row.multiplier} min={0} max={999999.9999} step="0.0001" onChange={next => model(index, { multiplier: next ?? 0 })} disabled={readOnly} />
@@ -45,7 +45,7 @@ export function BillingRatePolicyEditor({ value, onChange, platform, title = 'St
       </div>)}
       <Button variant="secondary" size="sm" disabled={readOnly} onClick={() => update({ model_multipliers: [...policy.model_multipliers, { platform: platform && platform !== 'composite' ? platform : platforms[0]?.value ?? 'anthropic', model: '', multiplier: 1 }] })}>{t('adminConsole.addModelMultiplier', { defaultValue: 'Add model multiplier' })}</Button>
     </div>
-    <details className="rounded-lg surface-inset p-3">
+    <details className="surface-subcard p-3">
       <summary className="cursor-pointer text-sm font-medium">{t('adminConsole.longContextModelRules', { defaultValue: 'Long-context model rules' })}</summary>
       <div className="mt-3 space-y-3">
         {(policy.long_context_models ?? []).map((row, index) => <div key={index} className="grid gap-2 md:grid-cols-3 xl:grid-cols-6">

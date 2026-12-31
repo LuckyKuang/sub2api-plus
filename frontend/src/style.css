@@ -7,6 +7,7 @@
 @import './styles/tabs.css';
 @import './styles/segments.css';
 @import './styles/product.css';
+@import './styles/templates.css';
 @import './styles/motion.css';
 /* Tailwind v4 layers are imported without @layer wrappers so the existing
    unlayered component CSS keeps the v3 cascade order: local styles ->

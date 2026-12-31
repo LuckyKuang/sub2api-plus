@@ -246,7 +246,7 @@ export default function OpsRequestDetailsModal(props: Props) {
               <span className="text-sm font-medium surface-muted">{t('common.loading')}</span>
             </div>
           </div> : <div className="flex min-h-0 flex-1 flex-col">
-            {items.length === 0 ? <div className="rounded-lg border border-dashed border-[var(--surface-edge)] p-10 text-center">
+            {items.length === 0 ? <div className="state-card">
               <div className="text-sm font-medium surface-muted">{t('admin.ops.requestDetails.empty')}</div>
               <div className="mt-1 text-xs surface-muted">{t('admin.ops.requestDetails.emptyHint')}</div>
             </div> : <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[var(--surface-edge)]">

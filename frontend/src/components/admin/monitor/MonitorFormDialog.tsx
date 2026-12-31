@@ -709,7 +709,7 @@ export default function MonitorFormDialog(props: Props) {
                   : editing ? t('common.update') : t('common.create')}
                   </button>
                 </div></Fragment>}>
-              <form className="space-y-5"
+              <form className="modal-section"
                 id="channel-monitor-form"
                 onSubmit={($event: any) => { $event.preventDefault(); handleSubmit() }}>
                 <div>
@@ -768,7 +768,7 @@ export default function MonitorFormDialog(props: Props) {
                     {accountHydrationFailed ? <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">{t('admin.channelMonitor.form.linkedAccountMissing')}</p> : null}
                     {accountOptions.length === 0 && !accountsLoading && !accountSearchQuery ? <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">{t('admin.channelMonitor.form.linkedAccountEmpty')}</p> : null}
                   </div> : null}
-                {form.provider === PROVIDER_OPENAI && usesProbePart ? <div className="rounded-lg border border-blue-100 bg-blue-50/50 p-3 dark:border-blue-500/20 dark:bg-blue-500/10">
+                {form.provider === PROVIDER_OPENAI && usesProbePart ? <div className="surface-subcard border-blue-100 bg-blue-50/50 p-3 dark:border-blue-500/20 dark:bg-blue-500/10">
                     <label className="input-label">{t('admin.channelMonitor.form.apiMode')}</label>
                     <div className="segmented-control w-full" role="group" aria-label={t('admin.channelMonitor.form.apiMode')}>
                       {apiModeOptions.map((opt) => (<button className="segmented-option basis-40"

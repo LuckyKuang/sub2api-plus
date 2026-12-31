@@ -9,11 +9,13 @@ export default function GatewayIngressTimeouts({ draft, edit, disabled }: Settin
   const rules = draft.gateway_ingress_timeouts ?? []
   const update = (gateway_ingress_timeouts: GatewayIngressTimeoutRule[]) => edit({ gateway_ingress_timeouts })
   return <section className="card workspace-shell" aria-labelledby="gateway-ingress-timeouts-heading">
-    <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-      <h2 id="gateway-ingress-timeouts-heading" className="text-lg font-semibold text-gray-900 dark:text-white">{text('title')}</h2>
-      <p className="mt-1 text-sm surface-muted">{text('description')}</p>
+    <div className="section-head">
+      <div className="card-header-stack">
+        <h2 id="gateway-ingress-timeouts-heading" className="text-lg font-semibold text-gray-900 dark:text-white">{text('title')}</h2>
+        <p className="mt-1 text-sm surface-muted">{text('description')}</p>
+      </div>
     </div>
-    <div className="space-y-4 p-6">
+    <div className="section-body space-y-4">
       {rules.map((rule, index) => {
         const patch = (fields: Partial<GatewayIngressTimeoutRule>) => update(rules.map((row, i) => index === i ? { ...row, ...fields } : row))
         return <div key={index} className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,12rem)_auto]">

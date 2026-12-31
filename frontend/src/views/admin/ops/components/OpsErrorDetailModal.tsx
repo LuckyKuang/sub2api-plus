@@ -252,19 +252,19 @@ export default function OpsErrorDetailModal(props: Props) {
           </div>
         </div> : !detail ? <div className="py-10 text-center text-sm surface-muted">{emptyText}</div> : <div className={cls("space-y-6", props.placement !== 'right' ? 'p-6' : '')}>
           <div className={cls("grid grid-cols-1 gap-4 sm:grid-cols-2", props.placement !== 'right' ? 'lg:grid-cols-4' : '')}>
-            <div className="surface-subcard p-4">
+            <div className="modal-section">
               <div className="text-xs font-bold uppercase tracking-wider surface-muted">{t('admin.ops.errorDetail.requestId')}</div>
               <div className="mt-1 break-all font-mono text-sm font-medium text-gray-900 dark:text-white">{requestId || '—'}</div>
             </div>
-            {detail.async_task_id ? <div className="surface-subcard p-4">
+            {detail.async_task_id ? <div className="modal-section">
               <div className="text-xs font-bold uppercase tracking-wider surface-muted">{t('admin.ops.errorDetail.asyncTaskId')}</div>
               <div className="mt-1 break-all font-mono text-sm font-medium text-gray-900 dark:text-white">{detail.async_task_id}</div>
             </div> : null}
-            <div className="surface-subcard p-4">
+            <div className="modal-section">
               <div className="text-xs font-bold uppercase tracking-wider surface-muted">{t('admin.ops.errorDetail.time')}</div>
               <div className="mt-1 text-sm font-medium tabular-nums text-gray-900 dark:text-white">{formatDateTime(detail.created_at)}</div>
             </div>
-            <div className="surface-subcard p-4">
+            <div className="modal-section">
               <div className="text-xs font-bold uppercase tracking-wider surface-muted">
                 {isUpstreamError(detail) ? t('admin.ops.errorDetail.account') : t('admin.ops.errorDetail.user')}
               </div>
@@ -272,51 +272,51 @@ export default function OpsErrorDetailModal(props: Props) {
                 {isUpstreamError(detail) ? <Fragment>{detail.account_name || (detail.account_id != null ? String(detail.account_id) : '—')}</Fragment> : <Fragment>{detail.user_email || (detail.user_id != null ? String(detail.user_id) : '—')}</Fragment>}
               </div>
             </div>
-            <div className="surface-subcard p-4">
+            <div className="modal-section">
               <div className="text-xs font-bold uppercase tracking-wider surface-muted">{t('admin.ops.errorDetail.platform')}</div>
               <div className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{detail.platform || '—'}</div>
             </div>
-            <div className="surface-subcard p-4">
+            <div className="modal-section">
               <div className="text-xs font-bold uppercase tracking-wider surface-muted">{t('admin.ops.errorDetail.group')}</div>
               <div className="mt-1 text-sm font-medium text-gray-900 dark:text-white">
                 {detail.group_name || (detail.group_id != null ? String(detail.group_id) : '—')}
               </div>
             </div>
-            <div className="surface-subcard p-4">
+            <div className="modal-section">
               <div className="text-xs font-bold uppercase tracking-wider surface-muted">{t('admin.ops.errorDetail.model')}</div>
               <div className="mt-1 text-sm font-medium text-gray-900 dark:text-white">
                 {hasModelMapping(detail) ? <Fragment><span className="font-mono">{detail.requested_model}</span><span className="mx-1 surface-muted">→</span><span className="font-mono text-primary-600 dark:text-primary-400">{detail.upstream_model}</span></Fragment> : <Fragment>{displayModel(detail) || '—'}</Fragment>}
               </div>
             </div>
-            <div className="surface-subcard p-4">
+            <div className="modal-section">
               <div className="text-xs font-bold uppercase tracking-wider surface-muted">{t('admin.ops.errorDetail.inboundEndpoint')}</div>
               <div className="mt-1 break-all font-mono text-sm font-medium text-gray-900 dark:text-white">{detail.inbound_endpoint || '—'}</div>
             </div>
-            <div className="surface-subcard p-4">
+            <div className="modal-section">
               <div className="text-xs font-bold uppercase tracking-wider surface-muted">{t('admin.ops.errorDetail.upstreamEndpoint')}</div>
               <div className="mt-1 break-all font-mono text-sm font-medium text-gray-900 dark:text-white">{detail.upstream_endpoint || '—'}</div>
             </div>
-            <div className="surface-subcard p-4">
+            <div className="modal-section">
               <div className="text-xs font-bold uppercase tracking-wider surface-muted">{t('admin.ops.errorDetail.status')}</div>
               <div className="mt-1">
                 <span className={cls(['inline-flex items-center rounded-md px-2 py-1 text-xs font-black tabular-nums ring-1 ring-inset shadow-sm', statusClass])}>{detail.status_code}</span>
               </div>
             </div>
-            <div className="surface-subcard p-4">
+            <div className="modal-section">
               <div className="text-xs font-bold uppercase tracking-wider surface-muted">{t('admin.ops.errorDetail.upstreamStatus')}</div>
               <div className="mt-1">
                 <span className={cls(['inline-flex items-center rounded-md px-2 py-1 text-xs font-black tabular-nums ring-1 ring-inset shadow-sm', upstreamStatusClass])}>{detail.upstream_status_code ?? '—'}</span>
               </div>
             </div>
-            <div className="surface-subcard p-4">
+            <div className="modal-section">
               <div className="text-xs font-bold uppercase tracking-wider surface-muted">{t('admin.ops.errorDetail.requestType')}</div>
               <div className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{formatRequestTypeLabel(detail.request_type)}</div>
             </div>
-            <div className="surface-subcard p-4">
+            <div className="modal-section">
               <div className="text-xs font-bold uppercase tracking-wider surface-muted">{t('admin.ops.errorDetail.message')}</div>
               <div className="mt-1 break-words text-sm font-medium text-gray-900 dark:text-white" title={rootCauseMessage}>{rootCauseMessage || '—'}</div>
             </div>
-            {detail.api_key_prefix ? <div className="surface-subcard p-4">
+            {detail.api_key_prefix ? <div className="modal-section">
               <div className="text-xs font-bold uppercase tracking-wider surface-muted">{t('admin.ops.errorDetail.apiKeyPrefix')}</div>
               <div className="mt-1 font-mono text-sm font-medium text-gray-900 dark:text-white">{detail.api_key_prefix}</div>
             </div> : null}
@@ -325,7 +325,7 @@ export default function OpsErrorDetailModal(props: Props) {
             <h3 className="text-sm font-black uppercase tracking-wider text-amber-900 dark:text-amber-200">{t('admin.ops.errorDetail.rootCause')}</h3>
             <div className="mt-3 break-words text-sm font-medium text-amber-900 dark:text-amber-100">{rootCauseMessage}</div>
           </div> : null}
-          {reportedHeaderGroups.length ? <div className="surface-subcard p-6" data-testid="error-detail-reported-headers">
+          {reportedHeaderGroups.length ? <div className="modal-section" data-testid="error-detail-reported-headers">
             <h3 className="text-sm font-black uppercase tracking-wider text-gray-900 dark:text-white">{t('admin.ops.errorDetail.reportedHeaders.title')}</h3>
             <p className="mt-1 text-xs surface-muted">{t('admin.ops.errorDetail.reportedHeaders.hint')}</p>
             <div className="mt-4 space-y-3">
@@ -347,7 +347,7 @@ export default function OpsErrorDetailModal(props: Props) {
               </div>))}
             </div>
           </div> : null}
-          <div className="surface-subcard p-6">
+          <div className="modal-section">
             <h3 className="text-sm font-black uppercase tracking-wider text-gray-900 dark:text-white">{t('admin.ops.errorDetail.diagnosticPayloads')}</h3>
             {!diagnosticPayloadSections.length ? <div className="mt-4 text-sm surface-muted">{t('common.noData')}</div> : <div className="mt-4 space-y-4">
               {diagnosticPayloadSections.map((section) => (<div key={section.key}>
@@ -356,7 +356,7 @@ export default function OpsErrorDetailModal(props: Props) {
               </div>))}
             </div>}
           </div>
-          {detail.routing_diagnostics ? <div className="surface-subcard p-6">
+          {detail.routing_diagnostics ? <div className="modal-section">
             <h3 className="text-sm font-black uppercase tracking-wider text-gray-900 dark:text-white">{t('admin.ops.errorDetail.routingDiagnostics')}</h3>
             {detail.routing_diagnostics.selection_decision ? <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
               <dt className="surface-muted">{t('admin.ops.errorDetail.candidatePool')}</dt>
@@ -370,7 +370,7 @@ export default function OpsErrorDetailModal(props: Props) {
             </dl> : null}
             <pre className="mt-4 max-h-[360px] overflow-auto rounded-lg border border-[var(--surface-edge)] surface-field p-4 text-xs text-gray-800 dark:text-gray-100"><code>{prettyObject(detail.routing_diagnostics)}</code></pre>
           </div> : null}
-          {showUpstreamList ? <div className="surface-subcard p-6">
+          {showUpstreamList ? <div className="modal-section">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-black uppercase tracking-wider text-gray-900 dark:text-white">{t('admin.ops.errorDetails.upstreamErrors')}</h3>
               {correlatedUpstreamLoading ? <div className="text-xs surface-muted">{t('common.loading')}</div> : null}

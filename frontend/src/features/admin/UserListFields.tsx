@@ -49,7 +49,7 @@ export function AttributeDialog({ definitions, error, onClose, onChange }: {
   return <>
     <Dialog open onClose={onClose} title={label('title')} width="wide">
       {error && <p role="alert">{label('failedToLoad')}</p>}
-      {!draft ? <div className="space-y-4">
+      {!draft ? <div className="modal-section">
         <p className="surface-muted">{label('description')}</p>
         <Button onClick={() => setDraft({ key:'',name:'',type:'text',enabled:true })}>{label('addAttribute')}</Button>
         {!definitions.length && !error && <p>{label('noAttributes')}</p>}
@@ -59,7 +59,7 @@ export function AttributeDialog({ definitions, error, onClose, onChange }: {
             <button className="table-action" onClick={() => setDraft({id,key,name,type,enabled,required,description,placeholder,options})}>{t('common.edit')}</button>
             <button className="table-action" onClick={() => setDeleting(definitions.find(attr => attr.id === id) ?? null)}>{t('common.delete')}</button>
           </div>)}
-      </div> : <form className="space-y-3" onSubmit={event => { event.preventDefault(); save.mutate({ ...draft, options:choice ? options : [] }) }}>
+      </div> : <form className="modal-section" onSubmit={event => { event.preventDefault(); save.mutate({ ...draft, options:choice ? options : [] }) }}>
         <Input required pattern="[A-Za-z0-9_]+" label={label('key')} value={draft.key} onChange={key => setDraft({...draft,key})} />
         <Input required label={label('name')} value={draft.name} onChange={name => setDraft({...draft,name})} />
         <Select label={label('type')} value={draft.type} options={types.map(value => ({value,label:label('types.'+value)}))} onChange={value => { if (value) setDraft({...draft,type:value as UserAttributeType}) }} />

@@ -186,37 +186,25 @@ describe('shared transparent surface rendering', () => {
     expect(lastValue(declarationsFor(header, '::before'), 'content')).toBe('none')
   })
 
-  // Audited requirement: page title/filter/tab/footer shells have no outlines,
-  // while independent business cards and controls retain their own borders.
-  it('removes page chrome frames without removing nested business-card or control edges', () => {
-    const container = fixture('<main class="app-main"><header class="card workspace-fixed"></header><nav class="card workspace-tabs"><button class="workspace-tab"></button></nav><div class="settings-tabs-shell"></div><section class="card workspace-shell ring-1"><header class="card-header border-b"></header><section class="card"><header class="card-header border-b"></header></section><button class="surface-control"></button></section><footer class="card pagination-card"></footer><div class="workspace-page"><section class="glass-surface"><header class="border-b"></header></section><div class="grid"><article class="card"></article></div></div><div class="table-page-layout"><div class="layout-section-fixed"><div class="card"></div></div></div></main>')
+  // Audited requirement: page zones and business cards keep the shared card
+  // frame, while transparent layout wrappers own geometry only.
+  it('keeps page-zone and business-card frames while transparent wrappers stay frameless', () => {
+    const container = fixture('<main class="app-main"><header class="card workspace-fixed"></header><nav class="card workspace-tabs"><button class="workspace-tab"></button></nav><div class="settings-tabs-shell"></div><section class="card workspace-shell ring-1"><header class="card-header border-b"></header><section class="card"><header class="card-header border-b"></header></section><button class="surface-control"></button></section><footer class="card pagination-card"></footer><div class="workspace-page"><div class="workspace-scroll"><section class="glass-surface"></section><div class="grid"><article class="card"></article></div></div></div><div class="table-page-layout"><div class="layout-section-scrollable"><div class="card table-scroll-container"></div></div></div></main>')
     document.body.append(container)
-    const shell = container.querySelector('.workspace-shell')!
-    const declarations = declarationsFor(shell)
-    for (const element of container.querySelectorAll('.workspace-shell, .workspace-fixed, .workspace-tabs, .settings-tabs-shell, .pagination-card, .workspace-page > .glass-surface, .layout-section-fixed, .layout-section-fixed > .card')) {
+    for (const element of container.querySelectorAll('.workspace-fixed.card, .workspace-tabs, .pagination-card, .workspace-shell, .workspace-page > .workspace-scroll > .glass-surface, .grid > article.card, .table-scroll-container')) {
       const paint = declarationsFor(element)
-      for (const property of ['border', 'box-shadow']) {
-        const shellRule = paint.filter(declaration => declaration.prop === property && declaration.important).at(-1)!
-        expect(shellRule.value).toBe(property === 'border' ? '0' : 'none')
-        // Utility rings and component-specific frame styles cannot restore it.
-        expect(shellRule.important).toBe(true)
-      }
-      expect(lastValue(paint, '--tw-ring-shadow')).toBe('0 0 #0000')
+      expect(lastValue(paint, 'border'), element.className).toBe('1px solid var(--surface-edge)')
+      expect(lastValue(paint, 'box-shadow'), element.className).toBe('var(--surface-shadow)')
     }
-    for (const card of container.querySelectorAll('.workspace-shell > section.card, .grid > article.card')) {
-      expect(lastValue(declarationsFor(card), 'border')).toBe('1px solid var(--surface-edge)')
-      expect(lastValue(declarationsFor(card), 'box-shadow')).toBe('var(--surface-shadow)')
+    for (const element of container.querySelectorAll('.workspace-page, .workspace-scroll')) {
+      const paint = declarationsFor(element)
+      expect(lastValue(paint, 'border'), element.className).toBe('0')
+      expect(lastValue(paint, 'background-color'), element.className).toBe('transparent')
+      expect(lastValue(paint, 'box-shadow'), element.className).toBe('none')
     }
-    const mainHeader = container.querySelector('.workspace-shell > .card-header')!
-    expect(lastValue(declarationsFor(mainHeader), 'border-bottom')).toBe('0')
-    expect(lastValue(declarationsFor(container.querySelector('.workspace-page > .glass-surface > header')!), 'border-bottom')).toBe('0')
-    expect(lastValue(declarationsFor(container.querySelector('.workspace-shell > section.card > .card-header')!), 'border-bottom')).toBeUndefined()
-    expect(lastValue(declarationsFor(container.querySelector('.workspace-tab')!), 'border')).toBeUndefined()
-    // A zone container owns the outermost curve; it is never a business card.
-    // Taking the card radius here would let an inner scrollport carry a larger
-    // arc than the box clipping it, cutting the corner mid-arc.
-    expect(lastValue(declarations, 'border-radius')).toBe('var(--surface-radius)')
-    expect(lastValue(declarations, 'background-color')).toBe('var(--surface-fill)')
+    // Zone containers own the outer curve; nested business cards stay inside it.
+    expect(lastValue(declarationsFor(container.querySelector('.workspace-shell')!), 'border-radius')).toBe('var(--surface-radius)')
+    expect(lastValue(declarationsFor(container.querySelector('.workspace-shell')!), 'background-color')).toBe('var(--surface-fill)')
     expect(lastValue(declarationsFor(container.querySelector('.surface-control')!), 'box-shadow')).toBeUndefined()
     container.remove()
   })

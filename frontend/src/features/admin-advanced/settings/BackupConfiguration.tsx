@@ -76,17 +76,18 @@ export function BackupConfiguration({ openR2, openEncryption }: { openR2: () => 
     onSuccess: () => showToast('success', t('admin.backup.schedule.saved')),
     onError: report,
   })
-  const retry = (load: () => void) => <div role="alert" className="card workspace-shell p-6">
+  const retry = (load: () => void) => <div role="alert" className="card workspace-shell state-card">
     {t('errors.networkError')} <button type="button" className="btn btn-secondary btn-sm" onClick={load}>{t('common.retry')}</button>
   </div>
   return <>
-    {s3 ? <section className="card workspace-shell p-6">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div>
+    {s3 ? <section className="card workspace-shell">
+      <div className="section-head"><div className="card-header-stack">
         <h3 className={headingStyle}>{t('admin.backup.s3.title')}</h3>
         <p className="mt-1 text-sm surface-muted">{t('admin.backup.s3.descriptionPrefix')}{' '}
           <button type="button" className={helpStyle} onClick={openR2}>Cloudflare R2</button>{' '}
           {t('admin.backup.s3.descriptionSuffix')}</p>
       </div></div>
+      <div className="section-body space-y-4">
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {(['endpoint', 'region', 'bucket'] as const).map(field => <div key={field}>
           <label htmlFor={`backup-${field}`} className={labelStyle}>{t(`admin.backup.s3.${field}`)}</label>
@@ -127,7 +128,7 @@ export function BackupConfiguration({ openR2, openEncryption }: { openR2: () => 
           <span>{t('admin.backup.s3.forcePathStyle')}</span>
         </label>
       </div>
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-secondary btn-sm" disabled={test.isPending} onClick={() => test.mutate(s3)}>
           {t(test.isPending ? 'common.loading' : 'admin.backup.s3.testConnection')}
         </button>
@@ -135,12 +136,14 @@ export function BackupConfiguration({ openR2, openEncryption }: { openR2: () => 
           {t(store.isPending ? 'common.loading' : 'common.save')}
         </button>
       </div>
+      </div>
     </section> : storageQuery.isError && retry(() => void storageQuery.refetch())}
-    {schedule ? <section className="card workspace-shell p-6">
-      <div className="mb-4">
+    {schedule ? <section className="card workspace-shell">
+      <div className="section-head"><div className="card-header-stack">
         <h3 className={headingStyle}>{t('admin.backup.schedule.title')}</h3>
         <p className="mt-1 text-sm surface-muted">{t('admin.backup.schedule.description')}</p>
-      </div>
+      </div></div>
+      <div className="section-body space-y-4">
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <label className={checkStyle}>
           <input type="checkbox" checked={schedule.enabled} onChange={event => setSchedule({ ...schedule, enabled: event.target.checked })} />
@@ -159,9 +162,10 @@ export function BackupConfiguration({ openR2, openEncryption }: { openR2: () => 
           <p className="mt-1 text-xs surface-muted">{t(`admin.backup.schedule.${label}Hint`)}</p>
         </div>)}
       </div>
-      <div className="mt-4">
+      <div>
         <button type="button" className="btn btn-primary btn-sm" data-testid="save-backup-schedule" disabled={saveSchedule.isPending}
           onClick={() => saveSchedule.mutate(schedule)}>{t(saveSchedule.isPending ? 'common.loading' : 'common.save')}</button>
+      </div>
       </div>
     </section> : scheduleQuery.isError && retry(() => void scheduleQuery.refetch())}
     {stepUp.dialog}

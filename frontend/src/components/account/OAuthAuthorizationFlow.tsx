@@ -405,7 +405,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
 
   return (
     <>
-      <div className={cls("rounded-lg border border-blue-200 bg-blue-50/[0.15] p-4 dark:border-blue-700 dark:bg-blue-900/30", rawProps.className)}>
+      <div className={cls("modal-section border-blue-200 bg-blue-50/[0.15] dark:border-blue-700 dark:bg-blue-900/30", rawProps.className)}>
               <div className="flex items-start gap-4">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-500"><Icon className="text-white" name="link" size="md" /></div>
                 <div className="flex-1">
@@ -512,7 +512,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                       </div>
                     </div> : null}
                   {state.inputMethod === 'refresh_token' || state.inputMethod === 'mobile_refresh_token' ? <div className="space-y-4">
-                      <div className="rounded-lg border border-blue-300 surface-inset p-4 dark:border-blue-600">
+                      <div className="surface-subcard border-blue-300 p-4 dark:border-blue-600">
                         <p className="mb-3 text-sm text-blue-700 dark:text-blue-300">{t(getOAuthKey('refreshTokenDesc'))}</p>
                         <div className="mb-4">
                           <label className="mb-2 flex items-center gap-2 text-sm font-semibold surface-muted">
@@ -547,7 +547,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                       </div>
                     </div> : null}
                   {state.inputMethod === 'sso_cookie' ? <div className="space-y-4">
-                      <div className="rounded-lg border border-blue-300 surface-inset p-4 dark:border-blue-600">
+                      <div className="surface-subcard border-blue-300 p-4 dark:border-blue-600">
                         <p className="mb-3 text-sm text-blue-700 dark:text-blue-300">{t(getOAuthKey('ssoCookieDesc'))}</p>
                         <div className="mb-4">
                           <label className="mb-2 flex items-center gap-2 text-sm font-semibold surface-muted">
@@ -583,7 +583,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                       </div>
                     </div> : null}
                   {state.inputMethod === 'email_password' ? <div className="space-y-4">
-                      <div className="rounded-lg border border-blue-300 surface-inset p-4 dark:border-blue-600">
+                      <div className="surface-subcard border-blue-300 p-4 dark:border-blue-600">
                         <p className="mb-3 text-sm text-blue-700 dark:text-blue-300">{t(getOAuthKey('emailPasswordDesc'))}</p>
                         <div className="mb-4">
                           <label className="mb-2 flex items-center gap-2 text-sm font-semibold surface-muted">
@@ -620,7 +620,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                       </div>
                     </div> : null}
                   {state.inputMethod === 'codex_session' || state.inputMethod === 'agent_identity' ? <div className="space-y-4">
-                      <div className="rounded-lg border border-blue-300 surface-inset p-4 dark:border-blue-600">
+                      <div className="surface-subcard border-blue-300 p-4 dark:border-blue-600">
                         <p className="mb-3 text-sm text-blue-700 dark:text-blue-300">
                           {t(isAgentIdentityInput ? 'admin.accounts.oauth.openai.agentIdentityDesc' : 'admin.accounts.oauth.openai.codexSessionDesc')}
                         </p>
@@ -662,7 +662,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                       </div>
                     </div> : null}
                   {state.inputMethod === 'codex_pat' ? <div className="space-y-4">
-                      <div className="rounded-lg border border-blue-300 surface-inset p-4 dark:border-blue-600">
+                      <div className="surface-subcard border-blue-300 p-4 dark:border-blue-600">
                         <p className="mb-3 text-sm text-blue-700 dark:text-blue-300">{t('admin.accounts.oauth.openai.codexPatDesc')}</p>
                         <div className="mb-4">
                           <label className="mb-2 flex items-center gap-2 text-sm font-semibold surface-muted">
@@ -698,7 +698,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                       </div>
                     </div> : null}
                   {state.inputMethod === 'cookie' ? <div className="space-y-4">
-                      <div className="rounded-lg border border-blue-300 surface-inset p-4 dark:border-blue-600">
+                      <div className="surface-subcard border-blue-300 p-4 dark:border-blue-600">
                         <p className="mb-3 text-sm text-blue-700 dark:text-blue-300">{t('admin.accounts.oauth.cookieAutoAuthDesc')}</p>
                         <div className="mb-4">
                           <label className="mb-2 flex items-center gap-2 text-sm font-semibold surface-muted">
@@ -759,7 +759,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                     </div> : null}
                   {state.inputMethod === 'device_code' ? <div className="space-y-4">
                       <p className="mb-4 text-sm text-blue-800 dark:text-blue-300">{t('admin.accounts.oauth.openai.deviceCodeHint')}</p>
-                      <div className="rounded-lg border border-blue-300 surface-inset p-4 dark:border-blue-600">
+                      <div className="surface-subcard border-blue-300 p-4 dark:border-blue-600">
                         {!deviceUserCode ? <button className="btn btn-primary text-sm" type="button" disabled={loading} onClick={handleStartDeviceCode}>
                             {loading ? t('admin.accounts.oauth.generating') : t('admin.accounts.oauth.openai.startDeviceCode')}
                           </button> : <div className="space-y-3">
@@ -793,7 +793,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                     </div> : null}
                   {state.inputMethod === 'manual' ? <div className="space-y-4">
                       <p className="mb-4 text-sm text-blue-800 dark:text-blue-300">{oauthFollowSteps}</p>
-                      <div className="rounded-lg border border-blue-300 surface-inset p-4 dark:border-blue-600">
+                      <div className="surface-subcard border-blue-300 p-4 dark:border-blue-600">
                         <div className="flex items-start gap-3">
                           <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">{" 1 "}</div>
                           <div className="flex-1">
@@ -852,7 +852,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                           </div>
                         </div>
                       </div>
-                      <div className="rounded-lg border border-blue-300 surface-inset p-4 dark:border-blue-600">
+                      <div className="surface-subcard border-blue-300 p-4 dark:border-blue-600">
                         <div className="flex items-start gap-3">
                           <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">{" 2 "}</div>
                           <div className="flex-1">
@@ -864,7 +864,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                           </div>
                         </div>
                       </div>
-                      <div className="rounded-lg border border-blue-300 surface-inset p-4 dark:border-blue-600">
+                      <div className="surface-subcard border-blue-300 p-4 dark:border-blue-600">
                         <div className="flex items-start gap-3">
                           <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">{" 3 "}</div>
                           <div className="flex-1">

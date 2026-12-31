@@ -400,27 +400,31 @@ export default function PurchasePage() {
           {tabs.length === 0 ? <div className="card workspace-shell py-10 text-center">
             <p className="surface-muted">{t('payment.billingUnavailable')}</p>
           </div>
-            : tab === 'recharge' ? <>
-              {/* Recharge Account Card */}
-              <div className="card workspace-shell p-3.5 sm:p-4">
-                <p className="text-xs font-medium surface-muted">{t('payment.rechargeAccount')}</p>
-                <p className="mt-1 text-base font-semibold text-gray-900 dark:text-white">{user?.username || ''}</p>
-                <p className="mt-0.5 text-sm font-medium tabular-nums text-green-600 dark:text-green-400">{t('payment.currentBalance')}: {user?.balance?.toFixed(2) || '0.00'}</p>
-              </div>
-              {enabledMethods.length === 0 ? <div className="card workspace-shell py-10 text-center">
-                <p className="surface-muted">{t('payment.notAvailable')}</p>
-              </div> : <>
-                <div className="card workspace-shell p-4">
-                  {/* Recharge bonus campaign copy (admin Markdown, rendered only when set) */}
-                  {renderedBonusNotice && <div className="mb-3.5 rounded-lg border border-amber-200 bg-amber-50/[0.15] px-3.5 py-2.5 text-sm leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100 [&_a]:font-medium [&_a]:underline [&_h1]:text-base [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold [&_ol]:my-1 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:my-1 [&_strong]:font-semibold [&_ul]:my-1 [&_ul]:ml-5 [&_ul]:list-disc"
-                    data-testid="recharge-bonus-notice" dangerouslySetInnerHTML={{ __html: renderedBonusNotice }} />}
-                  <AmountInput value={amount} onChange={setAmount} amounts={AMOUNTS} min={globalMin} max={globalMax} bonusTiers={tiers} bonusMode={bonusMode} multiplier={multiplier} currency={selectedCurrency} />
-                  {amountError && <p className="mt-2 text-xs text-amber-600 dark:text-amber-300">{amountError}</p>}
+            : tab === 'recharge' ? <div className={validAmount > 0 && enabledMethods.length > 0 ? 'payment-layout' : 'payment-main'}>
+              <div className="payment-main">
+                {/* Recharge Account Card */}
+                <div className="card workspace-shell p-3.5 sm:p-4">
+                  <p className="text-xs font-medium surface-muted">{t('payment.rechargeAccount')}</p>
+                  <p className="mt-1 text-base font-semibold text-gray-900 dark:text-white">{user?.username || ''}</p>
+                  <p className="mt-0.5 text-sm font-medium tabular-nums text-green-600 dark:text-green-400">{t('payment.currentBalance')}: {user?.balance?.toFixed(2) || '0.00'}</p>
                 </div>
-                {enabledMethods.length >= 1 && <div className="card workspace-shell p-4">
-                  <PaymentMethodSelector methods={methodOptions} selected={method} onSelect={setMethod} />
-                </div>}
-                {validAmount > 0 && <div className="card workspace-shell p-4">
+                {enabledMethods.length === 0 ? <div className="card workspace-shell state-card">
+                  <p className="surface-muted">{t('payment.notAvailable')}</p>
+                </div> : <>
+                  <div className="card workspace-shell p-4">
+                    {/* Recharge bonus campaign copy (admin Markdown, rendered only when set) */}
+                    {renderedBonusNotice && <div className="mb-3.5 rounded-xl border border-amber-200 bg-amber-50/[0.15] px-3.5 py-2.5 text-sm leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100 [&_a]:font-medium [&_a]:underline [&_h1]:text-base [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold [&_ol]:my-1 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:my-1 [&_strong]:font-semibold [&_ul]:my-1 [&_ul]:ml-5 [&_ul]:list-disc"
+                      data-testid="recharge-bonus-notice" dangerouslySetInnerHTML={{ __html: renderedBonusNotice }} />}
+                    <AmountInput value={amount} onChange={setAmount} amounts={AMOUNTS} min={globalMin} max={globalMax} bonusTiers={tiers} bonusMode={bonusMode} multiplier={multiplier} currency={selectedCurrency} />
+                    {amountError && <p className="mt-2 text-xs text-amber-600 dark:text-amber-300">{amountError}</p>}
+                  </div>
+                  {enabledMethods.length >= 1 && <div className="card workspace-shell p-4">
+                    <PaymentMethodSelector methods={methodOptions} selected={method} onSelect={setMethod} />
+                  </div>}
+                </>}
+              </div>
+              {enabledMethods.length > 0 && validAmount > 0 && <aside className="payment-side">
+                <div className="card workspace-shell payment-summary p-4">
                   <div className="space-y-2 text-sm tabular-nums">
                     <div className="flex justify-between">
                       <span className="surface-muted">{t('payment.paymentAmount')}</span>
@@ -450,82 +454,88 @@ export default function PurchasePage() {
                       {t('payment.rechargeRatePreview', { currency: selectedCurrency, usd: formatBalanceRechargeMultiplier(multiplier) })}
                     </p>}
                   </div>
-                </div>}
-              </>}
-            </>
-              : tab === 'subscription' ? (selectedPlan ? <>
-                {/* Subscription confirm (inline, replaces plan list) */}
-                <div className="card workspace-shell p-4">
-                  {/* Header: platform badge + plan name */}
-                  <div className="mb-2.5 flex flex-wrap items-center gap-2">
-                    <span className={cx('rounded-md border px-2 py-0.5 text-xs font-medium', planBadgeClass)}>{platformLabel(selectedPlatform)}</span>
-                    <h3 className="text-base font-bold text-gray-900 dark:text-white">{selectedPlan.name}</h3>
-                  </div>
-                  {/* Price */}
-                  <div className="flex items-baseline gap-2">
-                    {selectedPlan.original_price ? <span className="text-sm line-through surface-muted">{subscriptionPrice(selectedPlan.original_price)}</span> : null}
-                    <span className={cx('text-2xl font-bold', planTextClass)}>{subscriptionPrice(selectedPlan.price)}</span>
-                    <span className="text-sm surface-muted">/ {planValiditySuffix(selectedPlan, t)}</span>
-                  </div>
-                  {/* Description */}
-                  {selectedPlan.description && <p className="mt-1.5 text-sm leading-relaxed surface-muted">{selectedPlan.description}</p>}
-                  {/* Rate + Limits grid */}
-                  <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-                    <div>
-                      <span className="text-xs surface-muted">{t('payment.planCard.rate')}</span>
-                      <div className="flex items-baseline">
-                        <span className={cx('text-lg font-bold', planTextClass)}>{planRateLabel(selectedPlan) ?? t('billingRates.unknown')}</span>
+                </div>
+              </aside>}
+            </div>
+              : tab === 'subscription' ? (selectedPlan ? (
+                <div className="payment-layout">
+                  <div className="payment-main">
+                    {/* Subscription confirm (inline, replaces plan list) */}
+                    <div className="card workspace-shell p-4">
+                      {/* Header: platform badge + plan name */}
+                      <div className="mb-2.5 flex flex-wrap items-center gap-2">
+                        <span className={cx('rounded-lg border px-2 py-0.5 text-xs font-medium', planBadgeClass)}>{platformLabel(selectedPlatform)}</span>
+                        <h3 className="text-base font-bold text-gray-900 dark:text-white">{selectedPlan.name}</h3>
+                      </div>
+                      {/* Price */}
+                      <div className="flex items-baseline gap-2">
+                        {selectedPlan.original_price ? <span className="text-sm line-through surface-muted">{subscriptionPrice(selectedPlan.original_price)}</span> : null}
+                        <span className={cx('text-2xl font-bold', planTextClass)}>{subscriptionPrice(selectedPlan.price)}</span>
+                        <span className="text-sm surface-muted">/ {planValiditySuffix(selectedPlan, t)}</span>
+                      </div>
+                      {/* Description */}
+                      {selectedPlan.description && <p className="mt-1.5 text-sm leading-relaxed surface-muted">{selectedPlan.description}</p>}
+                      {/* Rate + Limits grid */}
+                      <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+                        <div>
+                          <span className="text-xs surface-muted">{t('payment.planCard.rate')}</span>
+                          <div className="flex items-baseline">
+                            <span className={cx('text-lg font-bold', planTextClass)}>{planRateLabel(selectedPlan) ?? t('billingRates.unknown')}</span>
+                          </div>
+                        </div>
+                        {hasPeakRate(selectedPlan) && <div>
+                          <span className="text-xs surface-muted">{t('payment.planCard.peakRate')}</span>
+                          <div className="text-sm font-semibold text-amber-700 dark:text-amber-300">{formatPeakRateWindow(selectedPlan, serverTimezoneLabel(settings?.server_utc_offset))}</div>
+                        </div>}
+                        {selectedPlan.daily_limit_usd != null && <div>
+                          <span className="text-xs surface-muted">{t('payment.planCard.dailyLimit')}</span>
+                          <div className="text-lg font-semibold text-gray-800 dark:text-gray-200">${selectedPlan.daily_limit_usd}</div>
+                        </div>}
+                        {selectedPlan.weekly_limit_usd != null && <div>
+                          <span className="text-xs surface-muted">{t('payment.planCard.weeklyLimit')}</span>
+                          <div className="text-lg font-semibold text-gray-800 dark:text-gray-200">${selectedPlan.weekly_limit_usd}</div>
+                        </div>}
+                        {selectedPlan.monthly_limit_usd != null && <div>
+                          <span className="text-xs surface-muted">{t('payment.planCard.monthlyLimit')}</span>
+                          <div className="text-lg font-semibold text-gray-800 dark:text-gray-200">${selectedPlan.monthly_limit_usd}</div>
+                        </div>}
+                        {selectedPlan.five_hour_limit_usd != null && <div>
+                          <span className="text-xs surface-muted">{t('payment.planCard.fiveHourLimit')}</span>
+                          <div className="text-lg font-semibold text-gray-800 dark:text-gray-200">${selectedPlan.five_hour_limit_usd}</div>
+                        </div>}
+                        {selectedPlan.daily_limit_usd == null && selectedPlan.weekly_limit_usd == null && selectedPlan.monthly_limit_usd == null && selectedPlan.five_hour_limit_usd == null && <div>
+                          <span className="text-xs surface-muted">{t('payment.planCard.quota')}</span>
+                          <div className="text-lg font-semibold text-gray-800 dark:text-gray-200">{t('payment.planCard.unlimited')}</div>
+                        </div>}
                       </div>
                     </div>
-                    {hasPeakRate(selectedPlan) && <div>
-                      <span className="text-xs surface-muted">{t('payment.planCard.peakRate')}</span>
-                      <div className="text-sm font-semibold text-amber-700 dark:text-amber-300">{formatPeakRateWindow(selectedPlan, serverTimezoneLabel(settings?.server_utc_offset))}</div>
-                    </div>}
-                    {selectedPlan.daily_limit_usd != null && <div>
-                      <span className="text-xs surface-muted">{t('payment.planCard.dailyLimit')}</span>
-                      <div className="text-lg font-semibold text-gray-800 dark:text-gray-200">${selectedPlan.daily_limit_usd}</div>
-                    </div>}
-                    {selectedPlan.weekly_limit_usd != null && <div>
-                      <span className="text-xs surface-muted">{t('payment.planCard.weeklyLimit')}</span>
-                      <div className="text-lg font-semibold text-gray-800 dark:text-gray-200">${selectedPlan.weekly_limit_usd}</div>
-                    </div>}
-                    {selectedPlan.monthly_limit_usd != null && <div>
-                      <span className="text-xs surface-muted">{t('payment.planCard.monthlyLimit')}</span>
-                      <div className="text-lg font-semibold text-gray-800 dark:text-gray-200">${selectedPlan.monthly_limit_usd}</div>
-                    </div>}
-                    {selectedPlan.five_hour_limit_usd != null && <div>
-                      <span className="text-xs surface-muted">{t('payment.planCard.fiveHourLimit')}</span>
-                      <div className="text-lg font-semibold text-gray-800 dark:text-gray-200">${selectedPlan.five_hour_limit_usd}</div>
-                    </div>}
-                    {selectedPlan.daily_limit_usd == null && selectedPlan.weekly_limit_usd == null && selectedPlan.monthly_limit_usd == null && selectedPlan.five_hour_limit_usd == null && <div>
-                      <span className="text-xs surface-muted">{t('payment.planCard.quota')}</span>
-                      <div className="text-lg font-semibold text-gray-800 dark:text-gray-200">{t('payment.planCard.unlimited')}</div>
+                    <PlanModelCatalog catalog={selectedPlan.model_catalog} />
+                    {enabledMethods.length >= 1 && <div className="card workspace-shell p-4">
+                      <PaymentMethodSelector methods={subMethodOptions} selected={method} onSelect={setMethod} />
                     </div>}
                   </div>
+                  <aside className="payment-side">
+                    <div className="card workspace-shell payment-summary p-4">
+                      <div className="space-y-1.5 text-sm tabular-nums">
+                        <div className="flex justify-between">
+                          <span className="surface-muted">{t('payment.amountLabel')}</span>
+                          <span className="text-gray-900 dark:text-white">{format(subPaymentAmount)}</span>
+                        </div>
+                        {feeRate > 0 && selectedPlan.price > 0 && <div className="flex justify-between">
+                          <span className="surface-muted">{t('payment.fee')} ({feeRate}%)</span>
+                          <span className="text-gray-900 dark:text-white">{format(subFeeAmount)}</span>
+                        </div>}
+                        <div className="flex justify-between border-t border-[var(--surface-edge)] pt-2">
+                          <span className="font-medium surface-muted">{t('payment.actualPay')}</span>
+                          <span className="text-lg font-bold text-primary-600 dark:text-primary-400">{format(subTotalAmount)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </aside>
                 </div>
-                <PlanModelCatalog catalog={selectedPlan.model_catalog} />
-                {enabledMethods.length >= 1 && <div className="card workspace-shell p-4">
-                  <PaymentMethodSelector methods={subMethodOptions} selected={method} onSelect={setMethod} />
-                </div>}
-                {feeRate > 0 && selectedPlan.price > 0 && <div className="card workspace-shell p-4">
-                  <div className="space-y-1.5 text-sm tabular-nums">
-                    <div className="flex justify-between">
-                      <span className="surface-muted">{t('payment.amountLabel')}</span>
-                      <span className="text-gray-900 dark:text-white">{format(subPaymentAmount)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="surface-muted">{t('payment.fee')} ({feeRate}%)</span>
-                      <span className="text-gray-900 dark:text-white">{format(subFeeAmount)}</span>
-                    </div>
-                    <div className="flex justify-between border-t border-[var(--surface-edge)] pt-2">
-                      <span className="font-medium surface-muted">{t('payment.actualPay')}</span>
-                      <span className="text-lg font-bold text-primary-600 dark:text-primary-400">{format(subTotalAmount)}</span>
-                    </div>
-                  </div>
-                </div>}
-              </> : <>
+              ) : <>
                 {/* Plan list */}
-                {checkout.plans.length === 0 ? <div className="card workspace-shell py-10 text-center">
+                {checkout.plans.length === 0 ? <div className="card workspace-shell state-card">
                   <Icon name="gift" size="xl" className="mx-auto mb-2.5 text-gray-300 dark:text-dark-600" />
                   <p className="surface-muted">{t('payment.noPlans')}</p>
                 </div> : <div className="payment-plan-grid grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
@@ -539,7 +549,7 @@ export default function PurchasePage() {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
                           <span className="truncate text-xs font-semibold text-gray-900 dark:text-white">{sub.group?.name || t('payment.groupFallback', { id: sub.group_id })}</span>
-                          <span className={cx('shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-medium', platformBadgeLightClass(sub.group?.platform || ''))}>{platformLabel(sub.group?.platform || '')}</span>
+                          <span className={cx('shrink-0 rounded-lg px-1.5 py-0.5 text-[9px] font-medium', platformBadgeLightClass(sub.group?.platform || ''))}>{platformLabel(sub.group?.platform || '')}</span>
                         </div>
                         <div className="flex flex-wrap gap-x-3 text-[11px] tabular-nums surface-muted">
                           <span>{t('payment.planCard.rate')}: ×{sub.group?.rate_multiplier ?? 1}</span>
@@ -591,7 +601,7 @@ export default function PurchasePage() {
     {/* Renewal Plan Selection Modal */}
     {renewGroup != null && <div className="fixed inset-0 z-50 flex items-center justify-center p-3 surface-overlay" onClick={event => { if (event.target === event.currentTarget) setRenewGroup(null) }}>
       <div className="glass-surface relative flex max-h-full w-full max-w-lg flex-col border border-[var(--surface-edge)] p-4 sm:p-5">
-        <button type="button" className="absolute right-3 top-3 rounded-lg p-1 transition-colors hover:surface-hover hover:text-gray-600 dark:hover:text-gray-200 surface-muted" onClick={() => setRenewGroup(null)}>
+        <button type="button" className="absolute right-3 top-3 rounded-xl p-1 transition-colors hover:surface-hover hover:text-gray-600 dark:hover:text-gray-200 surface-muted" onClick={() => setRenewGroup(null)}>
           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
         </button>
         <h3 className="mb-3 shrink-0 text-base font-semibold text-gray-900 dark:text-white">{t('payment.selectPlan')}</h3>

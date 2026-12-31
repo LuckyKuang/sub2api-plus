@@ -87,11 +87,14 @@ export default function OAuthCallbackPage() {
       { label: t('auth.oauth.fullUrl'), value: window.location.origin + pathname + window.location.search },
     ]
     return <main className="auth-layout flex min-h-screen items-center justify-center px-4 py-10">
-      <section className={'card w-full max-w-2xl p-6' + (processing || invalid || error ? ' text-center' : '')}>
-        {processing && <div role="status" className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" />}
-        <h1 className="text-lg font-semibold text-gray-900 dark:text-white">{t(invalid || error ? 'auth.oauth.invalidCallbackTitle' : 'auth.oauth.callbackTitle')}</h1>
-        <p className="mt-2 text-sm surface-muted">{t(invalid || error ? 'auth.oauth.invalidCallbackHint' : 'auth.oauth.callbackHint')}</p>
-        {(invalid || error) ? <Link className="btn btn-primary mt-6" to="/login">{t('auth.backToLogin')}</Link> : !processing && <div className="mt-6 space-y-4">
+      <section className="card w-full max-w-2xl overflow-hidden">
+        <div className={'section-head flex-col items-center justify-center gap-2 text-center' + (processing || invalid || error ? ' border-b-0' : '')}>
+          {processing && <div role="status" className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" />}
+          <h1 className="text-lg font-semibold text-gray-900 dark:text-white">{t(invalid || error ? 'auth.oauth.invalidCallbackTitle' : 'auth.oauth.callbackTitle')}</h1>
+          <p className="text-sm surface-muted">{t(invalid || error ? 'auth.oauth.invalidCallbackHint' : 'auth.oauth.callbackHint')}</p>
+          {(invalid || error) ? <Link className="btn btn-primary mt-2" to="/login">{t('auth.backToLogin')}</Link> : null}
+        </div>
+        {!processing && !(invalid || error) && <div className="section-body space-y-4">
           {fields.map(({ label, value }) => <div key={label}>
             <label className="input-label">{label}</label>
             <div className="flex gap-2">

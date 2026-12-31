@@ -7,21 +7,24 @@ import { Badge, Button, Checkbox, EmptyState, Input, Skeleton } from '@/componen
 import { cx } from '@/components/common/primitives'
 
 export function PageHeader({ title, description, actions }: { title?: string; description?: string; actions: ReactNode }) {
-  return <div className="flex flex-wrap items-start justify-end gap-2">
-    {title && <div className="mr-auto"><h2 className="text-base font-semibold">{title}</h2>{description && <p className="text-sm surface-muted">{description}</p>}</div>}
-    {actions}
-  </div>
+  return <header className="card page-head-card">
+    {(title || description) && <div className="page-head-copy">
+      {title && <h2 className="page-head-title">{title}</h2>}
+      {description && <p className="page-head-desc">{description}</p>}
+    </div>}
+    {actions && <div className="page-head-actions">{actions}</div>}
+  </header>
 }
 
 export function Panel({ title, description, actions, children, className }: { title?: string; description?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
-  return <section className={cx('surface-card rounded-xl p-4 sm:p-5', className)}>
-    {(title || actions) && <div className="mb-4 flex flex-wrap items-start justify-between gap-3"><div>{title && <h2 className="font-semibold text-primary">{title}</h2>}{description && <p className="mt-1 text-sm surface-muted">{description}</p>}</div>{actions}</div>}
+  return <section className={cx('modal-section', className)}>
+    {(title || actions) && <div className="flex flex-wrap items-start justify-between gap-3"><div className="card-header-stack">{title && <h2 className="modal-section-title">{title}</h2>}{description && <p className="card-desc">{description}</p>}</div>{actions}</div>}
     {children}
   </section>
 }
 
 export function StatCard({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
-  return <div className="surface-card rounded-xl p-4"><p className="text-sm surface-muted">{label}</p><p className="mt-2 text-2xl font-semibold text-primary">{value}</p>{hint && <p className="mt-1 text-xs surface-muted">{hint}</p>}</div>
+  return <div className="card kpi-card"><div className="kpi-top"><span>{label}</span></div><p className="kpi-value">{value}</p>{hint && <p className="kpi-meta">{hint}</p>}</div>
 }
 
 export function FilterBar({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
@@ -100,7 +103,7 @@ export function Pagination({ page, pageSize, total, pages, onChange, fixed = fal
 export function SelectionBar({ selected, total, onToggle, onClear, children }: { selected: number; total: number; onToggle: () => void; onClear: () => void; children?: ReactNode }) {
   const { t } = useTranslation()
   if (!selected) return null
-  return <div className="flex flex-wrap items-center gap-2 rounded-lg bg-primary-500/10 p-3 text-sm" role="status"><Checkbox checked={selected === total} label={t('adminConsole.selectedCount', { count: selected })} onChange={onToggle} /><button type="button" className="table-action" onClick={onClear}>{t('common.clear', { defaultValue: 'Clear' })}</button>{children}</div>
+  return <div className="bulk-bar-card" role="status"><Checkbox checked={selected === total} label={t('adminConsole.selectedCount', { count: selected })} onChange={onToggle} /><button type="button" className="table-action" onClick={onClear}>{t('common.clear', { defaultValue: 'Clear' })}</button>{children}</div>
 }
 
 export function StatusBadge({ status }: { status: string }) {

@@ -68,7 +68,7 @@ function ImageTasksShell() {
 
   return <div className="image-tasks-shell">
     {loading
-      ? <p role="status" className="card p-6 text-center text-sm surface-muted" data-testid="image-tasks-loading">{t('common.loading')}</p>
+      ? <p role="status" className="card state-card text-sm surface-muted" data-testid="image-tasks-loading">{t('common.loading')}</p>
       : requestedUnavailable
         ? <p role="status" className="card p-4 surface-muted" data-testid="image-tasks-requested-unavailable">
           {t('imageTasks.requestedUnavailable', { mode: t('imageTasks.modes.' + requestedMode + '.title'), reason: reasonLabel(requestedReason) })}
@@ -99,7 +99,7 @@ function ImageTasksShell() {
         </span>}
       </div>
     </div>}
-    {!loading && !anyAvailable && <div className="card workspace-shell p-8" data-testid="image-tasks-unavailable">
+    {!loading && !anyAvailable && <div className="card workspace-shell state-card" data-testid="image-tasks-unavailable">
       <div className="mx-auto max-w-lg text-center">
         <Icon name="sparkles" size="xl" className="mx-auto mb-4 h-12 w-12 surface-muted" />
         <p className="text-lg font-medium text-gray-900 dark:text-gray-100">{t('imageTasks.unavailable.title')}</p>

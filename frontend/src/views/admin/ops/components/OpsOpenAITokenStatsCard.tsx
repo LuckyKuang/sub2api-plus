@@ -155,9 +155,9 @@ export default function OpsOpenAITokenStatsCard(props: Props) {
 
   return (
     <>
-      <section className={cls("card p-4 md:p-5", props.className)}>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-sm font-bold text-gray-900 dark:text-white">{t('admin.ops.openaiTokenStats.title')}</h3>
+      <section className={cls("card", props.className)}>
+        <div className="section-head flex flex-wrap items-center justify-between gap-3">
+          <h3 className="card-title">{t('admin.ops.openaiTokenStats.title')}</h3>
           <div className="flex flex-wrap items-center gap-2">
             <div className="w-36">
               <Select options={timeRangeOptions} value={timeRange} onChange={(v: any) => setTimeRange(v)} />
@@ -170,9 +170,10 @@ export default function OpsOpenAITokenStatsCard(props: Props) {
             </div> : null}
           </div>
         </div>
+        <div className="section-body">
         {errorMessage ? <div className="mb-4 rounded-lg bg-red-50/[0.15] px-3 py-2 text-xs text-red-600 dark:bg-red-900/20 dark:text-red-400">{errorMessage}</div> : null}
         {loading ? <div className="py-8 text-center text-sm surface-muted">{t('admin.ops.loadingText')}</div> : items.length === 0 ? <EmptyState title={t('common.noData')} description={t('admin.ops.openaiTokenStats.empty')} /> : <div className="space-y-3">
-          <div className="overflow-hidden rounded-lg border border-[var(--surface-edge)]">
+          <div className="surface-subcard overflow-hidden">
             <div className="record-table-scroll max-h-[420px] overflow-auto">
               {!isDesktopViewport ? <div className="divide-y divide-[var(--surface-edge)]">
                 {items.map((row) => (<div className="space-y-2 p-3" key={row.model}>
@@ -246,6 +247,7 @@ export default function OpsOpenAITokenStatsCard(props: Props) {
             onPageChange={(value: number) => setPage(value)}
             onPageSizeChange={(value: number) => setPageSize(value)} />}
         </div>}
+        </div>
       </section>
     </>
   )

@@ -514,8 +514,8 @@ export default function EmailTemplateEditor(props: any) {
 
   return (
     <>
-      <div className={cls("card", props.className)}>
-              <div className="flex flex-col gap-3 border-b border-[var(--surface-edge)] px-6 py-4 lg:flex-row lg:items-start lg:justify-between">
+      <div className={cls("card workspace-shell", props.className)}>
+              <div className="flex flex-col gap-3 section-head lg:flex-row lg:items-start lg:justify-between">
                 <div>
                   <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("admin.settings.emailTemplates.title")}</h2>
                   <p className="mt-1 text-sm surface-muted">{t("admin.settings.emailTemplates.description")}</p>
@@ -541,7 +541,7 @@ export default function EmailTemplateEditor(props: any) {
                   </button>
                 </div>
               </div>
-              <div className="space-y-6 p-6">
+              <div className="section-body space-y-6">
                 {loadingList ? <div className="flex items-center gap-2 text-sm surface-muted">
                     <span className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></span>
                     {" "}
@@ -599,7 +599,7 @@ export default function EmailTemplateEditor(props: any) {
                               value={html ?? ''}
                               onChange={($event: any) => { htmlRef.current = $event.target.value; setHtml($event.target.value) }}></textarea>
                           </div>
-                          <div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-4">
+                          <div className="surface-subcard p-4">
                             <div className="text-sm font-medium text-gray-900 dark:text-white">{t("admin.settings.emailTemplates.placeholders")}</div>
                             <p className="mt-1 text-xs surface-muted">{t("admin.settings.emailTemplates.placeholdersHelp")}</p>
                             <div className="mt-3 flex flex-wrap gap-2">
@@ -611,7 +611,7 @@ export default function EmailTemplateEditor(props: any) {
                           </div>
                         </div>
                         <div className="space-y-4">
-                          <div className="rounded-lg border border-[var(--surface-edge)] surface-inset">
+                          <div className="surface-subcard">
                             <div className="flex items-center justify-between border-b border-[var(--surface-edge)] px-4 py-3">
                               <div>
                                 <div className="text-sm font-medium text-gray-900 dark:text-white">{t("admin.settings.emailTemplates.livePreview")}</div>

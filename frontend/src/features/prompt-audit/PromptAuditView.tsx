@@ -344,11 +344,11 @@ export default function PromptAuditView() {
   return (
     <>
       <div className="workspace-page">
-        <header className="prompt-page-heading card workspace-fixed grid grid-cols-1 items-center gap-4 px-6 py-4 md:grid-cols-[minmax(0,1fr)_auto]">
+        <header className="prompt-page-heading page-head-card card workspace-fixed grid grid-cols-1 items-center gap-4 md:grid-cols-[minmax(0,1fr)_auto]">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-600 dark:text-primary-400">{t('nav.securityAudit')}</p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-gray-950 dark:text-white">{t('admin.promptAudit.title')}</h1>
-            <p className="mt-2 max-w-3xl text-sm surface-muted">{t('admin.promptAudit.description')}</p>
+            <h1 className="page-head-title mt-1 text-2xl font-semibold tracking-tight text-gray-950 dark:text-white">{t('admin.promptAudit.title')}</h1>
+            <p className="page-head-desc mt-2 max-w-3xl text-sm surface-muted">{t('admin.promptAudit.description')}</p>
           </div>
           {draft ? <div className="text-right text-xs surface-muted">
             <p>{t('admin.promptAudit.configVersion', { version: draft.config_version })}</p>
@@ -368,7 +368,7 @@ export default function PromptAuditView() {
             </div>
           </div>
         </header>
-        {loadErrors.config && !draft ? <div className="rounded-xl border border-red-200 bg-red-50/[0.15] p-5 dark:border-red-900 dark:bg-red-950/30" role="alert">
+        {loadErrors.config && !draft ? <div className="card border-red-200 bg-red-50/[0.15] p-5 dark:border-red-900 dark:bg-red-950/30" role="alert">
           <p className="text-sm text-red-700 dark:text-red-300">{loadErrors.config}</p>
           <button className="btn btn-secondary btn-sm mt-3" type="button" onClick={loadConfig}>{t('admin.promptAudit.actions.retry')}</button>
         </div> : <main className="card workspace-shell workspace-body workspace-clip px-4 sm:px-6">

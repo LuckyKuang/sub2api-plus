@@ -2,4 +2,4 @@
   flex: none;
 }
 .subscriptions-grid { grid-auto-rows: max-content; align-content: start; }
-.subscriptions-grid > .glass-surface { min-width: 0; border-radius: var(--surface-radius) !important; }
+.subscriptions-grid > .card { min-width: 0; }

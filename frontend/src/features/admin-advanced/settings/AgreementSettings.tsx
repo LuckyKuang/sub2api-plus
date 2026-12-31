@@ -14,8 +14,8 @@ export default function AgreementSettings({ draft, edit }: SettingsEditorProps) 
   const update = (login_agreement_documents: LoginAgreementDocument[]) => edit({ login_agreement_documents })
   const icons = ['document', 'shield', 'globe', 'cog'] as const
   return <section className="card workspace-shell">
-    <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+    <div className="section-head">
+      <div className="flex w-full flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{text('title')}</h2>
           <p className="mt-1 text-sm surface-muted">{text('description')}</p>
@@ -26,7 +26,7 @@ export default function AgreementSettings({ draft, edit }: SettingsEditorProps) 
         </div>
       </div>
     </div>
-    <div className="space-y-6 p-6">
+    <div className="section-body space-y-6">
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_220px]">
         <div>
           <span className="mb-2 block text-sm font-medium surface-muted">{text('mode')}</span>
@@ -61,7 +61,7 @@ export default function AgreementSettings({ draft, edit }: SettingsEditorProps) 
         <div className="mt-4 space-y-3">
           {documents.map((doc, index) => {
             const patch = (fields: Partial<LoginAgreementDocument>) => update(documents.map((row, i) => index === i ? { ...row, ...fields } : row))
-            return <div key={index} className="rounded-lg border border-[var(--surface-edge)] surface-inset p-4">
+            return <div key={index} className="surface-subcard p-4">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md surface-inset surface-muted"><Icon name={icons[index] ?? 'document'} /></span>

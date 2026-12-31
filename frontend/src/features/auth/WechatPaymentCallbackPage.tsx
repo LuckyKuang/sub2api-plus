@@ -24,10 +24,10 @@ export default function WechatPaymentCallbackPage() {
     void navigate(`${url.pathname}?${new URLSearchParams(query)}`, { replace: true })
   }, [params, t, navigate, showError])
   return <main className="auth-layout flex min-h-screen items-center justify-center px-4 py-10">
-    <section className="card w-full max-w-2xl p-6">
+    <section className="card centered-card p-6 text-center">
       <h1 className="text-lg font-semibold text-gray-900 dark:text-white">{t('auth.wechatPayment.callbackTitle')}</h1>
       <p className="mt-2 text-sm surface-muted" role={error ? 'alert' : 'status'}>{error || t('auth.wechatPayment.callbackProcessing')}</p>
-      {error ? <div className="surface-subcard mt-6 p-4">
+      {error ? <div className="modal-section mt-6 p-4 text-left">
         <p className="text-sm surface-muted">{error}</p>
         <Button className="mt-4" onClick={() => void navigate('/purchase', { replace: true })}>{t('auth.wechatPayment.backToPayment')}</Button>
       </div> : <div className="mt-6 flex justify-center py-10">

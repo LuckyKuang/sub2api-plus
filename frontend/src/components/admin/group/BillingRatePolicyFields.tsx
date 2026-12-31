@@ -71,7 +71,7 @@ export const BillingRatePolicyFields = forwardRef<BillingRatePolicyFieldsHandle,
 
   useImperativeHandle(ref, () => ({ validate: () => { setShowValidation(true); return !billingRatePolicyError(state.current.draft) } }), [])
 
-  return <section className="space-y-4 rounded-lg border border-[var(--surface-edge)] p-4">
+  return <section className="space-y-4 surface-subcard p-4">
     <div>
       <h3 className="text-sm font-semibold">{t('billingRates.editor.title')}</h3>
       <p className="input-hint">{t('billingRates.editor.hint')}</p>
@@ -107,7 +107,7 @@ export const BillingRatePolicyFields = forwardRef<BillingRatePolicyFieldsHandle,
       </div>
       {visibleModels.map(({ row, index }) => {
         const setModel = (key: keyof BillingModelMultiplier, next: string | number) => edit(policy => { policy.model_multipliers[index] = { ...policy.model_multipliers[index]!, [key]: next } })
-        return <div key={rowKeys[index]} className="grid gap-3 rounded-lg surface-inset p-3 sm:grid-cols-2">
+        return <div key={rowKeys[index]} className="grid gap-3 surface-subcard p-3 sm:grid-cols-2">
           <div>
             <label htmlFor={`${idPrefix}-model-${index}-platform`} className="input-label">{t('billingRates.editor.platform')}</label>
             <Select id={`${idPrefix}-model-${index}-platform`} value={row.platform} options={platformOptions} searchable onChange={next => setModel('platform', String(next ?? ''))} />

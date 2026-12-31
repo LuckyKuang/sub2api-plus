@@ -4,8 +4,9 @@
   --console-control-hover-edge: rgb(161 161 155);
   --shell-gap: 8px;
   --shell-gutter: 8px;
-  /* One gap separates the three console zones (top / middle / bottom). */
-  --shell-zone-gap: 10px;
+  /* One gap separates the three console zones (top / middle / bottom) and the
+     page-level cards; it follows the responsive shell gap token. */
+  --shell-zone-gap: var(--shell-gap);
   /* One page width token; the admin console takes it at full width, the user
      console narrows it and opts into its own cap. */
   --shell-page-width: 100%;
@@ -70,8 +71,8 @@
   --record-card-fill: rgb(39 39 35 / 4%);
   --record-card-fill-strong: rgb(39 39 35 / 7%);
   --record-card-fill-leaf: rgb(39 39 35 / 2%);
-  --surface-shadow: 0 1px 2px rgb(0 0 0 / calc(.05 * var(--console-card-alpha, 1)));
-  --console-canvas: #ffffff;
+  --surface-shadow: 0 1px 2px rgb(20 24 20 / calc(.05 * var(--console-card-alpha, 1))), 0 10px 28px -22px rgb(20 24 20 / calc(.22 * var(--console-card-alpha, 1)));
+  --console-canvas: #f2f4f1;
   --console-glow: transparent;
   --console-glow-secondary: transparent;
   --console-background-mask: rgb(255 255 255 / var(--console-light-mask-alpha, 0.3));
@@ -94,7 +95,7 @@
   --record-card-fill: rgb(255 255 255 / 5%);
   --record-card-fill-strong: rgb(255 255 255 / 9%);
   --record-card-fill-leaf: rgb(255 255 255 / 2.5%);
-  --surface-shadow: 0 1px 2px rgb(0 0 0 / calc(.3 * var(--console-card-alpha, 1)));
+  --surface-shadow: 0 1px 2px rgb(0 0 0 / calc(.3 * var(--console-card-alpha, 1))), 0 14px 34px -24px rgb(0 0 0 / calc(.8 * var(--console-card-alpha, 1)));
   --console-canvas: #0a0a07;
   --console-glow: transparent;
   --console-glow-secondary: transparent;
@@ -169,6 +170,8 @@
   height: var(--shell-header-height);
   min-width: 0;
 }
+/* The top bar is a panel-radius card below the container-radius sidebar. */
+.app-layout .app-header { border-radius: var(--surface-radius-panel); }
 .app-header-inner { flex: 1; height: var(--shell-header-height); min-width: 0; padding-inline: 8px; }
 .app-header :where(button, select) { min-height: var(--control-height); }
 .app-header .btn-icon, .app-header :where(button[aria-label]) { min-width: var(--control-height); }
@@ -252,6 +255,20 @@
   outline: none;
 }
 .sidebar-mobile-open { transform: translateX(0); }
+/* The whole sidebar is one rounded card: brand, grouped navigation and footer
+   share the card surface instead of stacking separate shell panels. */
+.app-layout .sidebar {
+  background-color: var(--surface-shell);
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius);
+  box-shadow: var(--surface-shadow);
+}
+.app-layout .sidebar > .shell-surface {
+  background-color: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
 .sidebar-header { position: relative; z-index: 2; }
 .sidebar-panel { display: flex; min-height: 0; flex: 1; flex-direction: column; }
 .sidebar-footer { flex-shrink: 0; }
@@ -272,20 +289,20 @@
   background-color: var(--surface-hover);
   color: var(--surface-text);
 }
-/* The current page wears the ocean-breeze solid accent pill with the same
-   contrast-checked foreground as primary buttons. */
+/* The current page wears the ocean-breeze soft accent fill and readable accent
+   text, matching the active navigation item of the rounded-card console. */
 .sidebar-nav .sidebar-link-active {
-  background-color: rgb(var(--console-accent-500, 37 99 235) / var(--console-card-alpha, 1));
-  box-shadow: none;
-  color: var(--console-primary-foreground, #ffffff);
+  background-color: rgb(var(--console-accent-500, 37 99 235) / calc(.12 * var(--console-card-alpha, 1)));
+  box-shadow: inset 0 0 0 1px rgb(var(--console-accent-500, 37 99 235) / 30%);
+  color: var(--console-accent-readable);
   font-weight: 600;
 }
 .sidebar-nav .sidebar-link-active:is(:hover, :focus-visible) {
-  background-color: rgb(var(--console-accent-600, 30 79 214) / var(--console-card-alpha, 1));
-  color: var(--console-primary-foreground, #ffffff);
+  background-color: rgb(var(--console-accent-500, 37 99 235) / calc(.18 * var(--console-card-alpha, 1)));
+  color: var(--console-accent-readable);
 }
 .dark .sidebar-nav .sidebar-link-active {
-  color: var(--console-primary-dark-foreground, #ffffff);
+  color: var(--console-accent-readable);
 }
 .sidebar-nav .sidebar-link-active > :is(svg, .sidebar-svg-icon):first-child { color: inherit; }
 .sidebar .sidebar-link:focus-visible { outline: 2px solid rgb(var(--console-accent-500, 37 99 235) / 75%); outline-offset: 2px; }

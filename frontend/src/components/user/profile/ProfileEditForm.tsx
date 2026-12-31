@@ -59,10 +59,10 @@ export default function ProfileEditForm(props: Props) {
   return (
     <>
       <div data-support-readonly="" className={cls(embedded ? 'space-y-4' : 'card', props.className)}>
-        {!embedded ? <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-          <h2 className="text-lg font-medium text-gray-900 dark:text-white">{t('profile.editProfile')}</h2>
+        {!embedded ? <div className="section-head">
+          <h2 className="card-title">{t('profile.editProfile')}</h2>
         </div> : null}
-        <div className={cls(embedded ? '' : 'px-6 py-6')}>
+        <div className={cls(embedded ? '' : 'section-body')}>
           <form className="space-y-4" onSubmit={event => { event.preventDefault(); handleUpdateProfile() }}>
             {embedded ? <div>
               <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('profile.editProfile')}</p>

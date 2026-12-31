@@ -106,7 +106,7 @@ export default function CodexCLIRuntimeSettings(props: any) {
   }, [])
 
   return (
-    <section className={cls("space-y-4 rounded-lg border border-[var(--surface-edge)] p-4", props.className)}
+    <section className={cls("surface-subcard space-y-4 p-4", props.className)}
       data-testid="codex-cli-runtime-settings">
       <div>
         <h3 className="text-sm font-semibold">{t('codexCliRuntime.title')}</h3>

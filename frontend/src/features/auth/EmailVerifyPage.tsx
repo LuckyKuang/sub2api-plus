@@ -143,14 +143,14 @@ export default function EmailVerifyPage() {
     footer={<button type="button" onClick={back} className="inline-flex items-center gap-2 transition-colors hover:text-gray-700 dark:hover:text-gray-300 surface-muted">
       <Icon name="arrowLeft" size="sm" />{t('auth.backToRegistration')}
     </button>}>
-    {!hasData && !pendingFlow ? <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50/[0.15] p-4 dark:border-amber-800/50 dark:bg-amber-900/20">
+    {!hasData && !pendingFlow ? <div role="alert" className="modal-section border-amber-200 bg-amber-50/[0.15] dark:border-amber-800/50 dark:bg-amber-900/20">
       <div className="flex items-start gap-3">
         <Icon name="exclamationCircle" size="md" className="shrink-0 text-amber-500" />
         <div className="text-sm text-amber-700 dark:text-amber-400">
           <p className="font-medium">{t('auth.sessionExpired')}</p><p className="mt-1">{t('auth.sessionExpiredDesc')}</p>
         </div>
       </div>
-    </div> : <form onSubmit={submit} className="space-y-5">
+    </div> : <form onSubmit={submit} className="space-y-4">
       <div>
         <label htmlFor="code" className="input-label text-center">{t('auth.verificationCode')}</label>
         <input id="code" type="text" required value={code} onChange={event => setCode(event.target.value)} inputMode="numeric" autoComplete="one-time-code"
@@ -158,7 +158,7 @@ export default function EmailVerifyPage() {
           className={'input py-3 text-center font-mono text-xl tracking-[0.5em]' + (error === t('auth.invalidCode') ? ' input-error' : '')} />
         <p className="input-hint text-center">{t('auth.verificationCodeHint')}</p>
       </div>
-      {sent && <div role="status" className="rounded-lg border border-green-200 bg-green-50/[0.15] p-4 dark:border-green-800/50 dark:bg-green-900/20">
+      {sent && <div role="status" className="modal-section border-green-200 bg-green-50/[0.15] dark:border-green-800/50 dark:bg-green-900/20">
         <div className="flex items-start gap-3"><Icon name="checkCircle" size="md" className="shrink-0 text-green-500" />
           <p className="text-sm text-green-700 dark:text-green-400">{t('auth.codeSentSuccess')}</p>
         </div>

@@ -588,7 +588,7 @@ export default function ChannelStatusV2View() {
     <>
       <div className={cls("workspace-page")}>
               <section className="channel-monitor-toolbar card workspace-shell workspace-fixed p-0">
-                <header className="page-header mb-0 flex flex-wrap items-start justify-between gap-3 border-b border-[var(--surface-edge)] px-4 py-3 sm:px-5">
+                <header className="page-header section-head mb-0">
                   <div className="min-w-0">
                     <h1 className="page-title flex items-center gap-2 text-lg font-black text-gray-900 dark:text-white">
                       <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50/[0.15] text-blue-500 dark:bg-blue-900/30 dark:text-blue-400"><Icon name="chart" size="sm" /></span>

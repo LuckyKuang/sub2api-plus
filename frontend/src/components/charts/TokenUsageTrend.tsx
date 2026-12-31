@@ -80,13 +80,21 @@ export function TokenUsageTrend({ workspace, fullWidth, trendData, loading }: {
       y: { grid: { color: colors.grid }, ticks: { color: colors.text, font: { size: 10 }, callback: (value: string | number) => formatTokens(Number(value)) } },
     },
   }
-  return <div className={'card ' + (fullWidth ? 'p-3.5 dashboard-token-trend-full' : 'p-4' + (workspace ? ' chart-workspace' : ''))}>
-    <h3 className={'text-sm font-semibold text-gray-900 dark:text-white ' + (fullWidth ? 'mb-3' : 'mb-4')}>{t('admin.dashboard.tokenUsageTrend')}</h3>
-    {loading && !trendData.length ? <div className={fullWidth ? 'flex h-64 items-center justify-center' : 'flex h-48 items-center justify-center'}><LoadingSpinner /></div>
-      : hasData && data ? <div className={fullWidth ? 'relative h-64' : 'h-48'}><Line data={data} options={options} /></div>
-      : <div className={fullWidth ? 'flex h-64 flex-col items-center justify-center gap-2 surface-muted' : 'flex h-48 flex-col items-center justify-center gap-2 surface-muted'}>
+  const body = (heightClass: string) => loading && !trendData.length
+    ? <div className={'flex ' + heightClass + ' items-center justify-center'}><LoadingSpinner /></div>
+    : hasData && data ? <div className={'relative ' + heightClass}><Line data={data} options={options} /></div>
+      : <div className={'flex ' + heightClass + ' flex-col items-center justify-center gap-2 surface-muted'}>
         <Icon name="chart" size="lg" className="opacity-60" />
         <span className="text-sm">{t('admin.dashboard.noDataAvailable')}</span>
-      </div>}
+      </div>
+  if (fullWidth) {
+    return <div className="card dashboard-token-trend-full">
+      <div className="section-head"><h3 className="card-title">{t('admin.dashboard.tokenUsageTrend')}</h3></div>
+      <div className="section-body">{body('h-64')}</div>
+    </div>
+  }
+  return <div className={'card p-4' + (workspace ? ' chart-workspace' : '')}>
+    <h3 className="mb-4 text-sm font-semibold text-gray-900 dark:text-white">{t('admin.dashboard.tokenUsageTrend')}</h3>
+    {body('h-48')}
   </div>
 }

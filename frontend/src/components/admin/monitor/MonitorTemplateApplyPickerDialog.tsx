@@ -98,7 +98,8 @@ export default function MonitorTemplateApplyPickerDialog(props: Props) {
             : t('admin.channelMonitor.template.applyPickerConfirm', { n: selectedIds.length })}
         </button>
       </div></Fragment>}>
-      <p className="mb-3 text-sm surface-muted">{t('admin.channelMonitor.template.applyPickerHint')}</p>
+      <div className="modal-section">
+      <p className="text-sm surface-muted">{t('admin.channelMonitor.template.applyPickerHint')}</p>
       {loading ? <div className="py-6 text-center text-sm surface-muted">{t('common.loading')}</div> : monitors.length === 0 ? <div className="py-6 text-center text-sm surface-muted">{t('admin.channelMonitor.template.applyPickerEmpty')}</div> : <div>
         <div className="mb-2 flex items-center gap-3 text-xs">
           <button className="text-primary-600 hover:underline dark:text-primary-400 surface-control" type="button" onClick={selectAll}>{t('common.selectAll')}</button>
@@ -110,7 +111,7 @@ export default function MonitorTemplateApplyPickerDialog(props: Props) {
             })}
           </span>
         </div>
-        <ul className="max-h-80 divide-y divide-[var(--surface-edge)] overflow-y-auto rounded-lg border border-[var(--surface-edge)]">
+        <ul className="max-h-80 divide-y divide-[var(--surface-edge)] overflow-y-auto surface-subcard">
           {monitors.map(m => (
             <li className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:surface-hover"
               onClick={() => toggle(m.id)}
@@ -128,6 +129,7 @@ export default function MonitorTemplateApplyPickerDialog(props: Props) {
           ))}
         </ul>
       </div>}
+      </div>
     </BaseDialog>
   )
 }

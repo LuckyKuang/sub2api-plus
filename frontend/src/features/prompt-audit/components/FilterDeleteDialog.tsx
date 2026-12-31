@@ -164,7 +164,7 @@ export default function FilterDeleteDialog(props: Props) {
                 onChange={(v: any) => { updateLocal({ risk_level: v }); criteriaChanged() }} />
             </label>
           </div>
-          <details className="rounded-lg border border-[var(--surface-edge)] px-4 py-3" data-test="more-conditions">
+          <details className="surface-subcard px-4 py-3" data-test="more-conditions">
             <summary className="cursor-pointer select-none text-xs font-medium surface-muted">{t('admin.promptAudit.events.moreConditions')}</summary>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <label className="text-xs surface-muted">
@@ -201,7 +201,7 @@ export default function FilterDeleteDialog(props: Props) {
               </label>
             </div>
           </details>
-          {props.preview ? <div className="rounded-lg border border-red-200 bg-red-50/60 px-4 py-3 dark:border-red-900/60 dark:bg-red-950/20"
+          {props.preview ? <div className="surface-subcard border-red-200 bg-red-50/60 px-4 py-3 dark:border-red-900/60 dark:bg-red-950/20"
             data-test="delete-preview-result">
             <p className="text-sm font-semibold text-red-700 dark:text-red-300">{t('admin.promptAudit.events.filterDeleteCount', { count: props.preview.matched_count })}</p>
             <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs surface-muted">
@@ -213,7 +213,7 @@ export default function FilterDeleteDialog(props: Props) {
               <dd>{formatDate(props.preview.expires_at)}</dd>
             </dl>
             <p className="mt-2 rounded-lg bg-amber-50/[0.15] px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">{t('admin.promptAudit.events.filterDeleteWarning')}</p>
-          </div> : <p className="rounded-lg border border-dashed border-[var(--surface-edge)] px-4 py-3 text-xs surface-muted"
+          </div> : <p className="state-card text-xs surface-muted"
             data-test="delete-preview-empty">{t('admin.promptAudit.events.filterDeleteNeedPreview')}</p>}
         </div>
       </BaseDialog>

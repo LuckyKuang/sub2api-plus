@@ -250,7 +250,7 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                     <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full surface-inset"><Icon className="text-gray-400" name="shield" size="lg" /></div>
                     <h4 className="mb-1 text-sm font-medium text-gray-900 dark:text-white">{t('admin.errorPassthrough.noRules')}</h4>
                     <p className="text-sm surface-muted">{t('admin.errorPassthrough.createFirstRule')}</p>
-                  </div> : <div className="record-table-scroll max-h-96 overflow-auto rounded-lg border border-[var(--surface-edge)]">
+                  </div> : <div className="record-table-scroll max-h-96 overflow-auto surface-subcard">
                     <table className="record-table min-w-full divide-y divide-[var(--surface-edge)]">
                       <thead className="sticky top-0 surface-panel">
                         <tr>
@@ -345,6 +345,7 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                     </button>
                   </div></Fragment>}>
                 <form className="space-y-4" onSubmit={($event: any) => { $event.preventDefault(); handleSubmit() }}>
+                  <section className="modal-section">
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="input-label">{t('admin.errorPassthrough.form.name')}</label>
@@ -373,8 +374,9 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                       value={form.description ?? ''}
                       onChange={($event: any) => { setForm((current) => ({ ...current, description: $event.target.value })) }} />
                   </div>
-                  <div className="rounded-lg border border-[var(--surface-edge)] p-3">
-                    <h4 className="mb-2 text-sm font-medium text-gray-900 dark:text-white">{t('admin.errorPassthrough.form.matchConditions')}</h4>
+                  </section>
+                  <section className="modal-section">
+                    <h4 className="modal-section-title">{t('admin.errorPassthrough.form.matchConditions')}</h4>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="input-label text-xs">{t('admin.errorPassthrough.form.errorCodes')}</label>
@@ -425,9 +427,9 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                       </div>
                       <p className="input-hint text-xs mt-1">{t('admin.errorPassthrough.form.platformsHint')}</p>
                     </div>
-                  </div>
-                  <div className="rounded-lg border border-[var(--surface-edge)] p-3">
-                    <h4 className="mb-2 text-sm font-medium text-gray-900 dark:text-white">{t('admin.errorPassthrough.form.responseBehavior')}</h4>
+                  </section>
+                  <section className="modal-section">
+                    <h4 className="modal-section-title">{t('admin.errorPassthrough.form.responseBehavior')}</h4>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="flex items-center gap-1.5">
@@ -466,22 +468,24 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                           </div> : null}
                       </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <input className="h-3.5 w-3.5 rounded border-[var(--surface-edge)] text-yellow-600 focus:ring-yellow-500"
-                      type="checkbox"
-                      checked={form.skip_monitoring}
-                      onChange={($event: any) => { setForm((current) => ({ ...current, skip_monitoring: $event.target.checked })) }} />
-                    <span className="text-xs font-medium surface-muted">{t('admin.errorPassthrough.form.skipMonitoring')}</span>
-                  </div>
-                  <p className="input-hint text-xs -mt-3">{t('admin.errorPassthrough.form.skipMonitoringHint')}</p>
-                  <div className="flex items-center gap-1.5">
-                    <input className="h-3.5 w-3.5 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
-                      type="checkbox"
-                      checked={form.enabled}
-                      onChange={($event: any) => { setForm((current) => ({ ...current, enabled: $event.target.checked })) }} />
-                    <span className="text-xs font-medium surface-muted">{t('admin.errorPassthrough.form.enabled')}</span>
-                  </div>
+                  </section>
+                  <section className="modal-section">
+                    <div className="flex items-center gap-1.5">
+                      <input className="h-3.5 w-3.5 rounded border-[var(--surface-edge)] text-yellow-600 focus:ring-yellow-500"
+                        type="checkbox"
+                        checked={form.skip_monitoring}
+                        onChange={($event: any) => { setForm((current) => ({ ...current, skip_monitoring: $event.target.checked })) }} />
+                      <span className="text-xs font-medium surface-muted">{t('admin.errorPassthrough.form.skipMonitoring')}</span>
+                    </div>
+                    <p className="input-hint text-xs">{t('admin.errorPassthrough.form.skipMonitoringHint')}</p>
+                    <div className="flex items-center gap-1.5">
+                      <input className="h-3.5 w-3.5 rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
+                        type="checkbox"
+                        checked={form.enabled}
+                        onChange={($event: any) => { setForm((current) => ({ ...current, enabled: $event.target.checked })) }} />
+                      <span className="text-xs font-medium surface-muted">{t('admin.errorPassthrough.form.enabled')}</span>
+                    </div>
+                  </section>
                 </form>
               </BaseDialog>
               <ConfirmDialog open={showDeleteDialog}

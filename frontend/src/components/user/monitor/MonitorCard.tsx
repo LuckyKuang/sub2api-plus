@@ -59,7 +59,7 @@ export default function MonitorCard(props: Props) {
   })()
 
   return (
-    <button className={cls("glass-surface group text-left p-5 min-h-[280px] w-full border border-[var(--surface-edge)] shadow-card hover:-translate-y-0.5 hover:shadow-card-hover hover:border-primary-300 dark:hover:border-primary-500/40 transition-all duration-200 ease-out flex flex-col", props.className)}
+    <button className={cls("glass-surface group text-left p-5 min-h-[280px] w-full hover:-translate-y-0.5 hover:border-primary-300 dark:hover:border-primary-500/40 transition-all duration-200 ease-out flex flex-col", props.className)}
       type="button"
       onClick={() => emit('click')}>
       <div className="flex items-start gap-3">

@@ -315,7 +315,7 @@ export const UsageFilters = forwardRef<UsageFiltersHandle, UsageFiltersProps>(fu
   const selectField = (key: string) => (value: unknown) => patch({ [key]: value === null ? undefined : value })
 
   const userOptions = showUserDropdown && (userResults.length > 0 || userKeyword) ? <div
-    className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border shadow-lg surface-panel"
+    className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-[var(--surface-radius-panel)] border shadow-lg surface-panel"
     style={workspace ? userDropdownStyle : undefined}
     data-testid="usage-user-options" onClick={event => event.stopPropagation()}>
     {userResults.map(user => <button key={user.id} type="button" onClick={() => void selectUser(user)}
@@ -325,7 +325,7 @@ export const UsageFilters = forwardRef<UsageFiltersHandle, UsageFiltersProps>(fu
     </button>)}
   </div> : null
   const apiKeyOptions = showApiKeyDropdown && apiKeyResults.length > 0 ? <div
-    className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border shadow-lg surface-panel"
+    className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-[var(--surface-radius-panel)] border shadow-lg surface-panel"
     style={workspace ? apiKeyDropdownStyle : undefined}
     data-testid="usage-api-key-options" onClick={event => event.stopPropagation()}>
     {apiKeyResults.map(key => <button key={key.id} type="button" onClick={() => selectApiKey(key)}
@@ -335,7 +335,7 @@ export const UsageFilters = forwardRef<UsageFiltersHandle, UsageFiltersProps>(fu
     </button>)}
   </div> : null
   const accountOptions = showAccountDropdown && (accountResults.length > 0 || accountKeyword) ? <div
-    className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border shadow-lg surface-panel"
+    className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-[var(--surface-radius-panel)] border shadow-lg surface-panel"
     style={workspace ? accountDropdownStyle : undefined}
     data-testid="usage-account-options" onClick={event => event.stopPropagation()}>
     {accountResults.map(account => <button key={account.id} type="button" onClick={() => selectAccount(account)}

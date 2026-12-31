@@ -129,7 +129,7 @@ export default function QuotaLimitCard(props: Props) {
 
   return (
     <>
-      <div className={cls("rounded-lg border border-[var(--surface-edge)]", props.className)}>
+      <div className={cls("surface-subcard", props.className)}>
         <div className={cls("flex items-center justify-between p-4", { 'pb-0': localEnabled && !collapsed })}>
           <div className="flex items-center gap-2 flex-1 cursor-pointer"
             onClick={() => { if (localEnabled) setCollapsed(value => !value) }}>

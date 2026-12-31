@@ -14,8 +14,8 @@ import { useReadOnly } from './components/UserUI'
 import { userQueryKey } from './hooks/useUserData'
 
 const errorClass = 'text-sm text-red-600 dark:text-red-400'
-const headingClass = 'text-lg font-semibold text-gray-900 dark:text-white'
-const descriptionClass = 'mt-1 text-sm text-gray-500 dark:text-gray-400'
+const headingClass = 'card-title'
+const descriptionClass = 'card-desc'
 
 function GrantRow({ grant, disabled, onRevoke }: { grant: MCPGrant; disabled: boolean; onRevoke: () => void }) {
   const { t } = useTranslation()
@@ -71,15 +71,17 @@ export default function MCPPage() {
     })
   }
   return <div className="mx-auto max-w-5xl space-y-6">
-    <section className="card p-5 sm:p-6" aria-labelledby="mcp-connection-title" aria-busy={connection.isFetching}>
-      <div className="flex items-start gap-3">
-        <div className="rounded-lg bg-primary-50 p-3 text-primary-600 dark:bg-primary-900/20 dark:text-primary-400"><Icon name="mcp" size="lg" /></div>
-        <div>
-          <h2 id="mcp-connection-title" className={headingClass}>{t('mcp.connectionTitle')}</h2>
-          <p className={descriptionClass}>{t('mcp.connectionDescription')}</p>
+    <section className="card overflow-hidden" aria-labelledby="mcp-connection-title" aria-busy={connection.isFetching}>
+      <div className="section-head">
+        <div className="flex items-start gap-3">
+          <div className="rounded-lg bg-primary-50 p-3 text-primary-600 dark:bg-primary-900/20 dark:text-primary-400"><Icon name="mcp" size="lg" /></div>
+          <div className="card-header-stack">
+            <h2 id="mcp-connection-title" className={headingClass}>{t('mcp.connectionTitle')}</h2>
+            <p className={descriptionClass}>{t('mcp.connectionDescription')}</p>
+          </div>
         </div>
       </div>
-      <div className="mt-5">
+      <div className="section-body">
         <label htmlFor="mcp-endpoint" className="input-label">{t('mcp.endpoint')}</label>
         <div className="flex flex-col gap-2 sm:flex-row">
           <input id="mcp-endpoint" value={endpoint} readOnly className="input min-w-0 flex-1 font-mono text-sm" placeholder={connection.isFetching ? t('mcp.connectionLoading') : ''} />
@@ -92,21 +94,21 @@ export default function MCPPage() {
         <ol className="mt-5 list-decimal space-y-2 pl-5 text-sm text-gray-600 dark:text-gray-300">
           <li>{t('mcp.connectStep1')}</li><li>{t('mcp.connectStep2')}</li><li>{t('mcp.connectStep3')}</li>
         </ol>
+        <p className="mt-5 border-t border-[var(--surface-edge)] pt-4 text-sm text-gray-500 dark:text-gray-400">{t('mcp.capabilities')}</p>
       </div>
-      <p className="mt-5 border-t border-[var(--surface-edge)] pt-4 text-sm text-gray-500 dark:text-gray-400">{t('mcp.capabilities')}</p>
     </section>
-    <section className="card" aria-labelledby="mcp-grants-title">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--surface-edge)] p-5 sm:p-6">
-        <div className="max-w-xl">
+    <section className="card overflow-hidden" aria-labelledby="mcp-grants-title">
+      <div className="section-head">
+        <div className="card-header-stack max-w-xl">
           <h2 id="mcp-grants-title" className={headingClass}>{t('mcp.grantsTitle')}</h2>
           <p className={descriptionClass}>{t('mcp.grantsDescription')}</p>
         </div>
         <Button data-testid="refresh-grants" variant="secondary" disabled={grants.isFetching || revoke.isPending} onClick={() => void grants.refetch()}>{t('common.refresh')}</Button>
       </div>
-      <div className="p-5 sm:p-6" aria-busy={grants.isFetching}>
+      <div className="section-body" aria-busy={grants.isFetching}>
         {grants.isFetching ? <p role="status" className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">{t('mcp.loading')}</p>
           : grants.isError ? <p role="alert" className={errorClass}>{extractApiErrorMessage(grants.error, t('mcp.loadFailed'))}</p>
-          : !grants.data?.length ? <p className="rounded-lg border border-dashed border-[var(--surface-edge)] surface-inset px-4 py-10 text-center text-sm text-gray-500 dark:text-gray-400">{t('mcp.empty')}</p>
+          : !grants.data?.length ? <p className="state-card surface-inset text-sm text-gray-500 dark:text-gray-400">{t('mcp.empty')}</p>
           : <ul className="divide-y divide-[var(--surface-edge)]">{grants.data.map(grant =>
             <GrantRow key={grant.id} grant={grant} disabled={readOnly} onRevoke={() => setTarget(grant)} />)}</ul>}
       </div>

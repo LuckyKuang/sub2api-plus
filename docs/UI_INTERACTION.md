@@ -2,11 +2,15 @@
 
 The console retains its typography, navigation and business permissions.
 Public, user and administrator pages share neutral light/dark surfaces, the
-configured accent and quiet shadows. The brand and toolbar retain the shell
-surface; business panels use compact cards. Workspace controls, table bodies
-and pagination occupy separate rounded surface cards with 10px vertical gaps.
+configured accent and quiet shadows. The sidebar is one rounded container card;
+the top bar is a panel-radius card; page zones and business panels are rounded
+cards with a 1px edge and soft shadow. Workspace controls, table bodies and
+pagination occupy separate rounded surface cards with `--shell-gap` vertical
+gaps (8px phone, 10px tablet, 14px desktop).
 Inactive navigation links and tabs remain transparent inside their containers.
-Admin and operations pages use fluid content columns. User and support-user
+The active navigation item uses the soft accent fill with readable accent text
+and an inset accent outline. Admin and operations pages use fluid content
+columns. User and support-user
 content shares the centered width and responsive insets described below.
 Individual forms and external
 content may retain a readable inner width.
@@ -75,14 +79,16 @@ history/error/ranking/client-disconnect subviews; the chart statistics that used
 to share the page now live on the dashboard, whose cards scroll vertically in one
 column. Administrator history and error lists use separate rounded control and
 table surfaces, with independent fixed bottom pagination cards for history and
-errors even when empty. The shared 10px desktop card gaps do not change
-administrator shell insets, pinned columns or horizontal scrolling. User usage
+errors even when empty. The shared `--shell-gap` desktop card gaps (14px) do not
+change administrator shell insets, pinned columns or horizontal scrolling. User
+usage
 opens directly to historical records and provides history/error lists only;
 statistics remain on the dashboard. User usage does not fetch aggregate
 statistics or show chart granularity. Its history view uses manual Refresh and
 Reset without background history polling. History and errors retain their bottom
 pagination card for empty results. Controls, scrolling content and footer cards
-have 10px gaps. Both consoles place the current page's pending IP count and
+share the `--shell-gap` gaps. Both consoles place the current page's pending IP
+count and
 batch lookup before the date range, above it on phones. User history places
 reasoning and the three-state request Fast indicator below the model name, removing the separate reasoning
 column. This indicator describes recorded final request intent, independently
@@ -169,8 +175,9 @@ records behind a transparent header. Portalled menus and dialogs retain their
 positioning; no global mask, transform or clip-path is used.
 
 Administrator and user workspace controls, table viewports and pagination use
-independent theme fills, 1px edges and rounded corners, separated by 10px vertical
-gaps. Transparent outer scrolling frames add no second fill or outline. Nested
+independent theme fills, 1px edges and rounded corners, separated by
+`--shell-gap` vertical gaps. Transparent outer scrolling frames add no second
+fill or outline. Nested
 business cards and controls retain their own borders. Secondary navigation has
 transparent inactive tabs and a soft accent fill with an outline on selection;
 hover and keyboard focus remain visible. Administrator desktop tables keep
@@ -357,9 +364,9 @@ configuration; wrapped actions reserve their actual height so the last setting
 remains reachable when navigation collapses or the viewport changes.
 
 Sidebar links have no card frame or shadow. Hover has a subtle neutral tint;
-the active link wears the solid accent pill with the contrast-checked primary
-foreground. Keyboard focus keeps its visible outline. Links have a 34px minimum
-height, or 30px in submenus.
+the active link wears the soft accent fill with readable accent text and an
+inset accent outline. Keyboard focus keeps its visible outline. Links have a
+34px minimum height, or 30px in submenus.
 
 Shared buttons use 12px corners, 13px text and a 32px minimum height. Small
 buttons use the same corners, 12px text and a 28px minimum height. Compact
@@ -570,7 +577,7 @@ In **System Settings → General → Appearance and background**, administrators
 set a shared accent color, card background transparency, background image and
 independent light/dark canvas masks. These settings apply across both consoles;
 each viewer keeps their own light/dark choice. The default ocean-breeze palette
-uses a white light canvas (`#ffffff`), warm neutral dark canvas (`#0a0a07`), the
+uses a soft neutral light canvas (`#f2f4f1`), warm neutral dark canvas (`#0a0a07`), the
 `#2563eb` blue accent and a 1rem card radius. Default transparency is 0% (the
 existing theme fills). Each color and
 transparency control has its own restore-default action. Background reset clears
@@ -584,8 +591,9 @@ expanded region, dropdown and popup backgrounds, including chart hover cards.
 Text/icons, focus and 1px borders remain visible at every setting. QR quiet zones
 and accent picker swatches remain opaque. Table records retain compact rounded
 outlines with accent hover, fixed columns/headers clip content behind them, and
-scrolling viewports retain rounded corners. Administrator main content shells have no outline;
-user workspace cards and nested business cards and controls retain visible edges. Settings and usage navigation share the lightweight tab treatment; local
+scrolling viewports retain rounded corners. Page zones and business cards keep
+their 1px edge and soft shadow; transparent layout wrappers stay frameless.
+Settings and usage navigation share the lightweight tab treatment; local
 scrolling layouts continue to reserve the space needed by their controls.
 
 Adjustments produce a local draft. Preview affects only that administrator and
@@ -640,8 +648,9 @@ dimmed full-screen scrim without a backdrop filter. Shared Select, date-range,
 proxy, dialog and button styles use these same tokens. New controls must retain
 their integrated search, checkbox, focus, error and disabled behavior.
 
-The light theme's solid surface is `#ffffff` on the white canvas; inset sections
-use `#f5f5f1`. The dark theme uses `#0a0a07` with `#191916` inset sections.
+The light theme's solid surface is `#ffffff` on the `#f2f4f1` neutral canvas;
+inset sections use `#f5f5f1`. The dark theme uses `#0a0a07` with `#191916`
+inset sections.
 Shared card, control, panel and table fills share the configured transparency
 without relying on backdrop filters. Secondary text uses `#54544e` in light and
 `#a1a19b` in dark, with distinct primary, selected and danger colors. Do not dim ancestor opacity or filter containers

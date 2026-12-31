@@ -7,7 +7,7 @@ export function AccountBulkActionsBar({ selectedIds, totalResults, selectingAll,
 }) {
   const { t } = useTranslation()
   const link = 'text-xs font-medium text-primary-700 hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200 surface-control'
-  return <div data-testid="account-bulk-actions-card" className="card flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
+  return <div data-testid="account-bulk-actions-card" className="bulk-bar-card justify-between">
     <div className="flex flex-wrap items-center gap-2">
       {allResultsSelected ? <span className="text-sm font-medium text-primary-900 dark:text-primary-100">{t('admin.accounts.bulkActions.selectedAll', { count: selectedIds.length })}</span>
         : selectedIds.length > 0 ? <span className="text-sm font-medium text-primary-900 dark:text-primary-100">{t('admin.accounts.bulkActions.selected', { count: selectedIds.length })}</span>
@@ -24,7 +24,7 @@ export function AccountBulkActionsBar({ selectedIds, totalResults, selectingAll,
         <button onClick={onClear} className={link}>{t('admin.accounts.bulkActions.clear')}</button>
       </>}
     </div>
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
       {selectedIds.length > 0 && <>
         <button onClick={onDelete} className="btn btn-danger btn-sm">{t('admin.accounts.bulkActions.delete')}</button>
         <button onClick={onResetStatus} className="btn btn-secondary btn-sm">{t('admin.accounts.bulkActions.resetStatus')}</button>

@@ -153,7 +153,7 @@ export default function HomePage() {
     <main className="relative z-10 min-w-0 flex-1">
       <div className="home-container mx-auto flex max-w-6xl flex-col">
 
-        <section className="home-hero">
+        <section className="home-hero card">
           <span className="home-badge">
             <span className="home-badge-dot" />
             {t('home.heroBadge')}
@@ -361,7 +361,7 @@ export default function HomePage() {
           </div>
           <Link
             to={registrationEnabled ? '/register' : '/login'}
-            className="btn btn-primary btn-lg shrink-0 px-5"
+            className="btn btn-lg home-cta-button shrink-0 px-5"
           >
             {registrationEnabled ? t('home.cta.button') : t('home.login')}
             <Icon name="arrowRight" className="ml-1.5" strokeWidth={2} />

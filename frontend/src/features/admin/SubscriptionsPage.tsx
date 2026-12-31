@@ -649,7 +649,10 @@ export default function SubscriptionsPage() {
           </button>
         </div>
       </div>
-      {selectedIds.length > 0 ? <div className="mt-3 space-y-2 rounded-lg border border-primary-200 bg-primary-50/[0.15] p-3 dark:border-primary-800 dark:bg-primary-900/20" data-test="subscription-bulk-actions">
+      </div>
+    </div>
+    {selectedIds.length > 0 ? <div className="layout-section-fixed workspace-fixed">
+      <div className="bulk-bar-card flex-col items-stretch gap-2" data-test="subscription-bulk-actions">
         <div className="flex flex-wrap items-center gap-2">
           <span className="mr-2 text-sm font-medium text-primary-800 dark:text-primary-200">{t('admin.subscriptions.bulk.selected', { count: selectedIds.length })}</span>
           {bulkActions.map(action => <button key={action} type="button" className={action === 'revoke' ? 'btn btn-danger btn-sm' : 'btn btn-secondary btn-sm'} data-test={`bulk-${action}`} disabled={loading || bulkTargets[action].length === 0} onClick={() => openBulkAction(action)}>
@@ -658,9 +661,8 @@ export default function SubscriptionsPage() {
           <button type="button" className="btn btn-secondary btn-sm" onClick={clearSelection}>{t('admin.subscriptions.bulk.clearSelection')}</button>
         </div>
         <p className="text-xs surface-muted">{t('admin.subscriptions.bulk.selectionHint')}</p>
-      </div> : null}
       </div>
-    </div>
+    </div> : null}
     <div className="layout-section-scrollable workspace-scroll">
       <div className="card table-scroll-container workspace-shell workspace-table-card">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden" aria-busy={loading}>
@@ -698,7 +700,7 @@ export default function SubscriptionsPage() {
           {submitting ? t('admin.subscriptions.assigning') : t('admin.subscriptions.assign')}
         </button>
       </div>}>
-      <form id="assign-subscription-form" onSubmit={event => { event.preventDefault(); void handleAssignSubscription() }} className="space-y-5">
+      <form id="assign-subscription-form" onSubmit={event => { event.preventDefault(); void handleAssignSubscription() }} className="modal-section">
         <label className="flex items-center gap-2 text-sm surface-muted">
           <input type="checkbox" checked={batchAssignEnabled} disabled={submitting} onChange={event => { setBatchAssignEnabled(event.target.checked); resetAssignUsers() }} />
           {t('admin.subscriptions.batchAssign.enable')}
@@ -720,7 +722,7 @@ export default function SubscriptionsPage() {
           </div>
           {batchAssignEnabled && assignUsers.length > 0 ? <div className="mt-2 space-y-2" data-test="assign-users">
             <p className="text-sm surface-muted">{t('admin.subscriptions.batchAssign.selected', { count: assignUsers.length })}</p>
-            <ul className="max-h-40 space-y-1 overflow-y-auto">{assignUsers.map(user => <li key={user.id} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--surface-edge)] surface-inset px-3 py-1 text-sm">
+            <ul className="max-h-40 space-y-1 overflow-y-auto">{assignUsers.map(user => <li key={user.id} className="flex items-center justify-between gap-2 surface-subcard px-3 py-1 text-sm">
               <span className="truncate">{user.email} <span className="surface-muted">#{user.id}</span></span>
               <button type="button" disabled={submitting} aria-label={t('admin.subscriptions.batchAssign.removeUser', { email: user.email })} onClick={() => setAssignUsers(assignUsers.filter(selected => selected.id !== user.id))}><Icon name="x" size="sm" /></button>
             </li>)}</ul>
@@ -753,8 +755,8 @@ export default function SubscriptionsPage() {
         <button onClick={closeExtendModal} type="button" className="btn btn-secondary">{t('common.cancel')}</button>
         <button type="submit" form="extend-subscription-form" disabled={submitting} className="btn btn-primary">{submitting ? t('admin.subscriptions.adjusting') : t('admin.subscriptions.adjust')}</button>
       </div> : undefined}>
-      {adjusting ? <form id="extend-subscription-form" onSubmit={event => { event.preventDefault(); void handleExtendSubscription() }} className="space-y-5">
-        <div className="rounded-lg surface-inset p-4">
+      {adjusting ? <form id="extend-subscription-form" onSubmit={event => { event.preventDefault(); void handleExtendSubscription() }} className="modal-section">
+        <div className="surface-subcard p-4">
           <p className="text-sm surface-muted">{t('admin.subscriptions.adjustingFor')} <span className="font-medium text-gray-900 dark:text-white">{adjusting.user?.email}</span></p>
           <p className="mt-1 text-sm surface-muted">{t('admin.subscriptions.currentExpiration')}: <span className="font-medium text-gray-900 dark:text-white">{adjusting.expires_at ? formatDateTimeToMinute(adjusting.expires_at) : t('admin.subscriptions.noExpiration')}</span></p>
           {adjusting.expires_at ? <p className="mt-1 text-sm surface-muted">{t('admin.subscriptions.remainingDays')}: <span className="font-medium text-gray-900 dark:text-white">{getDaysRemaining(adjusting.expires_at) ?? 0}</span></p> : null}
@@ -797,7 +799,7 @@ export default function SubscriptionsPage() {
         <button type="button" className="btn btn-secondary" disabled={resettingQuota} onClick={closeResetQuotaModal}>{t('common.cancel')}</button>
         <button type="submit" form="reset-quota-form" className="btn btn-primary" disabled={resettingQuota || loadingResetQuotaWindows || selectedResetWindows.length === 0}>{resettingQuota ? t('common.processing') : t('admin.subscriptions.resetQuota')}</button>
       </div> : undefined}>
-      {resettingSubscription ? <form id="reset-quota-form" data-test="reset-quota-form" className="space-y-4" onSubmit={event => { event.preventDefault(); void confirmResetQuota() }}>
+      {resettingSubscription ? <form id="reset-quota-form" data-test="reset-quota-form" className="modal-section" onSubmit={event => { event.preventDefault(); void confirmResetQuota() }}>
         <p className="text-sm surface-muted">{t('admin.subscriptions.resetQuotaConfirm', { user: resettingSubscription.user?.email })}</p>
         <fieldset className="space-y-3">
           <legend className="text-sm font-medium surface-muted">{t('admin.subscriptions.bulk.resetWindows')}</legend>
@@ -856,7 +858,7 @@ export default function SubscriptionsPage() {
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100/[0.15] text-xs font-bold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">3</span>
             {t('admin.subscriptions.guide.step3.title')}
           </h3>
-          <div className="record-table-scroll ml-8 overflow-hidden rounded-lg border border-[var(--surface-edge)]">
+          <div className="record-table-scroll ml-8 overflow-hidden surface-subcard">
             <table className="record-table w-full text-sm"><tbody>
               {guideActionRows.map((row, index) => <tr key={index} className="border-b border-[var(--surface-edge)] last:border-0">
                 <td className="whitespace-nowrap surface-inset px-3 py-2 font-medium surface-muted">{row.action}</td>
@@ -865,7 +867,7 @@ export default function SubscriptionsPage() {
             </tbody></table>
           </div>
         </div>
-        <div className="rounded-lg bg-blue-50/[0.15] p-3 text-xs text-blue-700 dark:bg-blue-900/20 dark:text-blue-300">{t('admin.subscriptions.guide.tip')}</div>
+        <div className="surface-subcard bg-blue-50/[0.15] p-3 text-xs text-blue-700 dark:bg-blue-900/20 dark:text-blue-300">{t('admin.subscriptions.guide.tip')}</div>
         <div className="mt-4 text-right"><button type="button" className="btn btn-primary btn-sm" onClick={() => setShowGuideModal(false)}>{t('common.close')}</button></div>
       </div>
     </div>, document.body) : null}

@@ -212,10 +212,10 @@ describe('admin DashboardPage', () => {
     renderDashboard()
     await screen.findByText('usage.totalRequests')
 
-    expect(screen.getByText('usage.totalRequests').closest('.surface-subcard')).toHaveTextContent('42')
+    expect(screen.getByText('usage.totalRequests').closest('.kpi-card')).toHaveTextContent('42')
     expect(screen.getByText('admin.dashboard.todayLabel 12')).toBeVisible()
     expect(screen.getByText('admin.dashboard.cumulativeLabel 100')).toBeVisible()
-    expect(screen.getByText('usage.totalTokens').closest('.surface-subcard')).toHaveTextContent('1.10K')
+    expect(screen.getByText('usage.totalTokens').closest('.kpi-card')).toHaveTextContent('1.10K')
     expect(screen.getByText('dashboard.input 9.1%')).toBeVisible()
     expect(screen.getByText('dashboard.output 81.8%')).toBeVisible()
     expect(screen.getByText('dashboard.cache 9.1%')).toBeVisible()
@@ -227,15 +227,15 @@ describe('admin DashboardPage', () => {
     expect(screen.getByText('350ms')).toBeVisible()
     expect(screen.getByText('admin.dashboard.historicalAvg 420ms')).toBeVisible()
 
-    expect(screen.getByText('admin.dashboard.apiKeys').closest('.surface-subcard')).toHaveTextContent('10')
+    expect(screen.getByText('admin.dashboard.apiKeys').closest('.kpi-card')).toHaveTextContent('10')
     expect(screen.getByText('8 common.active')).toBeVisible()
-    expect(screen.getByText('admin.dashboard.accounts').closest('.surface-subcard')).toHaveTextContent('6')
+    expect(screen.getByText('admin.dashboard.accounts').closest('.kpi-card')).toHaveTextContent('6')
     expect(screen.getByText('5 common.active')).toBeVisible()
     expect(screen.getByText('1 common.error')).toBeVisible()
-    expect(screen.getByText('admin.dashboard.users').closest('.surface-subcard')).toHaveTextContent('20')
+    expect(screen.getByText('admin.dashboard.users').closest('.kpi-card')).toHaveTextContent('20')
     expect(screen.getByText('+2 admin.dashboard.todayLabel')).toBeVisible()
     expect(screen.getByText('5 admin.dashboard.active')).toBeVisible()
-    expect(screen.getByText('admin.dashboard.performance').closest('.surface-subcard')).toHaveTextContent('15 RPM')
+    expect(screen.getByText('admin.dashboard.performance').closest('.kpi-card')).toHaveTextContent('15 RPM')
     expect(screen.getByText('1.20K TPM')).toBeVisible()
   })
 
@@ -348,7 +348,7 @@ describe('admin DashboardPage', () => {
     fireEvent.click(within(alert).getByRole('button', { name: 'inspection.retry' }))
 
     await waitFor(() => expect(screen.queryByTestId('dashboard-usage-stats-error')).toBeNull())
-    expect(screen.getByText('usage.totalRequests').closest('.surface-subcard')).toHaveTextContent('42')
+    expect(screen.getByText('usage.totalRequests').closest('.kpi-card')).toHaveTextContent('42')
     expect(mocks.getSnapshotV2).toHaveBeenCalledOnce()
     expect(mocks.getStats).toHaveBeenCalledTimes(2)
     expect(mocks.getStats).toHaveBeenLastCalledWith({

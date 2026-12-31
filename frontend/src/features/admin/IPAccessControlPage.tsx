@@ -398,16 +398,18 @@ export default function IPAccessControlPage() {
       : 'border-amber-200 bg-amber-50/[0.15] text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200'
 
   return <div className="workspace-page ip-access-workspace">
-    <section className="workspace-fixed card ip-page-heading grid grid-cols-1 items-center gap-4 p-5 md:grid-cols-[minmax(0,1fr)_auto]">
-      <div>
-        <h1 className="text-xl font-semibold text-gray-900 dark:text-white">{t('admin.ipAccessControl.title')}</h1>
-        <p className="mt-1 max-w-3xl text-sm surface-muted">{t('admin.ipAccessControl.description')}</p>
+    <header className="workspace-fixed card ip-page-heading page-head-card">
+      <div className="page-head-copy min-w-0 flex-1">
+        <h1 className="page-head-title">{t('admin.ipAccessControl.title')}</h1>
+        <p className="page-head-desc max-w-3xl">{t('admin.ipAccessControl.description')}</p>
       </div>
-      <Link className="btn btn-secondary" to="/admin/settings">{t('admin.ipAccessControl.backToSettings')}</Link>
-      <div className="col-span-full min-w-0 w-full">
+      <div className="page-head-actions">
+        <Link className="btn btn-secondary" to="/admin/settings">{t('admin.ipAccessControl.backToSettings')}</Link>
+      </div>
+      <div className="min-w-0 w-full">
         <WorkspaceTabs value={activeTab} onChange={value => setActiveTab(value as Tab)} embedded tabs={workspaceTabs} label={t('admin.ipAccessControl.title')} />
       </div>
-    </section>
+    </header>
 
     <section style={{ display: activeTab === 'failures' ? undefined : 'none' }} id="ip-panel-failures" data-testid="ip-panel-failures" role="tabpanel" aria-label={t('workspace.loginFailures')} className="card workspace-table-card workspace-shell ip-data-panel">
       <div className="workspace-fixed ip-table-heading border-b border-[var(--surface-edge)] px-5 py-4">
@@ -535,7 +537,7 @@ export default function IPAccessControlPage() {
 
     <Dialog open={createVisible} onClose={() => setCreateVisible(false)} title={t('admin.ipAccessControl.rules.addTitle')} width="narrow"
       footer={<><button type="button" className="btn btn-secondary" onClick={() => setCreateVisible(false)}>{t('common.cancel')}</button><button type="button" className="btn btn-primary" disabled={creating || !createForm.ip_or_cidr || (createForm.rule_kind === 'manual_block' && !manualBlockingReady)} onClick={() => void createRule()}>{creating ? t('common.saving') : t('common.create')}</button></>}>
-      <div className="space-y-4 py-2">
+      <div className="modal-section">
         <label className="block"><span className="input-label">{t('admin.ipAccessControl.rules.ip')}</span><input value={createForm.ip_or_cidr} onChange={event => setCreateForm(current => ({ ...current, ip_or_cidr: event.target.value.trim() }))} className="input font-mono" placeholder="203.0.113.8 or 2001:db8::/32" /></label>
         <label className="block"><span className="input-label">{t('admin.ipAccessControl.rules.type')}</span><Select value={createForm.rule_kind} options={createKindOptions} onChange={value => setCreateForm(current => ({ ...current, rule_kind: value as RuleKindCreate }))} /></label>
         {!manualBlockingReady ? <p className="rounded-lg border border-amber-200 bg-amber-50/[0.15] px-3 py-2 text-xs leading-5 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200">{t('admin.ipAccessControl.rules.manualBlockUnavailable')}</p> : null}

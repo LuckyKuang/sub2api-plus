@@ -115,9 +115,9 @@ export default function OpsSwitchRateTrendChart(props: Props) {
   }
 
   return (
-    <div className={cls("glass-surface flex h-full flex-col p-6", props.className)}>
-      <div className="mb-4 flex shrink-0 items-center justify-between">
-        <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
+    <div className={cls("card flex h-full flex-col", props.className)}>
+      <div className="section-head shrink-0">
+        <h3 className="card-title flex items-center gap-2">
           <svg className="h-4 w-4 text-teal-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 7h10M7 12h6m-6 5h3"></path>
           </svg>
@@ -127,10 +127,12 @@ export default function OpsSwitchRateTrendChart(props: Props) {
           {!props.fullscreen ? <HelpTooltip content={t('admin.ops.tooltips.switchRateTrend')} /> : null}
         </h3>
       </div>
-      <div className="min-h-0 flex-1">
-        {state === 'ready' && chartData ? <Line data={chartData} options={options} /> : <div className="flex h-full items-center justify-center">
-          {state === 'loading' ? <div className="animate-pulse text-sm text-gray-400">{t('common.loading')}</div> : <EmptyState title={t('common.noData')} description={t('admin.ops.charts.emptyRequest')} />}
-        </div>}
+      <div className="section-body flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1">
+          {state === 'ready' && chartData ? <Line data={chartData} options={options} /> : <div className="flex h-full items-center justify-center">
+            {state === 'loading' ? <div className="animate-pulse text-sm text-gray-400">{t('common.loading')}</div> : <EmptyState title={t('common.noData')} description={t('admin.ops.charts.emptyRequest')} />}
+          </div>}
+        </div>
       </div>
     </div>
   )

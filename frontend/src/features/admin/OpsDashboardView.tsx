@@ -891,7 +891,7 @@ export default function OpsDashboard() {
       <div className={cls(isFullscreen ? 'flex min-h-screen flex-col justify-center bg-[var(--console-canvas)] text-[var(--surface-text)]' : '')}
               style={isFullscreen ? undefined : { display: 'contents' }}>
               <div className={cls([isFullscreen ? 'space-y-6 p-4 md:p-6' : 'workspace-page'])}>
-                {errorMessage ? <div className="workspace-fixed rounded-lg border border-red-200/70 bg-red-50/[0.15] p-4 text-sm text-red-600 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-400">{errorMessage}</div> : null}
+                {errorMessage ? <div className="card workspace-fixed border-red-200/70 bg-red-50/[0.15] p-4 text-sm text-red-600 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-400">{errorMessage}</div> : null}
                 {loading && !hasLoadedOnce ? <OpsDashboardSkeleton fullscreen={isFullscreen} /> : opsEnabled ? <OpsDashboardHeader workspace={!isFullscreen}
                     showOverview={activeTab === 'overview'}
                     overview={overview}
@@ -930,7 +930,7 @@ export default function OpsDashboard() {
                         role="tabpanel"
                         aria-label={t('workspace.alerts')}
                         style={sty({ display: (activeTab === 'alerts') ? undefined : 'none' })}>
-                        {showAlertEvents ? <OpsAlertEventsCard workspace={!isFullscreen} /> : <p className="card p-6 text-sm surface-muted">{t('workspace.alerts')}{" · "}{t('common.disabled')}</p>}
+                        {showAlertEvents ? <OpsAlertEventsCard workspace={!isFullscreen} /> : <p className="card state-card text-sm surface-muted">{t('workspace.alerts')}{" · "}{t('common.disabled')}</p>}
                       </div><div className={cls(isFullscreen ? '' : 'workspace-shell workspace-body workspace-scroll')}
                         id="ops-panel-logs"
                         data-testid="ops-panel-logs"

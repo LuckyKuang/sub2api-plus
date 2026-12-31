@@ -72,7 +72,7 @@ export default function GroupReplaceModal(props: Props) {
       </div></>}>
       {props.oldGroup ? <div className="space-y-4">
         <p className="text-sm surface-muted">{t('admin.users.replaceGroupHint', { old: props.oldGroup.name })}</p>
-        <div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-3">
+        <div className="surface-subcard p-3">
           <div className="flex items-center gap-2">
             <Icon className="text-purple-500" name="shield" size="sm" />
             <span className="font-medium text-gray-900 dark:text-white">{props.oldGroup.name}</span>

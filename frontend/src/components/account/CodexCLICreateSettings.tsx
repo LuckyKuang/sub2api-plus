@@ -59,7 +59,7 @@ export default function CodexCLICreateSettings(props: Props) {
   useImperativeHandle((props as any).ref, () => ({ prepareCreate }), [prepareCreate])
 
   return (
-    props.active && runtime?.bridge_enabled ? <section className="space-y-4 border-t border-[var(--surface-edge)] pt-4" data-testid="codex-cli-create-settings">
+    props.active && runtime?.bridge_enabled ? <section className="modal-section border-t" data-testid="codex-cli-create-settings">
       <div className="flex items-center justify-between gap-4">
         <div>
           <h3 className="input-label mb-0">{t('codexCli.account.title')}</h3>

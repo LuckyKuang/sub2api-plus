@@ -133,7 +133,7 @@ export default function LoginPage() {
   const showPasskey = settings?.passkey_enabled === true && typeof window.PublicKeyCredential !== 'undefined'
 
   return <><AuthLayout title={t('auth.welcomeBack')} subtitle={t('auth.signInToAccount')} footer={!settings?.backend_mode_enabled && settings?.registration_enabled ? <>{t('auth.dontHaveAccount')} <Link className="font-medium text-primary-600" to="/register">{t('auth.signUp')}</Link></> : undefined}>
-    <form className="space-y-3.5" onSubmit={submit} noValidate>
+    <form className="space-y-4" onSubmit={submit} noValidate>
       <div>
         <label htmlFor="email" className="input-label">{t('auth.emailLabel')}</label>
         <div className="relative">

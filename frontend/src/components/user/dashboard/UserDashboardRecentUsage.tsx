@@ -20,11 +20,11 @@ export function UserDashboardRecentUsage({ data, loading, startDate, endDate, cl
 }) {
   const { t } = useTranslation()
   return <div className={'card' + (className ? ' ' + className : '')}>
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--surface-edge)] px-5 py-4">
-      <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t('dashboard.recentUsage')}</h2>
+    <div className="section-head">
+      <h2 className="card-title">{t('dashboard.recentUsage')}</h2>
       <span className="badge badge-gray">{startDate && endDate ? `${startDate} – ${endDate}` : t('dashboard.last7Days')}</span>
     </div>
-    <div className="p-5">
+    <div className="section-body">
       {loading && !data.length ? <div className="flex items-center justify-center py-12"><LoadingSpinner size="lg" /></div>
         : data.length === 0 ? <div className="py-8"><EmptyState title={t('dashboard.noUsageRecords')} description={t('dashboard.startUsingApi')} /></div>
         : <div className="space-y-2.5">

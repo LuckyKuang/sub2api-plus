@@ -281,12 +281,12 @@ export default function DashboardPage() {
 
   const granularityOptions = [{ value: 'day', label: t('admin.dashboard.day') }, { value: 'hour', label: t('admin.dashboard.hour') }]
   const tag = <span className="dashboard-range-tag">{t('admin.dashboard.selectedRange')}</span>
-  const cardFooter = 'mt-2.5 flex items-center justify-between gap-2 border-t border-[var(--surface-edge)] pt-2 text-xs tabular-nums surface-muted'
-  const rowCard = 'surface-subcard flex items-center justify-between gap-2 px-3 py-2 tabular-nums'
+  const cardFooter = 'kpi-meta mt-2.5 border-t border-[var(--surface-edge)] pt-2 text-xs tabular-nums'
+  const rowCard = 'card kpi-card dashboard-resource-card'
 
   return <div className="workspace-page admin-dashboard">
     <div className="card workspace-fixed dashboard-overview p-3" data-testid="admin-dashboard-overview">
-      <div className="dashboard-toolbar dashboard-overview-bar flex flex-wrap items-center gap-2.5 border-b border-[var(--surface-edge)] pb-2.5">
+      <div className="dashboard-toolbar dashboard-overview-bar flex flex-wrap items-center gap-2.5">
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-2">
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             <span className="text-xs font-medium sm:text-[13px] surface-muted">{t('admin.dashboard.timeRange')}:</span>
@@ -311,30 +311,29 @@ export default function DashboardPage() {
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => void loadUsageStats(true)}>{t('inspection.retry')}</button>
       </div>}
 
-      {loading && !stats ? <div className="mt-2.5 flex flex-col gap-2.5" data-testid="dashboard-overview-skeleton">
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-          {[1, 2, 3, 4].map(n => <div key={`main-sk-${n}`} className="surface-subcard p-3">
+    </div>
+    {loading && !stats ? <div className="workspace-fixed flex flex-col gap-3" data-testid="dashboard-overview-skeleton">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[1, 2, 3, 4].map(n => <div key={`main-sk-${n}`} className="card kpi-card">
             <div className="skeleton h-3 w-20" />
             <div className="skeleton mt-2 h-7 w-28" />
             <div className="skeleton mt-2 h-3 w-36" />
             <div className="mt-2.5 border-t border-[var(--surface-edge)] pt-2"><div className="skeleton h-3 w-full" /></div>
           </div>)}
         </div>
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-          {[1, 2, 3, 4].map(n => <div key={`res-sk-${n}`} className="surface-subcard px-3 py-2"><div className="skeleton h-4 w-32" /></div>)}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[1, 2, 3, 4].map(n => <div key={`res-sk-${n}`} className="card kpi-card dashboard-resource-card"><div className="skeleton h-4 w-32" /></div>)}
         </div>
-      </div> : stats ? <div className="mt-2.5 flex flex-col gap-2.5">
-        <div className="dashboard-kpi-primary grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+      </div> : stats ? <>
+        <div className="dashboard-kpi-primary workspace-fixed grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {/* Total Requests */}
-          <div className="surface-subcard flex flex-col justify-between p-3">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium surface-muted">{t('usage.totalRequests')}</p>
-                {tag}
-              </div>
-              <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-gray-900 dark:text-white">{formatNumber(usageStats?.total_requests ?? 0)}</p>
-              <p className="mt-0.5 text-xs surface-muted">{t('admin.dashboard.requestsInRange')}</p>
+          <div className="card kpi-card">
+            <div className="kpi-top">
+              <span className="flex min-w-0 items-center gap-2"><span className="kpi-icon"><Icon name="chart" size="sm" /></span><span className="truncate">{t('usage.totalRequests')}</span></span>
+              {tag}
             </div>
+            <p className="kpi-value">{formatNumber(usageStats?.total_requests ?? 0)}</p>
+            <p className="mt-0.5 text-xs surface-muted">{t('admin.dashboard.requestsInRange')}</p>
             <div className={cardFooter}>
               <span>{t('admin.dashboard.todayLabel')} {formatNumber(stats.today_requests)}</span>
               <span>{t('admin.dashboard.cumulativeLabel')} {formatNumber(stats.total_requests)}</span>
@@ -342,14 +341,13 @@ export default function DashboardPage() {
           </div>
 
           {/* Total Tokens */}
-          <div className="surface-subcard flex flex-col justify-between p-3">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium surface-muted">{t('usage.totalTokens')}</p>
-                {tag}
-              </div>
-              <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-gray-900 dark:text-white">{formatTokens(usageStats?.total_tokens ?? 0)}</p>
-              <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs tabular-nums surface-muted">
+          <div className="card kpi-card">
+            <div className="kpi-top">
+              <span className="flex min-w-0 items-center gap-2"><span className="kpi-icon"><Icon name="document" size="sm" /></span><span className="truncate">{t('usage.totalTokens')}</span></span>
+              {tag}
+            </div>
+            <p className="kpi-value">{formatTokens(usageStats?.total_tokens ?? 0)}</p>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs tabular-nums surface-muted">
                 <span>{t('dashboard.input')} {rangeTokenShare(usageStats?.total_input_tokens)}</span>
                 <span aria-hidden="true">·</span>
                 <span>{t('dashboard.output')} {rangeTokenShare(usageStats?.total_output_tokens)}</span>
@@ -372,7 +370,6 @@ export default function DashboardPage() {
                   </span>
                 </span>
               </p>
-            </div>
             <div className={cardFooter}>
               <span>{t('admin.dashboard.todayLabel')} {formatTokens(stats.today_tokens)}</span>
               <span>{t('admin.dashboard.cumulativeLabel')} {formatTokens(stats.total_tokens)}</span>
@@ -380,19 +377,17 @@ export default function DashboardPage() {
           </div>
 
           {/* Total Cost */}
-          <div className="surface-subcard flex flex-col justify-between p-3">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium surface-muted">{t('usage.totalCost')}</p>
-                {tag}
-              </div>
-              <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-green-600 dark:text-green-400">${formatCost(usageStats?.total_actual_cost ?? 0)}</p>
-              <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs tabular-nums surface-muted">
-                <span className="text-orange-500 dark:text-orange-400">{t('admin.dashboard.accountCost')} ${formatCost(usageStats?.total_account_cost ?? 0)}</span>
-                <span aria-hidden="true">·</span>
-                <span>{t('admin.dashboard.standard')} ${formatCost(usageStats?.total_cost ?? 0)}</span>
-              </p>
+          <div className="card kpi-card">
+            <div className="kpi-top">
+              <span className="flex min-w-0 items-center gap-2"><span className="kpi-icon"><Icon name="dollar" size="sm" /></span><span className="truncate">{t('usage.totalCost')}</span></span>
+              {tag}
             </div>
+            <p className="kpi-value text-green-600 dark:text-green-400">${formatCost(usageStats?.total_actual_cost ?? 0)}</p>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs tabular-nums surface-muted">
+              <span className="text-orange-500 dark:text-orange-400">{t('admin.dashboard.accountCost')} ${formatCost(usageStats?.total_account_cost ?? 0)}</span>
+              <span aria-hidden="true">·</span>
+              <span>{t('admin.dashboard.standard')} ${formatCost(usageStats?.total_cost ?? 0)}</span>
+            </p>
             <div className={cardFooter}>
               <span title={`${t('admin.dashboard.actual')} $${formatCost(stats.today_actual_cost)} / ${t('admin.dashboard.accountCost')} $${formatCost(stats.today_account_cost)} / ${t('admin.dashboard.standard')} $${formatCost(stats.today_cost)}`}>
                 {t('admin.dashboard.todayLabel')} ${formatCost(stats.today_actual_cost)}
@@ -404,26 +399,24 @@ export default function DashboardPage() {
           </div>
 
           {/* Avg Duration */}
-          <div className="surface-subcard flex flex-col justify-between p-3">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium surface-muted">{t('usage.avgDuration')}</p>
-                {tag}
-              </div>
-              <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-gray-900 dark:text-white">{formatDuration(usageStats?.average_duration_ms ?? 0)}</p>
-              <p className="mt-0.5 text-xs surface-muted">{t('admin.dashboard.avgDurationInRange')}</p>
+          <div className="card kpi-card">
+            <div className="kpi-top">
+              <span className="flex min-w-0 items-center gap-2"><span className="kpi-icon"><Icon name="clock" size="sm" /></span><span className="truncate">{t('usage.avgDuration')}</span></span>
+              {tag}
             </div>
+            <p className="kpi-value">{formatDuration(usageStats?.average_duration_ms ?? 0)}</p>
+            <p className="mt-0.5 text-xs surface-muted">{t('admin.dashboard.avgDurationInRange')}</p>
             <div className={cardFooter}>
               <span>{t('admin.dashboard.historicalAvg')} {formatDuration(stats.average_duration_ms)}</span>
             </div>
           </div>
         </div>
 
-        <div className="dashboard-kpi-resources grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="dashboard-kpi-resources workspace-fixed grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {/* API Keys */}
           <div className={rowCard}>
             <div className="flex min-w-0 items-center gap-2">
-              <Icon name="key" size="sm" className="shrink-0 surface-muted" strokeWidth={2} />
+              <span className="kpi-icon shrink-0"><Icon name="key" size="sm" /></span>
               <span className="truncate text-xs surface-muted">{t('admin.dashboard.apiKeys')}</span>
               <span className="text-sm font-semibold text-gray-900 dark:text-white">{formatNumber(stats.total_api_keys)}</span>
             </div>
@@ -433,7 +426,7 @@ export default function DashboardPage() {
           {/* Accounts */}
           <div className={rowCard}>
             <div className="flex min-w-0 items-center gap-2">
-              <Icon name="server" size="sm" className="shrink-0 surface-muted" strokeWidth={2} />
+              <span className="kpi-icon shrink-0"><Icon name="server" size="sm" /></span>
               <span className="truncate text-xs surface-muted">{t('admin.dashboard.accounts')}</span>
               <span className="text-sm font-semibold text-gray-900 dark:text-white">{formatNumber(stats.total_accounts)}</span>
             </div>
@@ -446,7 +439,7 @@ export default function DashboardPage() {
           {/* Users */}
           <div className={rowCard}>
             <div className="flex min-w-0 items-center gap-2">
-              <Icon name="userPlus" size="sm" className="shrink-0 surface-muted" strokeWidth={2} />
+              <span className="kpi-icon shrink-0"><Icon name="userPlus" size="sm" /></span>
               <span className="truncate text-xs surface-muted">{t('admin.dashboard.users')}</span>
               <span className="text-sm font-semibold text-gray-900 dark:text-white">{formatNumber(stats.total_users)}</span>
             </div>
@@ -460,15 +453,14 @@ export default function DashboardPage() {
           {/* Performance */}
           <div className={rowCard}>
             <div className="flex min-w-0 items-center gap-2">
-              <Icon name="bolt" size="sm" className="shrink-0 surface-muted" strokeWidth={2} />
+              <span className="kpi-icon shrink-0"><Icon name="bolt" size="sm" /></span>
               <span className="truncate text-xs surface-muted">{t('admin.dashboard.performance')}</span>
               <span className="text-sm font-semibold text-gray-900 dark:text-white">{formatTokens(stats.rpm)} RPM</span>
             </div>
             <span className="shrink-0 text-xs font-medium text-violet-600 dark:text-violet-400">{formatTokens(stats.tpm)} TPM</span>
           </div>
         </div>
-      </div> : null}
-    </div>
+      </> : null}
 
     {stats ? <>
       {compactCharts && <WorkspaceTabs className="workspace-fixed" value={chartTab} tabs={dashboardTabs} label={t('workspace.charts')} onChange={setChartTab} />}
@@ -488,23 +480,25 @@ export default function DashboardPage() {
         </div>
 
         {/* Row 3: Recent Usage (Top 12) (Full Width) */}
-        <div className="card dashboard-user-trend p-3.5" style={!compactCharts || chartTab === 'users' ? undefined : { display: 'none' }}>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
-            <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.dashboard.recentUsage')} (Top 12)</h3>
+        <div className="card dashboard-user-trend" style={!compactCharts || chartTab === 'users' ? undefined : { display: 'none' }}>
+          <div className="section-head flex flex-wrap items-center justify-between gap-2.5">
+            <h3 className="card-title">{t('admin.dashboard.recentUsage')} (Top 12)</h3>
             <div className="segmented-control" role="group" aria-label={t('admin.dashboard.recentUsage')}>
               {(['tokens', 'actual_cost'] as const).map(metric => <button key={metric} type="button" className="segmented-option" aria-pressed={userTrendMetric === metric} onClick={() => changeUserTrendMetric(metric)}>
                 {t(metric === 'tokens' ? 'admin.dashboard.tokens' : 'admin.dashboard.actualSpending')}
               </button>)}
             </div>
           </div>
-          <div className="dashboard-line-canvas h-64">
-            {userTrendLoading && !userTrendChartData ? <div className="flex h-full items-center justify-center"><LoadingSpinner size="md" /></div>
-              : userTrendChartData ? <Line data={userTrendChartData} options={lineOptions} />
-              : <div className="flex h-full items-center justify-center"><EmptyState title={t('admin.dashboard.noDataAvailable')} /></div>}
+          <div className="section-body">
+            <div className="dashboard-line-canvas h-64">
+              {userTrendLoading && !userTrendChartData ? <div className="flex h-full items-center justify-center"><LoadingSpinner size="md" /></div>
+                : userTrendChartData ? <Line data={userTrendChartData} options={lineOptions} />
+                : <div className="flex h-full items-center justify-center"><EmptyState title={t('admin.dashboard.noDataAvailable')} /></div>}
+            </div>
           </div>
         </div>
       </div>
-    </> : !loading ? <div className="card flex flex-1 items-center justify-center p-8">
+    </> : !loading ? <div className="card workspace-fixed state-card flex-1">
       <EmptyState title={t('common.noData')} action={<button type="button" className="btn btn-primary" onClick={() => void refreshAll()}>{t('common.refresh')}</button>} />
     </div> : null}
   </div>

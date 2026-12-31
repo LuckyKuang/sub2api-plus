@@ -155,18 +155,20 @@ export default function ModelPlazaContent(props: Props) {
   return (
     <>
       <div className={cls("flex min-w-0 flex-col gap-[var(--shell-gap)]", props.className)}>
-        {!props.embedded ? <div className="card px-4 py-3.5 sm:px-5">
-          <h1 className="text-xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-2xl">{t('modelPlaza.title')}</h1>
-          <p className="mt-1 text-[13px] surface-muted">{t('modelPlaza.description')}</p>
-        </div> : null}
-        {!isAuthenticated ? <p className={cls("card flex items-center gap-1.5 px-4 py-2 text-xs surface-muted", { 'workspace-shell': props.embedded })}>
+        {!props.embedded ? <header className="card page-head-card">
+          <div className="page-head-copy">
+            <h1 className="page-head-title">{t('modelPlaza.title')}</h1>
+            <p className="page-head-desc">{t('modelPlaza.description')}</p>
+          </div>
+        </header> : null}
+        {!isAuthenticated ? <p className={cls("card flex items-center gap-1.5 px-4 py-2.5 text-xs surface-muted", { 'workspace-shell': props.embedded })}>
           <Icon className="h-3.5 w-3.5" name="infoCircle" size="xs" />
           {" "}
           {t('modelPlaza.anonymousHint')}
         </p> : null}
         {props.loading ? <div className={cls("card flex min-h-[200px] items-center justify-center", { 'workspace-shell': props.embedded })}>
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary-600/25 border-t-primary-600 dark:border-primary-400/25 dark:border-t-primary-400"></div>
-        </div> : props.error ? <div className={cls("card border-red-200 px-4 py-6 text-center text-sm text-red-600 dark:border-red-500/30 dark:text-red-300", { 'workspace-shell': props.embedded })}>{t('modelPlaza.loadFailed')}</div> : <Fragment><PlazaFilterBar className={cls({ 'workspace-shell': props.embedded })}
+        </div> : props.error ? <div className={cls("card state-card border-red-200 text-sm text-red-600 dark:border-red-500/30 dark:text-red-300", { 'workspace-shell': props.embedded })}>{t('modelPlaza.loadFailed')}</div> : <Fragment><PlazaFilterBar className={cls({ 'workspace-shell': props.embedded })}
           platforms={platforms}
           groups={groupOptions}
           rates={rates}
@@ -197,7 +199,7 @@ export default function ModelPlazaContent(props: Props) {
             </div> : <div className="flex flex-col gap-[var(--shell-gap)]">
               {filteredGroups.map((group) => (<PlazaGroupSection group={group} onOpen={($event: PlazaModel) => openModel(group, $event)} key={group.id} />))}
             </div>}
-          </section> : <div className={cls("card flex flex-col items-center gap-3 px-5 py-10 text-center text-sm surface-muted", { 'workspace-shell': props.embedded })}>
+          </section> : <div className={cls("card state-card text-sm surface-muted", { 'workspace-shell': props.embedded })}>
             <Icon name="search" size="lg" aria-hidden="true" />
             <p role="status">{filtered ? t('modelPlaza.noSearchResult') : t('modelPlaza.empty')}</p>
             {filtered ? <button className="btn btn-secondary" type="button" onClick={clearFilters}>{t('modelPlaza.catalog.reset')}</button> : null}

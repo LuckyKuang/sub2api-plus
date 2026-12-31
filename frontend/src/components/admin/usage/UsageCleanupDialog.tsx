@@ -214,7 +214,7 @@ export default function UsageCleanupDialog({ show, filters, modelOptions = [], s
       </div>}>
       <div className="space-y-4">
         <p className="break-words text-sm surface-muted">{cleanupScope}</p>
-        <div className="card p-6">
+        <div className="modal-section">
           <DateRangePicker startDate={localStartDate} endDate={localEndDate} onChange={range => {
             setLocalStartDate(range.startDate); setLocalEndDate(range.endDate)
             setLocalFilters(current => ({ ...current, start_date: range.startDate, end_date: range.endDate }))
@@ -223,7 +223,7 @@ export default function UsageCleanupDialog({ show, filters, modelOptions = [], s
             modelOptions={cleanupModelOptions} mode="cleanup" showActions={false} onChange={setLocalFilters} onRefresh={() => {}} onReset={() => {}} />
         </div>
         <div className="rounded-lg border border-amber-200 bg-amber-50/[0.15] px-4 py-3 text-sm text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">{t('admin.usage.cleanup.warning')}</div>
-        <div className="surface-subcard p-4">
+        <div className="modal-section">
           <div className="flex items-center justify-between">
             <h4 className="text-sm font-semibold surface-muted">{t('admin.usage.cleanup.recentTasks')}</h4>
             <button className="btn btn-ghost btn-sm" type="button" onClick={() => void loadTasks()}>{t('common.refresh')}</button>

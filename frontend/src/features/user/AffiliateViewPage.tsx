@@ -74,15 +74,15 @@ export default function AffiliateViewPage() {
       <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" />
     </div> : detail ? <>
       <div className="affiliate-stats workspace-fixed grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="card p-5">
-          <p className="flex items-center gap-1.5 text-sm surface-muted">
-            <Icon name="dollar" size="sm" className="text-primary-500" />
-            {t('affiliate.stats.rebateRate')}
-          </p>
-          <p className="mt-2 text-2xl font-semibold tabular-nums text-primary-600 dark:text-primary-400">
+        <div className="card kpi-card">
+          <div className="kpi-top">
+            <span>{t('affiliate.stats.rebateRate')}</span>
+            <span className="kpi-icon"><Icon name="dollar" size="sm" /></span>
+          </div>
+          <p className="kpi-value text-primary-600 dark:text-primary-400">
             {formattedRebateRate}<span className="ml-0.5 text-base font-medium">%</span>
           </p>
-          <p className="mt-1 text-xs surface-muted">{t('affiliate.stats.rebateRateHint')}</p>
+          <p className="kpi-meta">{t('affiliate.stats.rebateRateHint')}</p>
         </div>
         <div className="card affiliate-counts flex flex-wrap content-start gap-3 p-5">
           <div className="flex flex-1 flex-col justify-between">
@@ -94,14 +94,20 @@ export default function AffiliateViewPage() {
             <p className="mt-2 text-2xl font-semibold tabular-nums">{formatCount(detail.successful_invitee_count ?? 0)}</p>
           </div>}
         </div>
-        <div className="card p-5">
-          <p className="text-sm surface-muted">{t('affiliate.stats.availableQuota')}</p>
-          <p className="mt-2 text-2xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{formatCurrency(detail.aff_quota)}</p>
+        <div className="card kpi-card">
+          <div className="kpi-top">
+            <span>{t('affiliate.stats.availableQuota')}</span>
+            <span className="kpi-icon"><Icon name="creditCard" size="sm" /></span>
+          </div>
+          <p className="kpi-value text-emerald-600 dark:text-emerald-400">{formatCurrency(detail.aff_quota)}</p>
         </div>
-        <div className="card p-5">
-          <p className="text-sm surface-muted">{t('affiliate.stats.totalQuota')}</p>
-          <p className="mt-2 text-2xl font-semibold tabular-nums">{formatCurrency(detail.aff_history_quota)}</p>
-          {detail.aff_frozen_quota > 0 && <p className="mt-1 text-xs tabular-nums text-amber-600 dark:text-amber-400">
+        <div className="card kpi-card">
+          <div className="kpi-top">
+            <span>{t('affiliate.stats.totalQuota')}</span>
+            <span className="kpi-icon"><Icon name="chart" size="sm" /></span>
+          </div>
+          <p className="kpi-value">{formatCurrency(detail.aff_history_quota)}</p>
+          {detail.aff_frozen_quota > 0 && <p className="kpi-meta text-amber-600 dark:text-amber-400">
             {t('affiliate.stats.frozenQuota')}: {formatCurrency(detail.aff_frozen_quota)}
           </p>}
         </div>
@@ -168,11 +174,11 @@ export default function AffiliateViewPage() {
       </section>
 
       <section className="card workspace-table-card affiliate-invitees">
-        <header className="affiliate-invitees-heading workspace-fixed">
-          <h3 className="text-[15px] font-semibold">{t('affiliate.invitees.title')}</h3>
+        <header className="affiliate-invitees-heading section-head workspace-fixed">
+          <h3 className="card-title">{t('affiliate.invitees.title')}</h3>
           <span className="text-xs tabular-nums surface-muted">{t('common.total')}: {detail.invitees.length}</span>
         </header>
-        {detail.invitees.length === 0 ? <div className="affiliate-invitees-empty flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center" data-testid="affiliate-invitees-empty">
+        {detail.invitees.length === 0 ? <div className="affiliate-invitees-empty state-card flex flex-1 flex-col items-center justify-center px-6 py-10 text-center" data-testid="affiliate-invitees-empty">
           <div className="flex h-12 w-12 items-center justify-center rounded-lg surface-inset">
             <Icon name="users" size="lg" className="surface-muted" />
           </div>

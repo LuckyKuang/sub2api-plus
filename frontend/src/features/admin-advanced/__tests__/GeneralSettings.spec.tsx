@@ -68,7 +68,7 @@ describe('GeneralSettings requirements', () => {
   it('edits menu visibility, URL, hidden action and SVG icon', async () => {
     const { edit } = await renderSettings()
     const section = screen.getByRole('heading', { name: 'Custom Menu Pages' }).closest('section')!
-    const first = within(section).getByText('Menu Item #1').closest('.rounded-lg') as HTMLElement
+    const first = within(section).getByText('Menu Item #1').closest('.surface-subcard') as HTMLElement
     fireEvent.change(within(first).getByLabelText('Menu Name'), { target: { value: 'Docs' } })
     fireEvent.change(within(first).getByLabelText('Page URL'), { target: { value: 'https://example.test/docs' } })
     fireEvent.click(within(first).getByTestId('custom-menu-hide-open-button'))

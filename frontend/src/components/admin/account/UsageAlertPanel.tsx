@@ -282,7 +282,7 @@ export default function UsageAlertPanel(props: Props) {
               <span className="ml-1 text-xs font-normal surface-muted">({rules.length}/{maxRules})</span>
             </div>
             <button className="btn btn-secondary text-xs" type="button" disabled={rules.length >= maxRules} onClick={addRule}>{t('admin.usageAlert.addRule')}</button>
-          </div>{rules.length === 0 ? <div className="rounded-lg border border-dashed border-[var(--surface-edge)] p-6 text-center text-sm surface-muted">{t('admin.usageAlert.emptyRules')}</div> : null}{rules.map((rule, index) => (<div className="space-y-3 rounded-lg border border-[var(--surface-edge)] p-4" key={rule._key}>
+          </div>{rules.length === 0 ? <div className="surface-subcard border-dashed p-6 text-center text-sm surface-muted">{t('admin.usageAlert.emptyRules')}</div> : null}{rules.map((rule, index) => (<div className="modal-section" key={rule._key}>
             <div className="flex items-center justify-between gap-3">
               <div className="text-sm font-medium text-gray-800 dark:text-gray-100">{t('admin.usageAlert.ruleLabel', { n: index + 1 })}</div>
               <div className="flex items-center gap-2">
@@ -425,7 +425,7 @@ export default function UsageAlertPanel(props: Props) {
                   onClick={() => removeQuietRange(index, qi)}>{t('common.delete')}</button>
               </div>))}
             </div>
-            {rule.next_run_at || rule.last_run_at || rule.threshold_next_run_at || rule.last_threshold_alert_at || rule.last_error ? <div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-3 text-xs">
+            {rule.next_run_at || rule.last_run_at || rule.threshold_next_run_at || rule.last_threshold_alert_at || rule.last_error ? <div className="surface-subcard p-3 text-xs">
               {rule.next_run_at ? <div className="surface-muted">{t('admin.usageAlert.nextRun')}{": "}{formatTime(rule.next_run_at)}</div> : null}
               {rule.last_run_at ? <div className="mt-1 surface-muted">{t('admin.usageAlert.lastRun')}{": "}{formatTime(rule.last_run_at)}</div> : null}
               {rule.threshold_next_run_at ? <div className="mt-1 surface-muted">{t('admin.usageAlert.thresholdNextRun')}{": "}{formatTime(rule.threshold_next_run_at)}</div> : null}

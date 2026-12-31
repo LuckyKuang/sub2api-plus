@@ -80,10 +80,10 @@ export default function UserBalanceModal(props: Props) {
           form="balance-form"
           disabled={submitting || !form.amount}>{submitting ? t('common.saving') : t('common.confirm')}</button>
       </div></Fragment>}>
-      {props.user ? <form className="space-y-5"
+      {props.user ? <form className="modal-section"
         id="balance-form"
         onSubmit={($event: any) => { $event.preventDefault(); handleBalanceSubmit() }}>
-        <div className="flex items-center gap-3 rounded-lg surface-inset p-4">
+        <div className="flex items-center gap-3 surface-subcard p-4">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100/[0.15]">
             <span className="text-lg font-medium text-primary-700">{props.user.email.charAt(0).toUpperCase()}</span>
           </div>
@@ -114,7 +114,7 @@ export default function UserBalanceModal(props: Props) {
           <label className="input-label">{t('admin.users.notes')}</label>
           <textarea className="input" rows={3} value={form.notes ?? ''} onChange={($event: any) => { const notes = $event.target.value; setForm(current => ({ ...current, notes })) }}></textarea>
         </div>
-        {form.amount > 0 ? <div className="rounded-lg border border-blue-200 bg-blue-50/[0.15] p-4 dark:border-blue-800 dark:bg-blue-950">
+        {form.amount > 0 ? <div className="surface-subcard border-blue-200 bg-blue-50/[0.15] p-4 dark:border-blue-800 dark:bg-blue-950">
           <div className="flex items-center justify-between text-sm">
             <span className="surface-muted">{t('admin.users.newBalance')}:</span>
             <span className="font-bold text-gray-900 dark:text-gray-100">${formatBalance(calculateNewBalance())}</span>

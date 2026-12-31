@@ -16,13 +16,13 @@ export default {
     goToDashboard: 'Go to Dashboard',
     // User-focused value proposition
     heroBadge: 'AI API Gateway',
-    heroSubtitle: 'One Key, All AI Models',
-    heroDescription: 'No need to manage multiple subscriptions. Access Claude, GPT, Gemini and more with a single API key',
+    heroSubtitle: 'One key for every model',
+    heroDescription: 'Route Claude, GPT, Gemini and more through one OpenAI-compatible endpoint. Pool upstream accounts, fail over automatically, and follow every token with transparent billing.',
     previewLabel: 'Gateway request preview',
     tags: {
       subscriptionToApi: 'Subscription to API',
-      stickySession: 'Session Persistence',
-      realtimeBilling: 'Pay As You Go'
+      stickySession: 'Sticky sessions',
+      realtimeBilling: 'Usage-based billing'
     },
     stats: {
       protocols: { value: 'OpenAI · Claude · Gemini', label: 'Compatible gateway protocols' },
@@ -31,25 +31,25 @@ export default {
     },
     featuresSection: {
       title: 'Everything behind one endpoint',
-      subtitle: 'From account pools to billing, every capability runs behind one compatible gateway.'
+      subtitle: 'Account pools, routing, billing and monitoring run behind one compatible gateway.'
     },
     features: {
-      unifiedGateway: 'One-Click Access',
-      unifiedGatewayDesc: 'Get a single API key to call all connected AI models. No separate applications needed.',
-      multiAccount: 'Always Reliable',
-      multiAccountDesc: 'Smart routing across multiple upstream accounts with automatic failover. Say goodbye to errors.',
-      balanceQuota: 'Pay What You Use',
-      balanceQuotaDesc: 'Usage-based billing with quota limits. Full visibility into team consumption.',
-      subscription: 'Subscription to API',
+      unifiedGateway: 'One endpoint, every model',
+      unifiedGatewayDesc: 'Issue a single key and call every connected model with OpenAI-, Claude- or Gemini-compatible requests.',
+      multiAccount: 'Automatic failover',
+      multiAccountDesc: 'Pool multiple upstream accounts, spread traffic across them and retry on the next healthy account.',
+      balanceQuota: 'Transparent billing',
+      balanceQuotaDesc: 'Token-level usage, quotas, balance and per-group rates stay visible in one console.',
+      subscription: 'Subscriptions to API keys',
       subscriptionDesc: 'Turn subscription accounts into quota-aware API keys with groups, limits and expiry.',
-      channelMonitor: 'Channel Monitor',
-      channelMonitorDesc: 'Live channel health, latency and status pages for every upstream provider.',
-      modelPlaza: 'Model Plaza',
-      modelPlazaDesc: 'A public catalog of available models, pricing and platform availability.'
+      channelMonitor: 'Live channel health',
+      channelMonitorDesc: 'Watch upstream latency and availability with status pages and incident history.',
+      modelPlaza: 'Model plaza',
+      modelPlazaDesc: 'Browse available models, platform availability and pricing before you connect.'
     },
     providers: {
       title: 'Supported AI Models',
-      description: 'One API, Multiple Choices',
+      description: 'One API, multiple providers',
       supported: 'Supported',
       soon: 'Soon',
       claude: 'Claude',
@@ -59,24 +59,24 @@ export default {
     },
     steps: {
       title: 'Get started in three steps',
-      subtitle: 'From zero to a routed, billed request in minutes.',
+      subtitle: 'From key creation to a routed, billed request in minutes.',
       one: {
-        title: 'Create your API key',
+        title: 'Create an API key',
         desc: 'Sign in to the console and issue a platform key with its own quota, group and limits.'
       },
       two: {
         title: 'Connect your client',
-        desc: 'Use the OpenAI-, Claude- or Gemini-compatible endpoint with your key. No client rewrite required.'
+        desc: 'Point your OpenAI-, Claude- or Gemini-compatible client at the gateway with your key. No client rewrite required.'
       },
       three: {
         title: 'Track usage and scale',
-        desc: 'Follow token usage, billing and channel health while accounts pool, fail over and keep sessions sticky.'
+        desc: 'Follow token usage, cost and channel health while account pools fail over and keep sessions sticky.'
       }
     },
     // CTA section
     cta: {
-      title: 'Ready to Get Started?',
-      description: 'Sign up now and get free trial credits to experience seamless AI access',
+      title: 'Start building today',
+      description: 'Create an account and get a key to call every connected model through one gateway.',
       button: 'Sign Up Free'
     },
     footer: {

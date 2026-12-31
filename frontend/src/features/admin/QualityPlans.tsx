@@ -24,23 +24,21 @@ interface Props {
 
 export function QualityHeader({ loading, enabled, onRefresh, onEdit, readOnly }: Props) {
   const { t } = useTranslation()
-  return <header className="workspace-fixed card p-5 sm:p-6">
-    <div className="flex flex-wrap items-start justify-between gap-4">
-      <div className="min-w-0">
-        <h1 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-gray-900 dark:text-white">
-          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-500/15 text-primary-600 dark:text-primary-400"><Icon name="shield" /></span>
-          <span className="truncate">{t('admin.qualityInspection.title')}</span>
-        </h1>
-        <p className="mt-1.5 text-sm surface-muted">{t('admin.qualityInspection.subtitle')}</p>
-      </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <button type="button" className="btn btn-secondary" disabled={loading} onClick={onRefresh}>
-          <Icon name="refresh" className={loading ? 'animate-spin' : ''} /><span>{t('admin.qualityInspection.refresh')}</span>
-        </button>
-        <NewPlan disabled={!enabled || loading || readOnly} onClick={() => onEdit(null)} />
-      </div>
+  return <header className="workspace-fixed card page-head-card">
+    <div className="page-head-copy min-w-0 flex-1">
+      <h1 className="page-head-title flex items-center gap-2.5">
+        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-500/15 text-primary-600 dark:text-primary-400"><Icon name="shield" /></span>
+        <span className="truncate">{t('admin.qualityInspection.title')}</span>
+      </h1>
+      <p className="page-head-desc">{t('admin.qualityInspection.subtitle')}</p>
     </div>
-    {!loading && !enabled && <div className="surface-subcard mt-4 flex flex-wrap items-center justify-between gap-3 border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-sm text-amber-800 dark:text-amber-200" role="status">
+    <div className="page-head-actions shrink-0">
+      <button type="button" className="btn btn-secondary" disabled={loading} onClick={onRefresh}>
+        <Icon name="refresh" className={loading ? 'animate-spin' : ''} /><span>{t('admin.qualityInspection.refresh')}</span>
+      </button>
+      <NewPlan disabled={!enabled || loading || readOnly} onClick={() => onEdit(null)} />
+    </div>
+    {!loading && !enabled && <div className="surface-subcard flex w-full flex-wrap items-center justify-between gap-3 border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-sm text-amber-800 dark:text-amber-200" role="status">
       <div className="flex min-w-0 items-start gap-2">
         <Icon name="exclamationTriangle" className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
         <span>{t('admin.qualityInspection.disabledHint', { defaultValue: 'Quality inspection is disabled in settings.' })}</span>
@@ -49,7 +47,7 @@ export function QualityHeader({ loading, enabled, onRefresh, onEdit, readOnly }:
         <span>{t('admin.qualityInspection.settingsLink')}</span><Icon name="arrowRight" size="xs" />
       </a>
     </div>}
-    <div className="surface-subcard mt-3 flex items-start gap-2 px-3.5 py-2.5 text-xs surface-muted">
+    <div className="surface-subcard flex w-full items-start gap-2 px-3.5 py-2.5 text-xs surface-muted">
       <Icon name="infoCircle" className="mt-0.5 shrink-0 opacity-80" /><p className="leading-relaxed">{t('admin.qualityInspection.limitations')}</p>
     </div>
   </header>

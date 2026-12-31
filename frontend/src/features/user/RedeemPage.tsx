@@ -263,8 +263,8 @@ export default function RedeemPage() {
 
     {/* Recent Activity */}
     <div className="card workspace-table-card redeem-history-card">
-      <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('redeem.recentActivity')}</h2>
+      <div className="section-head">
+        <h2 className="card-title">{t('redeem.recentActivity')}</h2>
       </div>
       <div ref={viewport} className="redeem-history workspace-table-viewport p-6">
         {loadingHistory ? <div className="flex items-center justify-center py-8">
@@ -304,8 +304,8 @@ export default function RedeemPage() {
               </div>
             </div>
           })}
-        </div> : <div className="empty-state py-8">
-          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-lg surface-inset">
+        </div> : <div className="state-card">
+          <div className="flex h-16 w-16 items-center justify-center rounded-lg surface-inset">
             <Icon name="clock" size="xl" className="surface-muted" />
           </div>
           <p className="text-sm surface-muted">{t('redeem.historyWillAppear')}</p>

@@ -43,21 +43,19 @@ export default function PlatformPricingFallbackSettings(rawProps: Props) {
 
   return (
     <section className={cls("card workspace-shell", rawProps.className)} data-testid="platform-pricing-fallback-settings">
-      <div className="px-6 py-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.settings.pricingFallback.title')}</h2>
-            <p className="mt-1 text-sm surface-muted">{t('admin.settings.pricingFallback.description')}</p>
-          </div>
-          <button className="btn btn-secondary btn-sm shrink-0"
-            type="button"
-            disabled={disabled}
-            data-testid="pricing-fallback-restore"
-            onClick={() => emit('update:modelValue', {})}>{t('admin.settings.pricingFallback.restore')}</button>
+      <div className="section-head">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('admin.settings.pricingFallback.title')}</h2>
+          <p className="mt-1 text-sm surface-muted">{t('admin.settings.pricingFallback.description')}</p>
+          <p className="mt-3 text-sm surface-muted" data-testid="pricing-fallback-precedence">{t('admin.settings.pricingFallback.precedence')}</p>
         </div>
-        <p className="mt-3 text-sm surface-muted" data-testid="pricing-fallback-precedence">{t('admin.settings.pricingFallback.precedence')}</p>
+        <button className="btn btn-secondary btn-sm shrink-0"
+          type="button"
+          disabled={disabled}
+          data-testid="pricing-fallback-restore"
+          onClick={() => emit('update:modelValue', {})}>{t('admin.settings.pricingFallback.restore')}</button>
       </div>
-      <div className="space-y-4 px-6 pb-6">
+      <div className="section-body space-y-4">
         <p className="text-xs surface-muted" id="pricing-fallback-model-hint">{t('admin.settings.pricingFallback.modelHint')}</p>
         {Object.keys(rawProps.modelValue).length === 0 ? <p className="text-sm surface-muted" data-testid="pricing-fallback-defaults-pending" role="status">{t('admin.settings.pricingFallback.defaultsPending')}</p> : null}
         <div className="grid min-w-0 gap-4 md:grid-cols-2">

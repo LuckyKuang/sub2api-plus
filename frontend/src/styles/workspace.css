@@ -1,5 +1,7 @@
 /* Content scrolls inside the console; its toolbar shares the brand's top inset. */
-:root :is(.workspace-tabs, .pagination-card) {
+/* Embedded tab strips sit inside a parent card and stay transparent. Standalone
+   workspace tabs and pagination keep the shared card frame. */
+:root .workspace-tabs--embedded {
   background-color: transparent;
   background-image: none;
   border: 0;
@@ -97,11 +99,19 @@
 }
 
 /* Filter bars own their fill and corners, without an extra page-level frame. */
-.table-page-layout > .layout-section-fixed:not(.table-page-pagination):has(input.input, .select-trigger):not(:has(.card, .surface-card)) {
-  padding: 8px 12px;
+.table-page-layout > .layout-section-fixed:not(.table-page-pagination) {
+  padding: 12px 16px;
+  border: 1px solid var(--surface-edge);
   border-radius: var(--surface-radius);
-  background-color: var(--surface-fill);
-  background-image: linear-gradient(135deg, var(--surface-glint), transparent 65%);
+  background-color: var(--surface-solid);
+  box-shadow: var(--surface-shadow);
+}
+/* A filter/bulk slot that already renders its own card keeps that card's frame. */
+.table-page-layout > .layout-section-fixed:not(.table-page-pagination):has(> .card, > .surface-card, > .bulk-bar-card) {
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  box-shadow: none;
 }
 
 /* Every data-table filter row shares one control width. `.filter-bar` is the

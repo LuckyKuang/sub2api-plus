@@ -775,7 +775,7 @@ export default function UsageView({ className }: { className?: string } = {}) {
       <div className={cls("workspace-page usage-workspace", className)}>
               <section className="workspace-body usage-records-workspace" data-testid="usage-records-panel">
                 <div className="card workspace-fixed overflow-hidden">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--surface-edge)] pr-3 sm:pr-4">
+                  <div className="section-head items-center pr-3 sm:pr-4">
                     <div className="usage-detail-tabs card-tabs workspace-fixed" role="tablist" aria-label={t('usage.tabs.usage')}>
                       <button className="card-tab"
                         type="button"

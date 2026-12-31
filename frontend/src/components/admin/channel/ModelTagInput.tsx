@@ -58,7 +58,7 @@ export default function ModelTagInput(props: Props) {
 
   return (
     <div className={cls(props.className)}>
-      <div className="flex flex-wrap gap-1.5 rounded-lg border border-[var(--surface-edge)] surface-inset p-2 min-h-[2.5rem]">
+      <div className="flex flex-wrap gap-1.5 surface-subcard p-2 min-h-[2.5rem]">
         {props.models.map((model, idx) => (
           <span className={cls("inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-sm", getPlatformTagClass(props.platform || ''))}
             key={idx}>

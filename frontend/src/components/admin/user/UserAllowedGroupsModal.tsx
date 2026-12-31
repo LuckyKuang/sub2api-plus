@@ -180,13 +180,15 @@ export default function UserAllowedGroupsModal(props: Props) {
           </button>
         </div></Fragment>}>
         {props.user ? <div className="space-y-6">
-          <div className="flex items-center gap-4 rounded-lg bg-linear-to-r from-primary-50 to-primary-100 p-5 dark:from-primary-900/30 dark:to-primary-800/20">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full surface-inset shadow-sm">
-              <span className="text-2xl font-semibold text-primary-600 dark:text-primary-400">{props.user.email.charAt(0).toUpperCase()}</span>
-            </div>
-            <div className="flex-1">
-              <p className="text-lg font-semibold text-gray-900 dark:text-white">{props.user.email}</p>
-              <p className="mt-1 text-sm surface-muted">{t('admin.users.groupConfigHint', { email: props.user.email })}</p>
+          <div className="modal-section">
+            <div className="flex items-center gap-4">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full surface-inset shadow-sm">
+                <span className="text-2xl font-semibold text-primary-600 dark:text-primary-400">{props.user.email.charAt(0).toUpperCase()}</span>
+              </div>
+              <div className="flex-1">
+                <p className="text-lg font-semibold text-gray-900 dark:text-white">{props.user.email}</p>
+                <p className="mt-1 text-sm surface-muted">{t('admin.users.groupConfigHint', { email: props.user.email })}</p>
+              </div>
             </div>
           </div>
           {loading ? <div className="flex justify-center py-12">
@@ -312,7 +314,7 @@ export default function UserAllowedGroupsModal(props: Props) {
                 </div>))}
               </div>
             </div> : null}
-            {groups.length === 0 ? <div className="flex flex-col items-center justify-center py-12 text-center">
+            {groups.length === 0 ? <div className="state-card">
               <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full surface-inset">
                 <svg className="h-8 w-8 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round"

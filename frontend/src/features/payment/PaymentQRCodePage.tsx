@@ -85,9 +85,9 @@ function PaymentQRCode({ params }: { params: URLSearchParams }) {
   }
   const title = isBuiltInAlipayMethod(paymentType) ? t('payment.qr.scanAlipay') : isBuiltInWxpayMethod(paymentType) ? t('payment.qr.scanWxpay') : t('payment.qr.scanToPay')
   const hint = isBuiltInAlipayMethod(paymentType) ? t('payment.qr.scanAlipayHint') : isBuiltInWxpayMethod(paymentType) ? t('payment.qr.scanWxpayHint') : ''
-  return <section className="card mx-auto flex w-full min-w-0 max-w-md flex-col items-center gap-6 p-5 sm:p-8">
+  return <section className="card centered-card state-card max-w-md gap-6 p-5 sm:p-8">
     <h2 className="text-xl font-semibold text-gray-900 dark:text-white">{qrUrl ? title : t('payment.qr.payInNewWindow')}</h2>
-    {qrUrl && <div className="w-full rounded-lg border border-[var(--surface-edge)] surface-opaque p-3"><canvas ref={canvas} className="mx-auto h-auto! max-w-full" /></div>}
+    {qrUrl && <div className="w-full rounded-xl border border-[var(--surface-edge)] surface-opaque p-3"><canvas ref={canvas} className="mx-auto h-auto! max-w-full" /></div>}
     {qrUrl && !expired && hint && <p className="text-center text-sm surface-muted">{hint}</p>}
     {expired ? <div className="text-center">
       <p className="text-lg font-medium text-red-500">{t('payment.qr.expired')}</p>

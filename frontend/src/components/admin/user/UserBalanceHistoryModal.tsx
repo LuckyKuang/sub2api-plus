@@ -177,7 +177,7 @@ export default function UserBalanceHistoryModal(props: Props) {
         zIndex={40}
         onClose={() => emit('close')}>
         {props.user ? <div className="space-y-4">
-          <div className="rounded-lg surface-inset p-4">
+          <div className="modal-section">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-100/[0.15] dark:bg-primary-900/30">
                 <span className="text-lg font-medium text-primary-700 dark:text-primary-300">{props.user.email.charAt(0).toUpperCase()}</span>
@@ -232,7 +232,7 @@ export default function UserBalanceHistoryModal(props: Props) {
                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
             </svg>
           </div> : history.length === 0 ? <div className="py-8 text-center"><p className="text-sm surface-muted">{t('admin.users.noBalanceHistory')}</p></div> : <div className="max-h-[28rem] space-y-3 overflow-y-auto">
-            {history.map((item) => (<div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-4" key={item.id}>
+            {history.map((item) => (<div className="surface-subcard p-4" key={item.id}>
               <div className="flex items-start justify-between">
                 <div className="flex items-start gap-3">
                   <div className={cls([

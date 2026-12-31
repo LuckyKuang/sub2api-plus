@@ -220,7 +220,7 @@ export default function OrdersPage() {
     </div>
 
     <Dialog open={showDetailDialog} title={t('payment.admin.orderDetail')} width="wide" onClose={() => setShowDetailDialog(false)}>
-      {order && <div className="space-y-4">
+      {order && <div className="modal-section">
         <div className="grid grid-cols-1 gap-4 break-words sm:grid-cols-2">
           {field(t('featureExtensions.orderSource'), t(order.order_source === 'redeem' ? 'featureExtensions.redeemOrder' : 'featureExtensions.paymentOrder'), undefined, '')}
           {order.plan_name && field(t('featureExtensions.orderPlan'), order.plan_name, undefined, '')}
@@ -251,7 +251,7 @@ export default function OrdersPage() {
         {orderAuditLogs.length > 0 && <div className="border-t border-[var(--surface-edge)] pt-4">
           <p className="mb-2 text-xs font-medium surface-muted">{t('payment.admin.auditLogs')}</p>
           <div className="max-h-48 space-y-2 overflow-y-auto">
-            {orderAuditLogs.map(log => <div key={log.id} className="rounded-lg border border-[var(--surface-edge)] surface-inset p-2.5">
+            {orderAuditLogs.map(log => <div key={log.id} className="surface-subcard p-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium surface-muted">{log.action}</span>
                 <span className="text-xs surface-muted">{formatOrderDateTime(log.created_at)}</span>

@@ -156,11 +156,11 @@
   box-shadow: inset 0 1px 0 var(--surface-glint);
 }
 
-.appearance-preview { position: relative; display: grid; min-height: 180px; place-items: center; overflow: hidden; border-radius: var(--surface-radius); border: 1px solid rgb(148 163 184 / 25%); }
+.appearance-preview { position: relative; display: grid; min-height: 180px; place-items: center; overflow: hidden; border-radius: var(--surface-radius-card); border: 1px solid rgb(148 163 184 / 25%); }
 .appearance-preview-light { color: #272723; background: radial-gradient(ellipse at 8% 10%, rgb(37 99 235 / 13%), transparent 55%), #ffffff; }
 .appearance-preview-dark { color: #e6e6e1; background: radial-gradient(ellipse at 8% 10%, rgb(37 99 235 / 10%), transparent 55%), #0a0a07; }
-.appearance-sample-card { position: relative; width: 76%; padding: 18px; border-radius: var(--surface-radius); border: 1px solid rgb(148 163 184 / 25%); }
-.appearance-control-card { min-width: 0; padding: 20px; border: 1px solid var(--surface-edge); border-radius: var(--surface-radius); background: var(--surface-field); }
+.appearance-sample-card { position: relative; width: 76%; padding: 18px; border-radius: var(--surface-radius-control); border: 1px solid rgb(148 163 184 / 25%); }
+.appearance-control-card { min-width: 0; padding: 20px; border: 1px solid var(--surface-edge); border-radius: var(--surface-radius-control); background: var(--surface-soft); }
 .appearance-color-input { width: 48px; height: 42px; padding: 4px; border: 1px solid var(--surface-edge); border-radius: var(--surface-radius-control); background: var(--surface-field); cursor: pointer; }
 .appearance-hex-input { width: 136px; font-family: ui-monospace, monospace; text-transform: uppercase; }
 .appearance-percent-input { width: 76px; text-align: right; }

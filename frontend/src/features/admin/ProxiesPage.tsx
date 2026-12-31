@@ -1533,7 +1533,7 @@ export default function ProxiesView() {
                   </button>
                 </div>
               </div>
-              {state.createMode === 'standard' ? <form className="space-y-5"
+              {state.createMode === 'standard' ? <form className="modal-section"
                   id="create-proxy-form"
                   onSubmit={($event: any) => { $event.preventDefault(); handleCreateProxy() }}>
                   <div>
@@ -1647,7 +1647,7 @@ export default function ProxiesView() {
                       <p className="input-hint mt-1">{t('admin.proxies.egressCountryHint')}</p>
                     </div>
                   </div>
-                </form> : <div className="space-y-5">
+                </form> : <div className="modal-section">
                   <div>
                     <label className="input-label">{t('admin.proxies.batchInput')}</label>
                     <textarea className="input font-mono text-sm"
@@ -1658,7 +1658,7 @@ export default function ProxiesView() {
                       onChange={($event: any) => { update({ batchInput: $event.target.value }) }}></textarea>
                     <p className="input-hint mt-2">{t('admin.proxies.batchInputHint')}</p>
                   </div>
-                  {state.batchParseResult.total > 0 ? <div className="rounded-lg surface-inset p-4">
+                  {state.batchParseResult.total > 0 ? <div className="surface-subcard p-4">
                       <div className="flex items-center gap-4 text-sm">
                         <div className="flex items-center gap-1.5">
                           <Icon className="text-primary-500" name="checkCircle" size="sm" strokeWidth={2} />
@@ -1696,7 +1696,7 @@ export default function ProxiesView() {
                       {state.submitting ? t('admin.proxies.updating') : t('common.update')}
                     </button> : null}
                 </div></Fragment>}>
-              {state.editingProxy ? <form className="space-y-5"
+              {state.editingProxy ? <form className="modal-section"
                   id="edit-proxy-form"
                   onSubmit={($event: any) => { $event.preventDefault(); handleUpdateProxy() }}>
                   <div>
@@ -1844,8 +1844,8 @@ export default function ProxiesView() {
               footer={<Fragment><div className="flex justify-end">
                   <button className="btn btn-secondary" onClick={closeQualityReportDialog}>{t('common.close')}</button>
                 </div></Fragment>}>
-              {state.qualityReport ? <div className="space-y-4">
-                  <div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-4">
+              {state.qualityReport ? <div className="modal-section">
+                  <div className="surface-subcard p-4">
                     <div className="flex items-center justify-between gap-4">
                       <div>
                         <div className="text-sm surface-muted">{state.qualityReportProxy?.name || '-'}</div>
@@ -1871,7 +1871,7 @@ export default function ProxiesView() {
                       </div>
                     </div>
                   </div>
-                  <div className="record-table-scroll max-h-80 overflow-auto rounded-lg border border-[var(--surface-edge)]">
+                  <div className="record-table-scroll max-h-80 overflow-auto surface-subcard">
                     <table className="record-table min-w-full divide-y divide-[var(--surface-edge)] text-sm">
                       <thead className="text-xs uppercase surface-muted">
                         <tr>

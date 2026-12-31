@@ -211,16 +211,11 @@ export default function PluginsPage() {
   const configuredRequestPlatforms = platforms.filter(platform => requestConfig.platform_overrides?.[platform]?.trim())
 
   return <div className="workspace-page" data-testid="plugins-page">
-    <section className="card workspace-fixed flex flex-col gap-3 px-4 py-3">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <section className="card workspace-fixed">
+      <div className="section-head">
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t('admin.plugins.title')}</h2>
           <p className="mt-0.5 max-w-3xl text-[13px] surface-muted">{t('admin.plugins.description')}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs surface-muted">
-            <span className="rounded-md surface-inset px-2 py-0.5">{t('admin.plugins.onlyOpenAI')}</span>
-            <span className="rounded-md surface-inset px-2 py-0.5">{t('admin.plugins.noAccountCoupling')}</span>
-            <span className="text-xs surface-muted">{t('admin.plugins.uploadHint')}</span>
-          </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <input ref={fileRef} className="hidden" type="file" accept=".s2plugin,application/zip" onChange={event => void upload(event)} />
@@ -234,15 +229,22 @@ export default function PluginsPage() {
           </button>
         </div>
       </div>
-      <div className="rounded-lg border border-blue-200/80 bg-blue-50/[0.15] px-3 py-2 text-xs leading-relaxed text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200">
-        <p>{t('admin.plugins.runtimeNotice')}</p>
-        <p className="mt-0.5">{t('admin.plugins.menuNotice')}</p>
+      <div className="section-body flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs surface-muted">
+          <span className="rounded-md surface-inset px-2 py-0.5">{t('admin.plugins.onlyOpenAI')}</span>
+          <span className="rounded-md surface-inset px-2 py-0.5">{t('admin.plugins.noAccountCoupling')}</span>
+          <span className="text-xs surface-muted">{t('admin.plugins.uploadHint')}</span>
+        </div>
+        <div className="rounded-lg border border-blue-200/80 bg-blue-50/[0.15] px-3 py-2 text-xs leading-relaxed text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200">
+          <p>{t('admin.plugins.runtimeNotice')}</p>
+          <p className="mt-0.5">{t('admin.plugins.menuNotice')}</p>
+        </div>
       </div>
     </section>
 
     <div className="workspace-shell workspace-scroll" data-test="plugin-list-scroll">
       {query.isLoading ? <div className="flex min-h-40 items-center justify-center text-[13px] surface-muted">{t('common.loading')}</div>
-        : plugins.length === 0 ? <div className="flex min-h-48 flex-col items-center justify-center rounded-lg border border-dashed border-[var(--surface-edge)] surface-inset px-4 text-center">
+        : plugins.length === 0 ? <div className="state-card min-h-48 surface-subcard border-dashed">
           <Icon name="cube" size="lg" className="text-gray-400" />
           <p className="mt-2.5 font-medium text-gray-800 dark:text-gray-200">{t('admin.plugins.empty')}</p>
           <p className="mt-1 max-w-lg text-[13px] surface-muted">{t('admin.plugins.emptyHint')}</p>
@@ -251,8 +253,8 @@ export default function PluginsPage() {
           {plugins.map(plugin => {
             const enabled = hasEnabledBinding(plugin)
             const rollout = rollouts[plugin.id] ?? currentRollout(plugin)
-            return <article key={plugin.id} className="surface-subcard overflow-hidden">
-              <div className="flex flex-wrap items-start justify-between gap-2.5 border-b border-[var(--surface-edge)] p-3.5">
+            return <article key={plugin.id} className="card overflow-hidden">
+              <div className="section-head">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <h3 className="truncate text-[15px] font-semibold text-gray-900 dark:text-white">{plugin.name}</h3>
@@ -267,7 +269,7 @@ export default function PluginsPage() {
                   {t('admin.plugins.configure')}
                 </button>
               </div>
-              <div className="grid grid-cols-1 gap-x-4 gap-y-3 p-3.5 md:grid-cols-2">
+              <div className="section-body grid grid-cols-1 gap-x-4 gap-y-3 md:grid-cols-2">
                 <div>
                   <p className="text-[11px] font-medium uppercase surface-muted">{t('admin.plugins.compatibility')}</p>
                   <div className="mt-1.5 flex items-center gap-1.5">
@@ -298,7 +300,7 @@ export default function PluginsPage() {
                     onChange={event => setRollouts(previous => ({ ...previous, [plugin.id]: Math.min(100, Math.max(1, Number(event.target.value))) }))} />
                 </div>
               </div>
-              <div className="flex flex-wrap justify-end gap-1.5 border-t border-[var(--surface-edge)] px-3.5 py-2.5">
+              <div className="card-footer flex flex-wrap justify-end gap-1.5">
                 <button type="button" className="btn btn-secondary btn-sm" disabled={busyID === plugin.id} onClick={() => void testPlugin(plugin)}>
                   <Icon name="beaker" size="sm" />{t('admin.plugins.test')}
                 </button>
@@ -326,7 +328,7 @@ export default function PluginsPage() {
             <button type="button" className="table-action" onClick={() => configPlugin && void openConfiguration(configPlugin)}>{t('common.retry')}</button>
           </p>
             : requestLoaded ? <form className="space-y-4" onSubmit={event => { event.preventDefault(); void saveRequestConfig() }}>
-              <fieldset className="space-y-3" disabled={requestSaving}>
+              <fieldset className="modal-section" disabled={requestSaving}>
                 {platforms.length > 0 ? <div role="group" aria-labelledby="plugin-role-configured-platforms" className="border-b border-[var(--surface-edge)] pb-3" data-testid="plugin-role-configured-platforms">
                   <p id="plugin-role-configured-platforms" className="input-label">{t('admin.plugins.roleConfiguredPlatforms')}</p>
                   {configuredRequestPlatforms.length > 0 ? <div className="flex flex-wrap gap-2">

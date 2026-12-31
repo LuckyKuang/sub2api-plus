@@ -265,7 +265,7 @@ export default function ScheduledTestsPanel(props: Props) {
                   <button className="btn btn-primary flex items-center gap-1.5 text-sm"
                     onClick={() => setShowAddForm(v => !v)}><Icon name="plus" size="sm" strokeWidth={2} />{" "}{t('admin.scheduledTests.addPlan')}</button>
                 </div>
-                {showAddForm ? <div className="rounded-lg border border-primary-200 bg-primary-50/50 p-4 dark:border-primary-800 dark:bg-primary-900/20">
+                {showAddForm ? <div className="surface-subcard border-primary-200 bg-primary-50/50 p-4 dark:border-primary-800 dark:bg-primary-900/20">
                     <div className="mb-3 text-sm font-medium surface-muted">{t('admin.scheduledTests.addPlan')}</div>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
@@ -345,11 +345,11 @@ export default function ScheduledTestsPanel(props: Props) {
                 {loading ? <div className="flex items-center justify-center py-8">
                     <Icon className="animate-spin text-gray-400" name="refresh" size="md" strokeWidth={2} />
                     <span className="ml-2 text-sm surface-muted">{t('common.loading')}...</span>
-                  </div> : plans.length === 0 ? <div className="rounded-lg border border-dashed border-[var(--surface-edge)] py-10 text-center">
+                  </div> : plans.length === 0 ? <div className="state-card surface-subcard border-dashed">
                     <Icon className="mx-auto mb-2 text-gray-400" name="calendar" size="lg" strokeWidth={1.5} />
                     <p className="text-sm surface-muted">{t('admin.scheduledTests.noPlans')}</p>
                   </div> : <div className="space-y-3">
-                    {plans.map((plan) => (<div className="rounded-lg border border-[var(--surface-edge)] surface-inset transition-all" key={plan.id}>
+                    {plans.map((plan) => (<div className="surface-subcard transition-all" key={plan.id}>
                         <div className="flex cursor-pointer items-center justify-between px-4 py-3" onClick={() => toggleExpand(plan.id)}>
                           <div className="flex flex-1 items-center gap-4">
                             <div className="min-w-0">
@@ -471,7 +471,7 @@ export default function ScheduledTestsPanel(props: Props) {
                                 <Icon className="animate-spin text-gray-400" name="refresh" size="sm" strokeWidth={2} />
                                 <span className="ml-2 text-xs surface-muted">{t('common.loading')}...</span>
                               </div> : results.length === 0 ? <div className="py-4 text-center text-xs surface-muted">{t('admin.scheduledTests.noResults')}</div> : <div className="max-h-64 space-y-2 overflow-y-auto">
-                                {results.map((result) => (<div className="rounded-lg border border-[var(--surface-edge)] surface-inset p-3" key={result.id}>
+                                {results.map((result) => (<div className="surface-subcard p-3" key={result.id}>
                                     <div className="flex items-center justify-between">
                                       <div className="flex items-center gap-2">
                                         <span className={cls([

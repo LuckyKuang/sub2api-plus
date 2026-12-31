@@ -67,7 +67,7 @@ export default function DingTalkEmailCompletionPage() {
     } finally { if (active.current) { setBusy(false); setVerified(false); captcha.current?.reset() } }
   }
   return <AuthLayout spacious title={t('auth.dingtalk.createAccountTitle')} subtitle={t('auth.oauthFlow.createAccountHint')}>
-    <form className="space-y-3" onSubmit={submit}>
+    <form className="space-y-4" onSubmit={submit}>
       <input className="input w-full" id="dingtalk-email" type="email" aria-label={t('auth.emailLabel')} placeholder={t('auth.emailPlaceholder')}
         disabled={busy || sending} value={email} onChange={e => setEmail(e.target.value)} required />
       <input className="input w-full" id="dingtalk-password" type="password" autoComplete="new-password" aria-label={t('auth.passwordLabel')}

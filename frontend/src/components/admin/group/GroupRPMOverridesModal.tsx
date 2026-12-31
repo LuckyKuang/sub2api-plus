@@ -284,8 +284,8 @@ export default function GroupRPMOverridesModal(props: Props) {
   return (
     <>
       <BaseDialog open={props.show} title={t('admin.groups.rpmOverridesTitle')} width="wide" onClose={handleClose}>
-        {props.group ? <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-3 rounded-lg surface-inset px-4 py-2.5 text-sm">
+        {props.group ? <div className="modal-section">
+          <div className="flex flex-wrap items-center gap-3 surface-subcard px-4 py-2.5 text-sm">
             <span className={cls("inline-flex items-center gap-1.5", platformColorClass)}>
               <PlatformIcon platform={props.group.platform} size="sm" />
               {" "}
@@ -296,7 +296,7 @@ export default function GroupRPMOverridesModal(props: Props) {
             <span className="surface-muted">|</span>
             <span className="surface-muted">{t('admin.groups.groupRpmDefault')}{": "}{props.group.rpm_limit || 0}</span>
           </div>
-          <div className="rounded-lg border border-[var(--surface-edge)] p-3">
+          <div className="surface-subcard p-3">
             <h4 className="mb-2 text-sm font-medium surface-muted">{t('admin.groups.addUserRpm')}</h4>
             <div className="flex items-end gap-2">
               <div className="relative flex-1">
@@ -353,7 +353,7 @@ export default function GroupRPMOverridesModal(props: Props) {
           </div> : <div>
             <h4 className="mb-2 text-sm font-medium surface-muted">{t('admin.groups.rpmOverrides')}{" ("}{localEntries.length}{") "}</h4>
             {localEntries.length === 0 ? <div className="py-6 text-center text-sm surface-muted">{t('admin.groups.noRpmOverrides')}</div> : <div>
-              <div className="overflow-hidden rounded-lg border border-[var(--surface-edge)]">
+              <div className="overflow-hidden surface-subcard">
                 <div className="record-table-scroll max-h-[420px] overflow-auto">
                   <table className="record-table w-full min-w-max text-sm">
                     <thead className="sticky top-0 z-[1]">

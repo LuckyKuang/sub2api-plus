@@ -154,12 +154,12 @@ export default function ChannelStatusV3View() {
   return (
     <>
       <div className="service-status workspace-page w-full">
-        <header className="card workspace-fixed status-heading flex flex-wrap items-center justify-between gap-2.5">
-          <div>
-            <h1 className="text-lg font-semibold text-gray-900 dark:text-white sm:text-xl">{t('channelMonitorV3.title')}</h1>
-            <p className="mt-0.5 text-xs surface-muted">{t('channelMonitorV3.subtitle')}</p>
+        <header className="card workspace-fixed page-head-card status-heading">
+          <div className="page-head-copy">
+            <h1 className="page-head-title">{t('channelMonitorV3.title')}</h1>
+            <p className="page-head-desc">{t('channelMonitorV3.subtitle')}</p>
           </div>
-          <div className="flex items-center gap-2.5 text-xs surface-muted">
+          <div className="page-head-actions text-xs surface-muted">
             <span data-testid="current-through">{t('channelMonitorV3.observed')}{" "}{time(snapshot?.current_through)}</span>
             <button className="btn btn-secondary px-2.5" disabled={loading} aria-label={t('common.refresh')} onClick={load}><Icon className={cls(loading ? 'animate-spin' : '')} name="refresh" size="sm" /></button>
           </div>
@@ -267,9 +267,9 @@ export default function ChannelStatusV3View() {
               </button>
             ))}
           </div>
-          {!platforms.length ? <p className="py-10 text-center text-sm surface-muted">
+          {!platforms.length ? <div className="card state-card text-sm surface-muted">
             {t(snapshot.monitoring_enabled ? 'channelMonitorV3.emptyPlatforms' : 'channelMonitorV3.monitoringDisabled')}
-          </p> : null}
+          </div> : null}
         </section> : <section className="status-events-panel" id="v3-events-panel" role="tabpanel" aria-labelledby="v3-events-tab">
           <div className="workspace-fixed flex justify-between text-xs surface-muted">
             <span>{t('channelMonitorV3.events')}</span>
@@ -304,7 +304,7 @@ export default function ChannelStatusV3View() {
                 </div>
               </details>
             ))}
-            {!incidents.length ? <p className="py-10 text-center text-sm surface-muted">{t('channelMonitorV3.emptyEvents')}</p> : null}
+            {!incidents.length ? <div className="card state-card text-sm surface-muted">{t('channelMonitorV3.emptyEvents')}</div> : null}
           </div>
         </section>}<footer className="card workspace-fixed status-footer">
           {tab === 'platforms' ? <div className="flex flex-wrap gap-3 text-[11px] surface-muted">

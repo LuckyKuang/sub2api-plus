@@ -10,7 +10,7 @@ async function settings(page: Page, overrides: Record<string, unknown> = {}) {
 }
 
 for (const [scheme, canvas, field] of [
-  ['light', 'rgb(255, 255, 255)', 'rgb(255, 255, 255)'],
+  ['light', 'rgb(242, 244, 241)', 'rgb(255, 255, 255)'],
   ['dark', 'rgb(10, 10, 7)', 'rgb(10, 10, 7)'],
 ] as const) {
   test(`system ${scheme} palette applies to the login page before any user choice`, async ({ page }) => {
@@ -29,7 +29,7 @@ test('home to login keeps the user theme and permits reversing it without submit
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/home')
   await expect(page.getByRole('heading', { name: 'Gateway' })).toBeVisible()
-  await expect(page.getByText('One-Click Access')).toBeVisible()
+  await expect(page.getByText('One endpoint, every model')).toBeVisible()
   await page.getByRole('button', { name: 'Switch to Dark Mode' }).click()
   await page.getByRole('link', { name: 'Get Started' }).click()
   await page.reload()
@@ -37,11 +37,11 @@ test('home to login keeps the user theme and permits reversing it without submit
   await page.locator('#email').fill('draft@example.test')
   await page.getByRole('button', { name: 'Switch to Light Mode' }).click()
   await expect(page.locator('#email')).toHaveValue('draft@example.test')
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(242, 244, 241)')
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.reload()
   await expect(page.getByRole('button', { name: 'Switch to Dark Mode' })).toBeVisible()
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(242, 244, 241)')
 })
 
 test('compact home uses branding and omits the full landing content', async ({ page }) => {

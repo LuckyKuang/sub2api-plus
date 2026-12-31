@@ -111,8 +111,8 @@ export function QualityHistory({ plan, onClose }: { plan: QualityPlan; onClose()
     setCompareIds([])
     setIds(current => current.includes(id) ? current.filter(value => value !== id) : current.length < 4 ? [...current, id] : current)
   }
-  return <section className="card min-w-0 space-y-4 p-5" data-testid="quality-history">
-    <div className="flex flex-wrap items-center justify-between gap-3">
+  return <section className="card min-w-0" data-testid="quality-history">
+    <div className="section-head items-center">
       <div className="flex min-w-0 flex-wrap items-center gap-2.5">
         <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--surface-edge)] bg-[var(--surface-soft)] surface-muted"><PlatformIcon platform={plan.platform} /></span>
         <div className="min-w-0">
@@ -127,6 +127,7 @@ export function QualityHistory({ plan, onClose }: { plan: QualityPlan; onClose()
         <button type="button" className="btn btn-secondary" onClick={onClose}><Icon name="x" size="sm" />{t('admin.qualityInspection.close')}</button>
       </div>
     </div>
+    <div className="section-body space-y-4">
     {history.error && <p role="alert">{history.error.message}</p>}
     <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
       <div className="min-w-0 space-y-2" data-testid="quality-rounds">
@@ -153,5 +154,6 @@ export function QualityHistory({ plan, onClose }: { plan: QualityPlan; onClose()
       <h3 className="text-sm font-medium">{t('admin.qualityInspection.compareResult')}</h3>
       <div className="grid gap-3 md:grid-cols-2">{compare.data.map(item => <ComparedResult key={item.id} item={item} />)}</div>
     </div>}
+    </div>
   </section>
 }

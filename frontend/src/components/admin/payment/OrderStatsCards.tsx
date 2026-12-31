@@ -12,50 +12,40 @@ function formatMoney(currency: string, amount: number): string {
 export function OrderStatsCards({ stats }: { stats: DashboardStats }) {
   const { t } = useTranslation()
   return <div className="grid grid-cols-1 gap-4 min-[375px]:grid-cols-2 lg:grid-cols-4">
-    <div className="card min-w-0 p-4">
-      <div className="flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:items-center">
-        <div className="rounded-lg bg-green-100/[0.15] p-2 dark:bg-green-900/30">
-          <Icon name="dollar" size="md" className="text-green-600 dark:text-green-400" strokeWidth={2} />
-        </div>
-        <div className="min-w-0 max-w-full [overflow-wrap:anywhere]">
-          <p className="text-xs font-medium surface-muted">{t('payment.admin.todayRevenue')}</p>
-          {sortedAmounts(stats.today_amount).map(([currency, amount]) => <p key={currency} className="text-xl font-bold text-gray-900 dark:text-white">{formatMoney(currency, amount)}</p>)}
-          <p className="text-xs surface-muted">{stats.today_count} {t('payment.admin.orders')}</p>
-        </div>
+    <div className="card kpi-card">
+      <div className="kpi-top">
+        <span className="min-w-0 truncate">{t('payment.admin.todayRevenue')}</span>
+        <span className="kpi-icon"><Icon name="dollar" size="sm" /></span>
       </div>
-    </div>
-    <div className="card min-w-0 p-4">
-      <div className="flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:items-center">
-        <div className="rounded-lg bg-blue-100/[0.15] p-2 dark:bg-blue-900/30">
-          <Icon name="creditCard" size="md" className="text-blue-600 dark:text-blue-400" strokeWidth={2} />
-        </div>
-        <div className="min-w-0 max-w-full [overflow-wrap:anywhere]">
-          <p className="text-xs font-medium surface-muted">{t('payment.admin.totalRevenue')}</p>
-          {sortedAmounts(stats.total_amount).map(([currency, amount]) => <p key={currency} className="text-xl font-bold text-gray-900 dark:text-white">{formatMoney(currency, amount)}</p>)}
-          <p className="text-xs surface-muted">{stats.total_count} {t('payment.admin.orders')}</p>
-        </div>
+      <div className="kpi-value">
+        {sortedAmounts(stats.today_amount).map(([currency, amount]) => <span key={currency} className="block">{formatMoney(currency, amount)}</span>)}
       </div>
+      <p className="kpi-meta">{stats.today_count} {t('payment.admin.orders')}</p>
     </div>
-    <div className="card min-w-0 p-4">
-      <div className="flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:items-center">
-        <div className="rounded-lg bg-purple-100/[0.15] p-2 dark:bg-purple-900/30">
-          <Icon name="chart" size="md" className="text-purple-600 dark:text-purple-400" strokeWidth={2} />
-        </div>
-        <div className="min-w-0 max-w-full [overflow-wrap:anywhere]">
-          <p className="text-xs font-medium surface-muted">{t('payment.admin.todayOrders')}</p>
-          <p className="text-xl font-bold text-gray-900 dark:text-white">{stats.today_count}</p>
-        </div>
+    <div className="card kpi-card">
+      <div className="kpi-top">
+        <span className="min-w-0 truncate">{t('payment.admin.totalRevenue')}</span>
+        <span className="kpi-icon"><Icon name="creditCard" size="sm" /></span>
       </div>
+      <div className="kpi-value">
+        {sortedAmounts(stats.total_amount).map(([currency, amount]) => <span key={currency} className="block">{formatMoney(currency, amount)}</span>)}
+      </div>
+      <p className="kpi-meta">{stats.total_count} {t('payment.admin.orders')}</p>
     </div>
-    <div className="card min-w-0 p-4">
-      <div className="flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:items-center">
-        <div className="rounded-lg bg-amber-100/[0.15] p-2 dark:bg-amber-900/30">
-          <Icon name="chart" size="md" className="text-amber-600 dark:text-amber-400" strokeWidth={2} />
-        </div>
-        <div className="min-w-0 max-w-full [overflow-wrap:anywhere]">
-          <p className="text-xs font-medium surface-muted">{t('payment.admin.avgAmount')}</p>
-          {sortedAmounts(stats.avg_amount).map(([currency, amount]) => <p key={currency} className="text-xl font-bold text-gray-900 dark:text-white">{formatMoney(currency, amount)}</p>)}
-        </div>
+    <div className="card kpi-card">
+      <div className="kpi-top">
+        <span className="min-w-0 truncate">{t('payment.admin.todayOrders')}</span>
+        <span className="kpi-icon"><Icon name="chart" size="sm" /></span>
+      </div>
+      <p className="kpi-value">{stats.today_count}</p>
+    </div>
+    <div className="card kpi-card">
+      <div className="kpi-top">
+        <span className="min-w-0 truncate">{t('payment.admin.avgAmount')}</span>
+        <span className="kpi-icon"><Icon name="chart" size="sm" /></span>
+      </div>
+      <div className="kpi-value">
+        {sortedAmounts(stats.avg_amount).map(([currency, amount]) => <span key={currency} className="block">{formatMoney(currency, amount)}</span>)}
       </div>
     </div>
   </div>

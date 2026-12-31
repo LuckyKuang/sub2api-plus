@@ -47,11 +47,14 @@ export default function SetupWizardPage() {
     if (active.current) setError(t('setup.status.timeout'))
   }
   const stepLabels = [t('setup.database.title'), t('setup.redis.title'), t('setup.admin.title'), t('setup.ready.title')]
+  const stepDescriptions = [t('setup.database.description'), t('setup.redis.description'), t('setup.admin.description'), t('setup.ready.description')]
   return <main className="home-page flex min-h-screen items-center justify-center p-[var(--shell-gutter)]">
     <div className="flex w-full min-w-0 max-w-2xl flex-col gap-[var(--shell-gap)]" aria-busy={installing || checking}>
-      <header className="shell-surface px-5 py-6">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white sm:text-3xl">{t('setup.title')}</h1>
-        <p className="mt-2 surface-muted">{t('setup.description')}</p>
+      <header className="card page-head-card">
+        <div className="page-head-copy">
+          <h1 className="page-head-title sm:text-2xl">{t('setup.title')}</h1>
+          <p className="page-head-desc">{t('setup.description')}</p>
+        </div>
       </header>
       <ol className="card flex items-center justify-center gap-2 px-3 py-5 sm:px-6">
         {stepLabels.map((label, index) => <li key={label} aria-current={index === step ? 'step' : undefined} className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center text-xs">
@@ -59,9 +62,15 @@ export default function SetupWizardPage() {
           <span className="hidden sm:block">{label}</span>
         </li>)}
       </ol>
-      <section className="card p-6 sm:p-8">
-    {step === 0 && <div className="space-y-4"><h2 className="text-xl font-semibold">{t('setup.database.title')}</h2>
-      <p className="text-sm surface-muted">{t('setup.database.description')}</p>
+      <section className="card overflow-hidden">
+        <div className="section-head">
+          <div className="card-header-stack">
+            <h2 className="card-title">{stepLabels[step]}</h2>
+            <p className="card-desc">{stepDescriptions[step]}</p>
+          </div>
+        </div>
+        <div className="section-body">
+    {step === 0 && <div className="space-y-4">
       <Input label={t('setup.database.host')} value={form.database.host} onChange={value => { setDbConnected(false); update('database', 'host', value) }} />
       <Input label={t('setup.database.port')} type="number" value={form.database.port} onChange={value => { setDbConnected(false); update('database', 'port', Number(value)) }} />
       <Input label={t('setup.database.username')} value={form.database.user} onChange={value => { setDbConnected(false); update('database', 'user', value) }} />
@@ -70,8 +79,7 @@ export default function SetupWizardPage() {
       <label className="block"><span className="input-label">{t('setup.database.sslMode')}</span><Select className="w-full" searchable={false} value={form.database.sslmode} options={[{ value: 'disable', label: 'disable' }, { value: 'require', label: 'require' }, { value: 'verify-full', label: 'verify-full' }]} onChange={value => { setDbConnected(false); update('database', 'sslmode', String(value)) }} /></label>
       <Button variant="secondary" loading={checking} onClick={() => void dbTest()}>{t('setup.status.testConnection')}</Button>{dbConnected && <p role="status" className="text-green-600">{t('setup.status.success')}</p>}
     </div>}
-    {step === 1 && <div className="space-y-4"><h2 className="text-xl font-semibold">{t('setup.redis.title')}</h2>
-      <p className="text-sm surface-muted">{t('setup.redis.description')}</p>
+    {step === 1 && <div className="space-y-4">
       <Input label={t('setup.redis.host')} value={form.redis.host} onChange={value => { setRedisConnected(false); update('redis', 'host', value) }} />
       <Input label={t('setup.redis.port')} type="number" value={form.redis.port} onChange={value => { setRedisConnected(false); update('redis', 'port', Number(value)) }} />
       <Input label={t('setup.redis.username')} value={form.redis.username} onChange={value => { setRedisConnected(false); update('redis', 'username', value) }} />
@@ -80,24 +88,26 @@ export default function SetupWizardPage() {
       <Checkbox label={t('setup.redis.enableTls')} checked={form.redis.enable_tls} onChange={checked => { setRedisConnected(false); update('redis', 'enable_tls', checked) }} />
       <Button variant="secondary" loading={checking} onClick={() => void redisTest()}>{t('setup.status.testConnection')}</Button>{redisConnected && <p role="status" className="text-green-600">{t('setup.status.success')}</p>}
     </div>}
-    {step === 2 && <div className="space-y-4"><h2 className="text-xl font-semibold">{t('setup.admin.title')}</h2>
-      <p className="text-sm surface-muted">{t('setup.admin.description')}</p>
+    {step === 2 && <div className="space-y-4">
       <Input id="setup-admin-email" label={t('setup.admin.email')} type="email" autoComplete="email" value={form.admin.email} onChange={value => update('admin', 'email', value)} />
       <Input id="setup-admin-password" label={t('setup.admin.password')} type="password" autoComplete="new-password" value={form.admin.password} onChange={value => update('admin', 'password', value)} error={form.admin.password && !passwordValid ? t('setup.admin.passwordLengthError') : undefined} />
       <Input id="setup-admin-confirm" label={t('setup.admin.confirmPassword')} type="password" autoComplete="new-password" value={confirm} onChange={setConfirm} error={confirm && confirm !== form.admin.password ? t('setup.admin.passwordMismatch') : undefined} />
     </div>}
-    {step === 3 && <div className="space-y-4"><h2 className="text-xl font-semibold">{t('setup.ready.title')}</h2><p className="surface-muted">{t('setup.ready.description')}</p>
+    {step === 3 && <div className="space-y-4">
       <div className="surface-subcard p-4"><p className="surface-muted">{t('setup.ready.database')}</p><p>{form.database.user}@{form.database.host}:{form.database.port}/{form.database.dbname}</p></div>
       <div className="surface-subcard p-4"><p className="surface-muted">{t('setup.ready.redis')}</p><p>{form.redis.host}:{form.redis.port}</p></div>
       <div className="surface-subcard p-4"><p className="surface-muted">{t('setup.ready.adminEmail')}</p><p>{form.admin.email}</p></div>
     </div>}
-    {error && <p role="alert" className="mt-5 text-sm text-red-600">{error}</p>}
-    {installed && <p role="status" className="mt-5 text-green-600">{serviceReady ? t('setup.status.redirecting') : t('setup.status.restarting')}</p>}
-    <div className="mt-8 flex justify-between">{step > 0 && !installed ? <Button variant="secondary" disabled={installing || checking} onClick={() => { setStep(value => value - 1); setError('') }}>{t('common.back')}</Button> : <span />}
-      {step < 3 ? <Button disabled={!canProceed || checking} onClick={() => { setStep(value => value + 1); setError('') }}>{t('common.next')}</Button> : !installed && <Button loading={installing} onClick={() => void performInstall()}>{t('setup.status.completeInstallation')}</Button>}
-    </div>
-    <p className="mt-6 text-center text-xs surface-muted"><Link to="/home">{t('errors.backToHome')}</Link></p>
+        </div>
       </section>
+      <div className="card flex flex-col gap-3 p-3 sm:p-4">
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        {installed && <p role="status" className="text-green-600">{serviceReady ? t('setup.status.redirecting') : t('setup.status.restarting')}</p>}
+        <div className="flex justify-between">{step > 0 && !installed ? <Button variant="secondary" disabled={installing || checking} onClick={() => { setStep(value => value - 1); setError('') }}>{t('common.back')}</Button> : <span />}
+          {step < 3 ? <Button disabled={!canProceed || checking} onClick={() => { setStep(value => value + 1); setError('') }}>{t('common.next')}</Button> : !installed && <Button loading={installing} onClick={() => void performInstall()}>{t('setup.status.completeInstallation')}</Button>}
+        </div>
+      </div>
+      <p className="text-center text-xs surface-muted"><Link to="/home">{t('errors.backToHome')}</Link></p>
     </div>
   </main>
 }

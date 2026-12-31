@@ -263,7 +263,7 @@ export default function EventWorkspace(props: Props) {
               {eventTableHead(false)}
             </table>
           </div>
-          <div ref={viewportRef} className="record-table-scroll workspace-table-viewport overflow-x-auto rounded-lg border border-[var(--surface-edge)]"
+          <div ref={viewportRef} className="surface-subcard record-table-scroll workspace-table-viewport overflow-x-auto"
             data-test="event-table-scroll" data-static-table-body-viewport>
             <table ref={tableRef} className="record-table min-w-[1420px] w-full text-left text-sm static-table-source"
               style={sty({ '--static-table-head-height': `${headerGeometry.height}px` })}>
@@ -324,7 +324,7 @@ export default function EventWorkspace(props: Props) {
               </tbody>
             </table>
           </div>
-        </div> : <div ref={viewportRef} className="record-table-scroll workspace-table-viewport overflow-x-auto rounded-lg border border-[var(--surface-edge)]"
+        </div> : <div ref={viewportRef} className="surface-subcard record-table-scroll workspace-table-viewport overflow-x-auto"
           data-test="event-table-scroll">
           <table ref={tableRef} className="record-table min-w-[1420px] w-full text-left text-sm">
             {eventTableHead(false)}

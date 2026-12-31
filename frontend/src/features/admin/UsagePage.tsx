@@ -510,8 +510,8 @@ export default function UsagePage() {
 
   return <>
     <div className="workspace-page usage-workspace">
-      <div className="usage-query-card card workspace-fixed flex flex-col gap-3 px-5 py-3" data-testid="usage-query-card">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="usage-query-card card workspace-fixed flex flex-col" data-testid="usage-query-card">
+        <div className="section-head flex flex-wrap items-center justify-between gap-4">
           <div className="usage-detail-tabs card-tabs" role="tablist" aria-label={t('usage.tabs.usage')}>
             {detailTabs.map(tab => <button key={tab.key} data-tab={tab.key} type="button" role="tab"
               aria-selected={activeTab === tab.key} data-testid="usage-detail-tab" className="card-tab"
@@ -540,7 +540,7 @@ export default function UsagePage() {
           </p> : null}
         </div>
 
-        <div className="usage-record-controls border-t border-[var(--surface-edge)] pt-3">
+        <div className="usage-record-controls section-body">
           {activeTab !== 'disconnects' ? <UsageFilters
             ref={usageFiltersRef}
             className="workspace-fixed"

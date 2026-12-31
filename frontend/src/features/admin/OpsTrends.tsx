@@ -77,9 +77,9 @@ export function OpsThroughputTrendChart({ points, loading, timeRange, topGroups,
     link.download = 'ops-throughput-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.png'
     link.click()
   }
-  return <div className="glass-surface flex h-[360px] min-w-0 flex-col p-6">
-    <div data-testid="throughput-chart-header" className="mb-4 flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <h3 className="flex min-w-0 items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
+  return <div className="card flex h-[360px] min-w-0 flex-col">
+    <div data-testid="throughput-chart-header" className="section-head flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <h3 className="card-title flex min-w-0 items-center gap-2">
         <svg className="h-4 w-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>
         {t('admin.ops.throughputTrend')}<HelpTooltip content={t('admin.ops.tooltips.throughputTrend')} />
       </h3>
@@ -94,6 +94,7 @@ export function OpsThroughputTrendChart({ points, loading, timeRange, topGroups,
         <button type="button" className={action} disabled={!ready} title={t('admin.ops.charts.downloadChartHint')} onClick={download}>{t('admin.ops.charts.downloadChart')}</button>
       </div>
     </div>
+    <div className="section-body flex min-h-0 min-w-0 flex-1 flex-col">
     {!!(topGroups?.length || byPlatform?.length) && <div className="mb-3 flex flex-wrap gap-2">
       {topGroups?.length ? topGroups.map(group => <button type="button" key={group.group_id} className={chip} onClick={() => onGroup(group.group_id)}>
         <span className="max-w-[180px] truncate">{group.group_name || '#' + group.group_id}</span>
@@ -111,6 +112,7 @@ export function OpsThroughputTrendChart({ points, loading, timeRange, topGroups,
         ],
       }} /> : <Placeholder loading={loading} description={t('admin.ops.charts.emptyRequest')} />}
     </div>
+    </div>
   </div>
 }
 
@@ -123,9 +125,9 @@ export function OpsErrorTrendChart({ points, loading, timeRange, onDetails }: Tr
   const request = points.some(p => p.error_count_sla > 0)
   const upstream = points.some(p => p.upstream_error_count_excl_429_529 > 0 || p.upstream_429_count > 0 || p.upstream_529_count > 0)
   const ready = request || points.some(p => p.upstream_error_count_excl_429_529 > 0 || p.business_limited_count > 0)
-  return <div data-testid="ops-error-trend-chart" className="glass-surface flex min-w-0 flex-col p-6 md:h-[360px]">
-    <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-2">
-      <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
+  return <div data-testid="ops-error-trend-chart" className="card flex min-w-0 flex-col md:h-[360px]">
+    <div className="section-head shrink-0">
+      <h3 className="card-title flex items-center gap-2">
         <svg className="h-4 w-4 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6" /></svg>
         {t('admin.ops.errorTrend')}<HelpTooltip content={t('admin.ops.tooltips.errorTrend')} />
       </h3>
@@ -134,6 +136,7 @@ export function OpsErrorTrendChart({ points, loading, timeRange, onDetails }: Tr
         <button type="button" className={action} disabled={!upstream} onClick={() => onDetails('excluded')}>{t('admin.ops.errorDetails.upstreamErrors')}</button>
       </div>
     </div>
+    <div className="section-body flex min-h-0 min-w-0 flex-1 flex-col">
     <div data-testid="ops-error-trend-plot" className="relative h-[200px] min-w-0 md:min-h-0 md:flex-1">
       {ready ? <Line options={options(dark)} data={{
         labels: points.map(p => historyLabel(p.bucket_start, timeRange)),
@@ -144,6 +147,7 @@ export function OpsErrorTrendChart({ points, loading, timeRange, onDetails }: Tr
         ],
       }} /> : <Placeholder loading={loading} description={t('admin.ops.charts.emptyError')} />}
     </div>
+    </div>
   </div>
 }
 
@@ -152,13 +156,14 @@ export function OpsSwitchRateTrendChart({ points, loading }: { points: OpsThroug
   const dark = useDocumentDarkMode()
   const settings = options(dark)
   const label = t('admin.ops.switchRate')
-  return <div className="glass-surface flex h-[360px] min-w-0 flex-col p-6">
-    <div className="mb-4 flex shrink-0 items-center justify-between">
-      <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
+  return <div className="card flex h-[360px] min-w-0 flex-col">
+    <div className="section-head shrink-0">
+      <h3 className="card-title flex items-center gap-2">
         <svg className="h-4 w-4 text-teal-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 7h10M7 12h6m-6 5h3" /></svg>
         {t('admin.ops.switchRateTrend')}<HelpTooltip content={t('admin.ops.tooltips.switchRateTrend')} />
       </h3>
     </div>
+    <div className="section-body flex min-h-0 min-w-0 flex-1 flex-col">
     <div className="relative min-h-0 min-w-0 flex-1">
       {points.some(p => p.request_count > 0) ? <Line options={{
         ...settings,
@@ -168,6 +173,7 @@ export function OpsSwitchRateTrendChart({ points, loading }: { points: OpsThroug
         labels: points.map(p => historyLabel(p.bucket_start, '5h')),
         datasets: [series(label, points.map(p => p.request_count > 0 ? (p.switch_count ?? 0) / p.request_count : 0), '#14b8a6')],
       }} /> : <Placeholder loading={loading} description={t('admin.ops.charts.emptyRequest')} />}
+    </div>
     </div>
   </div>
 }

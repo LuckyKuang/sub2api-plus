@@ -49,10 +49,10 @@ export default function ProfilePasswordForm(rawProps: Props) {
 
   return (
     <div data-support-readonly="" className={cls(embedded ? 'space-y-4' : 'card', rawProps.className)}>
-      {!embedded ? <div className="border-b border-[var(--surface-edge)] px-6 py-4">
-        <h2 className="text-lg font-medium text-gray-900 dark:text-white">{t('profile.changePassword')}</h2>
+      {!embedded ? <div className="section-head">
+        <h2 className="card-title">{t('profile.changePassword')}</h2>
       </div> : null}
-      <div className={cls(embedded ? '' : 'px-6 py-6')}>
+      <div className={cls(embedded ? '' : 'section-body')}>
         <form className="max-w-[460px] space-y-4"
           onSubmit={event => { event.preventDefault(); handleChangePassword() }}>
           {embedded ? <div>

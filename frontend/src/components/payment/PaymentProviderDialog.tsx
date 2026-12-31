@@ -691,7 +691,7 @@ export default function PaymentProviderDialog(props: Props) {
                     <h4 className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.settings.payment.providerConfig')}</h4>
                     {paymentGuide ? <HelpTooltip
                         widthClass="w-80"
-                        triggerContent={<Fragment><button className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--surface-edge)] text-[11px] font-semibold transition-colors hover:border-primary-500 hover:text-primary-600 dark:hover:border-primary-400 dark:hover:text-primary-400 surface-control surface-muted"
+                        triggerContent={<Fragment><button className="inline-flex h-5 w-5 items-center justify-center rounded-lg border border-[var(--surface-edge)] text-[11px] font-semibold transition-colors hover:border-primary-500 hover:text-primary-600 dark:hover:border-primary-400 dark:hover:text-primary-400 surface-control surface-muted"
                             type="button"
                             aria-label={t('admin.settings.payment.paymentGuideTrigger')}>{" ? "}</button></Fragment>}>
                         <div className="space-y-3">
@@ -779,7 +779,7 @@ export default function PaymentProviderDialog(props: Props) {
                               placeholder={defaultBaseUrl}
                               value={notifyBaseUrl ?? ''}
                               onChange={($event: any) => { setNotifyBaseUrl($event.target.value) }} />
-                            <span className="inline-flex items-center whitespace-nowrap rounded-r-lg border border-[var(--surface-edge)] surface-inset px-3 text-xs surface-muted">{callbackPaths.notifyUrl}</span>
+                            <span className="inline-flex items-center whitespace-nowrap rounded-r-xl border border-[var(--surface-edge)] surface-inset px-3 text-xs surface-muted">{callbackPaths.notifyUrl}</span>
                           </div>
                         </div> : null}
                       {callbackPaths.returnUrl ? <div>
@@ -790,13 +790,13 @@ export default function PaymentProviderDialog(props: Props) {
                               placeholder={defaultBaseUrl}
                               value={returnBaseUrl ?? ''}
                               onChange={($event: any) => { setReturnBaseUrl($event.target.value) }} />
-                            <span className="inline-flex items-center whitespace-nowrap rounded-r-lg border border-[var(--surface-edge)] surface-inset px-3 text-xs surface-muted">{callbackPaths.returnUrl}</span>
+                            <span className="inline-flex items-center whitespace-nowrap rounded-r-xl border border-[var(--surface-edge)] surface-inset px-3 text-xs surface-muted">{callbackPaths.returnUrl}</span>
                           </div>
                         </div> : null}
                     </div> : null}
                   {providerWebhookUrl ? <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50/[0.15] p-3 dark:border-blue-800/50 dark:bg-blue-900/20">
                       <p className="text-xs text-blue-700 dark:text-blue-300">{t(providerWebhookHint)}</p>
-                      <code className="mt-1 block break-all rounded bg-blue-100/[0.15] px-2 py-1 text-xs text-blue-800 dark:bg-blue-900/40 dark:text-blue-200">{providerWebhookUrl}</code>
+                      <code className="mt-1 block break-all rounded-md bg-blue-100/[0.15] px-2 py-1 text-xs text-blue-800 dark:bg-blue-900/40 dark:text-blue-200">{providerWebhookUrl}</code>
                       {form.provider_key === 'stripe' ? <p className="mt-2 text-xs leading-relaxed text-blue-700 dark:text-blue-300">
                           {t('admin.settings.payment.stripeWebhookApiVersionHint', { version: STRIPE_SDK_API_VERSION })}
                         </p> : null}
