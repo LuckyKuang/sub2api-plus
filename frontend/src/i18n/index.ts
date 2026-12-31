@@ -13,9 +13,10 @@ const loaders: Record<LocaleCode, () => Promise<{ default: Record<string, unknow
 const loaded = new Set<LocaleCode>()
 
 // legacy dictionaries also use pipes in shell commands, field hints and character
-// sets. Split only a pair of word forms or variants sharing the same counter.
+// sets. Split only a pair of word forms or variants sharing the same counter, and
+// normalize the legacy literal brace and at-sign escapes into plain characters.
 export function pluralCompatible(value: unknown): unknown {
-  if (typeof value === 'string') return value.replaceAll("{'@'}", '@')
+  if (typeof value === 'string') return value.replaceAll("{'@'}", '@').replaceAll("{'{'}", '{').replaceAll("{'}'}", '}')
   if (Array.isArray(value)) return value.map(pluralCompatible)
   if (!value || typeof value !== 'object') return value
   const output: Record<string, unknown> = {}

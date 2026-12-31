@@ -4,11 +4,10 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import baseline from '../../compat-baseline.json'
 
-// The Vue-style compatibility layer is retired file by file. New code must use
-// React state and effects; the baseline only shrinks as files are converted.
+// The Vue-style compatibility layer is retired. New code must use React state
+// and effects; the baseline must stay empty.
 const here = dirname(fileURLToPath(import.meta.url))
 const srcRoot = resolve(here, '../..')
-const compatModules = new Set(['lib/compatRuntime.ts', 'lib/compatServices.ts'])
 const IMPORT_PATTERN = /from\s+['"]@\/lib\/compat(?:Runtime|Services)['"]/
 
 function collectSourceFiles(dir: string): string[] {
@@ -22,7 +21,6 @@ function collectSourceFiles(dir: string): string[] {
 
 const consumers = collectSourceFiles(srcRoot)
   .map(file => relative(srcRoot, file).split(sep).join('/'))
-  .filter(path => !compatModules.has(path))
   .filter(path => IMPORT_PATTERN.test(readFileSync(resolve(srcRoot, path), 'utf8')))
   .sort()
 
@@ -33,7 +31,7 @@ describe('compat runtime migration guard', () => {
     const added = consumers.filter(path => !recorded.has(path))
     const stale = [...recorded].filter(path => !actual.has(path)).sort()
     expect(added, 'new files must use React hooks/state instead of compatRuntime/compatServices').toEqual([])
-    expect(stale, 'converted files must be removed from src/compat-baseline.json').toEqual([])
+    expect(stale, 'stale entries must be removed from src/compat-baseline.json').toEqual([])
   })
 
   it('keeps the baseline list unique and sorted', () => {

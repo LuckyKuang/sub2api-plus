@@ -122,7 +122,7 @@ describe('proxy management single and batch probe ownership', () => {
     notify.error.mockClear()
     notify.info.mockClear()
     view.unmount()
-    // compatRuntime defers unmount hooks to a macrotask.
+    // Let unmount cleanup effects settle before resolving the pending request.
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
     await act(async () => {
       if (outcome === 'success') pending.resolve(result('OLD PAGE'))

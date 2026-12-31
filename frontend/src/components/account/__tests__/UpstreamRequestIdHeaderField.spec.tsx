@@ -28,7 +28,7 @@ describe('UpstreamRequestIdHeaderField', () => {
     expect(document.querySelectorAll('code')).toHaveLength(0)
   })
 
-  it('binds the header name through v-model', () => {
+  it('binds the header name through the controlled input', () => {
     const update = vi.fn()
     render(<UpstreamRequestIdHeaderField platform="openai" type="apikey" modelValue="X-Request-ID" onUpdateModelValue={update} />)
     const input = screen.getByTestId('upstream-request-id-header')

@@ -172,7 +172,7 @@ export function isFeatureFlagEnabled(flag: FeatureFlagDefinition): boolean {
 /**
  * Pure resolver behind `isFeatureFlagEnabled`. Use it when the caller already
  * holds a settings object (e.g. a store instance from `@/stores`) and should
- * not reach for `useAppStore` itself — keeps views testable without Pinia.
+ * not reach for `useAppStore` itself — keeps views testable without the store.
  */
 export function resolveFeatureFlag(
   settings: Partial<PublicSettings> | null | undefined,

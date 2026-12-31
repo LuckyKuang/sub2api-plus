@@ -20,11 +20,11 @@ Applying shared appearance through AppShell does not opt administrator pages
 into the user layout's centered width or horizontal padding.
 
 Locale modules remain lazy-loaded TypeScript strings. Production and Vitest use
-the React i18next runtime with the pinned `@intlify/message-compiler` validation
-dependency; no runtime `unsafe-eval` is used. Keep the message compiler pinned
-to its reviewed version. Runtime regressions cover English/Chinese switching,
-named/list interpolation, plurals, fallback, trusted onboarding HTML and
-message-compilation safety.
+the React i18next runtime with single-brace interpolation; no runtime
+`unsafe-eval` is used. Locale tests verify placeholder parity, valid literal
+escapes and message syntax without a compiler dependency. Runtime regressions
+cover English/Chinese switching, named/list interpolation, plurals, fallback,
+trusted onboarding HTML and message safety.
 Trusted tour markup remains separate from user-provided content; existing Markdown
 sanitization and sandboxed email previews retain their own protections.
 

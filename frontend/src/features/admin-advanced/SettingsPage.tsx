@@ -2608,7 +2608,7 @@ export function useSettingsPageController(props: any) {
           promo_code_enabled: stateRef.current.form.promo_code_enabled,
           invitation_code_enabled: stateRef.current.form.invitation_code_enabled,
           password_reset_enabled: stateRef.current.form.password_reset_enabled,
-          // 清空数字框时 v-model.number 会得到空串，后端 int 字段解析空串会 400 拒绝整次保存；
+          // 清空数字框会得到空串，后端 int 字段解析空串会 400 拒绝整次保存；
           // 空/非法值回退默认 180（与后端 parseAuditLogRetentionDays("") 语义一致，0 仍表示永久保留）。
           audit_log_retention_days: Number.isFinite(stateRef.current.form.audit_log_retention_days)
             ? stateRef.current.form.audit_log_retention_days
@@ -3996,9 +3996,9 @@ export function useSettingsPageController(props: any) {
 
     
 
-    // `rate` is typed as string|number because <input type="number"> makes legacy's
-    // v-model auto-cast the bound value to a Number on every keystroke. We keep
-    // both shapes and normalize at read time.
+    // `rate` is typed as string|number because the controlled <input type="number">
+    // may hold either the raw string or a parsed number. We keep both shapes and
+    // normalize at read time.
 
     
 
@@ -4053,10 +4053,10 @@ export function useSettingsPageController(props: any) {
     // success, null when the field is empty (caller decides empty semantics), or
     // undefined on invalid input (after surfacing a toast).
     //
-    // Accepts unknown because <input type="number"> makes legacy's v-model coerce
-    // the value to Number on each keystroke (e.g. typing "30" lands a `30: number`
-    // in state, not a `"30": string`). String("") and (30).trim() would crash, so
-    // we normalize here instead of forcing every caller to remember.
+    // Accepts unknown because the controlled <input type="number"> may store a
+    // number (e.g. typing "30" lands a `30: number` in state, not a `"30": string`).
+    // String("") and (30).trim() would crash, so we normalize here instead of
+    // forcing every caller to remember.
     function parseRebateRate(raw: unknown): number | null | undefined {
       const s = String(raw ?? "").trim();
       if (s === "") return null;

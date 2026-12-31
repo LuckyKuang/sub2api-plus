@@ -2023,7 +2023,7 @@ function GroupsViewContent({ search }: { search: string }) {
         };
         delete (requestData as Record<string, unknown>).profit_min_margin_percent;
         delete (requestData as Record<string, unknown>).profit_safety_buffer_percent;
-        // v-model.number 清空输入框时产生 ""，转为 null 让后端设为无限制
+        // 数字输入框清空时产生 ""，转为 null 让后端设为无限制
         const emptyToNull = (v: any) => (v === "" ? null : v);
         requestData.daily_limit_usd = emptyToNull(requestData.daily_limit_usd);
         requestData.weekly_limit_usd = emptyToNull(requestData.weekly_limit_usd);
@@ -2042,7 +2042,7 @@ function GroupsViewContent({ search }: { search: string }) {
         requestData.video_rate_multiplier = normalizeRateMultiplier(
           requestData.video_rate_multiplier,
         );
-        // 媒体价格输入清空时 v-model.number 产生 ""，直接提交会被后端 *float64 反序列化拒绝（400），
+        // 媒体价格输入清空时产生 ""，直接提交会被后端 *float64 反序列化拒绝（400），
         // 创建时按"未配置"（null）处理。
         requestData.image_price_1k = emptyToNull(requestData.image_price_1k);
         requestData.image_price_2k = emptyToNull(requestData.image_price_2k);
@@ -2466,7 +2466,7 @@ function GroupsViewContent({ search }: { search: string }) {
         };
         delete (payload as Record<string, unknown>).profit_min_margin_percent;
         delete (payload as Record<string, unknown>).profit_safety_buffer_percent;
-        // v-model.number 清空输入框时产生 ""，转为 null 让后端设为无限制
+        // 数字输入框清空时产生 ""，转为 null 让后端设为无限制
         const emptyToNull = (v: any) => (v === "" ? null : v);
         payload.daily_limit_usd = emptyToNull(payload.daily_limit_usd);
         payload.weekly_limit_usd = emptyToNull(payload.weekly_limit_usd);
@@ -2485,7 +2485,7 @@ function GroupsViewContent({ search }: { search: string }) {
         payload.video_rate_multiplier = normalizeRateMultiplier(
           payload.video_rate_multiplier,
         );
-        // 媒体价格输入清空时 v-model.number 产生 ""，直接提交会被后端 *float64 反序列化拒绝（400）。
+        // 媒体价格输入清空时产生 ""，直接提交会被后端 *float64 反序列化拒绝（400）。
         // 更新语义中 null 表示"不修改"，因此清空后的字段发送 -1：后端 normalizePrice 将负价归一为
         // NULL，从而真正清除已配置的价格。
         const emptyPriceToClear = (v: any) => (v === "" || v === null ? -1 : v);

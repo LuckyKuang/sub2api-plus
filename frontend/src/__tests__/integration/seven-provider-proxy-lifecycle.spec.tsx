@@ -103,7 +103,7 @@ beforeEach(() => {
 })
 afterEach(async () => {
   cleanup()
-  // compatRuntime defers scope disposal to a macrotask.
+  // Let unmount cleanup effects settle before restoring the adapter.
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
   apiClient.defaults.adapter = originalAdapter
 })

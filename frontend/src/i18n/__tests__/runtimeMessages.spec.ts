@@ -77,4 +77,11 @@ describe('runtime locale messages', () => {
     const normalized = pluralCompatible({ selected: 'One | Many' }) as Record<string, string>
     expect(normalized).toEqual({ selected_one: 'One', selected_other: 'Many' })
   })
+
+  it('renders legacy literal brace escapes as plain text', async () => {
+    await setLocale('en')
+    const hint = t('admin.settings.gatewayForwarding.claudeOAuthSystemPromptBlocksHint')
+    expect(hint).toContain('{billing_header}')
+    expect(hint).not.toContain("{'{'}")
+  })
 })

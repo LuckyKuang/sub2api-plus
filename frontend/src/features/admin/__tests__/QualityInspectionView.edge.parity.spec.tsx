@@ -86,7 +86,7 @@ describe('quality inspection edge states and interactions', () => {
     expect(screen.getByRole('button', { name: 'New plan' })).toBeEnabled()
   })
 
-  it('wires select and toggle v-model controls into the saved payload', async () => {
+  it('wires select and toggle controls into the saved payload', async () => {
     vi.mocked(api.listQualityPlans).mockResolvedValue({ ...response(), settings: { ...response().settings, quarantine_enabled: true } })
     await mount()
     fireEvent.click(screen.getByText('New plan'))

@@ -305,7 +305,7 @@ describe("sanitizePlatformQuotasMap", () => {
     expect(result.anthropic?.monthly).toBe(null);
   });
 
-  it("空字符串（v-model.number 空输入）清洗为 null", () => {
+  it("空字符串（数字输入框空值）清洗为 null", () => {
     const result = sanitizePlatformQuotasMap({
       anthropic: { daily: "" as unknown as number, weekly: null, monthly: null },
     });
