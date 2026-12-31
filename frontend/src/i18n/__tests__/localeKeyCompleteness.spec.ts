@@ -21,7 +21,7 @@ function collectStaticSourceKeys(source: string): string[] {
 
   // Covers direct i18n.t()/t() calls in TypeScript source. Dynamic API enum
   // suffixes are covered separately in localeDynamicKeys.spec.ts.
-  const translationCalls = /(?:\bi18n\.t|\$t|\bt)\s*\(\s*(['"`])([^'"`\r\n]+)\1/g
+  const translationCalls = /\bt\s*\(\s*(['"`])([^'"`\r\n]+)\1/g
   for (const match of source.matchAll(translationCalls)) {
     const key = match[2]
     if (!key.endsWith('.') && !key.includes('${')) {
