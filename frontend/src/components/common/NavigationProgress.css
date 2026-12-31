@@ -16,9 +16,9 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgb(var(--console-accent-400, 93 163 249)) 20%,
-    rgb(var(--console-accent-500, 37 99 235)) 50%,
-    rgb(var(--console-accent-400, 93 163 249)) 80%,
+    rgb(var(--console-accent-400, 129 140 248)) 20%,
+    rgb(var(--console-accent-500, 79 70 229)) 50%,
+    rgb(var(--console-accent-400, 129 140 248)) 80%,
     transparent 100%
   );
   animation: progress-slide 1.5s ease-in-out infinite;
@@ -29,9 +29,9 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgb(var(--console-accent-500, 37 99 235)) 20%,
-    rgb(var(--console-accent-400, 93 163 249)) 50%,
-    rgb(var(--console-accent-500, 37 99 235)) 80%,
+    rgb(var(--console-accent-500, 79 70 229)) 20%,
+    rgb(var(--console-accent-400, 129 140 248)) 50%,
+    rgb(var(--console-accent-500, 79 70 229)) 80%,
     transparent 100%
   );
 }

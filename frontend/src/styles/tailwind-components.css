@@ -29,18 +29,21 @@
      breaks rather than overflowing it. */
   word-break: keep-all;
   overflow-wrap: break-word;
-  transition: background-color 150ms, border-color 150ms, color 150ms, box-shadow 150ms;
+  transition: background-color 150ms, border-color 150ms, color 150ms, box-shadow 150ms, transform 150ms, filter 150ms;
   @apply focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 focus:ring-offset-2;
   @apply disabled:transform-none disabled:cursor-not-allowed disabled:opacity-50;
 }
+.btn:not(:disabled):hover { transform: translateY(-1px); }
+.btn:not(:disabled):active { transform: scale(.97); }
 
-.btn-primary { --control-accent: var(--console-accent-500, 37 99 235); }
+.btn-primary { --control-accent: var(--console-accent-500, 79 70 229); }
 
 .btn-secondary {
   background-color: var(--surface-field);
   color: var(--surface-text);
-  border: 1px solid var(--surface-edge);
+  border: 1px solid var(--surface-edge-strong, var(--surface-edge));
 }
+.btn-secondary:not(:disabled):hover { border-color: var(--console-control-hover-edge); }
 
 .btn-ghost {
   background-color: transparent;
@@ -55,14 +58,14 @@
 
 .btn-stripe { --control-accent: 99 91 255; }
 
-.btn-airwallex { --control-accent: 37 99 235; }
+.btn-airwallex { --control-accent: 79 70 229; }
 
 .btn-alipay { --control-accent: 0 174 239; }
 
 .btn-wxpay { --control-accent: 43 183 65; }
 
 .btn-sm {
-  border-radius: var(--surface-radius-control);
+  border-radius: var(--surface-radius-tag);
   min-height: var(--control-height-sm);
   padding: 3px 10px;
   font-size: 12px;
@@ -104,15 +107,18 @@
   border: 1px solid rgb(var(--control-accent) / 35%);
 }
 .btn-primary {
-  background-color: rgb(var(--console-accent-500, 37 99 235) / var(--console-card-alpha, 1));
+  background-color: rgb(var(--console-accent-500, 79 70 229) / var(--console-card-alpha, 1));
+  background-image: var(--brand-gradient);
   border: 1px solid transparent;
   color: var(--console-primary-foreground, #ffffff);
+  box-shadow: var(--surface-glow);
 }
 .dark .btn-primary {
   --console-primary-foreground: var(--console-primary-dark-foreground, #ffffff);
 }
 .btn-primary:hover:not(:disabled) {
-  background-color: rgb(var(--console-accent-600, 30 79 214) / var(--console-card-alpha, 1));
+  background-color: rgb(var(--console-accent-600, 67 56 202) / var(--console-card-alpha, 1));
+  filter: brightness(1.06);
 }
 :is(.btn-danger, .btn-success, .btn-warning, .btn-stripe, .btn-airwallex, .btn-alipay, .btn-wxpay):hover:not(:disabled) {
   background-color: rgb(var(--control-accent) / calc(.24 * var(--console-card-alpha, 1)));
@@ -127,7 +133,7 @@
   @apply w-full min-w-0;
   border-radius: var(--surface-radius-control);
   min-height: var(--control-height);
-  padding: 5px 10px;
+  padding: 6px 12px;
   font-size: 13px;
   line-height: 18px;
   background-color: var(--surface-field);
@@ -135,7 +141,7 @@
   @apply text-gray-900 dark:text-gray-100;
   @apply placeholder:text-gray-500 dark:placeholder:text-dark-400;
   @apply transition-all duration-200;
-  @apply focus:border-primary-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500/30;
+  @apply focus:border-primary-500 focus:outline-hidden focus:ring-4 focus:ring-primary-500/20;
   @apply disabled:cursor-not-allowed disabled:opacity-60;
 }
 
@@ -144,7 +150,7 @@
   @apply w-full min-w-0;
   border-radius: var(--surface-radius-control);
   min-height: var(--control-height);
-  padding: 5px 10px;
+  padding: 6px 12px;
   font-size: 13px;
   line-height: 18px;
   background-color: var(--surface-field);
@@ -158,11 +164,11 @@
 }
 
 .select-trigger:focus {
-  @apply border-primary-500 outline-hidden ring-2 ring-primary-500/30 dark:border-primary-500;
+  @apply border-primary-500 outline-hidden ring-4 ring-primary-500/20 dark:border-primary-500;
 }
 
 .select-trigger-open {
-  @apply border-primary-500 ring-2 ring-primary-500/30 dark:border-primary-500;
+  @apply border-primary-500 ring-4 ring-primary-500/20 dark:border-primary-500;
 }
 
 .select-trigger-disabled {
@@ -211,7 +217,7 @@ input[type='number'] {
 
 .card-hover {
   @apply hover:shadow-card-hover;
-  @apply hover:border-gray-200 dark:hover:border-dark-600;
+  @apply hover:border-gray-300 dark:hover:border-dark-600;
 }
 
 .card-header {
@@ -308,11 +314,12 @@ input[type='number'] {
 }
 
 /* ============ 徽章样式 ============ */
-/* Status and category labels: one tag shape and one 18px height. */
+/* Status and category labels: one pill shape and one 24px height. */
 .badge {
-  @apply inline-flex items-center gap-1 font-medium;
-  border-radius: var(--surface-radius-tag);
-  padding: 1px 6px;
+  @apply inline-flex items-center gap-1 font-semibold;
+  border-radius: var(--surface-radius-pill);
+  padding: 0 10px;
+  min-height: 24px;
   font-size: 11.5px;
   line-height: 16px;
   white-space: nowrap;
@@ -570,7 +577,7 @@ body.modal-open {
 }
 
 .skeleton {
-  @apply animate-pulse rounded bg-gray-200 dark:bg-dark-700;
+  @apply animate-pulse rounded-md bg-gray-200 dark:bg-dark-700;
 }
 
 /* ============ 分隔线 ============ */
@@ -586,7 +593,7 @@ body.modal-open {
 }
 
 .tab {
-  @apply px-3 py-1.5 text-[13px] font-medium;
+  @apply px-3 py-1.5 text-[13px] font-semibold;
   border-radius: var(--surface-radius-control);
   @apply text-gray-600 dark:text-dark-400;
   @apply transition-all duration-200;
@@ -595,7 +602,7 @@ body.modal-open {
 
 .tab-active {
   background-color: var(--surface-selected);
-  @apply text-gray-900 dark:text-white;
+  color: var(--console-accent-readable);
   @apply shadow-sm;
 }
 
@@ -606,6 +613,7 @@ body.modal-open {
 
 .progress-bar {
   @apply h-full bg-linear-to-r from-primary-500 to-primary-400;
+  background-image: var(--brand-gradient);
   @apply transition-all duration-300;
 }
 

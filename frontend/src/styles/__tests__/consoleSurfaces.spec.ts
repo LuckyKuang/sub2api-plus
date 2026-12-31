@@ -112,9 +112,9 @@ describe('build-time surface transparency', () => {
   it('keeps tour actions in the selected accent with a visible outline when fills become transparent', async () => {
     const root = await transform(onboardingStyles)
     const actionSelector = '.theme-tour-popover .driver-popover-description [style*="color: #10b981"]'
-    expect(value(root, actionSelector, 'color')).toBe('rgb(var(--console-accent-600, 30 79 214))')
-    expect(value(root, `.dark ${actionSelector}`, 'color')).toBe('rgb(var(--console-accent-400, 93 163 249))')
-    expect(value(root, '.theme-tour-popover .driver-popover-next-btn', 'border-color')).toBe('rgb(var(--console-accent-500, 37 99 235) / 65%)')
+    expect(value(root, actionSelector, 'color')).toBe('rgb(var(--console-accent-600, 67 56 202))')
+    expect(value(root, `.dark ${actionSelector}`, 'color')).toBe('rgb(var(--console-accent-400, 129 140 248))')
+    expect(value(root, '.theme-tour-popover .driver-popover-next-btn', 'border-color')).toBe('rgb(var(--console-accent-500, 79 70 229) / 65%)')
     expect(value(root, '.theme-tour-popover .driver-popover-next-btn', 'color')).toBe('var(--surface-text)')
   })
 

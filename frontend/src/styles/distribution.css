@@ -101,12 +101,12 @@
 }
 
 .dist-card.is-clickable:hover {
-  border-color: rgb(var(--console-accent-500, 37 99 235) / 42%);
-  background: linear-gradient(rgb(var(--console-accent-500, 37 99 235) / 10%), rgb(var(--console-accent-500, 37 99 235) / 10%)), var(--record-card-fill);
+  border-color: rgb(var(--console-accent-500, 79 70 229) / 42%);
+  background: linear-gradient(rgb(var(--console-accent-500, 79 70 229) / 10%), rgb(var(--console-accent-500, 79 70 229) / 10%)), var(--record-card-fill);
 }
 
 .dist-card.is-expanded {
-  border-color: rgb(var(--console-accent-500, 37 99 235) / 44%);
+  border-color: rgb(var(--console-accent-500, 79 70 229) / 44%);
   background: var(--record-card-fill-strong);
 }
 
@@ -128,7 +128,7 @@
 }
 
 .dist-card-main:focus-visible {
-  outline: 2px solid rgb(var(--console-accent-500, 37 99 235) / 70%);
+  outline: 2px solid rgb(var(--console-accent-500, 79 70 229) / 70%);
   outline-offset: -2px;
   border-radius: var(--surface-radius-item);
 }
@@ -362,7 +362,7 @@
 }
 
 .dist-leaf:hover {
-  border-color: rgb(var(--console-accent-500, 37 99 235) / 38%);
+  border-color: rgb(var(--console-accent-500, 79 70 229) / 38%);
 }
 
 .dist-leaf-top {
@@ -393,7 +393,7 @@
   justify-content: center;
   font-size: 10px;
   font-weight: 600;
-  background: rgb(var(--console-accent-500, 37 99 235) / 16%);
+  background: rgb(var(--console-accent-500, 79 70 229) / 16%);
   color: var(--console-accent-readable);
   text-transform: uppercase;
 }

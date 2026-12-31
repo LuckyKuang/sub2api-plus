@@ -22,22 +22,22 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Ocean-breeze UI face: Plus Jakarta Sans for Latin, system CJK fallback. */
+/* Modern UI face: Inter Variable for Latin, system CJK fallback. */
 @font-face {
-  font-family: 'Plus Jakarta Sans';
+  font-family: 'Inter Variable';
   font-style: normal;
   font-display: swap;
-  font-weight: 200 800;
-  src: url('/fonts/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  font-weight: 100 900;
+  src: url('/fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+1D5-1D8, U+1DB-1DC, U+1DE-1DF, U+1FA-1FB, U+22A-22D, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-304, U+308-30A, U+323, U+327, U+1E08-1E09, U+1E2E-1E2F, U+1E4C-1E4F, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD, U+1ED0-1ED9, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+202F, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+FEFF;
 }
 @font-face {
-  font-family: 'Plus Jakarta Sans';
+  font-family: 'Inter Variable';
   font-style: normal;
   font-display: swap;
-  font-weight: 200 800;
-  src: url('/fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  font-weight: 100 900;
+  src: url('/fonts/inter-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0, U+20, U+A0, U+100-130, U+132-148, U+14A-151, U+154-1C3, U+1C5-254, U+256-27B, U+27E-284, U+286-290, U+292-2A4, U+2A6-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+306-309, U+30C, U+30F, U+31B, U+323, U+326, U+328, U+1D00, U+1D0D, U+1D1B, U+1D43, U+1D47-1D49, U+1D4D, U+1D4F-1D50, U+1D52, U+1D56-1D58, U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF, U+1E00-1E9B, U+1E9D-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20AF, U+20B1-20B5, U+20B8-20BA, U+20BC-20BF, U+2113, U+2C7C, U+2C7F, U+A7FF;
 }
 
 /* Tailwind v4 CSS-first theme. The built-in v3 palette is pinned so the
@@ -275,18 +275,18 @@
   --color-rose-800: #9f1239;
   --color-rose-900: #881337;
   --color-rose-950: #4c0519;
-  --color-canvas: #ffffff;
-  --color-gray-50: #fafafa;
-  --color-gray-100: #f5f5f5;
-  --color-gray-200: #e5e5e5;
-  --color-gray-300: #d4d4d4;
-  --color-gray-400: #a3a3a3;
-  --color-gray-500: #737373;
-  --color-gray-600: #525252;
-  --color-gray-700: #404040;
-  --color-gray-800: #262626;
-  --color-gray-900: #171717;
-  --color-gray-950: #0a0a0a;
+  --color-canvas: #f4f5fb;
+  --color-gray-50: #f8f9fe;
+  --color-gray-100: #f1f3fb;
+  --color-gray-200: #e6e8f4;
+  --color-gray-300: #d3d7ec;
+  --color-gray-400: #a0a5c0;
+  --color-gray-500: #7a7f9a;
+  --color-gray-600: #5a5f7a;
+  --color-gray-700: #454a66;
+  --color-gray-800: #2a2e4a;
+  --color-gray-900: #14162b;
+  --color-gray-950: #0b0e1c;
   --color-accent-50: #fafafa;
   --color-accent-100: #f5f5f5;
   --color-accent-200: #e5e5e5;
@@ -298,23 +298,23 @@
   --color-accent-800: #262626;
   --color-accent-900: #171717;
   --color-accent-950: #0a0a0a;
-  --color-dark-50: #fcfcf8;
-  --color-dark-100: #f5f5f1;
-  --color-dark-200: #e6e6e1;
-  --color-dark-300: #d4d4ce;
-  --color-dark-400: #a1a19b;
-  --color-dark-500: #72736c;
-  --color-dark-600: #54544e;
-  --color-dark-700: #41413c;
-  --color-dark-800: #272723;
-  --color-dark-900: #191916;
-  --color-dark-950: #0a0a07;
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --color-dark-50: #f3f5ff;
+  --color-dark-100: #e9ecff;
+  --color-dark-200: #d3d8ff;
+  --color-dark-300: #b9bfe0;
+  --color-dark-400: #8b91b8;
+  --color-dark-500: #6a7099;
+  --color-dark-600: #4c5280;
+  --color-dark-700: #3a4273;
+  --color-dark-800: #272d52;
+  --color-dark-900: #1a1f3d;
+  --color-dark-950: #0b0e1c;
+  --font-sans: 'Inter Variable', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --shadow-glass: 0 8px 32px rgba(0, 0, 0, 0.08);
-  --shadow-glass-sm: 0 4px 16px rgba(0, 0, 0, 0.06);
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.06);
-  --shadow-card-hover: 0 10px 40px rgba(0, 0, 0, 0.08);
+  --shadow-glass: 0 8px 32px rgba(20, 22, 43, 0.08);
+  --shadow-glass-sm: 0 4px 16px rgba(20, 22, 43, 0.06);
+  --shadow-card: 0 1px 2px rgba(20, 22, 43, 0.04), 0 14px 34px -22px rgba(20, 22, 43, 0.22);
+  --shadow-card-hover: 0 18px 40px -22px rgba(20, 22, 43, 0.3);
   --shadow-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --blur-xs: 2px;
@@ -352,23 +352,23 @@
     100% { background-position: 200% 0; }
   }
   @keyframes glow {
-    0% { box-shadow: 0 0 20px rgb(var(--console-accent-500, 37 99 235) / .25); }
-    100% { box-shadow: 0 0 30px rgb(var(--console-accent-500, 37 99 235) / .4); }
+    0% { box-shadow: 0 0 20px rgb(var(--console-accent-500, 79 70 229) / .25); }
+    100% { box-shadow: 0 0 30px rgb(var(--console-accent-500, 79 70 229) / .4); }
   }
 }
 
 @theme inline {
-  --color-primary-50: rgb(var(--console-accent-50, 240 246 254));
-  --color-primary-100: rgb(var(--console-accent-100, 221 234 252));
-  --color-primary-200: rgb(var(--console-accent-200, 193 219 250));
-  --color-primary-300: rgb(var(--console-accent-300, 149 197 251));
-  --color-primary-400: rgb(var(--console-accent-400, 93 163 249));
-  --color-primary-500: rgb(var(--console-accent-500, 37 99 235));
-  --color-primary-600: rgb(var(--console-accent-600, 30 79 214));
-  --color-primary-700: rgb(var(--console-accent-700, 31 65 172));
-  --color-primary-800: rgb(var(--console-accent-800, 33 59 133));
-  --color-primary-900: rgb(var(--console-accent-900, 24 38 80));
-  --color-primary-950: rgb(var(--console-accent-950, 17 25 49));
+  --color-primary-50: rgb(var(--console-accent-50, 238 242 255));
+  --color-primary-100: rgb(var(--console-accent-100, 224 231 255));
+  --color-primary-200: rgb(var(--console-accent-200, 199 210 254));
+  --color-primary-300: rgb(var(--console-accent-300, 165 180 252));
+  --color-primary-400: rgb(var(--console-accent-400, 129 140 248));
+  --color-primary-500: rgb(var(--console-accent-500, 79 70 229));
+  --color-primary-600: rgb(var(--console-accent-600, 67 56 202));
+  --color-primary-700: rgb(var(--console-accent-700, 55 48 163));
+  --color-primary-800: rgb(var(--console-accent-800, 49 46 129));
+  --color-primary-900: rgb(var(--console-accent-900, 30 27 75));
+  --color-primary-950: rgb(var(--console-accent-950, 20 18 58));
   --radius-none: 0px;
   --radius: var(--surface-radius-xs);
   --radius-sm: var(--surface-radius-xs);
@@ -377,15 +377,15 @@
   --radius-xl: var(--surface-radius-card);
   --radius-2xl: var(--surface-radius);
   --radius-full: 9999px;
-  --shadow-glow: 0 0 20px rgb(var(--console-accent-500, 37 99 235) / .25);
-  --shadow-glow-lg: 0 0 40px rgb(var(--console-accent-500, 37 99 235) / .35);
+  --shadow-glow: 0 0 20px rgb(var(--console-accent-500, 79 70 229) / .25);
+  --shadow-glow-lg: 0 0 40px rgb(var(--console-accent-500, 79 70 229) / .35);
 }
 
 @utility bg-gradient-radial {
   background-image: radial-gradient(var(--tw-gradient-stops));
 }
 @utility bg-gradient-primary {
-  background-image: linear-gradient(135deg, rgb(var(--console-accent-500, 37 99 235)) 0%, rgb(var(--console-accent-600, 30 79 214)) 100%);
+  background-image: linear-gradient(135deg, rgb(var(--console-accent-500, 79 70 229)) 0%, rgb(var(--console-accent-600, 67 56 202)) 100%);
 }
 @utility bg-gradient-dark {
   background-image: linear-gradient(135deg, #282828 0%, #202020 100%);
@@ -404,9 +404,9 @@
 }
 :root :is(.input, [class~="!input"], .select-trigger, .date-picker-trigger, .date-picker-input):not(.input-error):not(.select-trigger-error):not([aria-invalid=true]):not(:disabled):is(:focus, :focus-visible, .select-trigger-open, .date-picker-trigger-open),
 :root .date-time-picker:not(.input-error):not([aria-invalid=true]):focus-within {
-  border-color: rgb(var(--console-accent-500, 37 99 235));
+  border-color: rgb(var(--console-accent-500, 79 70 229));
 }
-input:is([type=range], [type=checkbox], [type=radio]) { accent-color: rgb(var(--console-accent-500, 37 99 235)); }
+input:is([type=range], [type=checkbox], [type=radio]) { accent-color: rgb(var(--console-accent-500, 79 70 229)); }
 
 .detail-dialog.modal-content {
   position: absolute;

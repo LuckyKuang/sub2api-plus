@@ -22,7 +22,7 @@
 .driver-active-element {
   position: relative !important;
   z-index: 99999999 !important;
-  outline: 1px solid rgb(var(--console-accent-500, 37 99 235) / 35%) !important;
+  outline: 1px solid rgb(var(--console-accent-500, 79 70 229) / 35%) !important;
   border-radius: var(--surface-radius-control) !important;
 }
 
@@ -101,10 +101,10 @@
   border-radius: var(--surface-radius-item) !important;
 }
 .theme-tour-popover .driver-popover-description [style*="color: #10b981"] {
-  color: rgb(var(--console-accent-600, 30 79 214)) !important;
+  color: rgb(var(--console-accent-600, 67 56 202)) !important;
 }
 .dark .theme-tour-popover .driver-popover-description [style*="color: #10b981"] {
-  color: rgb(var(--console-accent-400, 93 163 249)) !important;
+  color: rgb(var(--console-accent-400, 129 140 248)) !important;
 }
 
 /* 5. Footer Area - Flex Row with Left/Right Containers */
@@ -200,12 +200,12 @@
 }
 
 .theme-tour-popover .driver-popover-next-btn {
-  background-color: rgb(var(--console-accent-500, 37 99 235)) !important;
+  background-color: rgb(var(--console-accent-500, 79 70 229)) !important;
   color: var(--surface-text) !important;
-  border-color: rgb(var(--console-accent-500, 37 99 235) / 65%) !important;
+  border-color: rgb(var(--console-accent-500, 79 70 229) / 65%) !important;
   box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
 }
-.theme-tour-popover .driver-popover-next-btn:hover { background-color: rgb(var(--console-accent-400, 93 163 249)) !important; }
+.theme-tour-popover .driver-popover-next-btn:hover { background-color: rgb(var(--console-accent-400, 129 140 248)) !important; }
 
 .theme-tour-popover .driver-popover-prev-btn {
   background-color: white !important;

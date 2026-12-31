@@ -247,7 +247,7 @@ describe.each(tooltipCases)('$name mounted chart hover card', ({ render: renderC
     act(() => { consoleCardAlpha.value = 0.55 })
     await waitFor(() => expect(tooltip()).toMatchObject({ ...light, backgroundColor: 'rgba(255, 255, 255, 0.55)' }))
     act(() => { consoleCardAlpha.value = 0 }); document.documentElement.classList.add('dark')
-    await waitFor(() => expect(tooltip()).toMatchObject({ ...dark, backgroundColor: 'rgba(10, 10, 7, 0)' }))
+    await waitFor(() => expect(tooltip()).toMatchObject({ ...dark, backgroundColor: 'rgba(19, 23, 49, 0)' }))
     act(() => { consoleCardAlpha.value = 1 }); document.documentElement.classList.remove('dark')
     await waitFor(() => expect(tooltip()).toMatchObject({ ...light, backgroundColor: 'rgba(255, 255, 255, 1)' }))
   })

@@ -2,7 +2,7 @@
 .home-page {
   background-color: var(--console-canvas);
   color: var(--surface-text);
-  background-image: radial-gradient(ellipse 60% 38% at 50% 0%, rgb(var(--console-accent-500, 37 99 235) / 8%), transparent 70%);
+  background-image: radial-gradient(ellipse 60% 38% at 50% 0%, rgb(var(--console-accent-500, 79 70 229) / 8%), transparent 70%);
 }
 
 .home-page .home-nav {
@@ -70,7 +70,7 @@
   width: 6px;
   height: 6px;
   border-radius: 9999px;
-  background-color: rgb(var(--console-accent-500, 37 99 235));
+  background-color: rgb(var(--console-accent-500, 79 70 229));
 }
 
 .home-title {
@@ -89,10 +89,10 @@
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: -.02em;
-  color: rgb(var(--console-accent-600, 30 79 214));
+  color: rgb(var(--console-accent-600, 67 56 202));
 }
 
-.dark .home-tagline { color: rgb(var(--console-accent-300, 149 197 251)); }
+.dark .home-tagline { color: rgb(var(--console-accent-300, 165 180 252)); }
 
 .home-description {
   margin: 0;
@@ -349,7 +349,7 @@
 }
 
 .home-bento-card:hover {
-  border-color: rgb(var(--console-accent-500, 37 99 235) / 45%);
+  border-color: rgb(var(--console-accent-500, 79 70 229) / 45%);
   box-shadow: 0 1px 2px rgb(20 24 20 / calc(.05 * var(--console-card-alpha, 1))), 0 16px 34px -24px rgb(20 24 20 / calc(.3 * var(--console-card-alpha, 1)));
 }
 
@@ -376,11 +376,11 @@
   height: 36px;
   margin-bottom: 2px;
   border-radius: var(--surface-radius-control);
-  background-color: rgb(var(--console-accent-500, 37 99 235) / 10%);
-  color: rgb(var(--console-accent-600, 30 79 214));
+  background-color: rgb(var(--console-accent-500, 79 70 229) / 10%);
+  color: rgb(var(--console-accent-600, 67 56 202));
 }
 
-.dark .home-feature-icon { color: rgb(var(--console-accent-300, 149 197 251)); }
+.dark .home-feature-icon { color: rgb(var(--console-accent-300, 165 180 252)); }
 
 .home-endpoint {
   display: flex;
@@ -406,12 +406,12 @@
 }
 
 .home-endpoint-method {
-  color: rgb(var(--console-accent-600, 30 79 214));
+  color: rgb(var(--console-accent-600, 67 56 202));
   font-weight: 700;
   font-size: 11px;
 }
 
-.dark .home-endpoint-method { color: rgb(var(--console-accent-300, 149 197 251)); }
+.dark .home-endpoint-method { color: rgb(var(--console-accent-300, 165 180 252)); }
 
 .home-endpoint-status {
   margin-left: auto;
@@ -460,13 +460,13 @@
 .home-provider-state {
   padding: 1px 6px;
   border-radius: var(--surface-radius-tag);
-  background-color: rgb(var(--console-accent-500, 37 99 235) / 10%);
-  color: rgb(var(--console-accent-700, 31 65 172));
+  background-color: rgb(var(--console-accent-500, 79 70 229) / 10%);
+  color: rgb(var(--console-accent-700, 55 48 163));
   font-size: 10.5px;
   font-weight: 600;
 }
 
-.dark .home-provider-state { color: rgb(var(--console-accent-300, 149 197 251)); }
+.dark .home-provider-state { color: rgb(var(--console-accent-300, 165 180 252)); }
 
 .home-provider-state-soon {
   background-color: var(--surface-soft);
@@ -503,13 +503,13 @@
   width: 28px;
   height: 28px;
   border-radius: var(--surface-radius-control);
-  background-color: rgb(var(--console-accent-500, 37 99 235) / 10%);
-  color: rgb(var(--console-accent-600, 30 79 214));
+  background-color: rgb(var(--console-accent-500, 79 70 229) / 10%);
+  color: rgb(var(--console-accent-600, 67 56 202));
   font-size: 13px;
   font-weight: 700;
 }
 
-.dark .home-step-number { color: rgb(var(--console-accent-300, 149 197 251)); }
+.dark .home-step-number { color: rgb(var(--console-accent-300, 165 180 252)); }
 
 .home-step h3 {
   margin: 12px 0 0;
@@ -536,7 +536,7 @@
   padding: 26px 28px;
   border: 1px solid transparent;
   border-radius: var(--surface-radius);
-  background-image: radial-gradient(520px 300px at 15% 0%, rgb(255 255 255 / 28%), transparent 60%), linear-gradient(140deg, rgb(var(--console-accent-700, 31 65 172)) 0%, rgb(var(--console-accent-500, 37 99 235)) 52%, rgb(var(--console-accent-400, 93 163 249)) 100%);
+  background-image: radial-gradient(520px 300px at 15% 0%, rgb(255 255 255 / 28%), transparent 60%), linear-gradient(140deg, rgb(var(--console-accent-700, 55 48 163)) 0%, rgb(var(--console-accent-500, 79 70 229)) 52%, rgb(var(--console-accent-400, 129 140 248)) 100%);
   color: #ffffff;
   box-shadow: var(--surface-shadow);
 }
@@ -563,12 +563,12 @@
 .home-cta-button {
   background-color: #ffffff;
   border-color: transparent;
-  color: rgb(var(--console-accent-700, 31 65 172));
+  color: rgb(var(--console-accent-700, 55 48 163));
 }
 
 .home-cta-button:hover:not(:disabled) {
   background-color: rgb(255 255 255 / .9);
-  color: rgb(var(--console-accent-800, 33 59 133));
+  color: rgb(var(--console-accent-800, 49 46 129));
 }
 
 /* ---------- Footer ---------- */

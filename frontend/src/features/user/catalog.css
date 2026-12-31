@@ -148,7 +148,7 @@
 .catalog-view-btn:focus-visible,
 .catalog-refresh-btn:focus-visible,
 .catalog-platform-chip:focus-visible {
-  outline: 2px solid rgb(var(--console-accent-500, 37 99 235) / 75%);
+  outline: 2px solid rgb(var(--console-accent-500, 79 70 229) / 75%);
   outline-offset: 2px;
 }
 
@@ -227,8 +227,8 @@
 }
 
 .catalog-platform-chip[aria-pressed='true'] {
-  background: rgb(var(--console-accent-500, 37 99 235) / 16%);
-  border-color: rgb(var(--console-accent-500, 37 99 235) / 55%);
+  background: rgb(var(--console-accent-500, 79 70 229) / 16%);
+  border-color: rgb(var(--console-accent-500, 79 70 229) / 55%);
   color: var(--console-accent-readable, var(--surface-text));
   font-weight: 600;
 }
@@ -349,7 +349,7 @@
 }
 
 :where(.catalog-grid) .catalog-model-card:hover {
-  border-color: rgb(var(--console-accent-500, 37 99 235) / 60%);
+  border-color: rgb(var(--console-accent-500, 79 70 229) / 60%);
   box-shadow: 0 6px 20px -8px rgb(0 0 0 / 28%), inset 0 1px 0 var(--surface-glint);
 }
 
@@ -570,8 +570,8 @@
 }
 
 :where(.catalog-grid) .catalog-card-details-btn:hover {
-  background: rgb(var(--console-accent-500, 37 99 235) / 14%);
-  border-color: rgb(var(--console-accent-500, 37 99 235) / 40%);
+  background: rgb(var(--console-accent-500, 79 70 229) / 14%);
+  border-color: rgb(var(--console-accent-500, 79 70 229) / 40%);
 }
 
 :where(.catalog-grid) .catalog-detail-arrow {
@@ -652,7 +652,7 @@
 :where(.catalog-page .catalog-list-wrap) .catalog-list-row:hover,
 :where(.catalog-page .catalog-list-wrap) .catalog-list-row:focus-within {
   background: var(--surface-hover);
-  border-color: rgb(var(--console-accent-500, 37 99 235) / 55%);
+  border-color: rgb(var(--console-accent-500, 79 70 229) / 55%);
 }
 
 :where(.catalog-page .catalog-list-wrap) .catalog-list-open {

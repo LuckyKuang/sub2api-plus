@@ -46,7 +46,7 @@ describe('primary button colors', () => {
 
   it.each([null, undefined, '', 'white', '#fff', '#12zz89', 'url(javascript:invalid)', 123])(
     'falls back atomically to the default accent for %s', value => {
-      expect(consolePrimaryColors(value)).toEqual({ foreground: '#ffffff', end: '30 79 214' })
+      expect(consolePrimaryColors(value)).toEqual({ foreground: '#ffffff', end: '67 56 202' })
     },
   )
 })

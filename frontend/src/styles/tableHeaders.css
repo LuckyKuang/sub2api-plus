@@ -84,5 +84,6 @@
 :root table.static-table-header-table > thead::before { content: none !important; }
 :root table.static-table-header-table > thead > tr:last-child > :is(th, td),
 :root table.static-table-header-table > thead > tr > [data-header-edge-bottom] {
-  border-bottom-width: 6px !important;
+  border-bottom-width: 1px !important;
+  border-bottom-color: var(--surface-edge) !important;
 }

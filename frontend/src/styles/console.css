@@ -1,7 +1,8 @@
 :root {
-  --console-accent-readable: rgb(var(--console-accent-700, 31 65 172));
-  --console-control-edge: rgb(212 212 206);
-  --console-control-hover-edge: rgb(161 161 155);
+  --console-accent-readable: rgb(var(--console-accent-700, 55 48 163));
+  --console-control-edge: rgb(211 215 236);
+  --console-control-hover-edge: rgb(160 165 192);
+  --surface-edge-strong: rgb(211 215 236);
   --shell-gap: 8px;
   --shell-gutter: 8px;
   /* One gap separates the three console zones (top / middle / bottom) and the
@@ -25,81 +26,79 @@
   --shell-sticky-offset: calc(var(--shell-inset-top) + var(--shell-header-height) + var(--shell-gap));
   /* The radius ladder: five steps, outermost first. Every rounded element takes
      exactly one step by role, so an inner curve always sits inside its clipping
-     ancestor and no corner is cut mid-arc. Fully round (9999px) shapes are only
-     avatars, status dots, switches, progress tracks and spinners; text never
-     sits in a capsule. The 1rem card radius follows the ocean-breeze preset.
-     L0 container: shell chrome, page zones, dialogs.
-     L1 card/panel: business cards, floating menus, popovers, inner frames.
-     L2 control/item: buttons, fields, select triggers, menu items, table rows.
-     L3 tag: badges, chips, segmented options, compact buttons.
-     L4 xs: checkboxes, inline code, micro marks. */
-  --surface-radius: 20px;
-  --surface-radius-panel: 16px;
-  --surface-radius-card: 16px;
-  --surface-radius-item: 12px;
-  --surface-radius-control: 12px;
-  --surface-radius-tag: 8px;
+     ancestor and no corner is cut mid-arc. Fully round (9999px) shapes are
+     avatars, status dots, switches, progress tracks, spinners and pill badges;
+     pill badges may hold short text. L0 container: shell chrome, page zones,
+     dialogs. L1 card/panel: business cards, floating menus, popovers, inner
+     frames. L2 control/item: buttons, fields, select triggers, menu items,
+     table rows. L3 tag: chips, segmented options, compact buttons. L4 xs:
+     checkboxes, inline code, micro marks. */
+  --surface-radius: 24px;
+  --surface-radius-panel: 18px;
+  --surface-radius-card: 18px;
+  --surface-radius-item: 14px;
+  --surface-radius-control: 14px;
+  --surface-radius-tag: 10px;
   --surface-radius-xs: 6px;
+  --surface-radius-pill: 9999px;
   /* One control height per size, shared by buttons, fields, select and date
      triggers and pagination, so controls in one row always line up. */
-  --control-height: 32px;
-  --control-height-sm: 28px;
+  --control-height: 36px;
+  --control-height-sm: 30px;
   --control-height-xs: 24px;
-  --control-height-lg: 38px;
+  --control-height-lg: 42px;
   --surface-fill: var(--surface-solid);
   --surface-shell: var(--surface-solid);
-  --surface-soft: rgb(245 245 241 / var(--console-card-alpha, 1));
+  --surface-soft: rgb(248 249 254 / var(--console-card-alpha, 1));
   --surface-field: var(--surface-solid);
   /* Floating layers (dialogs, menus, popovers) sit over content, so they keep
      a near-opaque fill at any card transparency setting. */
   --surface-panel: rgb(255 255 255 / 97%);
   --surface-sticky: var(--surface-solid);
-  --surface-text: #272723;
-  --surface-muted: #54544e;
+  --surface-text: #14162b;
+  --surface-muted: #7a7f9a;
   --surface-glint: rgb(255 255 255 / calc(0 * var(--console-card-alpha, 1)));
-  --surface-hover: rgb(245 245 241 / var(--console-card-alpha, 1));
-  --surface-selected: rgb(var(--console-accent-500, 37 99 235) / calc(.12 * var(--console-card-alpha, 1)));
+  --surface-hover: rgb(241 243 251 / var(--console-card-alpha, 1));
+  --surface-selected: rgb(var(--console-accent-500, 79 70 229) / calc(.12 * var(--console-card-alpha, 1)));
   /* The scrim dims the page behind a dialog by a fixed amount; it must not
      fade out when the user makes cards more transparent. */
-  --surface-overlay: rgb(0 0 0 / 32%);
+  --surface-overlay: rgb(10 12 30 / 48%);
   --surface-solid: rgb(255 255 255 / var(--console-card-alpha, 1));
   /* Outlines remain visible even when all surface fills are transparent. The
      frame is the only separator once card fills sit this close to the canvas,
      so it keeps enough alpha to read as an edge rather than a stain. */
-  --surface-edge: rgb(230 230 225);
-  /* Record cards (tables.css): fixed strengths, independent of card alpha. */
-  --record-card-fill: rgb(39 39 35 / 4%);
-  --record-card-fill-strong: rgb(39 39 35 / 7%);
-  --record-card-fill-leaf: rgb(39 39 35 / 2%);
-  --surface-shadow: 0 1px 2px rgb(20 24 20 / calc(.05 * var(--console-card-alpha, 1))), 0 10px 28px -22px rgb(20 24 20 / calc(.22 * var(--console-card-alpha, 1)));
-  --console-canvas: #f2f4f1;
-  --console-glow: transparent;
-  --console-glow-secondary: transparent;
+  --surface-edge: rgb(230 232 244);
+  --surface-shadow: 0 1px 2px rgb(20 22 43 / calc(.04 * var(--console-card-alpha, 1))), 0 14px 34px -22px rgb(20 22 43 / calc(.22 * var(--console-card-alpha, 1)));
+  --surface-glow: 0 12px 30px -12px rgb(var(--console-accent-500, 79 70 229) / calc(.5 * var(--console-card-alpha, 1)));
+  --brand-gradient: linear-gradient(135deg, rgb(var(--console-accent-400, 129 140 248) / var(--console-card-alpha, 1)) 0%, rgb(var(--console-accent-500, 79 70 229) / var(--console-card-alpha, 1)) 55%, rgb(var(--console-accent-600, 67 56 202) / var(--console-card-alpha, 1)) 100%);
+  --console-canvas: #f4f5fb;
+  --console-glow: rgb(79 70 229 / 14%);
+  --console-glow-secondary: rgb(6 182 212 / 10%);
+  --console-glow-tertiary: rgb(236 72 153 / 9%);
   --console-background-mask: rgb(255 255 255 / var(--console-light-mask-alpha, 0.3));
 }
 
 .dark {
-  --console-accent-readable: rgb(var(--console-accent-300, 149 197 251));
-  --console-control-edge: rgb(65 65 60);
-  --console-control-hover-edge: rgb(114 115 108);
-  --surface-soft: rgb(25 25 22 / var(--console-card-alpha, 1));
-  --surface-text: #e6e6e1;
-  --surface-muted: #a1a19b;
+  --console-accent-readable: rgb(var(--console-accent-300, 165 180 252));
+  --console-control-edge: rgb(58 66 115);
+  --console-control-hover-edge: rgb(106 112 153);
+  --surface-edge-strong: rgb(58 66 115);
+  --surface-soft: rgb(26 31 61 / var(--console-card-alpha, 1));
+  --surface-text: #eef0ff;
+  --surface-muted: #8b91b8;
   --surface-glint: rgb(255 255 255 / calc(0 * var(--console-card-alpha, 1)));
-  --surface-hover: rgb(39 39 35 / var(--console-card-alpha, 1));
-  --surface-selected: rgb(var(--console-accent-500, 37 99 235) / calc(.22 * var(--console-card-alpha, 1)));
-  --surface-overlay: rgb(0 0 0 / 55%);
-  --surface-panel: rgb(10 10 7 / 97%);
-  --surface-solid: rgb(10 10 7 / var(--console-card-alpha, 1));
-  --surface-edge: rgb(39 39 35);
-  --record-card-fill: rgb(255 255 255 / 5%);
-  --record-card-fill-strong: rgb(255 255 255 / 9%);
-  --record-card-fill-leaf: rgb(255 255 255 / 2.5%);
-  --surface-shadow: 0 1px 2px rgb(0 0 0 / calc(.3 * var(--console-card-alpha, 1))), 0 14px 34px -24px rgb(0 0 0 / calc(.8 * var(--console-card-alpha, 1)));
-  --console-canvas: #0a0a07;
-  --console-glow: transparent;
-  --console-glow-secondary: transparent;
-  --console-background-mask: rgb(10 10 7 / var(--console-dark-mask-alpha, 0.48));
+  --surface-hover: rgb(35 41 80 / var(--console-card-alpha, 1));
+  --surface-selected: rgb(var(--console-accent-500, 79 70 229) / calc(.22 * var(--console-card-alpha, 1)));
+  --surface-overlay: rgb(3 5 14 / 62%);
+  --surface-panel: rgb(19 23 49 / 97%);
+  --surface-solid: rgb(19 23 49 / var(--console-card-alpha, 1));
+  --surface-edge: rgb(39 45 82);
+  --surface-shadow: 0 1px 0 rgb(255 255 255 / calc(.03 * var(--console-card-alpha, 1))) inset, 0 18px 40px -26px rgb(0 0 0 / calc(.85 * var(--console-card-alpha, 1)));
+  --console-canvas: #0b0e1c;
+  --console-glow: rgb(79 70 229 / 24%);
+  --console-glow-secondary: rgb(6 182 212 / 16%);
+  --console-glow-tertiary: rgb(236 72 153 / 14%);
+  --console-background-mask: rgb(11 14 28 / var(--console-dark-mask-alpha, 0.48));
 }
 
 .app-layout {
@@ -118,8 +117,28 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(ellipse at 8% 10%, var(--console-glow), transparent 55%),
-    radial-gradient(ellipse at 95% 80%, var(--console-glow-secondary), transparent 60%), var(--console-canvas);
+  background:
+    radial-gradient(640px 420px at 8% -4%, var(--console-glow), transparent 62%),
+    radial-gradient(560px 380px at 96% 8%, var(--console-glow-secondary), transparent 60%),
+    radial-gradient(520px 420px at 70% 104%, var(--console-glow-tertiary), transparent 62%),
+    var(--console-canvas);
+}
+/* Magic UI-style background glow: two soft color blobs drift behind the canvas. */
+.app-layout::after {
+  content: '';
+  position: fixed;
+  inset: -10%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(520px 380px at 28% 28%, var(--console-glow), transparent 60%),
+    radial-gradient(460px 340px at 76% 72%, var(--console-glow-secondary), transparent 60%);
+  animation: shellBlobDrift 22s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes shellBlobDrift {
+  from { transform: translate3d(-2%, -1%, 0) scale(1); }
+  to { transform: translate3d(2%, 2%, 0) scale(1.06); }
 }
 
 :root[data-console-background] .app-layout::before {
@@ -128,6 +147,7 @@
   background-position: center;
   background-repeat: no-repeat;
 }
+:root[data-console-background] .app-layout::after { display: none; }
 
 .app-content {
   display: flex;
@@ -170,8 +190,13 @@
   height: var(--shell-header-height);
   min-width: 0;
 }
-/* The top bar is a panel-radius card below the container-radius sidebar. */
-.app-layout .app-header { border-radius: var(--surface-radius-panel); }
+/* The top bar is an 18px glass panel card below the 24px container sidebar. */
+.app-layout .app-header {
+  border-radius: var(--surface-radius-panel);
+  background-color: color-mix(in srgb, var(--surface-panel) 88%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
 .app-header-inner { flex: 1; height: var(--shell-header-height); min-width: 0; padding-inline: 8px; }
 .app-header :where(button, select) { min-height: var(--control-height); }
 .app-header .btn-icon, .app-header :where(button[aria-label]) { min-width: var(--control-height); }
@@ -228,7 +253,7 @@
 }
 .announcement-dropdown-item.is-unread { background-color: var(--surface-soft); }
 .announcement-dropdown-item:is(:hover, :focus-visible) { background-color: var(--surface-hover); outline: none; }
-.announcement-dropdown-item:focus-visible { box-shadow: inset 0 0 0 2px rgb(var(--console-accent-500, 37 99 235) / 70%); }
+.announcement-dropdown-item:focus-visible { box-shadow: inset 0 0 0 2px rgb(var(--console-accent-500, 79 70 229) / 70%); }
 .announcement-dropdown-icon {
   display: flex;
   width: 28px;
@@ -289,24 +314,24 @@
   background-color: var(--surface-hover);
   color: var(--surface-text);
 }
-/* The current page wears the ocean-breeze soft accent fill and readable accent
-   text, matching the active navigation item of the rounded-card console. */
+/* The current page wears the brand gradient with a soft glow. */
 .sidebar-nav .sidebar-link-active {
-  background-color: rgb(var(--console-accent-500, 37 99 235) / calc(.12 * var(--console-card-alpha, 1)));
-  box-shadow: inset 0 0 0 1px rgb(var(--console-accent-500, 37 99 235) / 30%);
-  color: var(--console-accent-readable);
-  font-weight: 600;
+  background-color: rgb(var(--console-accent-500, 79 70 229) / var(--console-card-alpha, 1));
+  background-image: var(--brand-gradient);
+  box-shadow: var(--surface-glow);
+  color: var(--console-primary-foreground, #ffffff);
+  font-weight: 700;
 }
 .sidebar-nav .sidebar-link-active:is(:hover, :focus-visible) {
-  background-color: rgb(var(--console-accent-500, 37 99 235) / calc(.18 * var(--console-card-alpha, 1)));
-  color: var(--console-accent-readable);
+  filter: brightness(1.06);
+  color: var(--console-primary-foreground, #ffffff);
 }
 .dark .sidebar-nav .sidebar-link-active {
-  color: var(--console-accent-readable);
+  color: var(--console-primary-dark-foreground, #ffffff);
 }
 .sidebar-nav .sidebar-link-active > :is(svg, .sidebar-svg-icon):first-child { color: inherit; }
-.sidebar .sidebar-link:focus-visible { outline: 2px solid rgb(var(--console-accent-500, 37 99 235) / 75%); outline-offset: 2px; }
-.sidebar-nav .sidebar-link:active { background-color: rgb(var(--console-accent-500, 37 99 235) / calc(.18 * var(--console-card-alpha, 1))); }
+.sidebar .sidebar-link:focus-visible { outline: 2px solid rgb(var(--console-accent-500, 79 70 229) / 75%); outline-offset: 2px; }
+.sidebar-nav .sidebar-link:active { background-color: rgb(var(--console-accent-500, 79 70 229) / calc(.18 * var(--console-card-alpha, 1))); }
 
 /* Keyboard focus must stay visible across the shell chrome. Nav links
    (.sidebar-link) and .btn controls already render their own rings; this
@@ -314,7 +339,7 @@
    close button, which previously had no visible focus indicator. */
 .app-header :is(a, button):not(.btn):focus-visible,
 .sidebar :is(a, button):not(.btn, .sidebar-link):focus-visible {
-  outline: 2px solid rgb(var(--console-accent-500, 37 99 235) / 75%);
+  outline: 2px solid rgb(var(--console-accent-500, 79 70 229) / 75%);
   outline-offset: 2px;
 }
 
@@ -354,4 +379,5 @@
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
   }
+  .app-layout::after { animation: none !important; }
 }

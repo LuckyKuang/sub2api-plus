@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 // Requirement: every rounded element in the console takes one step of the
-// radius ladder (container 12 > card 10 > control 6 > tag 4 > xs 3); fully
-// round shapes are reserved for avatars, dots, switches, tracks and spinners,
-// never for a box of text.
+// radius ladder (container 24 > card 18 > control 14 > tag 10 > xs 6); fully
+// round shapes are reserved for avatars, dots, switches, tracks, spinners and
+// pill badges (pill badges may hold short text).
 const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
 function sourceFiles(directory = sourceRoot, found: string[] = []): string[] {
@@ -61,13 +61,14 @@ describe('radius ladder', () => {
     })
   })
 
-  it('never puts text in a capsule', () => {
+  it('never puts text in a capsule unless it is a pill badge', () => {
     const capsules: string[] = []
     for (const file of files) {
       for (const tokens of classLists(file.text)) {
         const round = tokens.some(token => base(token) === 'rounded-full')
         const padded = tokens.some(token => /^(px|pl|pr)-/.test(base(token)))
-        if (round && padded && !isSquare(tokens)) capsules.push(`${file.path}: ${tokens.join(' ')}`)
+        const pill = tokens.some(token => base(token) === 'badge' || base(token) === 'badge-tag')
+        if (round && padded && !pill && !isSquare(tokens)) capsules.push(`${file.path}: ${tokens.join(' ')}`)
       }
     }
     expect(capsules).toEqual([])

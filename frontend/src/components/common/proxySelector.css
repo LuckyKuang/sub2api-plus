@@ -68,11 +68,11 @@
 }
 [data-proxy-selector] .batch-test-btn:hover {
   color: var(--color-primary-600, #4f46e5);
-  background-color: rgb(79 70 229 / 0.1);
+  background-color: rgb(67 56 202 / 0.1);
 }
 .dark [data-proxy-selector] .batch-test-btn:hover {
   color: var(--color-primary-400, #818cf8);
-  background-color: rgb(49 46 129 / 0.2);
+  background-color: rgb(30 27 75 / 0.2);
 }
 [data-proxy-selector] .batch-test-btn:disabled {
   cursor: not-allowed;
@@ -103,11 +103,11 @@
   background-color: var(--surface-hover);
 }
 [data-proxy-selector] .select-option-selected {
-  background-color: rgb(79 70 229 / 0.1);
+  background-color: rgb(67 56 202 / 0.1);
   color: #4338ca;
 }
 .dark [data-proxy-selector] .select-option-selected {
-  background-color: rgb(49 46 129 / 0.2);
+  background-color: rgb(30 27 75 / 0.2);
   color: #a5b4fc;
 }
 [data-proxy-selector] .select-option-label {
@@ -131,11 +131,11 @@
 }
 [data-proxy-selector] .test-btn:hover {
   color: var(--color-primary-600, #4f46e5);
-  background-color: rgb(79 70 229 / 0.1);
+  background-color: rgb(67 56 202 / 0.1);
 }
 .dark [data-proxy-selector] .test-btn:hover {
   color: var(--color-primary-400, #818cf8);
-  background-color: rgb(49 46 129 / 0.2);
+  background-color: rgb(30 27 75 / 0.2);
 }
 [data-proxy-selector] .test-btn:disabled {
   cursor: not-allowed;

@@ -95,7 +95,7 @@ describe('lightweight shared navigation', () => {
     expect(tab.matches(inactive)).toBe(true)
     tab.setAttribute('aria-selected', 'true')
     expect(tab.matches(inactive)).toBe(false)
-    expect(value(`${selector}[aria-selected="true"]`, 'border-color')).toBe('rgb(var(--console-accent-500, 37 99 235) / 45%)')
+    expect(value(`${selector}[aria-selected="true"]`, 'border-color')).toBe('rgb(var(--console-accent-500, 79 70 229) / 45%)')
   })
 
   it('keeps long workspace tabs scrollable and long card-tab labels able to wrap', () => {
@@ -117,8 +117,8 @@ describe('lightweight shared navigation', () => {
   it.each(['.workspace-tab', '.card-tab'])('%s retains the selected accent and alpha without fading text or the outline', selector => {
     const selected = `${selector}[aria-selected="true"]`
     const fill = value(selected, selector === '.workspace-tab' ? 'background' : 'background-color')
-    expect(fill).toBe('rgb(var(--console-accent-500, 37 99 235) / calc(.18 * var(--console-card-alpha, 1)))')
-    expect(value(selected, 'border-color')).toBe('rgb(var(--console-accent-500, 37 99 235) / 45%)')
+    expect(fill).toBe('rgb(var(--console-accent-500, 79 70 229) / calc(.18 * var(--console-card-alpha, 1)))')
+    expect(value(selected, 'border-color')).toBe('rgb(var(--console-accent-500, 79 70 229) / 45%)')
     expect(value(selected, 'color')).toBe('var(--console-accent-readable, var(--surface-text))')
     expect(value(selected, 'opacity')).toBeUndefined()
     expect(value(`${selector}:focus-visible`, 'outline')).toContain('--console-accent-500')
@@ -136,12 +136,13 @@ describe('lightweight shared navigation', () => {
     expect(value('.sidebar-link', 'min-height')).toBe('34px')
     expect(value('.sidebar-nav .sidebar-subnav .sidebar-link', 'min-height')).toBe('30px')
     expect(value('.sidebar-nav .sidebar-subnav .sidebar-link', 'font-size')).toBe('13px')
-    // The current page wears the soft accent fill with readable accent text.
-    expect(value('.sidebar-nav .sidebar-link-active', 'background-color')).toBe('rgb(var(--console-accent-500, 37 99 235) / calc(.12 * var(--console-card-alpha, 1)))')
-    expect(value('.sidebar-nav .sidebar-link-active', 'color')).toBe('var(--console-accent-readable)')
-    expect(value('.sidebar-nav .sidebar-link-active', 'box-shadow')).toBe('inset 0 0 0 1px rgb(var(--console-accent-500, 37 99 235) / 30%)')
-    expect(value('.sidebar-nav .sidebar-link-active', 'font-weight')).toBe('600')
-    expect(value('.sidebar-nav .sidebar-link-active:is(:hover, :focus-visible)', 'background-color')).toBe('rgb(var(--console-accent-500, 37 99 235) / calc(.18 * var(--console-card-alpha, 1)))')
+    // The current page wears the brand gradient with a soft glow.
+    expect(value('.sidebar-nav .sidebar-link-active', 'background-color')).toBe('rgb(var(--console-accent-500, 79 70 229) / var(--console-card-alpha, 1))')
+    expect(value('.sidebar-nav .sidebar-link-active', 'background-image')).toBe('var(--brand-gradient)')
+    expect(value('.sidebar-nav .sidebar-link-active', 'color')).toBe('var(--console-primary-foreground, #ffffff)')
+    expect(value('.sidebar-nav .sidebar-link-active', 'box-shadow')).toBe('var(--surface-glow)')
+    expect(value('.sidebar-nav .sidebar-link-active', 'font-weight')).toBe('700')
+    expect(value('.sidebar-nav .sidebar-link-active:is(:hover, :focus-visible)', 'filter')).toBe('brightness(1.06)')
     expect(value('.sidebar .sidebar-link:focus-visible', 'outline')).toContain('--console-accent-500')
     const container = document.createElement('aside')
     container.className = 'sidebar'

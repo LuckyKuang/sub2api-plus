@@ -149,7 +149,7 @@
 .catalog-view-btn:focus-visible,
 .catalog-refresh-btn:focus-visible,
 .catalog-platform-chip:focus-visible {
-  outline: 2px solid rgb(var(--console-accent-500, 37 99 235) / 75%);
+  outline: 2px solid rgb(var(--console-accent-500, 79 70 229) / 75%);
   outline-offset: 2px;
 }
 
@@ -228,8 +228,8 @@
 }
 
 .catalog-platform-chip[aria-pressed='true'] {
-  background: rgb(var(--console-accent-500, 37 99 235) / 16%);
-  border-color: rgb(var(--console-accent-500, 37 99 235) / 55%);
+  background: rgb(var(--console-accent-500, 79 70 229) / 16%);
+  border-color: rgb(var(--console-accent-500, 79 70 229) / 55%);
   color: var(--console-accent-readable, var(--surface-text));
   font-weight: 600;
 }

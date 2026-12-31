@@ -13,7 +13,7 @@ html {
   color-scheme: dark;
   /* Focus rings keep a dark offset color so .btn and pagination rings do
      not render a white halo on dark surfaces (Tailwind defaults to #fff). */
-  --tw-ring-offset-color: #0a0a07;
+  --tw-ring-offset-color: #0b0e1c;
 }
 
 body {

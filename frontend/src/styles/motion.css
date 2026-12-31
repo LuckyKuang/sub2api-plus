@@ -85,4 +85,34 @@
   :is(.select-dropdown-enter-from, .select-dropdown-leave-to, .dropdown-enter-from, .dropdown-leave-to) {
     transform: none !important;
   }
+  :is(.page-enter, .card-enter, .modal-overlay, .dialog-overlay, .modal-content, .dialog-container, .toast-card, .surface-panel) {
+    animation: none !important;
+  }
 }
+
+/* Modern entrance motion: page zones, cards, dialogs, menus and toasts. */
+@keyframes pageEnter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes cardEnter {
+  from { opacity: 0; transform: translateY(14px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes popIn {
+  from { opacity: 0; transform: translateY(14px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.page-enter { animation: pageEnter 320ms cubic-bezier(.2, .8, .2, 1) both; }
+.card-enter { animation: cardEnter 420ms cubic-bezier(.2, .8, .2, 1) both; }
+
+/* Page content enters once when a route mounts inside the shell. */
+.app-layout .app-page > :not([hidden]) { animation: pageEnter 320ms cubic-bezier(.2, .8, .2, 1) both; }
+.modal-overlay, .dialog-overlay { animation: fadeIn 200ms ease both; }
+.modal-overlay > .modal-content, .dialog-overlay > .dialog-container, .modal-overlay > .dialog-container { animation: popIn 220ms cubic-bezier(.2, .8, .2, 1) both; }
+.toast-card { animation: popIn 240ms cubic-bezier(.2, .8, .2, 1) both; }
+.surface-panel { animation: fadeIn 150ms ease both; }

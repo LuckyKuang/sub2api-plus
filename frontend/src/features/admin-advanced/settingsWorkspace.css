@@ -144,7 +144,7 @@
   background-color: var(--surface-panel);
   /* The rim carries the same accent as the action it frames, so the panel and
      its button read as one control instead of two unrelated surfaces. */
-  border: 1px solid rgb(var(--console-accent-500, 37 99 235) / 28%);
+  border: 1px solid rgb(var(--console-accent-500, 79 70 229) / 28%);
   box-shadow:
     var(--surface-shadow),
     0 10px 26px rgb(15 23 42 / 0.12);
@@ -157,8 +157,8 @@
 }
 
 .appearance-preview { position: relative; display: grid; min-height: 180px; place-items: center; overflow: hidden; border-radius: var(--surface-radius-card); border: 1px solid rgb(148 163 184 / 25%); }
-.appearance-preview-light { color: #272723; background: radial-gradient(ellipse at 8% 10%, rgb(37 99 235 / 13%), transparent 55%), #ffffff; }
-.appearance-preview-dark { color: #e6e6e1; background: radial-gradient(ellipse at 8% 10%, rgb(37 99 235 / 10%), transparent 55%), #0a0a07; }
+.appearance-preview-light { color: #14162b; background: radial-gradient(ellipse at 8% 10%, rgb(79 70 229 / 13%), transparent 55%), #f4f5fb; }
+.appearance-preview-dark { color: #eef0ff; background: radial-gradient(ellipse at 8% 10%, rgb(79 70 229 / 10%), transparent 55%), #0b0e1c; }
 .appearance-sample-card { position: relative; width: 76%; padding: 18px; border-radius: var(--surface-radius-control); border: 1px solid rgb(148 163 184 / 25%); }
 .appearance-control-card { min-width: 0; padding: 20px; border: 1px solid var(--surface-edge); border-radius: var(--surface-radius-control); background: var(--surface-soft); }
 .appearance-color-input { width: 48px; height: 42px; padding: 4px; border: 1px solid var(--surface-edge); border-radius: var(--surface-radius-control); background: var(--surface-field); cursor: pointer; }

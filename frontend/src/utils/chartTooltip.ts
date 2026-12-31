@@ -19,7 +19,7 @@ function tooltipStyle(isDark: boolean, alpha: number) {
     padding: 12,
     // Reading the shared ref also invalidates each chart's computed options
     // when the saved or previewed appearance changes while it stays mounted.
-    backgroundColor: isDark ? `rgba(10, 10, 7, ${alpha})` : `rgba(255, 255, 255, ${alpha})`,
+    backgroundColor: isDark ? `rgba(19, 23, 49, ${alpha})` : `rgba(255, 255, 255, ${alpha})`,
     titleColor: isDark ? '#e6e6e1' : '#272723',
     bodyColor: isDark ? '#a1a19b' : '#54544e',
     footerColor: isDark ? '#e6e6e1' : '#272723',

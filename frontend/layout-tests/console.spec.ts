@@ -44,7 +44,7 @@ for (const width of [375, 1024]) {
       await toggle.click()
     }
     await page.getByRole('button', { name: 'Light Mode', exact: true }).click()
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(242, 244, 241)')
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(244, 245, 251)')
   })
 }
 
@@ -71,7 +71,7 @@ test('admin user records fit in cards with a single bulk selection control', asy
     await page.setViewportSize({ width, height: 850 })
     const records = width < 768 ? page.locator('main .record-cards > .surface-card') : page.locator('main tbody tr.table-data-row')
     await expect(records).toHaveCount(2)
-    if (width < 768) await expect(records.first()).toHaveCSS('border-radius', '16px')
+    if (width < 768) await expect(records.first()).toHaveCSS('border-radius', '18px')
     await expect(page.locator('main input[type=checkbox]')).toHaveCount(3)
     await expect(page.locator('main input:checked')).toHaveCount(0)
     await expect(page.locator('main')).not.toContainText('admin.users.')

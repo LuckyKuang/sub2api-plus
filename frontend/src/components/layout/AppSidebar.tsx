@@ -378,7 +378,7 @@ export function AppSidebar() {
       inert={!isDesktop && !mobileVisible ? true : undefined} aria-hidden={!isDesktop && !mobileVisible ? true : undefined}
       role={mobileVisible ? 'dialog' : 'complementary'} aria-modal={mobileVisible ? true : undefined} aria-label={t('common.toggleMenu')} tabIndex={-1}>
       <div className={'sidebar-header shell-surface' + (sidebarCollapsed ? ' sidebar-header-collapsed' : '')}>
-        <Link to={homePath} className="sidebar-logo flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg shadow-glow transition-opacity hover:opacity-80"
+        <Link to={homePath} className="sidebar-logo flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg bg-gradient-primary text-white shadow-glow transition-opacity hover:opacity-80"
           onClick={() => handleMenuItemClick(homePath)}>
           {settingsLoaded && <img src={siteLogo || '/logo.svg'} alt="Logo" className="h-full w-full object-contain" />}
         </Link>

@@ -1,15 +1,19 @@
 # Console layout and request inspection
 
 The console retains its typography, navigation and business permissions.
-Public, user and administrator pages share neutral light/dark surfaces, the
-configured accent and quiet shadows. The sidebar is one rounded container card;
-the top bar is a panel-radius card; page zones and business panels are rounded
-cards with a 1px edge and soft shadow. Workspace controls, table bodies and
+Public, user and administrator pages share the modern colorful palette: a soft
+neutral indigo-tinted canvas (`#f4f5fb` light / `#0b0e1c` dark), configurable
+indigo accent (`#6366f1` default) with gradient brand surfaces, semantic tone
+colors (emerald, amber, rose, cyan, pink) and quiet shadows. The sidebar is one
+24px rounded container card with a gradient active item; the top bar is an 18px
+glass panel card; page zones and business panels are rounded cards with a 1px
+edge and soft shadow. Low-intensity animated color blobs drift behind the canvas
+(Magic UI-style background glow). Workspace controls, table bodies and
 pagination occupy separate rounded surface cards with `--shell-gap` vertical
 gaps (8px phone, 10px tablet, 14px desktop).
 Inactive navigation links and tabs remain transparent inside their containers.
-The active navigation item uses the soft accent fill with readable accent text
-and an inset accent outline. Admin and operations pages use fluid content
+The active navigation item uses the brand gradient with a soft glow. Admin and
+operations pages use fluid content
 columns. User and support-user
 content shares the centered width and responsive insets described below.
 Individual forms and external
@@ -224,12 +228,14 @@ reduced transparency is requested. Reduced-motion preferences disable transition
 ## Rounded surfaces and hover cards
 
 Shape belongs to the shared surface system, including transient UI. Shared radius
-defaults follow the five-step ladder: `--surface-radius` (20px) for shell chrome,
-page zones and dialogs, `--surface-radius-card` / `--surface-radius-panel` (16px)
+defaults follow the five-step ladder: `--surface-radius` (24px) for shell chrome,
+page zones and dialogs, `--surface-radius-card` / `--surface-radius-panel` (18px)
 for business cards and floating panels, `--surface-radius-control` /
-`--surface-radius-item` (12px) for controls, menu items and table rows,
-`--surface-radius-tag` (8px) for badges and tags, and `--surface-radius-xs` (6px)
-for checkboxes and micro marks.
+`--surface-radius-item` (14px) for controls, menu items and table rows,
+`--surface-radius-tag` (10px) for chips and compact buttons, and
+`--surface-radius-xs` (6px) for checkboxes and micro marks. Badges and status
+tags use pill radius (`--surface-radius-pill`, 9999px); avatars, dots, switches,
+progress tracks and spinners are the other full-radius shapes.
 Menus have inner padding so hover, focus and selection backgrounds remain
 independent rounded regions.
 Searchable select menus fit the available viewport height, keeping their search
@@ -314,27 +320,24 @@ DOM-only tests do not establish browser geometry. Deployment browser checks use
 the real login and deployed pages inside Docker, separately from isolated
 component fixtures and the full submission matrix.
 
-Error, warning, success and information notifications share a 20px rounded solid
+Error, warning, success and information notifications share a 24px rounded solid
 card with a rounded semantic icon well, close button and inset progress track.
 Color identifies severity without changing the card shape. The stack follows
 the shell's top/right inset, fits narrow screens, and preserves announcement,
 timeout and dismissal behavior.
 
-Record tables retain table semantics while presenting each record as a separate
-card with 12px corners and a 1px outline. Hover and selection tint the outline
-and fill while preserving the 2px gap between rows. Outer table outlines and
-vertical pinned-column shadows are omitted. The scrollport has 8px side insets.
-Data cells, footer totals and frozen columns share the same soft record fill.
-The fill stays visible at every card transparency setting, including grouped
-price tiers in Model Plaza.
-Frozen columns paint these states and rounded corners directly on their cells,
-without a negative-z pseudo layer; horizontal clipping still keeps scrolling
-content out of their transparent cutouts.
-Headers match the surrounding table background, have no independent card, and
-reserve a 4px bottom border before the first row. Header cells add no fill layers
-over the enclosing card. A static header rail and a separate body scrollport
-prevent vertical overlap without a scroll-driven masking delay. Their geometry
-remains stable during reactive row updates and resize, including empty lists.
+Record tables retain table semantics as modern row-based tables inside the
+table card: hairline bottom edges, soft hover and selection fills, sticky
+header, frozen columns with surface fills, and no per-row card outlines. Narrow
+screens switch to 18px record cards. The fill stays visible at every card
+transparency setting, including grouped price tiers in Model Plaza.
+Frozen columns paint these states directly on their cells without a negative-z
+pseudo layer; horizontal clipping still keeps scrolling content out of their
+transparent cutouts.
+Headers use the inset surface and a hairline bottom edge. A static header rail
+and a separate body scrollport prevent vertical overlap without a scroll-driven
+masking delay. Their geometry remains stable during reactive row updates and
+resize, including empty lists.
 Every constrained scrolling record table uses this separation, including distribution tables whose
 headers were not previously sticky. Long dialog tables have a local, bounded body
 viewport; short reference tables retain their natural height. Header sorting,
@@ -349,8 +352,8 @@ inside the native horizontal scrollport instead of widening the page. Container
 Chromium checks a narrow centered parent, long columns and synchronized header
 scrolling independently of the production CSS declarations.
 
-Short rows in `record-table-compact` tables have 8px corners. Adding
-`record-table-dense` reduces the radius to 6px. Hover and selected states
+Short rows in `record-table-compact` tables use the tag radius (10px); adding
+`record-table-dense` reduces it to the xs radius (6px). Hover and selected states
 keep the same corners. Available channel cards use one to four columns
 depending on container width. Redeem balance cards use the ordinary theme surface.
 
@@ -364,21 +367,21 @@ configuration; wrapped actions reserve their actual height so the last setting
 remains reachable when navigation collapses or the viewport changes.
 
 Sidebar links have no card frame or shadow. Hover has a subtle neutral tint;
-the active link wears the soft accent fill with readable accent text and an
-inset accent outline. Keyboard focus keeps its visible outline. Links have a
-34px minimum height, or 30px in submenus.
+the active link wears the brand gradient with a soft glow. Keyboard focus keeps
+its visible outline. Links have a 34px minimum height, or 30px in submenus.
 
-Shared buttons use 12px corners, 13px text and a 32px minimum height. Small
-buttons use the same corners, 12px text and a 28px minimum height. Compact
+Shared buttons use 14px corners, 13px text and a 36px minimum height. Small
+buttons use 10px corners, 12px text and a 30px minimum height. Compact
 table actions have a 24px minimum height on desktop.
-Primary actions use the solid configured accent,
+Primary actions use the configured accent gradient with a soft glow,
 with fill alpha following appearance settings and an opaque black/white
 foreground chosen after compositing the configured accent over the active
 theme surface. Both theme choices update when transparency changes; switching
 themes selects the corresponding choice immediately. Hover deepens the accent
 to its next darker shade; the foreground keeps that contrast. Secondary controls use theme
 surfaces and visible edges. Long labels wrap and buttons grow vertically rather
-than using a fixed height. Hover does not move controls or their containing cards.
+than using a fixed height. Hover lifts controls by 1px and active presses scale
+them slightly; reduced-motion preferences disable the movement.
 Public/auth forms and both consoles use the same button/input/Select styles.
 This contrast calculation uses the known theme surfaces; arbitrary custom
 background images beneath transparent fills can change the resulting contrast.
@@ -576,10 +579,10 @@ independent of today cards. [USAGE_TIMING](USAGE_TIMING.md) formulas remain unch
 In **System Settings → General → Appearance and background**, administrators can
 set a shared accent color, card background transparency, background image and
 independent light/dark canvas masks. These settings apply across both consoles;
-each viewer keeps their own light/dark choice. The default ocean-breeze palette
-uses a soft neutral light canvas (`#f2f4f1`), warm neutral dark canvas (`#0a0a07`), the
-`#2563eb` blue accent and a 1rem card radius. Default transparency is 0% (the
-existing theme fills). Each color and
+each viewer keeps their own light/dark choice. The default modern palette uses
+a soft neutral indigo-tinted light canvas (`#f4f5fb`), deep navy dark canvas
+(`#0b0e1c`), the `#6366f1` indigo accent and 24/18/14/10/6 radius ladder.
+Default transparency is 0% (the existing theme fills). Each color and
 transparency control has its own restore-default action. Background reset clears
 the image and restores the 30%/48% masks without resetting these other controls.
 
@@ -648,12 +651,12 @@ dimmed full-screen scrim without a backdrop filter. Shared Select, date-range,
 proxy, dialog and button styles use these same tokens. New controls must retain
 their integrated search, checkbox, focus, error and disabled behavior.
 
-The light theme's solid surface is `#ffffff` on the `#f2f4f1` neutral canvas;
-inset sections use `#f5f5f1`. The dark theme uses `#0a0a07` with `#191916`
-inset sections.
+The light theme's solid surface is `#ffffff` on the `#f4f5fb` canvas; inset
+sections use `#f8f9fe`. The dark theme uses `#131731` on the `#0b0e1c` canvas
+with `#1a1f3d` inset sections.
 Shared card, control, panel and table fills share the configured transparency
-without relying on backdrop filters. Secondary text uses `#54544e` in light and
-`#a1a19b` in dark, with distinct primary, selected and danger colors. Do not dim ancestor opacity or filter containers
+without relying on backdrop filters. Secondary text uses `#454a66` in light and
+`#8b91b8` in dark, with distinct primary, selected and danger colors. Do not dim ancestor opacity or filter containers
 holding fixed menus. Preserve opaque switch thumbs, status/progress marks and
 QR quiet zones (`surface-opaque`).
 

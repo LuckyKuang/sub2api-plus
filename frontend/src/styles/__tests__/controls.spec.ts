@@ -29,15 +29,15 @@ function declarations(sheet: Root, selector: string): Map<string, string> {
 describe('shared control sizes', () => {
   it('declares one height per control size', () => {
     const root = declarations(sheets.console, ':root')
-    expect(root.get('--control-height')).toBe('32px')
-    expect(root.get('--control-height-sm')).toBe('28px')
+    expect(root.get('--control-height')).toBe('36px')
+    expect(root.get('--control-height-sm')).toBe('30px')
     expect(root.get('--control-height-xs')).toBe('24px')
-    expect(root.get('--control-height-lg')).toBe('38px')
+    expect(root.get('--control-height-lg')).toBe('42px')
   })
 
   it.each([
     ['style', '.btn', 'var(--control-height)', 'var(--surface-radius-control)'],
-    ['style', '.btn-sm', 'var(--control-height-sm)', 'var(--surface-radius-control)'],
+    ['style', '.btn-sm', 'var(--control-height-sm)', 'var(--surface-radius-tag)'],
     ['style', '.btn-xs', 'var(--control-height-xs)', 'var(--surface-radius-tag)'],
     ['style', '.input', 'var(--control-height)', 'var(--surface-radius-control)'],
     ['style', '.select-trigger', 'var(--control-height)', 'var(--surface-radius-control)'],
@@ -66,22 +66,24 @@ describe('shared control sizes', () => {
     expect(button.get('max-width')).toBe('100%')
   })
 
-  it('renders status labels as 18px tags', () => {
+  it('renders status labels as 24px pills', () => {
     const badge = declarations(sheets.style, '.badge')
-    expect(badge.get('border-radius')).toBe('var(--surface-radius-tag)')
-    expect(badge.get('padding')).toBe('1px 6px')
+    expect(badge.get('border-radius')).toBe('var(--surface-radius-pill)')
+    expect(badge.get('padding')).toBe('0 10px')
+    expect(badge.get('min-height')).toBe('24px')
     expect(badge.get('line-height')).toBe('16px')
     expect(badge.get('font-size')).toBe('11.5px')
   })
 
-  it('gives every pager control the small control height with only the current page tinted', () => {
+  it('gives every pager control the small control height with only the current page wearing the gradient', () => {
     const button = declarations(sheets.tables, '.pagination-button')
     expect(button.get('height')).toBe('var(--control-height-sm)')
     expect(button.get('min-width')).toBe('var(--control-height-sm)')
-    expect(button.get('border-radius')).toBe('var(--surface-radius-control)')
+    expect(button.get('border-radius')).toBe('var(--surface-radius-tag)')
     expect(button.get('background')).toBe('transparent')
     const current = declarations(sheets.tables, '.pagination-button--current')
     expect(current.get('background-color')).toContain('--console-accent-500')
+    expect(current.get('background-image')).toBe('var(--brand-gradient)')
   })
 
   it('shapes row action menus like dropdowns', () => {

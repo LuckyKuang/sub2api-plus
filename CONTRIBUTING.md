@@ -226,36 +226,36 @@ padding.
 
 Console shapes and control sizes come from one set of tokens in
 `frontend/src/styles/console.css`. Every rounded element takes exactly one step
-of the radius ladder by role: container `--surface-radius` (20px: shell chrome,
-page zones, dialogs, toasts) > card/panel (16px: business cards, floating menus,
-popovers) > control/item (12px: buttons, fields, select and date triggers, tabs,
-menu items, table rows) > tag (8px: badges, chips, segmented options, compact
+of the radius ladder by role: container `--surface-radius` (24px: shell chrome,
+page zones, dialogs, toasts) > card/panel (18px: business cards, floating menus,
+popovers) > control/item (14px: buttons, fields, select and date triggers, tabs,
+menu items, table rows) > tag (10px: chips, segmented options, compact
 buttons) > xs (6px: checkboxes, inline code). No breakpoint enlarges a step.
-The default ocean-breeze palette uses a white canvas, the `#2563eb` blue accent
-and this 1rem card radius; Plus Jakarta Sans is self-hosted under
+The default modern colorful palette uses a soft neutral canvas (`#f4f5fb`),
+the `#6366f1` indigo accent with gradient brand surfaces and semantic tones
+(emerald, amber, rose, cyan, pink); Inter Variable is self-hosted under
 `frontend/public/fonts`.
 Tailwind `rounded-*` utilities resolve to these tokens (`sm`/default xs, `md`
 tag, `lg` control, `xl` card, `2xl` container) and pages use `rounded-md`,
 `rounded-lg` or `rounded-xl`; the container radius belongs to the shared
 container classes. Square icon tiles up to 40px take the control radius.
-`rounded-full` is reserved for avatars, status dots, switches, progress tracks
-and spinners and never wraps text. Stylesheets declare radii only through the
-ladder tokens. Buttons, fields, select and date triggers and tabs share
-`--control-height` (32px), with `-sm` 28px, `-xs` 24px and `-lg` 38px variants;
+`rounded-full` is reserved for avatars, status dots, switches, progress tracks,
+spinners and pill badges/status tags; pill badges may wrap short text. Stylesheets
+declare radii only through the ladder tokens (or `9999px`/`50%` for full shapes).
+Buttons, fields, select and date triggers and tabs share
+`--control-height` (36px), with `-sm` 30px, `-xs` 24px and `-lg` 42px variants;
 button labels break only between words, never inside one. Status labels
-use `.badge` (18px tag). Dialogs, menus and popovers use `--surface-panel`,
+use `.badge` (24px pill). Dialogs, menus and popovers use `--surface-panel`,
 which stays near-opaque, and the dialog scrim dims by a fixed amount; only
 in-page surfaces follow the card transparency setting.
 `src/styles/__tests__/radiusLadder.spec.ts` and `controls.spec.ts` own this
 contract.
 
 Every record table uses `.record-table` from `frontend/src/styles/tables.css`:
-every record is its own card (soft fill, hairline outline, item-radius corners,
-a small gap to its neighbours); hover and selection deepen the fill and tint
-the outline, and a frozen actions column carries a leading hairline. In
-hierarchical tables every row is still a separate card: mark summary rows
-`.record-row-parent` (stronger fill) and their expanded rows `.record-row-leaf`
-(lighter fill, indented). Keep `.record-group` for one business record that
+modern rows with a hairline bottom edge, soft hover/selection fill, sticky
+header and frozen columns; narrow screens switch to 18px record cards. In
+hierarchical tables mark summary rows `.record-row-parent` and their expanded
+rows `.record-row-leaf`. Keep `.record-group` for one business record that
 spans several rows through `rowspan`.
 Row actions show at most two everyday actions as `.table-action` buttons
 followed by one "more" menu; use `components/common/ActionMenu.tsx` for a new

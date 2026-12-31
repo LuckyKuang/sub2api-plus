@@ -54,7 +54,7 @@
 
 .catalog-list-row:hover, .catalog-list-row:focus-within{
   background: var(--surface-hover);
-  border-color: rgb(var(--console-accent-500, 37 99 235) / 55%);
+  border-color: rgb(var(--console-accent-500, 79 70 229) / 55%);
 }
 
 .catalog-list-open{

@@ -1,16 +1,10 @@
-/* One table style for every record table, desktop and dialog alike.
-   Every record is its own card: a soft fill, a hairline outline and
-   item-radius corners, separated from its neighbours by a small gap. Hover,
-   focus and selection deepen the fill and tint the outline. Hierarchical
-   tables (a parent row with expandable child rows) give every row its own
-   card too: parents take the strong fill, children the light fill plus an
-   indent. Native table layout and zero border-spacing keep virtual row
-   measurements accurate; cells paint inside their padding boxes, so the
-   transparent block border is the gap between cards. */
+/* Modern row-based record table for every list, desktop and dialog alike.
+   Rows share one surface with hairline separators; hover and selection use a
+   soft accent fill with rounded row ends; the header uses the inset surface
+   and stays sticky above the scrollport. Narrow screens switch to record cards. */
 .record-table-scroll {
   border: 0 !important;
-  border-inline: 8px solid transparent !important;
-  padding: 3px 0 6px !important;
+  padding: 0 !important;
   overflow-x: auto;
   background-color: transparent !important;
   background-image: none !important;
@@ -24,16 +18,10 @@
 }
 
 table.record-table {
-  /* Card fills and state tints keep a fixed strength so records stay
-     distinct even when the user makes the enclosing cards fully transparent. */
-  --record-row-fill: var(--record-card-fill);
-  --record-row-hover: rgb(var(--console-accent-500, 37 99 235) / 10%);
-  --record-row-selected: rgb(var(--console-accent-500, 37 99 235) / 16%);
-  --record-row-edge-rest: var(--surface-edge);
-  --record-row-edge-active: rgb(var(--console-accent-500, 37 99 235) / 55%);
-  --record-row-radius: var(--surface-radius-item);
-  --record-row-gap: 2px;
-  --record-row-indent: 16px;
+  --record-row-hover: rgb(var(--console-accent-500, 79 70 229) / 7%);
+  --record-row-selected: rgb(var(--console-accent-500, 79 70 229) / 12%);
+  --record-row-radius: var(--surface-radius-tag);
+  width: 100%;
   border-collapse: separate !important;
   border-spacing: 0 !important;
   border: 0 !important;
@@ -49,165 +37,111 @@ table.record-table {
   box-shadow: none !important;
 }
 
-:root table.record-table > thead,
-:root table.record-table > thead > tr,
 :root table.record-table > thead > tr > :is(th, td) {
-  /* The enclosing card owns the fill. Repainting it on the row group and
-     cells compounds alpha and gives transparent headers a different color. */
-  background-color: transparent !important;
+  background-color: var(--surface-2, var(--surface-soft)) !important;
   background-image: none !important;
-  border: 0 solid transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--surface-edge) !important;
   border-radius: 0 !important;
   box-shadow: none !important;
   color: var(--surface-muted);
-}
-
-/* Cards delimit themselves, so the header needs only a gap before them. */
-:root table.record-table > thead > tr:last-child > :is(th, td),
-:root table.record-table > thead > tr > [data-header-edge-bottom] {
-  border-bottom-width: 4px !important;
+  font-weight: 700;
 }
 
 :root table.record-table > :is(tbody, tfoot) > tr:not([aria-hidden="true"]) > :is(td, th) {
-  --record-edge-top: inset 0 1px 0 var(--record-row-edge);
-  --record-edge-bottom: inset 0 -1px 0 var(--record-row-edge);
-  --record-edge-left: inset 0 0 0 transparent;
-  --record-edge-right: inset 0 0 0 transparent;
-  border: 0 solid transparent !important;
-  border-block-width: var(--record-row-gap) !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--surface-edge) !important;
   border-radius: 0 !important;
   background-color: transparent !important;
-  background-image:
-    linear-gradient(var(--record-row-tint, transparent), var(--record-row-tint, transparent)),
-    linear-gradient(var(--record-row-fill, transparent), var(--record-row-fill, transparent)) !important;
-  background-clip: padding-box !important;
-  box-shadow: var(--record-edge-top), var(--record-edge-bottom), var(--record-edge-left), var(--record-edge-right) !important;
-  transition: background-color 150ms, background-image 150ms, box-shadow 150ms;
+  background-image: none !important;
+  box-shadow: none !important;
+  transition: background-color 150ms;
 }
 
-/* The transparent block border shortens the visible arc vertically, so the
-   vertical radius adds the gap back and the card corner stays circular. */
-:root table.record-table > :is(tbody, tfoot):not(.record-group) > tr > :first-child {
-  --record-edge-left: inset 1px 0 0 var(--record-row-edge);
-  border-top-left-radius: var(--record-row-radius) calc(var(--record-row-radius) + var(--record-row-gap)) !important;
-  border-bottom-left-radius: var(--record-row-radius) calc(var(--record-row-radius) + var(--record-row-gap)) !important;
+:root table.record-table > :is(tbody, tfoot) > tr:last-child > :is(td, th) {
+  border-bottom: 0 !important;
 }
 
-:root table.record-table > :is(tbody, tfoot):not(.record-group) > tr > :last-child {
-  --record-edge-right: inset -1px 0 0 var(--record-row-edge);
-  border-top-right-radius: var(--record-row-radius) calc(var(--record-row-radius) + var(--record-row-gap)) !important;
-  border-bottom-right-radius: var(--record-row-radius) calc(var(--record-row-radius) + var(--record-row-gap)) !important;
+table.record-table > :is(tbody, tfoot) > tr:hover > :is(td, th),
+table.record-table > .record-group:hover > tr > :is(td, th) {
+  background-color: var(--record-row-hover) !important;
 }
 
-/* Each logical record starts its own state, including nested tables. */
-table.record-table > :is(tbody, tfoot):not(.record-group) > tr,
-table.record-table > .record-group {
-  --record-row-edge: var(--record-row-edge-rest);
-  --record-row-tint: transparent;
+table.record-table > :is(tbody, tfoot) > tr:focus-within > :is(td, th),
+table.record-table > :is(tbody, tfoot) > tr:is(.table-row-selected, [aria-selected="true"]) > :is(td, th),
+table.record-table > .record-group:is(.table-row-selected, [aria-selected="true"]) > tr > :is(td, th) {
+  background-color: var(--record-row-selected) !important;
 }
 
-table.record-table > :is(tbody, tfoot):not(.record-group) > tr:hover,
-table.record-table > .record-group:hover {
-  --record-row-tint: var(--record-row-hover);
-  --record-row-edge: var(--record-row-edge-active);
+/* Rounded row ends keep the hover/selection fill inside the modern table. */
+table.record-table > :is(tbody, tfoot):not(.record-group) > tr:is(:hover, :focus-within, .table-row-selected, [aria-selected="true"]) > :first-child {
+  border-top-left-radius: var(--record-row-radius) !important;
+  border-bottom-left-radius: var(--record-row-radius) !important;
+}
+table.record-table > :is(tbody, tfoot):not(.record-group) > tr:is(:hover, :focus-within, .table-row-selected, [aria-selected="true"]) > :last-child {
+  border-top-right-radius: var(--record-row-radius) !important;
+  border-bottom-right-radius: var(--record-row-radius) !important;
 }
 
-table.record-table > :is(tbody, tfoot):not(.record-group) > tr:focus-within,
-table.record-table > .record-group:focus-within {
-  --record-row-tint: var(--record-row-hover);
-  --record-row-edge: var(--record-row-edge-active);
+/* Hierarchical rows: parents read stronger, leaves indent under them. */
+table.record-table > :is(tbody, tfoot) > tr.record-row-parent > :is(td, th) {
+  background-color: var(--surface-soft) !important;
 }
-
-table.record-table > :is(tbody, tfoot) > tr:is(.table-row-selected, [aria-selected="true"]),
-table.record-table > .record-group:is(.table-row-selected, [aria-selected="true"]) {
-  --record-row-tint: var(--record-row-selected);
-  --record-row-edge: var(--record-row-edge-active);
-}
-
-/* Hierarchical rows: a parent and each of its expanded children are separate
-   cards. Parents read stronger, children lighter and indented under them. */
-table.record-table > :is(tbody, tfoot) > tr.record-row-parent { --record-row-fill: var(--record-card-fill-strong); }
-table.record-table > :is(tbody, tfoot) > tr.record-row-leaf { --record-row-fill: var(--record-card-fill-leaf); }
 :root table.record-table > :is(tbody, tfoot) > tr.record-row-leaf > :first-child {
-  border-left-width: var(--record-row-indent) !important;
-  border-top-left-radius: calc(var(--record-row-radius) + var(--record-row-indent)) calc(var(--record-row-radius) + var(--record-row-gap)) !important;
-  border-bottom-left-radius: calc(var(--record-row-radius) + var(--record-row-indent)) calc(var(--record-row-radius) + var(--record-row-gap)) !important;
+  padding-left: 30px !important;
 }
 
-/* Rowspans belong to one business record, not one tr: the group is a single
-   card, so only its outside edges take the gap, outline and corners. */
+/* Rowspan groups belong to one business record: no separator between inner rows. */
 :root table.record-table > .record-group > tr > :is(td, th) {
-  border-block-width: 0 !important;
-}
-:root table.record-table > .record-group > tr:not([aria-hidden="true"]) > :is(td, th) {
-  --record-edge-top: inset 0 0 0 transparent;
-  --record-edge-bottom: inset 0 0 0 transparent;
-}
-:root table.record-table > .record-group > tr:not([aria-hidden="true"]) > [data-record-edges~="t"] { --record-edge-top: inset 0 1px 0 var(--record-row-edge); }
-:root table.record-table > .record-group > tr:not([aria-hidden="true"]) > [data-record-edges~="b"] { --record-edge-bottom: inset 0 -1px 0 var(--record-row-edge); }
-:root table.record-table > .record-group > tr:not([aria-hidden="true"]) > [data-record-edges~="l"] { --record-edge-left: inset 1px 0 0 var(--record-row-edge); }
-:root table.record-table > .record-group > tr:not([aria-hidden="true"]) > [data-record-edges~="r"] { --record-edge-right: inset -1px 0 0 var(--record-row-edge); }
-:root table.record-table > .record-group > tr > [data-record-edges~="t"] { border-top-width: var(--record-row-gap) !important; }
-:root table.record-table > .record-group > tr > [data-record-edges~="b"] { border-bottom-width: var(--record-row-gap) !important; }
-:root table.record-table > .record-group > tr > [data-record-edges~="tl"] { border-top-left-radius: var(--record-row-radius) calc(var(--record-row-radius) + var(--record-row-gap)) !important; }
-:root table.record-table > .record-group > tr > [data-record-edges~="tr"] { border-top-right-radius: var(--record-row-radius) calc(var(--record-row-radius) + var(--record-row-gap)) !important; }
-:root table.record-table > .record-group > tr > [data-record-edges~="bl"] { border-bottom-left-radius: var(--record-row-radius) calc(var(--record-row-radius) + var(--record-row-gap)) !important; }
-:root table.record-table > .record-group > tr > [data-record-edges~="br"] { border-bottom-right-radius: var(--record-row-radius) calc(var(--record-row-radius) + var(--record-row-gap)) !important; }
-
-/* A frozen actions column keeps a hairline on its leading edge, so columns
-   scrolled underneath it read as continuing rather than cut off. */
-:root table.record-table > :is(tbody, tfoot) > tr:not([aria-hidden="true"]) > .sticky-col-right {
-  box-shadow: var(--record-edge-top), var(--record-edge-bottom), inset 1px 0 0 var(--surface-edge), var(--record-edge-right) !important;
-}
-:root table.record-table > thead > tr > .sticky-col-right {
-  box-shadow: inset 1px 0 0 var(--surface-edge) !important;
+  border-bottom: 0 !important;
 }
 
-/* Short data rows (dialogs, nested detail tables) use the tag radius. */
+/* Frozen columns keep a solid surface fill and a hairline seam. */
+.sticky-col { position: sticky; z-index: 20; }
+.sticky-header-cell { position: sticky; top: 0; z-index: 210; background-color: var(--surface-2, var(--surface-soft)) !important; }
+.sticky-header-cell.sticky-col { z-index: 220; }
+
+:root table.record-table > :is(tbody, tfoot) > tr:not([aria-hidden="true"]) > .sticky-col {
+  background-color: var(--surface-sticky) !important;
+}
+:root table.record-table > :is(tbody, tfoot) > tr:hover > .sticky-col,
+:root table.record-table > :is(tbody, tfoot) > tr:focus-within > .sticky-col,
+:root table.record-table > :is(tbody, tfoot) > tr:is(.table-row-selected, [aria-selected="true"]) > .sticky-col {
+  background-color: color-mix(in srgb, var(--surface-sticky) 88%, rgb(var(--console-accent-500, 79 70 229))) !important;
+}
+:root table.record-table > :is(tbody, tfoot) > tr > .sticky-col-left { box-shadow: inset -1px 0 0 var(--surface-edge) !important; }
+:root table.record-table > :is(tbody, tfoot) > tr > .sticky-col-right { box-shadow: inset 1px 0 0 var(--surface-edge) !important; }
+:root table.record-table > thead > tr > .sticky-col-left { box-shadow: inset -1px 0 0 var(--surface-edge) !important; }
+:root table.record-table > thead > tr > .sticky-col-right { box-shadow: inset 1px 0 0 var(--surface-edge) !important; }
+
+/* Short data rows (dialogs, nested detail tables) use smaller row corners. */
 table.record-table-compact { --record-row-radius: var(--surface-radius-tag); }
 table.record-table-compact.record-table-dense { --record-row-radius: var(--surface-radius-xs); }
 
-/* Spacer heights belong entirely to the virtualizer. Never add card gaps. */
+/* Spacer heights belong entirely to the virtualizer. */
 :root table.record-table > tbody > tr[aria-hidden="true"] > :is(td, th) {
   border: 0 !important;
   padding: 0 !important;
   border-radius: 0 !important;
   background: none !important;
+  box-shadow: none !important;
 }
 
-/* Cells paint their own states directly; no vertical edge shadow or fill
-   layer may cover the transparent card gaps. Preserve component positioning. */
-table.record-table > thead::before,
-table.record-table .sticky-col::before,
-table.record-table .sticky-col::after {
-  content: none !important;
-}
-
-/* Frozen cells use the same native outline, tint and corner painting as the
-   rest of the record. A negative-z pseudo element inside a sticky table cell
-   is not a reliable paint layer across browser compositors. The horizontal
-   clipping contract keeps scrolling text out of their transparent cutouts. */
-
-/* A nested record table starts its own state rather than inheriting the
-   enclosing record's hover tint. */
-.record-table-scroll { --record-row-tint: transparent; }
-
-/* Explicit row actions keep unrelated vertical choice cards intact. Groups
-   wrap inside narrow/fixed columns; translated labels may grow vertically. */
+/* Explicit row actions: compact tag buttons with wrapping labels. */
 .table-actions {
   display: flex;
   min-width: 0;
   max-width: 240px;
   flex-wrap: wrap;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   white-space: normal;
 }
 .table-actions > :is(span, div) { min-width: 0; max-width: 100%; }
 .table-actions > span { display: inline-flex; }
 .table-action {
-  --table-action-accent: var(--console-accent-500, 37 99 235);
-  --table-action-ink: var(--console-accent-readable, #1f41ac);
+  --table-action-accent: var(--console-accent-500, 79 70 229);
+  --table-action-ink: var(--console-accent-readable, #4338ca);
   display: inline-flex;
   min-width: 0;
   max-width: 100%;
@@ -217,14 +151,14 @@ table.record-table .sticky-col::after {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border: 1px solid var(--surface-edge);
   border-radius: var(--surface-radius-tag);
   background: var(--surface-soft);
   color: var(--surface-muted);
-  box-shadow: 0 1px 2px rgb(0 0 0 / calc(.08 * var(--console-card-alpha, 1)));
+  box-shadow: none;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.25;
   text-align: center;
   white-space: normal;
@@ -235,18 +169,18 @@ table.record-table .sticky-col::after {
 :root .table-action { border-color: var(--surface-edge); }
 .table-action > span { min-width: 0; }
 .table-action > svg { width: 14px; height: 14px; flex: none; }
-.table-action-danger { --table-action-accent: 239 68 68; --table-action-ink: #dc2626; }
-.dark .table-action-danger { --table-action-ink: #f87171; }
+.table-action-danger { --table-action-accent: 244 63 94; --table-action-ink: #e11d48; }
+.dark .table-action-danger { --table-action-ink: #fb7185; }
 .table-action-warning { --table-action-accent: 245 158 11; --table-action-ink: #b45309; }
 .dark .table-action-warning { --table-action-ink: #fbbf24; }
-.table-action-neutral { --table-action-accent: 114 115 108; --table-action-ink: var(--surface-text); }
+.table-action-neutral { --table-action-accent: 122 127 154; --table-action-ink: var(--surface-text); }
 .table-action:not(:disabled):not([aria-disabled="true"]):is(:hover, .table-action-active) {
   border-color: rgb(var(--table-action-accent) / 45%);
   background-color: rgb(var(--table-action-accent) / calc(.13 * var(--console-card-alpha, 1)));
   color: var(--table-action-ink);
 }
 .table-action:focus-visible {
-  outline: 2px solid rgb(var(--console-accent-500, 37 99 235) / 70%);
+  outline: 2px solid rgb(var(--console-accent-500, 79 70 229) / 70%);
   outline-offset: 2px;
 }
 .table-action:is(:disabled, [aria-disabled="true"]) { cursor: not-allowed; opacity: .5; }
@@ -286,22 +220,21 @@ table.record-table .sticky-col::after {
 .action-menu-item > svg { flex: none; color: var(--surface-muted); }
 .action-menu-item:not(:disabled):is(:hover, :focus-visible) { background-color: var(--surface-hover); outline: none; }
 .action-menu-item:disabled { cursor: not-allowed; opacity: .5; }
-.action-menu-item--danger, .action-menu-item--danger > svg { color: #dc2626; }
-.dark :is(.action-menu-item--danger, .action-menu-item--danger > svg) { color: #f87171; }
+.action-menu-item--danger, .action-menu-item--danger > svg { color: #e11d48; }
+.dark :is(.action-menu-item--danger, .action-menu-item--danger > svg) { color: #fb7185; }
 .action-menu-item--warning, .action-menu-item--warning > svg { color: #b45309; }
 .dark :is(.action-menu-item--warning, .action-menu-item--warning > svg) { color: #fbbf24; }
 
-/* Pagers: every list pages through Pagination.tsx with numbered pages (no
-   bare previous/next pagers). Each page control is one ghost button with the
-   small control height and control radius; only the current page is tinted.
-   `embedded` drops the card shell for pagers inside a card or dialog. */
+/* Pagers: every list pages through Pagination.tsx with numbered pages.
+   Each page control is one ghost button with the small control height and tag
+   radius; only the current page wears the brand gradient. */
 .pagination-embedded { padding-top: 8px; }
 .pagination-pages {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 3px;
+  gap: 4px;
   align-self: flex-end;
 }
 .pagination-button {
@@ -311,29 +244,31 @@ table.record-table .sticky-col::after {
   justify-content: center;
   min-width: var(--control-height-sm);
   height: var(--control-height-sm);
-  padding: 0 6px;
+  padding: 0 8px;
   border: 1px solid transparent;
-  border-radius: var(--surface-radius-control);
+  border-radius: var(--surface-radius-tag);
   background: transparent;
   color: var(--surface-muted);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;
   white-space: nowrap;
-  transition: background-color 150ms, border-color 150ms, color 150ms;
+  transition: background-color 150ms, border-color 150ms, color 150ms, transform 150ms;
 }
 .pagination-button:not(:disabled):hover { background-color: var(--surface-hover); color: var(--surface-text); }
-.pagination-button:focus-visible { outline: 2px solid rgb(var(--console-accent-500, 37 99 235) / 70%); outline-offset: 2px; }
+.pagination-button:focus-visible { outline: 2px solid rgb(var(--console-accent-500, 79 70 229) / 70%); outline-offset: 2px; }
 .pagination-button:disabled { cursor: not-allowed; opacity: .4; }
 .pagination-button--current,
 .pagination-button--current:disabled {
-  border-color: rgb(var(--console-accent-500, 37 99 235) / 45%);
-  background-color: rgb(var(--console-accent-500, 37 99 235) / 14%);
-  color: var(--console-accent-readable);
-  font-weight: 600;
+  border-color: transparent;
+  background-color: rgb(var(--console-accent-500, 79 70 229) / var(--console-card-alpha, 1));
+  background-image: var(--brand-gradient);
+  color: #ffffff;
+  font-weight: 700;
   opacity: 1;
   cursor: default;
+  box-shadow: var(--surface-glow);
 }
 .pagination-button--gap,
 .pagination-button--gap:disabled { opacity: 1; cursor: default; }
@@ -361,10 +296,10 @@ table.record-table .sticky-col::after {
 .record-table > .record-row {
   border: 1px solid var(--surface-edge);
   border-radius: var(--surface-radius-card);
-  background: var(--record-card-fill);
+  background: var(--surface-soft);
   padding: 12px;
 }
-.record-table > .record-row:hover { background: var(--record-card-fill-strong); }
+.record-table > .record-row:hover { background: var(--surface-hover); }
 .record-row > .record-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
