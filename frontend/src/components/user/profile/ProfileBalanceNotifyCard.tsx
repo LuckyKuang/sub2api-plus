@@ -250,7 +250,7 @@ export default function ProfileBalanceNotifyCard(props: Props) {
 
   return (
     <>
-      <div data-support-readonly="" className={cls("card", props.className)}>
+      <div data-support-readonly="" className={cls("card card-enter", props.className)}>
         <div className="section-head">
           <div className="card-header-stack">
             <h2 className="card-title">{t('profile.balanceNotify.title')}</h2>

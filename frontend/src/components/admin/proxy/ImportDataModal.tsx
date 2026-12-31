@@ -133,10 +133,10 @@ export default function ImportDataModal(props: Props) {
           id="import-proxy-data-form"
           onSubmit={($event: any) => { $event.preventDefault(); handleImport() }}>
           <div className="text-sm surface-muted">{t('admin.proxies.dataImportHint')}</div>
-          <div className="rounded-lg border border-amber-200 bg-amber-50/[0.15] p-3 text-xs text-amber-600 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-400">{t('admin.proxies.dataImportWarning')}</div>
+          <div className="surface-subcard border-amber-200 bg-amber-50/[0.15] p-3 text-xs text-amber-600 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-400">{t('admin.proxies.dataImportWarning')}</div>
           <div>
             <label className="input-label">{t('admin.proxies.dataImportFile')}</label>
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-[var(--surface-edge)] surface-inset px-4 py-3">
+            <div className="flex items-center justify-between gap-3 surface-subcard border border-dashed border-[var(--surface-edge)] px-4 py-3">
               <div className="min-w-0">
                 <div className="truncate text-sm surface-muted">{fileName || t('admin.proxies.dataImportSelectFile')}</div>
                 <div className="text-xs surface-muted">JSON (.json)</div>
@@ -146,7 +146,7 @@ export default function ImportDataModal(props: Props) {
             <input className="hidden" type="file" accept="application/json,.json" onChange={handleFileChange} ref={fileInput} />
           </div>
           {result ? <div className="modal-section">
-            <div className="text-sm font-medium text-gray-900 dark:text-white">{t('admin.proxies.dataImportResult')}</div>
+            <div className="modal-section-title">{t('admin.proxies.dataImportResult')}</div>
             <div className="text-sm surface-muted">{t('admin.proxies.dataImportResultSummary', result as unknown as Record<string, unknown>)}</div>
             {errorItems.length ? <div className="mt-2">
               <div className="text-sm font-medium text-red-600 dark:text-red-400">{t('admin.proxies.dataImportErrors')}</div>

@@ -44,35 +44,35 @@
   border-radius: 9999px;
 }
 
-/* Multi-stop green → yellow → red (score10 best … score0 worst) */
-.health-score10 { background: #16a34a; }
-.health-score9  { background: #22c55e; }
-.health-score8  { background: #4ade80; }
+/* Multi-stop green → amber → rose (score10 best … score0 worst) */
+.health-score10 { background: #10b981; }
+.health-score9  { background: #34d399; }
+.health-score8  { background: #6ee7b7; }
 .health-score7  { background: #a3e635; }
 .health-score6  { background: #facc15; }
 .health-score5  { background: #fbbf24; }
 .health-score4  { background: #f59e0b; }
 .health-score3  { background: #f97316; }
 .health-score2  { background: #fb7185; }
-.health-score1  { background: #f87171; }
-.health-score0  { background: rgb(239, 67, 67); }
+.health-score1  { background: #f43f5e; }
+.health-score0  { background: #e11d48; }
 /* Coarse fallbacks (older payloads without score) */
-.health-healthy  { background: #22c55e; }
+.health-healthy  { background: #10b981; }
 .health-warning  { background: #f59e0b; }
-.health-critical { background: #ef4444; }
-.health-unknown  { background: #9ca3af; }
+.health-critical { background: #f43f5e; }
+.health-unknown  { background: #94a3b8; }
 
 .score-legend {
   background: linear-gradient(
     90deg,
-    rgb(239, 67, 67) 0%,
-    #f87171 15%,
+    #e11d48 0%,
+    #f43f5e 15%,
     #f97316 30%,
     #f59e0b 45%,
     #facc15 55%,
     #a3e635 70%,
-    #22c55e 85%,
-    #16a34a 100%
+    #34d399 85%,
+    #10b981 100%
   );
 }
 

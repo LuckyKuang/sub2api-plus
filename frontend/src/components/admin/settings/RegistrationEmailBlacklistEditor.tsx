@@ -209,7 +209,7 @@ export default function RegistrationEmailBlacklistEditor(props: any) {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <label className="font-medium text-gray-900 dark:text-white">{t('admin.settings.registration.emailBlacklist.title')}</label>
-            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{t('admin.settings.registration.emailBlacklist.hint')}</p>
+            <p className="mt-1 text-sm surface-muted">{t('admin.settings.registration.emailBlacklist.hint')}</p>
             <p className="mt-2 text-sm" data-testid="email-blacklist-summary">
               {loading ? <span className="text-gray-500 dark:text-gray-400">{t('common.loading')}</span> : loadError ? <span className="text-red-600 dark:text-red-400">
                 {t('admin.settings.registration.emailBlacklist.loadFailed')}
@@ -311,12 +311,12 @@ export default function RegistrationEmailBlacklistEditor(props: any) {
                 </div>
               </div>
               <div className="mt-2 max-h-80 overflow-y-auto surface-subcard">
-                {draft.length === 0 ? <p className="p-4 text-sm text-gray-500 dark:text-gray-400">{t('admin.settings.registration.emailBlacklist.empty')}</p> : filtered.length === 0 ? <p className="p-4 text-sm text-gray-500 dark:text-gray-400">{t('admin.settings.registration.emailBlacklist.noMatch')}</p> : <ul className="divide-y divide-[var(--surface-edge)]">
+                {draft.length === 0 ? <p className="p-4 text-sm surface-muted">{t('admin.settings.registration.emailBlacklist.empty')}</p> : filtered.length === 0 ? <p className="p-4 text-sm surface-muted">{t('admin.settings.registration.emailBlacklist.noMatch')}</p> : <ul className="divide-y divide-[var(--surface-edge)]">
                   {visible.map((email) => (<li className="flex items-center justify-between gap-3 px-3 py-1.5" data-testid="email-blacklist-row" key={email}>
                     <span className="min-w-0 truncate font-mono text-sm text-gray-800 dark:text-gray-200" title={email}>
                       {email}
                       {" "}
-                      {!savedSet.has(email) ? <span className="ml-2 rounded bg-primary-50 px-1.5 py-0.5 font-sans text-xs text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">{t('admin.settings.registration.emailBlacklist.newTag')}</span> : null}
+                      {!savedSet.has(email) ? <span className="badge badge-primary ml-2">{t('admin.settings.registration.emailBlacklist.newTag')}</span> : null}
                     </span>
                     <button className="shrink-0 rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-dark-700 dark:hover:text-red-400"
                       type="button"

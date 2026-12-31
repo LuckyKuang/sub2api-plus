@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { cls } from '@/utils/classNames'
+import { NumberFlowValue } from '@/components/common/NumberFlowValue'
 import type { PromptAuditRuntime } from '../types'
 
 interface Props { runtime: PromptAuditRuntime | null; loading: boolean; error: string
@@ -22,21 +23,28 @@ export default function RuntimeOverview(props: Props) {
     if (status === 'running') return 'bg-emerald-500'
     if (status === 'disabled') return 'bg-gray-400'
     if (status === 'degraded') return 'bg-amber-500'
-    return 'bg-red-500'
+    return 'bg-rose-500'
   }
 
-  const statusItems = (() => {
+  function statusTone(status: string): string {
+    if (status === 'running') return 'tone-emerald'
+    if (status === 'disabled') return 'tone-indigo'
+    if (status === 'degraded') return 'tone-amber'
+    return 'tone-rose'
+  }
+
+  const statusItems: Array<{ label: string; value: string; dot?: string; tone: string }> = (() => {
     const runtime = props.runtime
     if (!runtime) return []
     return [
-      { label: t('admin.promptAudit.runtime.process'), value: t(`admin.promptAudit.status.${runtime.process_status}`), dot: statusDot(runtime.process_status) },
-      { label: t('admin.promptAudit.runtime.mode'), value: t(`admin.promptAudit.mode.${runtime.effective_mode}`) },
-      { label: t('admin.promptAudit.runtime.version'), value: `${runtime.active_config_version} / ${runtime.expected_config_version}` },
-      { label: t('admin.promptAudit.runtime.workers'), value: `${runtime.worker_active} / ${runtime.worker_total}` },
-      { label: t('admin.promptAudit.runtime.queue'), value: `${runtime.queue?.active ?? 0} / ${runtime.queue_capacity ?? 0}` },
+      { label: t('admin.promptAudit.runtime.process'), value: t(`admin.promptAudit.status.${runtime.process_status}`), dot: statusDot(runtime.process_status), tone: statusTone(runtime.process_status) },
+      { label: t('admin.promptAudit.runtime.mode'), value: t(`admin.promptAudit.mode.${runtime.effective_mode}`), tone: 'tone-indigo' },
+      { label: t('admin.promptAudit.runtime.version'), value: `${runtime.active_config_version} / ${runtime.expected_config_version}`, tone: 'tone-cyan' },
+      { label: t('admin.promptAudit.runtime.workers'), value: `${runtime.worker_active} / ${runtime.worker_total}`, tone: 'tone-emerald' },
+      { label: t('admin.promptAudit.runtime.queue'), value: `${runtime.queue?.active ?? 0} / ${runtime.queue_capacity ?? 0}`, tone: 'tone-amber' },
       { label: t('admin.promptAudit.runtime.dependencies'), value: t('admin.promptAudit.runtime.dependencySummary', {
         database: dependencyLabel(runtime.database_status), redis: dependencyLabel(runtime.redis_status),
-      }) },
+      }), tone: 'tone-pink' },
     ]
   })()
 
@@ -85,7 +93,7 @@ export default function RuntimeOverview(props: Props) {
       </div> : props.runtime ? <>
         <dl className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           {statusItems.map(item => (
-            <div className="surface-subcard px-3 py-3" key={item.label}>
+            <div className={cls("surface-subcard px-3 py-3", item.tone)} key={item.label}>
               <dt className="text-xs surface-muted">{item.label}</dt>
               <dd className="mt-1.5 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
                 {item.dot ? <span className={cls("console-data-mark h-2 w-2 shrink-0 rounded-full", item.dot)}></span> : null}
@@ -101,7 +109,7 @@ export default function RuntimeOverview(props: Props) {
               {guardMetricItems.map(metric => (
                 <div className="surface-subcard px-2.5 py-2" key={metric.label}>
                   <p className="text-[11px] surface-muted">{metric.label}</p>
-                  <p className="mt-0.5 text-sm font-semibold tabular-nums text-gray-900 dark:text-white">{metric.value}</p>
+                  <p className="mt-0.5 text-sm font-semibold tabular-nums text-gray-900 dark:text-white">{typeof metric.value === 'number' ? <NumberFlowValue value={metric.value} /> : metric.value}</p>
                 </div>
               ))}
             </div>
@@ -111,7 +119,7 @@ export default function RuntimeOverview(props: Props) {
                 {extractionMetricItems.map(metric => (
                   <div data-test={`extraction-metric-${metric.key}`} key={metric.key}>
                     <dt className="text-[11px] surface-muted">{metric.label}</dt>
-                    <dd className={cls("mt-0.5 text-sm font-semibold tabular-nums", metric.valueClass)}>{metric.value}</dd>
+                    <dd className={cls("mt-0.5 text-sm font-semibold tabular-nums", metric.valueClass)}>{typeof metric.value === 'number' ? <NumberFlowValue value={metric.value} /> : metric.value}</dd>
                   </div>
                 ))}
               </dl>

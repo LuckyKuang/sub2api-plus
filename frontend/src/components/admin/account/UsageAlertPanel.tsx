@@ -275,16 +275,16 @@ export default function UsageAlertPanel(props: Props) {
       <BaseDialog open={props.show} title={t('admin.usageAlert.title')} width="wide" onClose={() => emit('close')}>
         <div className="space-y-4">
           <p className="text-sm surface-muted">{t('admin.usageAlert.description')}</p>
-          {loading ? <div className="py-8 text-center text-sm surface-muted">{t('common.loading')}</div> : <Fragment><div className="flex items-center justify-between gap-2">
-            <div className="text-sm font-medium surface-muted">
+          {loading ? <div className="state-card text-sm surface-muted">{t('common.loading')}</div> : <Fragment><div className="flex items-center justify-between gap-2">
+            <div className="modal-section-title">
               {t('admin.usageAlert.rulesTitle')}
               {" "}
               <span className="ml-1 text-xs font-normal surface-muted">({rules.length}/{maxRules})</span>
             </div>
             <button className="btn btn-secondary text-xs" type="button" disabled={rules.length >= maxRules} onClick={addRule}>{t('admin.usageAlert.addRule')}</button>
-          </div>{rules.length === 0 ? <div className="surface-subcard border-dashed p-6 text-center text-sm surface-muted">{t('admin.usageAlert.emptyRules')}</div> : null}{rules.map((rule, index) => (<div className="modal-section" key={rule._key}>
+          </div>{rules.length === 0 ? <div className="state-card surface-subcard border-dashed text-sm surface-muted">{t('admin.usageAlert.emptyRules')}</div> : null}{rules.map((rule, index) => (<div className="modal-section" key={rule._key}>
             <div className="flex items-center justify-between gap-3">
-              <div className="text-sm font-medium text-gray-800 dark:text-gray-100">{t('admin.usageAlert.ruleLabel', { n: index + 1 })}</div>
+              <div className="modal-section-title">{t('admin.usageAlert.ruleLabel', { n: index + 1 })}</div>
               <div className="flex items-center gap-2">
                 <button className="btn btn-secondary text-xs"
                   type="button"
@@ -350,7 +350,7 @@ export default function UsageAlertPanel(props: Props) {
               </div>
               <Toggle modelValue={rule.threshold_enabled} onChange={(v: any) => updateRule(index, r => ({ ...r, threshold_enabled: v }))} />
             </div>
-            {rule.threshold_enabled ? <div className="space-y-3 rounded-lg border border-amber-200/70 bg-amber-50/40 p-3 dark:border-amber-900/40 dark:bg-amber-950/20">
+            {rule.threshold_enabled ? <div className="space-y-3 surface-subcard border-amber-200/70 bg-amber-50/40 p-3 dark:border-amber-900/40 dark:bg-amber-950/20">
               <div>
                 <label className="mb-1 block text-xs font-medium surface-muted">{t('admin.usageAlert.thresholdPercent')}</label>
                 <input className="input w-32 text-sm"

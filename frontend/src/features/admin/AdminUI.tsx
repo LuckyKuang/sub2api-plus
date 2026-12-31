@@ -5,6 +5,9 @@ import { useState, type ReactNode } from 'react'
 import { Popover } from '@/components/common/overlay'
 import { Badge, Button, Checkbox, EmptyState, Input, Skeleton } from '@/components/common/primitives'
 import { cx } from '@/components/common/primitives'
+import { NumberFlowValue } from '@/components/common/NumberFlowValue'
+
+export type StatTone = 'indigo' | 'emerald' | 'amber' | 'pink' | 'cyan' | 'rose'
 
 export function PageHeader({ title, description, actions }: { title?: string; description?: string; actions: ReactNode }) {
   return <header className="card page-head-card">
@@ -23,8 +26,12 @@ export function Panel({ title, description, actions, children, className }: { ti
   </section>
 }
 
-export function StatCard({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
-  return <div className="card kpi-card"><div className="kpi-top"><span>{label}</span></div><p className="kpi-value">{value}</p>{hint && <p className="kpi-meta">{hint}</p>}</div>
+export function StatCard({ label, value, hint, tone = 'indigo', icon }: { label: string; value: ReactNode; hint?: ReactNode; tone?: StatTone; icon?: ReactNode }) {
+  return <div className={cx('card kpi-card', 'tone-' + tone)}>
+    <div className="kpi-top"><span>{label}</span>{icon && <span className="kpi-icon">{icon}</span>}</div>
+    <p className="kpi-value">{typeof value === 'number' ? <NumberFlowValue value={value} locales="en-US" /> : value}</p>
+    {hint && <p className="kpi-meta">{hint}</p>}
+  </div>
 }
 
 export function FilterBar({ children, actions }: { children: ReactNode; actions?: ReactNode }) {

@@ -135,7 +135,7 @@ export default function ProfilePasskeyCard(props: Props) {
 
   return (
     <>
-      <div data-support-readonly="" className={cls("card", props.className)}>
+      <div data-support-readonly="" className={cls("card card-enter", props.className)}>
         <div className="section-head flex-col sm:flex-row sm:items-start sm:justify-between">
           <div className="card-header-stack">
             <h2 className="card-title">{t('profile.passkey.title')}</h2>

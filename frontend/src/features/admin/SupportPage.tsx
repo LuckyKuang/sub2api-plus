@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/auth'
 import { adminSupportContext, beginSupportTransition, clearSupportExit, consumeSupportExit, endSupportTransition, requestSupportExit, setAdminSupportContext } from '@/utils/adminSupportContext'
 import { parseAdminSupportTargetId, resolveAdminSupportRouteDecision, supportResourceFromPath, type AdminSupportResource } from '@/utils/adminSupport'
 import { useAdminSupportViewStore } from '@/stores/adminSupportView'
+import { Icon } from '@/components/common/Icon'
 
 const pages: Record<AdminSupportResource, ComponentType> = {
   overview: lazy(() => import('@/features/user/DashboardPage')),
@@ -81,8 +82,8 @@ export default function SupportPage() {
   if (decision.kind === 'self') return <Navigate to={decision.path} replace />
   const Page = pages[resource!]
   return <>
-    {status === 'loading' && <div role="status" className="card state-card">{t('common.loading')}</div>}
-    {status === 'error' && <div role="alert" className="card state-card"><p className="text-red-600">{error || t('admin.support.loadFailed')}</p><button className="btn btn-secondary mt-3" onClick={() => setAttempt(value => value + 1)}>{t('admin.support.retry')}</button></div>}
+    {status === 'loading' && <div role="status" className="card state-card"><Icon name="refresh" className="animate-spin opacity-70" /><span>{t('common.loading')}</span></div>}
+    {status === 'error' && <div role="alert" className="card state-card"><Icon name="exclamationCircle" className="text-red-500" /><p className="text-red-600">{error || t('admin.support.loadFailed')}</p><button className="btn btn-secondary mt-3" onClick={() => setAttempt(value => value + 1)}>{t('admin.support.retry')}</button></div>}
     {status === 'ready' && profile?.id === userId && adminSupportContext.value?.userId === userId && <AssistedProfile.Provider value={profile}><Suspense fallback={<div role="status" className="p-6">{t('common.loading')}</div>}><Page key={`${userId}:${resource}:${customId ?? ''}`} /></Suspense></AssistedProfile.Provider>}
   </>
 }

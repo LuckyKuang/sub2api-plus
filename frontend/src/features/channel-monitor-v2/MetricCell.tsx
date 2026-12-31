@@ -32,11 +32,16 @@ export default function MetricCell(props: Props) {
 
   const dotClass = resolvedState === 'healthy' ? 'bg-emerald-500'
     : resolvedState === 'warning' ? 'bg-amber-500'
-      : resolvedState === 'critical' ? 'bg-red-500'
+      : resolvedState === 'critical' ? 'bg-rose-500'
         : 'bg-gray-300 dark:bg-dark-400'
 
+  const toneClass = resolvedState === 'healthy' ? 'tone-emerald'
+    : resolvedState === 'warning' ? 'tone-amber'
+      : resolvedState === 'critical' ? 'tone-rose'
+        : 'tone-indigo'
+
   return (
-    <div className={cls("stat-card min-h-[6.5rem]! p-4!", props.className)} title={props.title || undefined}>
+    <div className={cls("stat-card min-h-[6.5rem]! p-4!", toneClass, props.className)} title={props.title || undefined}>
       {resolvedState ? <div className={cls("console-data-mark mt-1 h-2 w-2 shrink-0 rounded-full", dotClass)} aria-hidden="true"></div> : null}
       <div className="min-w-0 flex-1">
         <span className="stat-label text-[10px] font-bold uppercase tracking-wider surface-muted">{props.label}</span>

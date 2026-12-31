@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Doughnut } from 'react-chartjs-2'
-import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
+import { Chart as ChartJS, ArcElement, Tooltip, Legend, type ChartData, type ScriptableContext } from 'chart.js'
 import { LoadingSpinner } from '@/components/common/primitives'
 import { Icon } from '@/components/common/Icon'
 import { DateRangePicker } from '@/components/common/DateRangePicker'
@@ -16,7 +16,17 @@ import './userDashboard.css'
 
 ChartJS.register(ArcElement, Tooltip, Legend)
 
-const chartColors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#6366f1', '#84cc16', '#06b6d4', '#a855f7']
+const chartColors = ['#4f46e5', '#818cf8', '#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#6366f1', '#22d3ee', '#34d399', '#fbbf24', '#f472b6', '#a78bfa']
+
+function doughnutFill(context: ScriptableContext<'doughnut'>) {
+  const color = chartColors[context.dataIndex % chartColors.length]!
+  const area = context.chart.chartArea
+  if (!area) return color
+  const gradient = context.chart.ctx.createLinearGradient(area.left, area.top, area.right, area.bottom)
+  gradient.addColorStop(0, color)
+  gradient.addColorStop(1, `${color}80`)
+  return gradient
+}
 
 export function UserDashboardCharts({ workspace, showToolbar, loading, startDate, endDate, granularity, trend, models, onDateRangeChange, onGranularityChange, onRefresh }: {
   workspace?: boolean
@@ -41,9 +51,9 @@ export function UserDashboardCharts({ workspace, showToolbar, loading, startDate
     { label: t('dashboard.actual'), value: `$${formatCost(model.actual_cost)}`, tone: 'actual' },
     { label: t('dashboard.standard'), value: `$${formatCost(model.cost)}`, tone: 'standard' },
   ]
-  const modelData = hasModels ? {
+  const modelData: ChartData<'doughnut'> | null = hasModels ? {
     labels: models.map(m => m.model),
-    datasets: [{ data: models.map(m => m.total_tokens), backgroundColor: models.map((_, index) => chartColors[index % chartColors.length]), borderWidth: 0 }],
+    datasets: [{ data: models.map(m => m.total_tokens), backgroundColor: doughnutFill, borderWidth: 0, hoverOffset: 6 }],
   } : null
   const doughnutOptions = {
     animation: false as const,

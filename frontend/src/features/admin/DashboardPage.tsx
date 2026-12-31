@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { Line } from 'react-chartjs-2'
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend, Filler } from 'chart.js'
+import type { Format } from '@number-flow/react'
 import dashboardAPI from '@/api/admin/dashboard'
 import adminUsageAPI, { type AdminUsageStatsResponse } from '@/api/admin/usage'
 import type { DashboardStats, EndpointStat, GroupStat, TrendDataPoint, ModelStat, UserUsageTrendPoint, UserSpendingRankingItem } from '@/types'
@@ -20,10 +21,11 @@ import { RefreshControl } from '@/components/common/RefreshControl'
 import { WorkspaceTabs } from '@/components/common/WorkspaceTabs'
 import { EmptyState, LoadingSpinner } from '@/components/common/primitives'
 import { Icon } from '@/components/common/Icon'
+import { NumberFlowValue } from '@/components/common/NumberFlowValue'
 import { ModelDistributionChart } from '@/components/charts/ModelDistributionChart'
 import { GroupEndpointDistributionCard } from '@/components/charts/GroupEndpointDistributionCard'
 import { TokenUsageTrend } from '@/components/charts/TokenUsageTrend'
-import { formatCost, formatDuration, formatNumber, formatTokens } from '@/components/charts/chartFormat'
+import { chartColors, chartGradient, formatCost, formatDuration, formatNumber, formatTokens } from '@/components/charts/chartFormat'
 import './adminDashboard.css'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend, Filler)
@@ -36,7 +38,21 @@ const getLast24HoursRangeDates = () => {
   return { start: formatLocalDate(start), end: formatLocalDate(end) }
 }
 
-const userTrendColors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#6366f1', '#84cc16', '#06b6d4', '#a855f7']
+const compactFormat: Format = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+const compactParts = (value: number): { value: number; suffix: string; format?: Format } => {
+  const abs = Math.abs(value)
+  if (abs >= 1_000_000_000) return { value: value / 1_000_000_000, suffix: 'B', format: compactFormat }
+  if (abs >= 1_000_000) return { value: value / 1_000_000, suffix: 'M', format: compactFormat }
+  if (abs >= 1_000) return { value: value / 1_000, suffix: 'K', format: compactFormat }
+  return { value, suffix: '' }
+}
+const costParts = (value: number) => {
+  const abs = Math.abs(value)
+  if (abs >= 1000) return { ...compactParts(value), prefix: '$' }
+  if (abs >= 1) return { value, prefix: '$', suffix: '', format: { minimumFractionDigits: 2, maximumFractionDigits: 2 } }
+  if (abs >= 0.01) return { value, prefix: '$', suffix: '', format: { minimumFractionDigits: 3, maximumFractionDigits: 3 } }
+  return { value, prefix: '$', suffix: '', format: { minimumFractionDigits: 4, maximumFractionDigits: 4 } }
+}
 const rankingLimit = 12
 
 export default function DashboardPage() {
@@ -229,15 +245,23 @@ export default function DashboardPage() {
   const rangeCacheTokens = sumTokenBuckets(usageStats?.total_cache_creation_tokens, usageStats?.total_cache_read_tokens)
   const rangeTokenShare = (tokens: number | null | undefined) => formatTokenShare(tokens, usageStats?.total_tokens) ?? '0.0%'
   const formatUserTrendValue = (value: number) => userTrendMetric === 'tokens' ? formatTokens(value) : `$${formatCost(value)}`
+  const rangeRequests = usageStats?.total_requests ?? 0
+  const rangeTokens = usageStats?.total_tokens ?? 0
+  const rangeCost = usageStats?.total_actual_cost ?? 0
+  const avgDurationMs = usageStats?.average_duration_ms ?? 0
+  const tokenDisplay = compactParts(rangeTokens)
+  const costDisplay = costParts(rangeCost)
+  const rpmDisplay = compactParts(stats?.rpm ?? 0)
+  const tpmDisplay = compactParts(stats?.tpm ?? 0)
 
-  const chartColors = { text: dark ? '#e5e5e5' : '#525252', grid: dark ? '#404040' : '#e5e5e5' }
+  const axisColors = { text: dark ? '#8b91b8' : '#7a7f9a', grid: dark ? '#272d52' : '#e6e8f4' }
   const lineOptions = useMemo(() => ({
     animation: false as const,
     responsive: true,
     maintainAspectRatio: false,
     interaction: { intersect: false, mode: 'index' as const },
     plugins: {
-      legend: { position: 'top' as const, labels: { color: chartColors.text, usePointStyle: true, pointStyle: 'circle', padding: 15, font: { size: 11 } } },
+      legend: { position: 'top' as const, labels: { color: axisColors.text, usePointStyle: true, pointStyle: 'circle', padding: 15, font: { size: 11 } } },
       tooltip: {
         ...chartTooltipStyle(dark),
         itemSort: (a: { raw?: unknown; parsed?: { y?: number | null } }, b: { raw?: unknown; parsed?: { y?: number | null } }) => {
@@ -249,8 +273,8 @@ export default function DashboardPage() {
       },
     },
     scales: {
-      x: { grid: { color: chartColors.grid }, ticks: { color: chartColors.text, font: { size: 10 } } },
-      y: { grid: { color: chartColors.grid }, ticks: { color: chartColors.text, font: { size: 10 }, callback: (value: string | number) => formatUserTrendValue(Number(value)) } },
+      x: { grid: { color: axisColors.grid }, ticks: { color: axisColors.text, font: { size: 10 } } },
+      y: { grid: { color: axisColors.grid }, ticks: { color: axisColors.text, font: { size: 10 }, callback: (value: string | number) => formatUserTrendValue(Number(value)) } },
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [dark, userTrendMetric])
@@ -268,14 +292,17 @@ export default function DashboardPage() {
     const sortedDates = Array.from(allDates).sort()
     return {
       labels: sortedDates,
-      datasets: Array.from(userGroups.values()).map((group, idx) => ({
-        label: group.name,
-        data: sortedDates.map(date => group.data.get(date) || 0),
-        borderColor: userTrendColors[idx % userTrendColors.length],
-        backgroundColor: `${userTrendColors[idx % userTrendColors.length]}20`,
-        fill: false,
-        tension: 0.3,
-      })),
+      datasets: Array.from(userGroups.values()).map((group, idx) => {
+        const color = chartColors[idx % chartColors.length]
+        return {
+          label: group.name,
+          data: sortedDates.map(date => group.data.get(date) || 0),
+          borderColor: color,
+          backgroundColor: chartGradient(color, 0.18),
+          fill: true,
+          tension: 0.3,
+        }
+      }),
     }
   }, [userTrend, userTrendMetric, t])
 
@@ -327,12 +354,12 @@ export default function DashboardPage() {
       </div> : stats ? <>
         <div className="dashboard-kpi-primary workspace-fixed grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {/* Total Requests */}
-          <div className="card kpi-card">
+          <div className="card kpi-card tone-indigo">
             <div className="kpi-top">
               <span className="flex min-w-0 items-center gap-2"><span className="kpi-icon"><Icon name="chart" size="sm" /></span><span className="truncate">{t('usage.totalRequests')}</span></span>
               {tag}
             </div>
-            <p className="kpi-value">{formatNumber(usageStats?.total_requests ?? 0)}</p>
+            <p className="kpi-value"><NumberFlowValue value={rangeRequests} /></p>
             <p className="mt-0.5 text-xs surface-muted">{t('admin.dashboard.requestsInRange')}</p>
             <div className={cardFooter}>
               <span>{t('admin.dashboard.todayLabel')} {formatNumber(stats.today_requests)}</span>
@@ -341,12 +368,12 @@ export default function DashboardPage() {
           </div>
 
           {/* Total Tokens */}
-          <div className="card kpi-card">
+          <div className="card kpi-card tone-cyan">
             <div className="kpi-top">
               <span className="flex min-w-0 items-center gap-2"><span className="kpi-icon"><Icon name="document" size="sm" /></span><span className="truncate">{t('usage.totalTokens')}</span></span>
               {tag}
             </div>
-            <p className="kpi-value">{formatTokens(usageStats?.total_tokens ?? 0)}</p>
+            <p className="kpi-value"><NumberFlowValue value={tokenDisplay.value} format={tokenDisplay.format} suffix={tokenDisplay.suffix} /></p>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs tabular-nums surface-muted">
                 <span>{t('dashboard.input')} {rangeTokenShare(usageStats?.total_input_tokens)}</span>
                 <span aria-hidden="true">·</span>
@@ -377,12 +404,12 @@ export default function DashboardPage() {
           </div>
 
           {/* Total Cost */}
-          <div className="card kpi-card">
+          <div className="card kpi-card tone-emerald">
             <div className="kpi-top">
               <span className="flex min-w-0 items-center gap-2"><span className="kpi-icon"><Icon name="dollar" size="sm" /></span><span className="truncate">{t('usage.totalCost')}</span></span>
               {tag}
             </div>
-            <p className="kpi-value text-green-600 dark:text-green-400">${formatCost(usageStats?.total_actual_cost ?? 0)}</p>
+            <p className="kpi-value text-green-600 dark:text-green-400"><NumberFlowValue value={costDisplay.value} prefix={costDisplay.prefix} format={costDisplay.format} suffix={costDisplay.suffix} /></p>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs tabular-nums surface-muted">
               <span className="text-orange-500 dark:text-orange-400">{t('admin.dashboard.accountCost')} ${formatCost(usageStats?.total_account_cost ?? 0)}</span>
               <span aria-hidden="true">·</span>
@@ -399,12 +426,16 @@ export default function DashboardPage() {
           </div>
 
           {/* Avg Duration */}
-          <div className="card kpi-card">
+          <div className="card kpi-card tone-amber">
             <div className="kpi-top">
               <span className="flex min-w-0 items-center gap-2"><span className="kpi-icon"><Icon name="clock" size="sm" /></span><span className="truncate">{t('usage.avgDuration')}</span></span>
               {tag}
             </div>
-            <p className="kpi-value">{formatDuration(usageStats?.average_duration_ms ?? 0)}</p>
+            <p className="kpi-value">
+              {avgDurationMs >= 1000
+                ? <NumberFlowValue value={avgDurationMs / 1000} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} suffix="s" />
+                : <NumberFlowValue value={Math.round(avgDurationMs)} suffix="ms" />}
+            </p>
             <p className="mt-0.5 text-xs surface-muted">{t('admin.dashboard.avgDurationInRange')}</p>
             <div className={cardFooter}>
               <span>{t('admin.dashboard.historicalAvg')} {formatDuration(stats.average_duration_ms)}</span>
@@ -414,21 +445,21 @@ export default function DashboardPage() {
 
         <div className="dashboard-kpi-resources workspace-fixed grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {/* API Keys */}
-          <div className={rowCard}>
+          <div className={`${rowCard} tone-indigo`}>
             <div className="flex min-w-0 items-center gap-2">
               <span className="kpi-icon shrink-0"><Icon name="key" size="sm" /></span>
               <span className="truncate text-xs surface-muted">{t('admin.dashboard.apiKeys')}</span>
-              <span className="text-sm font-semibold text-gray-900 dark:text-white">{formatNumber(stats.total_api_keys)}</span>
+              <NumberFlowValue value={stats.total_api_keys} className="text-sm font-semibold text-gray-900 dark:text-white" />
             </div>
             <span className="shrink-0 text-xs text-green-600 dark:text-green-400">{formatNumber(stats.active_api_keys)} {t('common.active')}</span>
           </div>
 
           {/* Accounts */}
-          <div className={rowCard}>
+          <div className={`${rowCard} tone-cyan`}>
             <div className="flex min-w-0 items-center gap-2">
               <span className="kpi-icon shrink-0"><Icon name="server" size="sm" /></span>
               <span className="truncate text-xs surface-muted">{t('admin.dashboard.accounts')}</span>
-              <span className="text-sm font-semibold text-gray-900 dark:text-white">{formatNumber(stats.total_accounts)}</span>
+              <NumberFlowValue value={stats.total_accounts} className="text-sm font-semibold text-gray-900 dark:text-white" />
             </div>
             <div className="flex shrink-0 items-center gap-1.5 text-xs">
               <span className="text-green-600 dark:text-green-400">{formatNumber(stats.normal_accounts)} {t('common.active')}</span>
@@ -437,11 +468,11 @@ export default function DashboardPage() {
           </div>
 
           {/* Users */}
-          <div className={rowCard}>
+          <div className={`${rowCard} tone-pink`}>
             <div className="flex min-w-0 items-center gap-2">
               <span className="kpi-icon shrink-0"><Icon name="userPlus" size="sm" /></span>
               <span className="truncate text-xs surface-muted">{t('admin.dashboard.users')}</span>
-              <span className="text-sm font-semibold text-gray-900 dark:text-white">{formatNumber(stats.total_users)}</span>
+              <NumberFlowValue value={stats.total_users} className="text-sm font-semibold text-gray-900 dark:text-white" />
             </div>
             <span className="shrink-0 text-xs surface-muted">
               <span className="text-emerald-600 dark:text-emerald-400">+{formatNumber(stats.today_new_users)} {t('admin.dashboard.todayLabel')}</span>
@@ -451,13 +482,13 @@ export default function DashboardPage() {
           </div>
 
           {/* Performance */}
-          <div className={rowCard}>
+          <div className={`${rowCard} tone-emerald`}>
             <div className="flex min-w-0 items-center gap-2">
               <span className="kpi-icon shrink-0"><Icon name="bolt" size="sm" /></span>
               <span className="truncate text-xs surface-muted">{t('admin.dashboard.performance')}</span>
-              <span className="text-sm font-semibold text-gray-900 dark:text-white">{formatTokens(stats.rpm)} RPM</span>
+              <NumberFlowValue value={rpmDisplay.value} format={rpmDisplay.format} suffix={`${rpmDisplay.suffix} RPM`} className="text-sm font-semibold text-gray-900 dark:text-white" />
             </div>
-            <span className="shrink-0 text-xs font-medium text-violet-600 dark:text-violet-400">{formatTokens(stats.tpm)} TPM</span>
+            <NumberFlowValue value={tpmDisplay.value} format={tpmDisplay.format} suffix={`${tpmDisplay.suffix} TPM`} className="shrink-0 text-xs font-medium text-violet-600 dark:text-violet-400" />
           </div>
         </div>
       </> : null}

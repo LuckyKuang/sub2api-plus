@@ -165,7 +165,7 @@ export const UserTokenRanking = forwardRef<UserTokenRankingHandle, UserTokenRank
             <td className="whitespace-nowrap px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtTokens(item.output_tokens)}</td>
             <td className="whitespace-nowrap px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtTokens(item.cache_tokens)}</td>
             <td className="whitespace-nowrap px-4 py-3 text-right text-sm font-medium tabular-nums text-gray-900 dark:text-gray-100">{fmtTokens(item.total_tokens)} {tokenShare(item.total_tokens) ? <span className="text-xs font-normal surface-muted">({tokenShare(item.total_tokens)})</span> : null}</td>
-            <td className="whitespace-nowrap px-4 py-3 text-right text-sm font-medium tabular-nums text-green-600 dark:text-green-400">${fmtCost(item.actual_cost)}</td>
+            <td className="whitespace-nowrap px-4 py-3 text-right text-sm font-medium tabular-nums text-emerald-600 dark:text-emerald-400">${fmtCost(item.actual_cost)}</td>
           </tr>)}
         </tbody>
       </table>

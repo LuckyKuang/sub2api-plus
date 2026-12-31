@@ -118,8 +118,8 @@ export default function RechargeBonusTierEditor(props: Props) {
     <div className={cls("card workspace-shell", props.className)} data-testid="recharge-bonus-tier-editor">
       <div className="section-head">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t('admin.settings.payment.rechargeBonus.label')}</h2>
-          <p className="mt-0.5 text-xs surface-muted">{t('admin.settings.payment.rechargeBonus.hint')}</p>
+          <h2 className="card-title">{t('admin.settings.payment.rechargeBonus.label')}</h2>
+          <p className="card-desc">{t('admin.settings.payment.rechargeBonus.hint')}</p>
         </div>
           <button className="btn btn-primary btn-sm shrink-0"
             type="button"
@@ -185,7 +185,7 @@ export default function RechargeBonusTierEditor(props: Props) {
                     onInput={($event: any) => onPercentInput(index, $event)} />
                   <span className={cls("pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-xs font-medium", currentMode === 'discount' ? 'text-red-600 dark:text-red-400' : 'text-gray-400')}>{currentMode === 'discount' ? '% OFF' : '%'}</span>
                 </div>
-                <button className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-red-50/25 hover:text-red-600 dark:hover:surface-hover dark:hover:text-red-400 surface-control surface-muted"
+                <button className="flex h-8 w-8 items-center justify-center rounded-md hover:bg-red-50/25 hover:text-red-600 dark:hover:surface-hover dark:hover:text-red-400 surface-control surface-muted"
                   type="button"
                   title={t('admin.settings.payment.rechargeBonus.removeTier')}
                   data-testid="recharge-bonus-tier-remove"
@@ -197,7 +197,7 @@ export default function RechargeBonusTierEditor(props: Props) {
         </div>}
         {intervals.length > 0 ? <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs surface-muted" data-testid="recharge-bonus-tier-preview">
           <span className="font-medium surface-muted">{t('admin.settings.payment.rechargeBonus.previewTitle')}</span>
-          {intervals.map((interval, index) => <span className="rounded-md surface-inset px-2 py-0.5" key={index}>{intervalLabel(interval)}</span>)}
+          {intervals.map((interval, index) => <span className="badge badge-gray" key={index}>{intervalLabel(interval)}</span>)}
         </p> : null}
         <div className="border-t border-[var(--surface-edge)] pt-4">
           <label className="input-label">{t('admin.settings.payment.rechargeBonus.noticeLabel')}</label>

@@ -991,7 +991,7 @@ export default function AsyncImageView(rawProps: Props) {
                 width="extra-wide"
                 onClose={() => applySelectedTask(null)}>
                 {selectedTask ? <div className="space-y-5">
-                    <div className="surface-subcard grid grid-cols-1 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-6">
+                    <div className="modal-section grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-6">
                       <div>
                         <p className="text-xs surface-muted">{t('asyncImage.columns.status')}</p>
                         <span className={cls("mt-1 inline-flex badge", statusClass(selectedTask.status))}>{statusLabel(selectedTask.status)}</span>
@@ -1021,7 +1021,7 @@ export default function AsyncImageView(rawProps: Props) {
                         <p className="mt-1 text-sm font-medium tabular-nums text-gray-900 dark:text-white">{selectedTask.actual_images ?? 0}</p>
                       </div>
                     </div>
-                    <div className="surface-subcard p-4">
+                    <div className="modal-section">
                       <p className="text-xs surface-muted">{t('asyncImage.detail.prompt')}</p>
                       <p className="mt-1 whitespace-pre-wrap text-sm text-gray-800 dark:text-gray-100">{selectedTask.prompt_preview || '-'}</p>
                     </div>

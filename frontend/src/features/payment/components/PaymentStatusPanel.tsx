@@ -5,12 +5,14 @@ import { paymentAPI } from '@/api/payment'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { useAppStore } from '@/stores/app'
 import { Button, LoadingSpinner } from '@/components/common/primitives'
+import { Icon } from '@/components/common/Icon'
+import { NumberFlowValue } from '@/components/common/NumberFlowValue'
 import alipayIcon from '@/assets/icons/alipay.svg'
 import wxpayIcon from '@/assets/icons/wxpay.svg'
 import paymentIcon from '@/assets/icons/payment.svg'
 import type { PaymentOrder } from '@/types/payment'
 import { createAlipayDeepLinkLauncher, type AlipayDeepLinkLauncher, type AlipayDeepLinkState } from '../alipayDeepLink'
-import { currencySymbol, formatPaymentAmount, isBuiltInAlipayMethod, isBuiltInWxpayMethod, normalizePaymentCurrency, openPaymentPopup } from '../paymentUtils'
+import { currencySymbol, isBuiltInAlipayMethod, isBuiltInWxpayMethod, normalizePaymentCurrency, openPaymentPopup, paymentAmountFormat } from '../paymentUtils'
 
 export interface PaymentStatusPanelProps {
   orderId: number
@@ -33,6 +35,7 @@ const SUCCESS = new Set(['COMPLETED', 'PAID', 'RECHARGING'])
 const TERMINAL = new Set(['EXPIRED', 'CANCELLED', 'FAILED'])
 const VERIFY_RETRY_INTERVAL_MS = 15000
 const VERIFY_RETRY_MAX_ATTEMPTS = 6
+const AMOUNT_FORMAT = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
 
 export function PaymentStatusPanel(props: PaymentStatusPanelProps) {
   const { t, i18n } = useTranslation()
@@ -53,8 +56,6 @@ export function PaymentStatusPanel(props: PaymentStatusPanelProps) {
   const isWxpay = isBuiltInWxpayMethod(props.paymentType)
   const deepLink = props.mobileAlipayDeepLink === true && isAlipay && !!props.qrCode
   const showQR = !!props.qrCode && (!deepLink || fallbackVisible)
-  const currency = normalizePaymentCurrency(props.currency)
-  const format = (value: number, target = currency) => formatPaymentAmount(value, target, i18n.language)
   const countdown = `${String(Math.floor(remaining / 60)).padStart(2, '0')}:${String(remaining % 60).padStart(2, '0')}`
   const scanTitle = isAlipay ? t('payment.qr.scanAlipay') : isWxpay ? t('payment.qr.scanWxpay') : t('payment.qr.scanToPay')
   const scanHint = isAlipay ? t('payment.qr.scanAlipayHint') : isWxpay ? t('payment.qr.scanWxpayHint') : ''
@@ -154,16 +155,18 @@ export function PaymentStatusPanel(props: PaymentStatusPanelProps) {
   }
 
   if (outcome === 'success') return <div className="card centered-card state-card">
+    <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-linear-to-br from-emerald-400 to-emerald-600 text-white shadow-lg shadow-emerald-500/25"><Icon name="checkCircle" size="lg" /></span>
     <p className="text-lg font-bold text-green-600">{props.orderType === 'subscription' ? t('payment.result.subscriptionSuccess') : t('payment.result.success')}</p>
     {paidOrder && <div className="surface-subcard mt-2 w-full space-y-2 p-4 text-left text-sm">
       <Row label={t('payment.orders.orderId')} value={`#${paidOrder.id}`} />
       {paidOrder.out_trade_no && <Row label={t('payment.orders.orderNo')} value={paidOrder.out_trade_no} />}
-      <Row label={t('payment.orders.amount')} value={`${currencySymbol('USD')}${(paidOrder.amount ?? props.amount ?? 0).toFixed(2)}`} />
-      <Row label={t('payment.orders.payAmount')} value={format(paidOrder.pay_amount, normalizePaymentCurrency(paidOrder.currency))} />
+      <Row label={t('payment.orders.amount')} value={<NumberFlowValue value={paidOrder.amount ?? props.amount ?? 0} format={AMOUNT_FORMAT} locales="en-US" prefix={currencySymbol('USD')} />} />
+      <Row label={t('payment.orders.payAmount')} value={<NumberFlowValue value={paidOrder.pay_amount} format={paymentAmountFormat(normalizePaymentCurrency(paidOrder.currency))} locales={i18n.language} />} />
     </div>}
     <Button className="mt-3" onClick={done}>{t('common.confirm')}</Button>
   </div>
   if (outcome === 'cancelled' || outcome === 'expired') return <div className="card centered-card state-card">
+    <span className={`mx-auto flex h-14 w-14 items-center justify-center rounded-xl text-white shadow-lg ${outcome === 'cancelled' ? 'bg-linear-to-br from-amber-400 to-amber-600 shadow-amber-500/25' : 'bg-linear-to-br from-rose-400 to-rose-600 shadow-rose-500/25'}`}><Icon name={outcome === 'cancelled' ? 'xCircle' : 'clock'} size="lg" /></span>
     <p className="text-lg font-bold">{outcome === 'cancelled' ? t('payment.qr.cancelled') : t('payment.qr.expired')}</p>
     <p className="text-sm surface-muted">{outcome === 'cancelled' ? t('payment.qr.cancelledDesc') : t('payment.qr.expiredDesc')}</p>
     <Button className="mt-3" onClick={done}>{t('common.confirm')}</Button>
@@ -177,9 +180,9 @@ export function PaymentStatusPanel(props: PaymentStatusPanelProps) {
     <div className="card p-4 text-center"><p className="text-sm surface-muted">{t('payment.qr.expiresIn')}</p><p className="text-2xl font-bold tabular-nums">{countdown}</p><p className="text-xs surface-muted">{t('payment.qr.waitingPayment')}</p></div>
   </div>
   return <div className="centered-card flex flex-col gap-[var(--shell-gap)]">
-    {showQR ? <div className="card flex flex-col items-center gap-4 p-6">
+    {showQR ? <div className="card flex flex-col items-center gap-4 bg-linear-to-br from-primary-500/[0.05] via-transparent to-cyan-500/[0.05] p-6">
       <p className="text-lg font-semibold">{scanTitle}</p>
-      <div className="relative rounded-xl border border-[var(--surface-edge)] surface-opaque p-4">
+      <div className="relative rounded-xl border border-primary-500/20 surface-opaque p-4">
         <canvas ref={canvasRef} className="mx-auto" />
         <span className={`pointer-events-none absolute inset-0 flex items-center justify-center`}><span className={`rounded-full p-2 shadow ring-2 ring-white ${logoBg}`}><img src={logo} alt="" className="h-5 w-5 brightness-0 invert" /></span></span>
       </div>

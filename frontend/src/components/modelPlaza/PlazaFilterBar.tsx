@@ -74,7 +74,7 @@ export default function PlazaFilterBar(props: Props) {
   }
 
   return (
-    <div className={cls("card p-3 sm:p-4", props.className)}>
+    <div className={cls("card plaza-filter-card p-3 sm:p-4", props.className)}>
       <div className="filter-bar">
         <div className="filter-field filter-field--search relative">
           <Icon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 surface-muted"

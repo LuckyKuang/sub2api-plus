@@ -4679,7 +4679,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
   return (
     <>
       <div className={cls("workspace-page", props.className)}>
-              {loading ? <div className="flex items-center justify-center py-12"><div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-600"></div></div> : loadFailed ? <div className="card workspace-shell p-6" role="alert">
+              {loading ? <div className="flex items-center justify-center py-12"><div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-500"></div></div> : loadFailed ? <div className="card workspace-shell p-6" role="alert">
                   <p className="text-sm text-red-700 dark:text-red-300">{t('admin.settings.failedToLoad')}</p>
                   <button className="btn btn-secondary btn-sm mt-3" type="button" onClick={loadSettings}>{t('common.retry')}</button>
                 </div> : <form className="settings-workspace-form workspace-body workspace-clip"
@@ -4722,14 +4722,14 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                             </div>
                           </div>
                           <div className="section-body space-y-4">
-                            <div className="rounded-lg border border-amber-200 bg-amber-50/[0.15] p-4 dark:border-amber-800 dark:bg-amber-900/20">
+                            <div className="surface-subcard border-amber-300 p-4">
                               <div className="flex items-start">
                                 <Icon className="mt-0.5 shrink-0 text-amber-500" name="exclamationTriangle" size="md" />
                                 <p className="ml-3 text-sm text-amber-700 dark:text-amber-300">{t("admin.settings.adminApiKey.securityWarning")}</p>
                               </div>
                             </div>
                             {adminApiKeyLoading ? <div className="flex items-center gap-2 surface-muted">
-                                <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
+                                <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-500"></div>
                                 {" "}
                                 {t("common.loading")}
                               </div> : <div className="space-y-4">
@@ -4750,7 +4750,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                                       disabled={adminApiKeyOperating}>{t("admin.settings.adminApiKey.delete")}</button>
                                   </div>
                                 </div>
-                                {newAdminApiKey ? <div className="space-y-3 rounded-lg border border-green-200 bg-green-50/[0.15] p-4 dark:border-green-800 dark:bg-green-900/20">
+                                {newAdminApiKey ? <div className="space-y-3 surface-subcard border-emerald-300 p-4">
                                     <p className="text-sm font-medium text-green-700 dark:text-green-300">{t("admin.settings.adminApiKey.keyWarning")}</p>
                                     <div className="flex items-center gap-2">
                                       <code className="flex-1 select-all break-all rounded border border-green-300 surface-inset px-3 py-2 font-mono text-sm dark:border-green-700">{newAdminApiKey}</code>
@@ -4820,7 +4820,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                         <div className="section-body space-y-5">
                           {overloadCooldownLoading ? <div className="flex items-center gap-2 surface-muted">
-                              <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
+                              <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-500"></div>
                               {" "}
                               {t("common.loading")}
                             </div> : <Fragment><div className="flex items-center justify-between">
@@ -4867,7 +4867,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                         <div className="section-body space-y-5">
                           {rateLimit429CooldownLoading ? <div className="flex items-center gap-2 surface-muted">
-                              <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
+                              <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-500"></div>
                               {" "}
                               {t("common.loading")}
                             </div> : <Fragment><div className="flex items-center justify-between">
@@ -4922,7 +4922,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                         <div className="section-body space-y-5">
                           {streamTimeoutLoading ? <div className="flex items-center gap-2 surface-muted">
-                              <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
+                              <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-500"></div>
                               {" "}
                               {t("common.loading")}
                             </div> : <Fragment><div className="flex items-center justify-between">
@@ -5002,7 +5002,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                         <div className="section-body space-y-5">
                           {rectifierLoading ? <div className="flex items-center gap-2 surface-muted">
-                              <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
+                              <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-500"></div>
                               {" "}
                               {t("common.loading")}
                             </div> : <Fragment><div className="flex items-center justify-between">
@@ -5080,7 +5080,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                         <div className="section-body space-y-5">
                           {betaPolicyLoading ? <div className="flex items-center gap-2 surface-muted">
-                              <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
+                              <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-500"></div>
                               {" "}
                               {t("common.loading")}
                             </div> : <Fragment>{((betaPolicyForm.rules) || []).map((rule, ruleIndex) => (<div className="surface-subcard p-4" key={rule.beta_token}>
@@ -5591,7 +5591,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                         <div className="section-body space-y-5">
                           {panelRateLimitLoading ? <div className="flex items-center gap-2 surface-muted">
-                              <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
+                              <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-500"></div>
                               {" "}
                               {t("common.loading")}
                             </div> : <Fragment><div className="rounded-lg border border-sky-200 bg-sky-50/[0.15] p-4 dark:border-sky-800 dark:bg-sky-900/20">
@@ -5747,17 +5747,15 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                                 </div> : captchaProviderSelection === 'tencent' ? <div>
                                   <div className="mb-6 max-w-sm">
                                     <label className="mb-2 block text-sm font-medium surface-muted">{t("admin.settings.tencentCaptcha.region")}</label>
-                                    <div className="grid grid-cols-2 gap-2 rounded-lg surface-inset p-1">
-                                      <button className={cls("inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition surface-control", form.tencent_captcha_region !== 'intl'
-                                  ? 'surface-field text-primary-700 shadow-sm dark:text-primary-300'
-                                  : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white')}
+                                    <div className="segmented-control" role="group" aria-label={t("admin.settings.tencentCaptcha.region")}>
+                                      <button className="segmented-option"
                                         type="button"
+                                        aria-pressed={form.tencent_captcha_region !== 'intl'}
                                         data-testid="tencent-captcha-region-cn"
                                         onClick={() => updatePath(['form', 'tencent_captcha_region'], 'cn')}>{t("admin.settings.tencentCaptcha.regionCn")}</button>
-                                      <button className={cls("inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition surface-control", form.tencent_captcha_region === 'intl'
-                                  ? 'surface-field text-primary-700 shadow-sm dark:text-primary-300'
-                                  : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white')}
+                                      <button className="segmented-option"
                                         type="button"
+                                        aria-pressed={form.tencent_captcha_region === 'intl'}
                                         data-testid="tencent-captcha-region-intl"
                                         onClick={() => updatePath(['form', 'tencent_captcha_region'], 'intl')}>{t("admin.settings.tencentCaptcha.regionIntl")}</button>
                                     </div>
@@ -5838,16 +5836,14 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                                   <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                                     <div>
                                       <label className="mb-2 block text-sm font-medium surface-muted">{t("admin.settings.aliyunCaptcha.region")}</label>
-                                      <div className="grid grid-cols-2 gap-2 rounded-lg surface-inset p-1">
-                                        <button className={cls("inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition surface-control", form.aliyun_captcha_region !== 'sgp'
-                                    ? 'surface-field text-primary-700 shadow-sm dark:text-primary-300'
-                                    : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white')}
+                                      <div className="segmented-control" role="group" aria-label={t("admin.settings.aliyunCaptcha.region")}>
+                                        <button className="segmented-option"
                                           type="button"
+                                          aria-pressed={form.aliyun_captcha_region !== 'sgp'}
                                           onClick={() => updatePath(['form', 'aliyun_captcha_region'], 'cn')}>{t("admin.settings.aliyunCaptcha.regionCn")}</button>
-                                        <button className={cls("inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition surface-control", form.aliyun_captcha_region === 'sgp'
-                                    ? 'surface-field text-primary-700 shadow-sm dark:text-primary-300'
-                                    : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white')}
+                                        <button className="segmented-option"
                                           type="button"
+                                          aria-pressed={form.aliyun_captcha_region === 'sgp'}
                                           onClick={() => updatePath(['form', 'aliyun_captcha_region'], 'sgp')}>{t("admin.settings.aliyunCaptcha.regionSgp")}</button>
                                       </div>
                                       <p className="mt-1.5 text-xs surface-muted">{t("admin.settings.aliyunCaptcha.regionHint")}</p>
@@ -7248,7 +7244,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                         </div>
                         <div className="section-body space-y-5">
                           {ollamaCloudUsageLoading ? <div className="flex items-center gap-2 surface-muted">
-                              <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
+                              <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-500"></div>
                               {" "}
                               {t("common.loading")}
                             </div> : <Fragment><div className="flex items-center justify-between gap-4">
@@ -7979,7 +7975,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                           </div>
                         </div>
                         <div className="section-body space-y-6">
-                          <div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50/[0.15] p-4 dark:border-amber-800 dark:bg-amber-900/20">
+                          <div className="flex items-center justify-between surface-subcard border-amber-300 p-4">
                             <div>
                               <h3 className="text-sm font-medium text-gray-900 dark:text-white">{t("admin.settings.site.backendMode")}</h3>
                               <p className="mt-1 text-xs surface-muted">{t("admin.settings.site.backendModeDescription")}</p>

@@ -71,8 +71,8 @@ export default function ResetPasswordPage() {
     </p>}>
     {invalid ? <form onSubmit={event => event.preventDefault()} className="space-y-4">
       <div role="alert" className="modal-section state-card border-amber-200 bg-amber-50/[0.15] dark:border-amber-800/50 dark:bg-amber-900/20">
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100/[0.15] dark:bg-amber-800/50">
-          <Icon name="exclamationCircle" size="lg" className="text-amber-600 dark:text-amber-400" />
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-linear-to-br from-amber-400 to-amber-600 text-white shadow-lg shadow-amber-500/25">
+          <Icon name="exclamationCircle" size="lg" />
         </div>
         <h3 className="text-lg font-semibold text-amber-800 dark:text-amber-200">{t('auth.invalidResetLink')}</h3>
         <p className="text-sm text-amber-700 dark:text-amber-300">{t('auth.invalidResetLinkHint')}</p>
@@ -80,11 +80,11 @@ export default function ResetPasswordPage() {
       <div className="text-center">
         <Link to="/forgot-password" className="inline-flex items-center gap-2 font-medium text-primary-600 transition-colors hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300">{t('auth.requestNewResetLink')}</Link>
       </div>
-      <button type="submit" disabled className="btn btn-primary w-full">{t('auth.resetPassword')}</button>
+      <button type="submit" disabled className="btn btn-primary btn-lg w-full">{t('auth.resetPassword')}</button>
     </form> : success ? <div className="space-y-4">
       <div role="status" className="modal-section state-card border-green-200 bg-green-50/[0.15] dark:border-green-800/50 dark:bg-green-900/20">
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-green-100/[0.15] dark:bg-green-800/50">
-          <Icon name="checkCircle" size="lg" className="text-green-600 dark:text-green-400" />
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-linear-to-br from-emerald-400 to-emerald-600 text-white shadow-lg shadow-emerald-500/25">
+          <Icon name="checkCircle" size="lg" />
         </div>
         <h3 className="text-lg font-semibold text-green-800 dark:text-green-200">{t('auth.passwordResetSuccess')}</h3>
         <p className="text-sm text-green-700 dark:text-green-300">{t('auth.passwordResetSuccessHint')}</p>
@@ -135,7 +135,7 @@ export default function ResetPasswordPage() {
         </div>
       </div>
       {errorMessage && <p role="alert" className="text-sm text-red-600">{errorMessage}</p>}
-      <button type="submit" disabled={loading} className="btn btn-primary w-full">
+      <button type="submit" disabled={loading} className="btn btn-primary btn-lg w-full">
         {loading ? <svg className="-ml-1 mr-2 h-4 w-4 animate-spin text-white" fill="none" viewBox="0 0 24 24">
           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>

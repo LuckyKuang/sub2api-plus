@@ -13,6 +13,7 @@ import { useAppStore } from '@/stores/app'
 import { Icon } from '@/components/common/Icon'
 import { AccountTableFilters } from '@/components/admin/account/AccountTableFilters'
 import { TablePageLayout } from '@/components/layout/TablePageLayout'
+import { PageHead } from '@/components/layout/PageHead'
 import { AccountTableActions } from '@/components/admin/account/AccountTableActions'
 import { AccountBulkActionsBar } from '@/components/admin/account/AccountBulkActionsBar'
 import { AccountActionMenu } from '@/components/admin/account/AccountActionMenu'
@@ -596,7 +597,7 @@ export default function AccountsPage() {
   const activeGroups = catalog.filter(item => item.status === 'active')
   const intervalLabel = (sec: number) => sec === 5 ? t('admin.accounts.refreshInterval5s') : sec === 10 ? t('admin.accounts.refreshInterval10s') : sec === 15 ? t('admin.accounts.refreshInterval15s') : sec === 30 ? t('admin.accounts.refreshInterval30s') : `${sec}s`
   const refreshAll = () => { usage.refresh(); void accounts.refetch() }
-  return <><TablePageLayout filters={<>
+  return <><TablePageLayout actions={<PageHead title={t('admin.accounts.title')} description={t('admin.accounts.description')} />} filters={<>
     <div className="filter-bar">
         <AccountTableFilters
           searchQuery={searchInput}
@@ -643,7 +644,7 @@ export default function AccountsPage() {
                 <div className="overflow-y-auto p-2" style={{ maxHeight: 'calc(100vh - 270px)' }}>
                   <div className="px-2 py-2"><div className="text-xs font-semibold uppercase tracking-wide surface-muted">{t('admin.accounts.dataActions')}</div></div>
                   <button className="account-tools-menu-item surface-control" onClick={() => { setShowAccountToolsDropdown(false); setSyncCrsOpen(true) }}>
-                    <span className="account-tools-menu-icon bg-blue-50/[0.15] text-blue-600 dark:bg-blue-900/30 dark:text-blue-300"><Icon name="sync" size="sm" /></span>
+                    <span className="account-tools-menu-icon bg-primary-500/15 text-primary-600 dark:bg-primary-900/30 dark:text-primary-300"><Icon name="sync" size="sm" /></span>
                     <span className="flex-1 text-left">{t('admin.accounts.syncFromCrs')}</span>
                   </button>
                   <button className="account-tools-menu-item surface-control" onClick={() => { setShowAccountToolsDropdown(false); setImportOpen(true) }}>

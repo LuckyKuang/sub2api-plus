@@ -4,6 +4,7 @@ import { adminAPI, type AuditLog } from '@/api/admin'
 import { totpAPI } from '@/api'
 import { useAppStore } from '@/stores/app'
 import { TablePageLayout } from '@/components/layout/TablePageLayout'
+import { PageHead } from '@/components/layout/PageHead'
 import { Icon } from '@/components/common/Icon'
 import { Select } from '@/components/common/Select'
 import { DataTable, type DataColumn } from '@/components/common/DataTable'
@@ -363,10 +364,10 @@ export default function AuditLogPage() {
     status < 400 ? t('admin.audit.filters.resultSuccess') : t('admin.audit.filters.resultFailure'), [t])
 
   const statusBadgeClass = (status: number): string => {
-    const base = 'inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-semibold tabular-nums '
-    if (status >= 500) return base + 'bg-red-100/[0.15] text-red-700 dark:bg-red-900/30 dark:text-red-300'
-    if (status >= 400) return base + 'bg-amber-100/[0.15] text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
-    return base + 'bg-green-100/[0.15] text-green-700 dark:bg-green-900/30 dark:text-green-300'
+    const base = 'badge gap-1.5 tabular-nums '
+    if (status >= 500) return base + 'badge-danger'
+    if (status >= 400) return base + 'badge-warning'
+    return base + 'badge-success'
   }
 
   const statusDotClass = (status: number): string => {
@@ -436,13 +437,12 @@ export default function AuditLogPage() {
       label: t('common.actions'),
       render: row => (
         <button
-          className="inline-flex items-center gap-1 font-medium text-primary-600 transition-colors hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 surface-control"
+          className="table-action"
           type="button"
           onClick={() => void openDetail(row.id)}
         >
           <Icon name="eye" size="sm" />
-          {' '}
-          {t('admin.audit.columns.detail')}
+          <span>{t('admin.audit.columns.detail')}</span>
         </button>
       ),
     },
@@ -530,6 +530,7 @@ export default function AuditLogPage() {
   return (
     <>
       <TablePageLayout
+        actions={<PageHead title={t('admin.audit.title')} description={t('admin.audit.description')} />}
         filters={filtersCard}
         table={<DataTable
           columns={columns}

@@ -132,8 +132,8 @@ export default function LegacyMonitorList() {
       {row.daily_window && <div className="mt-1 text-xs tabular-nums surface-muted">{row.daily_window} {monitorTimezone}</div>}
     </div> },
     { key: 'provider', label: t('admin.channelMonitor.columns.provider'), render: row => <>
-      <span className={'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ' + providerBadgeClass(row.provider)}>{providerLabel(row.provider)}</span>
-      <span className={'ml-1 inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ' + checkModeBadgeClass(row.check_mode)}>{checkModeLabel(row.check_mode)}</span>
+      <span className={'badge ' + providerBadgeClass(row.provider)}>{providerLabel(row.provider)}</span>
+      <span className={'badge ml-1 ' + checkModeBadgeClass(row.check_mode)}>{checkModeLabel(row.check_mode)}</span>
     </> },
     { key: 'primary_model', label: t('admin.channelMonitor.columns.primaryModel'), render: row => <MonitorPrimaryModelCell row={row} /> },
     { key: 'availability_7d', label: t('admin.channelMonitor.columns.availability7d'), render: row => <span className="text-sm tabular-nums text-gray-900 dark:text-gray-100">{formatAvailability(row)}</span> },

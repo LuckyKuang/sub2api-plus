@@ -31,11 +31,11 @@ export default function OpsErrorDistributionChart(props: Props) {
   const { t } = useTranslation()
   const isDarkMode = useDocumentDarkMode()
   const colors = {
-    blue: '#3b82f6',
-    red: '#ef4444',
-    orange: '#f59e0b',
-    gray: '#9ca3af',
-    text: isDarkMode ? '#e5e5e5' : '#525252'
+    indigo: '#4f46e5',
+    rose: '#f43f5e',
+    amber: '#f59e0b',
+    gray: '#94a3b8',
+    text: isDarkMode ? '#8b91b8' : '#7a7f9a'
   }
 
   const totalSlaErrors = (props.data?.items ?? []).reduce((total, item) => total + Number(item.sla || 0), 0)
@@ -62,9 +62,9 @@ export default function OpsErrorDistributionChart(props: Props) {
     }
 
     const out: ErrorCategory[] = []
-    if (upstream > 0) out.push({ label: t('admin.ops.upstream'), count: upstream, color: colors.orange })
-    if (client > 0) out.push({ label: t('admin.ops.client'), count: client, color: colors.blue })
-    if (system > 0) out.push({ label: t('admin.ops.system'), count: system, color: colors.red })
+    if (upstream > 0) out.push({ label: t('admin.ops.upstream'), count: upstream, color: colors.amber })
+    if (client > 0) out.push({ label: t('admin.ops.client'), count: client, color: colors.indigo })
+    if (system > 0) out.push({ label: t('admin.ops.system'), count: system, color: colors.rose })
     if (other > 0) out.push({ label: t('admin.ops.other'), count: other, color: colors.gray })
     return out
   })()

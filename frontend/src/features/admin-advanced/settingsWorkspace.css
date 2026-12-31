@@ -2,7 +2,8 @@
 .settings-tabs-shell {
   @apply relative z-20 border p-2;
   border-radius: var(--surface-radius);
-  background: var(--surface-fill);
+  background-color: var(--surface-fill);
+  background-image: linear-gradient(120deg, rgb(var(--console-accent-500, 79 70 229) / calc(.08 * var(--console-card-alpha, 1))), transparent 45%), radial-gradient(420px 180px at 100% 0%, rgb(6 182 212 / calc(.06 * var(--console-card-alpha, 1))), transparent 70%);
   border-color: var(--surface-edge);
   box-shadow: var(--surface-shadow);
 }
@@ -47,15 +48,20 @@
   opacity: 1;
 }
 
+.settings-tab:not(.settings-tab-active):is(:hover, :focus-visible) {
+  color: var(--surface-text);
+}
+
 .settings-tab:focus-visible {
-  outline: 2px solid var(--console-control-hover-edge);
+  outline: 2px solid rgb(var(--console-accent-500, 79 70 229) / 75%);
   outline-offset: -2px;
 }
 
 .settings-tab-active {
-  border-color: var(--console-control-edge);
+  border-color: rgb(var(--console-accent-500, 79 70 229) / 35%);
   color: var(--console-accent-readable);
   background-color: var(--surface-selected);
+  background-image: linear-gradient(135deg, rgb(var(--console-accent-500, 79 70 229) / calc(.14 * var(--console-card-alpha, 1))), transparent 70%);
   box-shadow: var(--surface-shadow);
 }
 
@@ -72,14 +78,20 @@
   color: var(--surface-muted);
 }
 
-.settings-tab:hover .settings-tab-icon,
-.settings-tab:focus-visible .settings-tab-icon {
+.settings-tab:not(.settings-tab-active):hover .settings-tab-icon,
+.settings-tab:not(.settings-tab-active):focus-visible .settings-tab-icon {
   color: var(--surface-muted);
 }
 
 .settings-tab-active .settings-tab-icon {
-  background: var(--surface-hover);
-  color: var(--console-accent-readable);
+  background-color: rgb(var(--console-accent-500, 79 70 229) / var(--console-card-alpha, 1));
+  background-image: var(--brand-gradient);
+  box-shadow: 0 8px 18px -10px rgb(var(--console-accent-500, 79 70 229) / 70%);
+  color: var(--console-primary-foreground, #ffffff);
+}
+
+.dark .settings-tab-active .settings-tab-icon {
+  color: var(--console-primary-dark-foreground, #ffffff);
 }
 
 .settings-tab-label {
@@ -142,12 +154,11 @@
 .settings-save-dock {
   @apply sticky bottom-3 z-20 ml-auto flex w-fit items-center rounded-xl p-1.5 backdrop-blur-xl;
   background-color: var(--surface-panel);
+  background-image: linear-gradient(120deg, rgb(var(--console-accent-500, 79 70 229) / calc(.1 * var(--console-card-alpha, 1))), transparent 70%);
   /* The rim carries the same accent as the action it frames, so the panel and
      its button read as one control instead of two unrelated surfaces. */
   border: 1px solid rgb(var(--console-accent-500, 79 70 229) / 28%);
-  box-shadow:
-    var(--surface-shadow),
-    0 10px 26px rgb(15 23 42 / 0.12);
+  box-shadow: var(--surface-shadow), var(--surface-glow);
 }
 
 /* The primary glow belongs to the page, not to the panel that contains it:

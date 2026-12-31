@@ -167,7 +167,7 @@ export default function SyncFromCrsModal(props: Props) {
           onSubmit={($event: any) => { $event.preventDefault(); handlePreview() }}>
           <div className="text-sm surface-muted">{t('admin.accounts.syncFromCrsDesc')}</div>
           <div className="surface-subcard p-3 text-xs surface-muted">{t('admin.accounts.crsUpdateBehaviorNote')}</div>
-          <div className="rounded-lg border border-amber-200 bg-amber-50/[0.15] p-3 text-xs text-amber-600 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-400">{t('admin.accounts.crsVersionRequirement')}</div>
+          <div className="surface-subcard border-amber-200 bg-amber-50/[0.15] p-3 text-xs text-amber-600 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-400">{t('admin.accounts.crsVersionRequirement')}</div>
           <section className="modal-section">
           <div className="grid grid-cols-1 gap-4">
             <div>
@@ -213,11 +213,11 @@ export default function SyncFromCrsModal(props: Props) {
           </div>
           </section>
         </form> : currentStep === 'preview' && previewResult ? <div className="space-y-4">
-          {previewResult.existing_accounts.length ? <div className="rounded-lg surface-inset p-3">
-            <div className="mb-2 text-sm font-medium surface-muted">
+          {previewResult.existing_accounts.length ? <div className="surface-subcard p-3">
+            <div className="modal-section-title mb-2">
               {t('admin.accounts.crsExistingAccounts')}
               {" "}
-              <span className="ml-1 text-xs surface-muted">({previewResult.existing_accounts.length})</span>
+              <span className="ml-1 text-xs font-normal surface-muted">({previewResult.existing_accounts.length})</span>
             </div>
             <div className="max-h-32 overflow-auto text-xs surface-muted">
               {previewResult.existing_accounts.map((acc) => (<div className="flex items-center gap-2 py-0.5" key={acc.crs_account_id}>
@@ -228,10 +228,10 @@ export default function SyncFromCrsModal(props: Props) {
           </div> : null}
           {previewResult.new_accounts.length ? <div>
             <div className="mb-2 flex items-center justify-between">
-              <div className="text-sm font-medium text-gray-900 dark:text-white">
+              <div className="modal-section-title">
                 {t('admin.accounts.crsNewAccounts')}
                 {" "}
-                <span className="ml-1 text-xs surface-muted">({previewResult.new_accounts.length})</span>
+                <span className="ml-1 text-xs font-normal surface-muted">({previewResult.new_accounts.length})</span>
               </div>
               <div className="flex gap-2">
                 <button className="text-xs text-blue-600 hover:text-blue-700 dark:text-blue-400 surface-control"

@@ -14,16 +14,16 @@ const DAYS_OPTIONS = [7, 30, 90] as const
 
 function methodColor(type: string): string {
   const c: Record<string, string> = {
-    alipay: 'bg-blue-500', wxpay: 'bg-green-500',
-    alipay_direct: 'bg-blue-400', wxpay_direct: 'bg-green-400',
-    stripe: 'bg-purple-500',
+    alipay: 'bg-indigo-500', wxpay: 'bg-emerald-500',
+    alipay_direct: 'bg-indigo-400', wxpay_direct: 'bg-emerald-400',
+    stripe: 'bg-pink-500',
   }
   return c[type] || 'bg-gray-400'
 }
 function rankClass(idx: number): string {
-  if (idx === 0) return 'bg-yellow-100/[0.15] text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'
+  if (idx === 0) return 'bg-amber-100/[0.15] text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
   if (idx === 1) return 'surface-inset surface-muted'
-  if (idx === 2) return 'bg-amber-100/[0.15] text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
+  if (idx === 2) return 'bg-orange-100/[0.15] text-orange-700 dark:bg-orange-900/30 dark:text-orange-400'
   return 'surface-inset surface-muted'
 }
 function sortedAmounts(amounts: CurrencyAmounts): [string, number][] {

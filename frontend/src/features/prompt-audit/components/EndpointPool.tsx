@@ -94,7 +94,7 @@ export default function EndpointPool(props: Props) {
         </div>
         <div className="space-y-2 p-2">
           {props.endpoints.map(endpoint => (
-            <article className="surface-subcard group grid gap-4 px-4 py-4 transition-[background-color,border-color] duration-200 hover:border-primary-500 hover:surface-hover sm:px-5 xl:grid-cols-[minmax(260px,1.45fr)_minmax(210px,1fr)_minmax(190px,.8fr)_minmax(230px,1.15fr)_auto] xl:items-center xl:gap-5"
+            <article className={cls("surface-subcard group grid gap-4 px-4 py-4 transition-[background-color,border-color] duration-200 hover:border-primary-500 hover:surface-hover sm:px-5 xl:grid-cols-[minmax(260px,1.45fr)_minmax(210px,1fr)_minmax(190px,.8fr)_minmax(230px,1.15fr)_auto] xl:items-center xl:gap-5", endpoint.enabled ? 'tone-emerald' : 'tone-indigo')}
               data-test={`endpoint-${endpoint.id}`}
               key={endpoint.id}>
               <div className="flex min-w-0 items-center gap-3">

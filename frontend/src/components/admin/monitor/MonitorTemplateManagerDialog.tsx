@@ -366,8 +366,8 @@ export default function MonitorTemplateManagerDialog(props: Props) {
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="min-w-0 [overflow-wrap:anywhere] font-medium text-gray-900 dark:text-white">{tpl.name}</span>
-                              <span className={cls("inline-flex items-center rounded-md px-1.5 py-0.5 text-xs", modeBadgeClass(tpl.body_override_mode))}>{modeLabel(tpl.body_override_mode)}</span>
-                              {tpl.provider === PROVIDER_OPENAI ? <span className={cls("inline-flex items-center rounded-md px-1.5 py-0.5 text-xs", apiModeBadgeClass(tpl.api_mode))}>{apiModeLabel(tpl.api_mode)}</span> : null}
+                              <span className={cls("badge", modeBadgeClass(tpl.body_override_mode))}>{modeLabel(tpl.body_override_mode)}</span>
+                              {tpl.provider === PROVIDER_OPENAI ? <span className={cls("badge", apiModeBadgeClass(tpl.api_mode))}>{apiModeLabel(tpl.api_mode)}</span> : null}
                               {tpl.associated_monitors > 0 ? <span className="text-xs surface-muted">{t('admin.channelMonitor.template.associatedCount', { n: tpl.associated_monitors })}</span> : null}
                             </div>
                             {tpl.description ? <p className="mt-0.5 text-xs surface-muted">{tpl.description}</p> : null}

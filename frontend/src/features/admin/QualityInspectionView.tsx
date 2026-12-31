@@ -30,6 +30,7 @@ import { Dialog as BaseDialog } from '@/components/common/overlay'
 import { Select } from '@/components/common/Select'
 import { Toggle } from '@/components/common/Toggle'
 import { ConfirmDialog } from '@/components/common/overlay'
+import { NumberFlowValue } from '@/components/common/NumberFlowValue'
 import QualityArtifactPreview from './QualityArtifactPreview'
 
 const effortOptions = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].map((value) => ({ value, label: value }))
@@ -416,10 +417,10 @@ export default function QualityInspectionView(props: any) {
   return (
     <>
       <div className={cls("workspace-page min-w-0", props.className)} data-testid="quality-inspection">
-              <header className="workspace-fixed card page-head-card">
+              <header className="workspace-fixed card page-head-card tone-indigo">
                 <div className="page-head-copy min-w-0 flex-1">
                   <h1 className="page-head-title flex items-center gap-2.5">
-                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-500/15 text-primary-600 dark:text-primary-400"><Icon name="shield" size="sm" /></span>
+                    <span className="kpi-icon shrink-0"><Icon name="shield" size="sm" /></span>
                     <span className="truncate">{copy.title}</span>
                   </h1>
                   <p className="page-head-desc">{copy.subtitle}</p>
@@ -502,7 +503,7 @@ export default function QualityInspectionView(props: any) {
                                 </td>
                                 <td>
                                   <div className="font-medium tabular-nums text-gray-900 dark:text-white">
-                                    {plan.estimated_requests}
+                                    <NumberFlowValue value={plan.estimated_requests ?? 0} locales="en-US" />
                                     {" "}
                                     <span className="ml-0.5 text-xs font-normal surface-muted">{copy.requests}</span>
                                   </div>
@@ -541,7 +542,7 @@ export default function QualityInspectionView(props: any) {
                   footer={<Fragment><div className="flex w-full flex-wrap items-center justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <span className="surface-muted">{copy.estimateHint}</span>
-                        <span className={cls(['badge tabular-nums', exceedsMaxRequests ? 'badge-warning' : 'badge-primary'])}>{estimated}{" "}{copy.requests}</span>
+                        <span className={cls(['badge tabular-nums', exceedsMaxRequests ? 'badge-warning' : 'badge-primary'])}><NumberFlowValue value={estimated} suffix={copy.requests ? ' ' + copy.requests : ''} locales="en-US" /></span>
                         {exceedsMaxRequests ? <span className="text-amber-600 dark:text-amber-400">
                             {t('admin.qualityInspection.maxRequestsExceeded', { limit: settings?.max_requests_per_round })}
                           </span> : null}
@@ -792,7 +793,7 @@ export default function QualityInspectionView(props: any) {
                             </div>
                             <div className="mt-2 flex items-center justify-between gap-2 text-xs surface-muted">
                               <span>{triggerLabel(run.trigger)}</span>
-                              <span className="tabular-nums">{run.request_count}{" "}{copy.requests}</span>
+                              <span className="tabular-nums"><NumberFlowValue value={run.request_count} suffix={copy.requests ? ' ' + copy.requests : ''} locales="en-US" /></span>
                             </div>
                           </button>))}
                         {historyLoading ? <div className="surface-subcard flex items-center justify-center gap-2 p-6 text-sm surface-muted">
@@ -845,7 +846,7 @@ export default function QualityInspectionView(props: any) {
                                           <pre className="surface-subcard mt-1.5 max-h-60 overflow-auto whitespace-pre-wrap break-words p-2.5 font-mono text-[11px]">{result.response}</pre>
                                         </details> : null}
                                     </td>
-                                    <td className="whitespace-nowrap text-xs tabular-nums">{result.duration_ms != null ? `${result.duration_ms} ms` : '—'}</td>
+                                    <td className="whitespace-nowrap text-xs tabular-nums">{result.duration_ms != null ? <NumberFlowValue value={result.duration_ms} suffix=" ms" locales="en-US" /> : '—'}</td>
                                     <td>
                                       <label className="flex items-center gap-2 text-xs">
                                         <input className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600"
@@ -890,7 +891,7 @@ export default function QualityInspectionView(props: any) {
                             metadata={<>
                               <span className={cls(['badge', statusClass(item.status)])}>{statusLabel(item.status)}</span>
                               <span>{previewRunLabel(item)}</span>
-                              {item.duration_ms != null ? <span>{item.duration_ms} ms</span> : null}
+                              {item.duration_ms != null ? <span><NumberFlowValue value={item.duration_ms} suffix=" ms" locales="en-US" /></span> : null}
                               {previewItems.length > 1 ? <span>{formatTime(item.created_at)} · {item.bank_version}</span> : null}
                             </>}
                             actions={previewItems.length > 1 ? <button type="button" className="table-action" onClick={() => setFocusedId(v => v ? null : item.id)}>{focusedId ? copy.backToCompare : copy.expandArtifact}</button> : undefined}

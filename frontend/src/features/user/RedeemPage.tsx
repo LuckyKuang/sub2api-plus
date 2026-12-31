@@ -8,6 +8,8 @@ import { useSubscriptionStore } from '@/stores/subscriptions'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { formatDateTime } from '@/utils/format'
 import { Icon } from '@/components/common/Icon'
+import { NumberFlowValue } from '@/components/common/NumberFlowValue'
+import { PageHead } from '@/components/layout/PageHead'
 import { GroupBalanceList } from '@/components/user/GroupBalanceList'
 import { cx } from '@/components/common/primitives'
 import { Pagination as ConsolePagination } from '@/components/common/Pagination'
@@ -19,10 +21,10 @@ import './redeem.css'
 type Result = Awaited<ReturnType<typeof redeemAPI.redeem>>
 
 const redeemRules = [
-  { title: 'redeem.ruleTitles.once', body: 'redeem.codeRule1', icon: 'shield' },
-  { title: 'redeem.ruleTitles.benefits', body: 'redeem.codeRule2', icon: 'gift' },
-  { title: 'redeem.ruleTitles.support', body: 'redeem.codeRule3', icon: 'chat' },
-  { title: 'redeem.ruleTitles.instant', body: 'redeem.codeRule4', icon: 'checkCircle' },
+  { title: 'redeem.ruleTitles.once', body: 'redeem.codeRule1', icon: 'shield', tone: 'tone-indigo' },
+  { title: 'redeem.ruleTitles.benefits', body: 'redeem.codeRule2', icon: 'gift', tone: 'tone-emerald' },
+  { title: 'redeem.ruleTitles.support', body: 'redeem.codeRule3', icon: 'chat', tone: 'tone-cyan' },
+  { title: 'redeem.ruleTitles.instant', body: 'redeem.codeRule4', icon: 'checkCircle', tone: 'tone-pink' },
 ] as const
 
 const isBalanceType = (type: string) => type === 'balance' || type === 'admin_balance' || type === 'group_balance'
@@ -154,18 +156,21 @@ export default function RedeemPage() {
   }
 
   return <div className="workspace-page redeem-workspace">
+    <PageHead title={t('redeem.title')} description={t('redeem.description')} />
     <div className="redeem-top-row workspace-fixed">
       {/* Current Balance Card */}
-      <div className="card redeem-balance-card overflow-hidden">
+      <div className="card redeem-balance-card overflow-hidden card-enter">
         <div className="redeem-balance">
           <div className="redeem-balance-main">
-            <div className="redeem-balance-icon surface-inset">
-              <Icon name="creditCard" size="xl" className="text-primary-600 dark:text-primary-400" />
+            <div className="redeem-balance-icon bg-linear-to-br from-indigo-500 to-cyan-500 text-white shadow-sm">
+              <Icon name="creditCard" size="xl" />
             </div>
             <div className="min-w-0">
               <p className="text-sm font-medium surface-muted">{t('redeem.currentBalance')}</p>
-              <p className="mt-1 text-4xl font-bold tabular-nums">${user?.balance?.toFixed(2) || '0.00'}</p>
-              <p className="mt-2 text-sm tabular-nums surface-muted">{t('redeem.concurrency')}: {user?.concurrency || 0} {t('redeem.requests')}</p>
+              <p className="mt-1 text-4xl font-bold tabular-nums">
+                <NumberFlowValue value={user?.balance ?? 0} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} prefix="$" locales="en-US" />
+              </p>
+              <p className="mt-2 text-sm tabular-nums surface-muted">{t('redeem.concurrency')}: <NumberFlowValue value={user?.concurrency ?? 0} format={{ maximumFractionDigits: 0 }} locales="en-US" /> {t('redeem.requests')}</p>
             </div>
           </div>
           {groupBalances.length > 0 && <GroupBalanceList balances={groupBalances} className="redeem-group-balances" />}
@@ -173,14 +178,14 @@ export default function RedeemPage() {
       </div>
 
       {/* Redeem Form */}
-      <div className="card redeem-form-card">
+      <div className="card redeem-form-card card-enter">
         <div className="p-6">
           <form ref={formRef} onSubmit={submit} className="space-y-5">
             <div>
               <label htmlFor="code" className="input-label">{t('redeem.redeemCodeLabel')}</label>
               <div className="relative mt-1">
                 <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4">
-                  <Icon name="gift" size="md" className="surface-muted" />
+                  <Icon name="gift" size="md" className="text-primary-500" />
                 </div>
                 <input id="code" value={code} onChange={event => setCode(event.target.value)} type="text" required
                   placeholder={t('redeem.redeemCodePlaceholder')} disabled={submitting} className="input w-full py-3 pl-12 text-lg" />
@@ -197,11 +202,11 @@ export default function RedeemPage() {
     </div>
 
     {/* Success Message */}
-    {result && <div className="card workspace-fixed redeem-feedback border-emerald-200 bg-emerald-50/[0.15] dark:border-emerald-800/50 dark:bg-emerald-900/20">
+    {result && <div className="card workspace-fixed redeem-feedback tone-emerald card-enter border-emerald-200 bg-emerald-50/[0.15] dark:border-emerald-800/50 dark:bg-emerald-900/20">
       <div className="p-6">
         <div className="flex items-start gap-4">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-100/[0.15] dark:bg-emerald-900/30">
-            <Icon name="checkCircle" size="md" className="text-emerald-600 dark:text-emerald-400" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-linear-to-br from-emerald-400 to-emerald-600 text-white shadow-sm">
+            <Icon name="checkCircle" size="md" />
           </div>
           <div className="flex-1">
             <h3 className="text-sm font-semibold text-emerald-800 dark:text-emerald-300">{t('redeem.redeemSuccess')}</h3>
@@ -230,11 +235,11 @@ export default function RedeemPage() {
     </div>}
 
     {/* Error Message */}
-    {errorMessage && <div role="alert" className="card workspace-fixed redeem-feedback border-red-200 bg-red-50/[0.15] dark:border-red-800/50 dark:bg-red-900/20">
+    {errorMessage && <div role="alert" className="card workspace-fixed redeem-feedback tone-rose card-enter border-red-200 bg-red-50/[0.15] dark:border-red-800/50 dark:bg-red-900/20">
       <div className="p-6">
         <div className="flex items-start gap-4">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-red-100/[0.15] dark:bg-red-900/30">
-            <Icon name="exclamationCircle" size="md" className="text-red-600 dark:text-red-400" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-linear-to-br from-rose-400 to-rose-600 text-white shadow-sm">
+            <Icon name="exclamationCircle" size="md" />
           </div>
           <div className="flex-1">
             <h3 className="text-sm font-semibold text-red-800 dark:text-red-300">{t('redeem.redeemFailed')}</h3>
@@ -247,7 +252,7 @@ export default function RedeemPage() {
     <section className="workspace-fixed redeem-guidance" aria-label={t('redeem.aboutCodes')}>
       <h3 className="mb-3 text-sm font-semibold">{t('redeem.aboutCodes')}</h3>
       <ul className="redeem-guide-grid">
-        {redeemRules.map((rule, index) => <li key={rule.body} className="card redeem-guide-card">
+        {redeemRules.map((rule, index) => <li key={rule.body} className={`card redeem-guide-card card-enter ${rule.tone}`}>
           <div className="redeem-guide-top">
             <span className="redeem-guide-icon"><Icon name={rule.icon} size="md" /></span>
             <span className="redeem-guide-step">{String(index + 1).padStart(2, '0')}</span>
@@ -264,7 +269,10 @@ export default function RedeemPage() {
     {/* Recent Activity */}
     <div className="card workspace-table-card redeem-history-card">
       <div className="section-head">
-        <h2 className="card-title">{t('redeem.recentActivity')}</h2>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-linear-to-br from-indigo-500 to-pink-500 text-white shadow-sm"><Icon name="clock" size="sm" /></span>
+          <h2 className="card-title">{t('redeem.recentActivity')}</h2>
+        </div>
       </div>
       <div ref={viewport} className="redeem-history workspace-table-viewport p-6">
         {loadingHistory ? <div className="flex items-center justify-center py-8">

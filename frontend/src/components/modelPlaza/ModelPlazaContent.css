@@ -10,6 +10,18 @@
   font-size: .875rem;
 }
 
+.plaza-filter-card {
+  background-image: linear-gradient(120deg, rgb(var(--console-accent-500, 79 70 229) / calc(.07 * var(--console-card-alpha, 1))), transparent 55%), radial-gradient(420px 160px at 100% 0%, rgb(6 182 212 / calc(.08 * var(--console-card-alpha, 1))), transparent 70%);
+}
+
+.plaza-group-card > header {
+  background-image: linear-gradient(120deg, rgb(var(--console-accent-500, 79 70 229) / calc(.07 * var(--console-card-alpha, 1))), transparent 60%);
+}
+
+.plaza-nav {
+  background-image: linear-gradient(120deg, rgb(var(--console-accent-500, 79 70 229) / calc(.07 * var(--console-card-alpha, 1))), transparent 55%);
+}
+
 .plaza-notes summary {
   width: fit-content;
   cursor: pointer;

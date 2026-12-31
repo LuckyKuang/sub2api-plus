@@ -24,10 +24,10 @@ export default function ChannelMonitorPage() {
     ? t('channelMonitorV3.modeV3Hint')
     : isV1Mode ? t('channelMonitorV2.admin.descriptionV1') : t('channelMonitorV2.admin.descriptionV2')
   return <div className="workspace-page">
-    <header className="workspace-fixed card page-head-card">
+    <header className="workspace-fixed card page-head-card tone-indigo">
       <div className="page-head-copy min-w-0 flex-1">
         <h1 className="page-head-title flex items-center gap-2">
-          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50/[0.15] text-blue-500 dark:bg-blue-900/30 dark:text-blue-400">
+          <span className="kpi-icon shrink-0">
             <Icon name="chart" size="sm" />
           </span>
           {t('admin.channelMonitor.title')}

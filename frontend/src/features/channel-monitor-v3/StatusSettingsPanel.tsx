@@ -45,7 +45,7 @@ export default function StatusSettingsPanel({ className }: { className?: string 
     } finally { setSaving(false) }
   }
 
-  return <form className={'card ' + (className || '')} onSubmit={event => { event.preventDefault(); void save() }}>
+  return <form className={'card tone-indigo ' + (className || '')} onSubmit={event => { event.preventDefault(); void save() }}>
     <div className="section-head">
       <div className="card-header-stack">
         <h2 className="card-title">{t('channelMonitorV3.settings.title')}</h2>

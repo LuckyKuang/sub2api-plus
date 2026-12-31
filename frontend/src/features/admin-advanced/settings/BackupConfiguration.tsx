@@ -10,7 +10,7 @@ import { errorMessage, reportStepUpError, useStepUp } from '../stepUp'
 const labelStyle = 'mb-1 block text-xs font-medium surface-muted'
 const helpStyle = 'text-primary-600 underline hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 surface-control'
 const checkStyle = 'inline-flex items-center gap-2 text-sm md:col-span-2 surface-muted'
-const headingStyle = 'text-base font-semibold text-gray-900 dark:text-white'
+const headingStyle = 'card-title'
 
 export function backupPrefixPreview(prefix: string, appendDatePath: boolean): string {
   const base = prefix.trim().replace(/\/+$/, '') || 'backups'
@@ -83,7 +83,7 @@ export function BackupConfiguration({ openR2, openEncryption }: { openR2: () => 
     {s3 ? <section className="card workspace-shell">
       <div className="section-head"><div className="card-header-stack">
         <h3 className={headingStyle}>{t('admin.backup.s3.title')}</h3>
-        <p className="mt-1 text-sm surface-muted">{t('admin.backup.s3.descriptionPrefix')}{' '}
+        <p className="card-desc">{t('admin.backup.s3.descriptionPrefix')}{' '}
           <button type="button" className={helpStyle} onClick={openR2}>Cloudflare R2</button>{' '}
           {t('admin.backup.s3.descriptionSuffix')}</p>
       </div></div>
@@ -141,7 +141,7 @@ export function BackupConfiguration({ openR2, openEncryption }: { openR2: () => 
     {schedule ? <section className="card workspace-shell">
       <div className="section-head"><div className="card-header-stack">
         <h3 className={headingStyle}>{t('admin.backup.schedule.title')}</h3>
-        <p className="mt-1 text-sm surface-muted">{t('admin.backup.schedule.description')}</p>
+        <p className="card-desc">{t('admin.backup.schedule.description')}</p>
       </div></div>
       <div className="section-body space-y-4">
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">

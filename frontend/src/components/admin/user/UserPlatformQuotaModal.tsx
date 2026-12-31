@@ -225,7 +225,8 @@ export default function UserPlatformQuotaModal(props: Props) {
         {props.user ? <div className="space-y-4">
           {hasActiveSubscription ? <div className="surface-subcard border-amber-200 bg-amber-50/[0.15] px-4 py-3 text-sm text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">{t('admin.users.platformQuota.subscriptionWarning')}</div> : null}
           <p className="text-sm surface-muted">{t('admin.users.platformQuota.subtitle', { email: props.user.email })}</p>
-          {loading ? <div className="py-10 text-center surface-muted">{t('common.loading')}</div> : <div className="record-table-scroll record-table-dialog-scroll table-container overflow-x-auto">
+          {loading ? <div className="py-10 text-center surface-muted">{t('common.loading')}</div> : <div className="modal-section">
+            <div className="record-table-scroll record-table-dialog-scroll table-container overflow-x-auto">
             <table className="record-table min-w-full text-sm">
               <thead>
                 <tr className="border-b border-[var(--surface-edge)] surface-muted">
@@ -300,6 +301,7 @@ export default function UserPlatformQuotaModal(props: Props) {
             <p className="mt-3 text-xs surface-muted">{t('admin.users.platformQuota.hint')}</p>
             <div className="mt-3">
               <button className="btn btn-secondary text-sm" type="button" onClick={onClearAll}>{t('admin.users.platformQuota.clearAll')}</button>
+            </div>
             </div>
           </div>}
         </div> : null}

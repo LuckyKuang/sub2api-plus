@@ -17,6 +17,7 @@ import { Line } from '@/lib/chartShim'
 import type { OpsThroughputTrendPoint } from '@/api/admin/ops'
 import type { ChartState } from '../types'
 import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'
+import { chartGradient } from '@/components/charts/chartFormat'
 import { HelpTooltip } from '@/components/common/HelpTooltip'
 import { EmptyState } from '@/components/common/primitives'
 
@@ -37,10 +38,10 @@ export default function OpsSwitchRateTrendChart(props: Props) {
   const { t } = useTranslation()
   const isDarkMode = useDocumentDarkMode()
   const colors = {
-    teal: '#14b8a6',
-    tealAlpha: '#14b8a620',
-    grid: isDarkMode ? '#404040' : '#e5e5e5',
-    text: isDarkMode ? '#e5e5e5' : '#525252'
+    teal: '#06b6d4',
+    tealAlpha: chartGradient('#06b6d4', 0.22),
+    grid: isDarkMode ? '#272d52' : '#e6e8f4',
+    text: isDarkMode ? '#8b91b8' : '#7a7f9a'
   }
   const totalRequests = sumNumbers(props.points.map((p) => p.request_count))
 
@@ -118,7 +119,7 @@ export default function OpsSwitchRateTrendChart(props: Props) {
     <div className={cls("card flex h-full flex-col", props.className)}>
       <div className="section-head shrink-0">
         <h3 className="card-title flex items-center gap-2">
-          <svg className="h-4 w-4 text-teal-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="h-4 w-4 text-cyan-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 7h10M7 12h6m-6 5h3"></path>
           </svg>
           {" "}

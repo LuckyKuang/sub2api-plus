@@ -8,6 +8,7 @@ import { Icon } from '@/components/common/Icon'
 import EmptyStateAdapter from '@/components/common/EmptyStateAdapter'
 import { useDocumentDarkMode } from '@/hooks/useDocumentDarkMode'
 import { chartTooltipStyle } from '@/utils/chartTooltip'
+import { chartGradient } from '@/components/charts/chartFormat'
 import type { MonitorCoverage, MonitorHealth, MonitorMetric } from '@/api/channelMonitorV2'
 import { formatMonitorMs, formatMonitorPercent } from './monitorFormat'
 import { applyWheelZoom, clientXRatio, isZoomed, resetZoom, sliceByZoom, type ZoomState } from './monitorZoom'
@@ -59,7 +60,7 @@ export default function MonitorTrendChart({ trend, coverage, loading = false, cl
       datasets: [
         {
           label: t('channelMonitorV2.chart.errorDataset'), data: errorRates,
-          borderColor: '#ef4444', backgroundColor: 'rgba(239, 67, 67, 0.10)', yAxisID: 'yPct',
+          borderColor: '#f43f5e', backgroundColor: chartGradient('#f43f5e', 0.22), yAxisID: 'yPct',
           tension: 0.4, cubicInterpolationMode: 'monotone' as const, fill: 'origin' as const,
           pointRadius: 0, pointHoverRadius: 4, pointHitRadius: 10, borderWidth: 2,
         },
@@ -71,7 +72,7 @@ export default function MonitorTrendChart({ trend, coverage, loading = false, cl
         },
         {
           label: t('channelMonitorV2.chart.ttftDataset'), data: ttftP50,
-          borderColor: '#0ea5e9', backgroundColor: 'rgba(14, 165, 233, 0.08)', yAxisID: 'yTtft',
+          borderColor: '#06b6d4', backgroundColor: 'rgba(6, 182, 212, 0.08)', yAxisID: 'yTtft',
           tension: 0.4, cubicInterpolationMode: 'monotone' as const, fill: false,
           pointRadius: 0, pointHoverRadius: 4, pointHitRadius: 10, borderWidth: 2, spanGaps: true,
         },
@@ -79,8 +80,8 @@ export default function MonitorTrendChart({ trend, coverage, loading = false, cl
     }
   }, [visibleTrend, locale, t])
   const chartOptions = useMemo(() => {
-    const text = isDark ? '#9ca3af' : '#6b7280'
-    const grid = isDark ? '#374151' : '#f3f4f6'
+    const text = isDark ? '#8b91b8' : '#7a7f9a'
+    const grid = isDark ? '#272d52' : '#e6e8f4'
     return {
       responsive: true,
       maintainAspectRatio: false,
@@ -116,9 +117,9 @@ export default function MonitorTrendChart({ trend, coverage, loading = false, cl
         },
         yTtft: {
           type: 'linear' as const, position: 'right' as const, min: 0,
-          ticks: { color: '#0ea5e9', font: { size: 10 }, callback: (v: string | number) => formatMonitorMs(Number(v)) },
+          ticks: { color: '#06b6d4', font: { size: 10 }, callback: (v: string | number) => formatMonitorMs(Number(v)) },
           grid: { display: false },
-          title: { display: true, text: t('channelMonitorV2.metrics.ttftP50'), color: '#0ea5e9', font: { size: 11 } },
+          title: { display: true, text: t('channelMonitorV2.metrics.ttftP50'), color: '#06b6d4', font: { size: 11 } },
         },
       },
     }
@@ -133,7 +134,7 @@ export default function MonitorTrendChart({ trend, coverage, loading = false, cl
     <div className="section-head flex shrink-0 flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <h2 className="card-title flex items-center gap-2">
-          <span className="inline-flex h-4 w-4 text-sky-500" aria-hidden="true">
+          <span className="inline-flex h-4 w-4 text-cyan-500" aria-hidden="true">
             <Icon name="chart" size="sm" />
           </span>
           {t('channelMonitorV2.chart.title')}
@@ -142,13 +143,13 @@ export default function MonitorTrendChart({ trend, coverage, loading = false, cl
       </div>
       <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 text-xs sm:w-auto surface-muted">
         <span className="flex shrink-0 items-center gap-1">
-          <span className="console-data-mark h-2 w-2 rounded-full bg-red-500"></span>{t('channelMonitorV2.chart.errorLegend')}
+          <span className="console-data-mark h-2 w-2 rounded-full bg-rose-500"></span>{t('channelMonitorV2.chart.errorLegend')}
         </span>
         <span className="flex shrink-0 items-center gap-1">
           <span className="console-data-mark h-2 w-2 rounded-full bg-emerald-500"></span>{t('channelMonitorV2.chart.cacheLegend')}
         </span>
         <span className="flex shrink-0 items-center gap-1">
-          <span className="console-data-mark h-2 w-2 rounded-full bg-sky-500"></span>{t('channelMonitorV2.chart.ttftLegend')}
+          <span className="console-data-mark h-2 w-2 rounded-full bg-cyan-500"></span>{t('channelMonitorV2.chart.ttftLegend')}
         </span>
         <span className="badge badge-gray shrink-0">{bucketLabel}</span>
         <button type="button" className="btn btn-secondary btn-xs shrink-0" disabled={!zoomed} onClick={resetChartZoom}>{t('channelMonitorV2.chart.resetZoom')}</button>

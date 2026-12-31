@@ -59,7 +59,7 @@ export default function MonitorCard(props: Props) {
   })()
 
   return (
-    <button className={cls("glass-surface group text-left p-5 min-h-[280px] w-full hover:-translate-y-0.5 hover:border-primary-300 dark:hover:border-primary-500/40 transition-all duration-200 ease-out flex flex-col", props.className)}
+    <button className={cls("glass-surface card-enter group text-left p-5 min-h-[280px] w-full hover:-translate-y-0.5 hover:border-primary-300 dark:hover:border-primary-500/40 transition-all duration-200 ease-out flex flex-col", props.className)}
       type="button"
       onClick={() => emit('click')}>
       <div className="flex items-start gap-3">
@@ -72,7 +72,7 @@ export default function MonitorCard(props: Props) {
             {props.item.group_name ? <span className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium surface-inset shrink-0 surface-muted">{props.item.group_name}</span> : null}
           </div>
         </div>
-        <span className={cls("px-2.5 py-1 rounded-md text-xs font-semibold shrink-0", statusBadgeClass(props.item.primary_status))}>{statusLabel(props.item.primary_status)}</span>
+        <span className={cls("badge shrink-0 text-xs font-semibold", statusBadgeClass(props.item.primary_status))}>{statusLabel(props.item.primary_status)}</span>
       </div>
       <p className="mt-3 text-xs surface-muted" title={t('monitorCommon.timingHint')}>
         {t('monitorCommon.firstText')}

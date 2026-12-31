@@ -1,10 +1,10 @@
 .detail-copy { display: grid; place-items: center; width: var(--control-height); height: var(--control-height); border-radius: var(--surface-radius-control); color: var(--surface-muted); }
 .detail-copy:hover, .detail-copy:focus-visible { color: var(--console-accent-readable); background: var(--surface-hover); }
-.detail-tag { padding: 2px 6px; border-radius: var(--surface-radius-tag); background: var(--surface-soft); font-size: .75rem; }
-.compare-offer { display: block; width: 100%; padding: 8px 12px; text-align: left; border: 1px solid var(--surface-edge); border-radius: var(--surface-radius-control); }
-.compare-offer[aria-pressed="true"] { border-color: var(--console-control-edge); background: var(--surface-selected); }
-.compare-offer:hover { background: var(--surface-hover); }
-.billing-rules { padding: 14px; border: 1px solid var(--surface-edge); border-radius: var(--surface-radius-card); background: var(--surface-soft); }
+.detail-tag { padding: 2px 9px; border-radius: var(--surface-radius-pill); background-color: rgb(var(--console-accent-500, 79 70 229) / 12%); color: var(--console-accent-readable); font-size: .75rem; font-weight: 600; }
+.compare-offer { display: block; width: 100%; padding: 8px 12px; text-align: left; border: 1px solid var(--surface-edge); border-radius: var(--surface-radius-control); background-color: var(--surface-fill); transition: background-color 150ms, border-color 150ms; }
+.compare-offer[aria-pressed="true"] { border-color: rgb(var(--console-accent-500, 79 70 229) / 45%); background-color: var(--surface-selected); }
+.compare-offer:hover { background-color: var(--surface-hover); }
+.billing-rules { padding: 14px; border: 1px solid var(--surface-edge); border-radius: var(--surface-radius-card); background-color: var(--surface-soft); background-image: linear-gradient(140deg, rgb(var(--console-accent-500, 79 70 229) / calc(.05 * var(--console-card-alpha, 1))), transparent 55%); }
 @media (max-width: 639px) {
   .detail-dialog.modal-content:has(.plaza-model-detail) {
     inset: 0;

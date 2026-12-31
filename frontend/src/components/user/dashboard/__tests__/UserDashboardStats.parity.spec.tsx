@@ -60,15 +60,17 @@ describe('UserDashboardStats platform parity', () => {
     expect(screen.getByText('$2.50 / $10.00')).toBeInTheDocument()
   })
 
-  it('separates unified KPI and performance subcards from the platforms section', async () => {
+  it('separates unified KPI cards and the performance panel from the platforms section', async () => {
     const value = stats({ today_requests: 123, total_actual_cost: 0.03, today_actual_cost: 0.03, by_platform: [usage('grok', 0.03)] })
     const quotas = [quota({ platform: 'openai', daily_limit_usd: 10, daily_usage_usd: 2.5 })]
     const overview = await renderUser(<UserDashboardStats stats={value} balance={5} isSimple={false} platformQuotas={quotas} section="overview" workspace />)
     const kpis = Array.from(overview.container.querySelectorAll('[data-testid="kpi-card"]'))
     expect(kpis).toHaveLength(4)
-    expect(kpis.every(card => card.classList.contains('surface-subcard'))).toBe(true)
+    expect(kpis.every(card => card.classList.contains('card') && card.classList.contains('kpi-card'))).toBe(true)
+    expect(kpis.every(card => Array.from(card.classList).some(name => name.startsWith('tone-')))).toBe(true)
     expect(overview.container.querySelectorAll('[data-testid="performance-card"]')).toHaveLength(4)
-    expect(screen.getByTestId('dashboard-performance').className).not.toContain('card')
+    expect(screen.getByTestId('dashboard-performance').className).toContain('card')
+    expect(screen.getByTestId('dashboard-performance').querySelector('.section-head')).toBeTruthy()
     expect(platforms(overview.container)).toEqual([])
     overview.unmount()
     const section = await renderUser(<UserDashboardStats stats={value} balance={5} isSimple={false} platformQuotas={quotas} section="platforms" />)

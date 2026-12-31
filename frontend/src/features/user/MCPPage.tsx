@@ -5,6 +5,7 @@ import { mcpAPI, type MCPGrant } from '@/api/mcp'
 import { Icon } from '@/components/common/Icon'
 import { Button } from '@/components/common/primitives'
 import { Dialog } from '@/components/common/overlay'
+import { PageHead } from '@/components/layout/PageHead'
 import { useClipboard } from '@/hooks/useClipboard'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -25,9 +26,9 @@ function GrantRow({ grant, disabled, onRevoke }: { grant: MCPGrant; disabled: bo
     <div className="min-w-0 space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <span className="break-all font-medium text-gray-900 dark:text-white">{grant.client_name}</span>
-        <span className="rounded-md bg-gray-100 px-2 py-0.5 text-xs text-gray-600 dark:bg-dark-700 dark:text-gray-300">{grant.scope === 'admin' ? t('mcp.adminScope') : t('mcp.userScope')}</span>
-        <span className="rounded-md bg-primary-50 px-2 py-0.5 text-xs text-primary-700 dark:bg-primary-900/20 dark:text-primary-300">{grant.read_only ? t('mcp.readOnly') : t('mcp.readWrite')}</span>
-        <span className={active ? 'text-xs text-emerald-600 dark:text-emerald-400' : 'text-xs text-gray-500 dark:text-gray-400'}>{status}</span>
+        <span className="badge badge-gray">{grant.scope === 'admin' ? t('mcp.adminScope') : t('mcp.userScope')}</span>
+        <span className="badge badge-primary">{grant.read_only ? t('mcp.readOnly') : t('mcp.readWrite')}</span>
+        <span className={active ? 'badge badge-success' : 'badge badge-gray'}>{status}</span>
       </div>
       <p className="truncate font-mono text-xs text-gray-500 dark:text-gray-400" title={grant.client_id}>{grant.client_id}</p>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
@@ -71,10 +72,11 @@ export default function MCPPage() {
     })
   }
   return <div className="mx-auto max-w-5xl space-y-6">
-    <section className="card overflow-hidden" aria-labelledby="mcp-connection-title" aria-busy={connection.isFetching}>
+    <PageHead title={t('mcp.title')} description={t('mcp.description')} />
+    <section className="card card-enter overflow-hidden" aria-labelledby="mcp-connection-title" aria-busy={connection.isFetching}>
       <div className="section-head">
         <div className="flex items-start gap-3">
-          <div className="rounded-lg bg-primary-50 p-3 text-primary-600 dark:bg-primary-900/20 dark:text-primary-400"><Icon name="mcp" size="lg" /></div>
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-linear-to-br from-indigo-500 to-cyan-500 text-white shadow-sm"><Icon name="mcp" size="lg" /></div>
           <div className="card-header-stack">
             <h2 id="mcp-connection-title" className={headingClass}>{t('mcp.connectionTitle')}</h2>
             <p className={descriptionClass}>{t('mcp.connectionDescription')}</p>
@@ -97,7 +99,7 @@ export default function MCPPage() {
         <p className="mt-5 border-t border-[var(--surface-edge)] pt-4 text-sm text-gray-500 dark:text-gray-400">{t('mcp.capabilities')}</p>
       </div>
     </section>
-    <section className="card overflow-hidden" aria-labelledby="mcp-grants-title">
+    <section className="card card-enter overflow-hidden" aria-labelledby="mcp-grants-title">
       <div className="section-head">
         <div className="card-header-stack max-w-xl">
           <h2 id="mcp-grants-title" className={headingClass}>{t('mcp.grantsTitle')}</h2>

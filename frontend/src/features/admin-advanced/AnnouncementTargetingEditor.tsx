@@ -162,7 +162,7 @@ export default function AnnouncementTargetingEditor({ value, groups, onChange }:
         </button>
       </div>
 
-      {anyOf.length === 0 && <div className="rounded-lg border border-dashed border-[var(--surface-edge)] p-4 text-sm surface-muted">
+      {anyOf.length === 0 && <div className="state-card surface-subcard border-dashed text-sm surface-muted">
         {t('admin.announcements.form.targetingCustom')}: {t('admin.announcements.form.addOrGroup')}
       </div>}
 
@@ -243,7 +243,7 @@ export default function AnnouncementTargetingEditor({ value, groups, onChange }:
         </div>
       </div>)}
 
-      {validationError && <div className="rounded-lg border border-red-200 bg-red-50/[0.15] p-3 text-sm text-red-700 dark:border-red-900/30 dark:bg-red-900/10 dark:text-red-300">
+      {validationError && <div className="surface-subcard border-red-300 p-3 text-sm text-red-700 dark:text-red-300">
         {validationError}
       </div>}
     </div>}

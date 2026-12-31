@@ -21,21 +21,24 @@ export function UserDashboardRecentUsage({ data, loading, startDate, endDate, cl
   const { t } = useTranslation()
   return <div className={'card' + (className ? ' ' + className : '')}>
     <div className="section-head">
-      <h2 className="card-title">{t('dashboard.recentUsage')}</h2>
-      <span className="badge badge-gray">{startDate && endDate ? `${startDate} – ${endDate}` : t('dashboard.last7Days')}</span>
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-linear-to-br from-indigo-500 to-cyan-500 text-white shadow-sm"><Icon name="clock" size="sm" /></span>
+        <h2 className="card-title">{t('dashboard.recentUsage')}</h2>
+      </div>
+      <span className="badge badge-primary">{startDate && endDate ? `${startDate} – ${endDate}` : t('dashboard.last7Days')}</span>
     </div>
     <div className="section-body">
       {loading && !data.length ? <div className="flex items-center justify-center py-12"><LoadingSpinner size="lg" /></div>
         : data.length === 0 ? <div className="py-8"><EmptyState title={t('dashboard.noUsageRecords')} description={t('dashboard.startUsingApi')} /></div>
         : <div className="space-y-2.5">
-          {data.map(log => <div key={log.id} className="surface-subcard flex flex-wrap items-center justify-between gap-3 p-3.5 transition-colors hover:surface-hover">
+          {data.map(log => <div key={log.id} className="surface-subcard surface-subcard-interactive flex flex-wrap items-center justify-between gap-3 p-3.5">
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-gray-900 dark:text-white" title={log.model}>{log.model}</p>
               <p className="text-xs surface-muted">{formatDateTime(log.created_at)}</p>
             </div>
             <div className="text-right">
               <p className="text-sm font-semibold">
-                <span className="text-green-600 dark:text-green-400" title={t('dashboard.actual')}>{usageMoney(log.actual_cost)}</span>
+                <span className="text-emerald-600 dark:text-emerald-400" title={t('dashboard.actual')}>{usageMoney(log.actual_cost)}</span>
                 <span className="font-normal surface-muted" title={t('dashboard.standard')}> / {usageMoney(log.total_cost)}</span>
               </p>
               <p className="text-xs surface-muted">

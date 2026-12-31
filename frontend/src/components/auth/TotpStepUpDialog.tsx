@@ -101,8 +101,8 @@ export default function TotpStepUpDialog({ controller }: { controller: StepUpCon
       <div className="fixed inset-0 transition-opacity surface-overlay" onClick={handleCancel}></div>
       <div className="modal-content relative w-full max-w-md p-6 transition-all">
         <div className="mb-6 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-primary-100/[0.15] dark:bg-primary-900/30">
-            <svg className="h-6 w-6 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-linear-to-br from-primary-500 to-primary-700 shadow-lg shadow-primary-500/25">
+            <svg className="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
               <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
             </svg>
           </div>
@@ -116,7 +116,7 @@ export default function TotpStepUpDialog({ controller }: { controller: StepUpCon
           <div className="flex justify-center gap-1.5 sm:gap-2">
             {Array.from({ length: 6 }, (_, index) => <input key={index} ref={el => { inputRefs.current[index] = el }} type="text" maxLength={1}
               inputMode="numeric" pattern="[0-9]" autoComplete="off"
-              className="h-12 min-w-0 max-w-10 flex-1 rounded-xl border border-[var(--surface-edge)] text-center text-lg font-semibold focus:border-primary-500 focus:ring-primary-500"
+              className="h-12 min-w-0 max-w-10 flex-1 rounded-lg border border-[var(--surface-edge)] text-center text-lg font-semibold focus:border-primary-500 focus:ring-primary-500"
               disabled={verifying} value={code[index] ?? ''}
               onInput={event => handleCodeInput(event, index)} onKeyDown={event => handleKeydown(event, index)} onPaste={handlePaste} />)}
           </div>

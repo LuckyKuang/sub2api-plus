@@ -35,13 +35,13 @@ export default function MonitorHero(props: Props) {
     { value: '30d', label: t('channelStatus.windowTab.30d') },
   ]
   const overallLabel = t(`channelStatus.overall.${props.overallStatus}`)
-  const overallChipClass = props.overallStatus === 'operational'
-    ? 'bg-emerald-100/[0.15] text-emerald-700 dark:bg-emerald-500/[0.15] dark:text-emerald-300'
-    : 'bg-amber-100/[0.15] text-amber-700 dark:bg-amber-500/[0.15] dark:text-amber-300'
   const overallDotClass = props.overallStatus === 'operational' ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500 animate-pulse'
-
   return (
     <section className={cls("page-head-card", props.className)}>
+      <div className="page-head-copy">
+        <h1 className="page-head-title">{t('channelStatus.title')}</h1>
+        <p className="page-head-desc">{t('channelStatus.description')}</p>
+      </div>
       <div className="page-head-actions ml-auto flex items-center gap-3 flex-wrap">
         <div className="segmented-control text-xs" role="tablist">
           {windowOptions.map(opt => (
@@ -53,8 +53,8 @@ export default function MonitorHero(props: Props) {
               key={opt.value}>{opt.label}</button>
           ))}
         </div>
-        <span className={cls("inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold tracking-wider uppercase", overallChipClass)}>
-          <span className={cls("console-data-mark w-1.5 h-1.5 rounded-full mr-1.5", overallDotClass)}></span>
+        <span className={cls("badge text-xs font-semibold tracking-wider uppercase", props.overallStatus === 'operational' ? 'badge-success' : 'badge-warning')}>
+          <span className={cls("console-data-mark w-1.5 h-1.5 rounded-full", overallDotClass)}></span>
           {" "}
           {overallLabel}
         </span>

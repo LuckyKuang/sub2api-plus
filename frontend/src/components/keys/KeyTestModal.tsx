@@ -376,15 +376,13 @@ export default function KeyTestModal(props: Props) {
                   </div>
                 </div></Fragment>}>
               {props.apiKey ? <div className="space-y-4">
-                  <div className="modal-section" data-testid="key-test-summary">
+                  <div className="modal-section tone-indigo bg-linear-to-br from-indigo-500/[0.06] to-transparent" data-testid="key-test-summary">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">{props.apiKey.name}</p>
                         <p className="mt-1 text-xs surface-muted" data-testid="key-test-scope">{scopeText}</p>
                       </div>
-                      <span className={cls("shrink-0 rounded px-2 py-0.5 text-xs font-medium", props.apiKey.status === 'active'
-                    ? 'bg-green-100/50 text-green-700 dark:bg-green-500/20 dark:text-green-300'
-                    : 'surface-inset surface-muted')}>{statusText}</span>
+                      <span className={cls("badge shrink-0 text-xs", props.apiKey.status === 'active' ? 'badge-success' : 'badge-gray')}>{statusText}</span>
                     </div>
                   </div>
                   {blockedReason ? <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50/[0.15] px-3 py-2 text-sm text-amber-800 dark:border-amber-600 dark:bg-amber-950/30 dark:text-amber-200"
@@ -402,7 +400,7 @@ export default function KeyTestModal(props: Props) {
                           <button className="btn btn-secondary btn-sm" type="button" data-testid="key-test-retry" onClick={loadCandidates}>{t('keys.testModal.retry')}</button>
                         </div> : !candidates.length ? <div className="rounded-lg border border-amber-300 bg-amber-50/[0.15] px-3 py-2 text-sm text-amber-800 dark:border-amber-600 dark:bg-amber-950/30 dark:text-amber-200"
                           role="alert"
-                          data-testid="key-test-no-capability">{noCapabilityText}</div> : <Fragment><section className="modal-section"><div>
+                          data-testid="key-test-no-capability">{noCapabilityText}</div> : <Fragment><section className="modal-section tone-indigo bg-linear-to-br from-indigo-500/[0.06] to-transparent"><div>
                             <label className="input-label" htmlFor="key-test-model">{t('keys.testModal.model')}</label>
                             <Select id="key-test-model"
                               options={modelOptions}
@@ -436,7 +434,7 @@ export default function KeyTestModal(props: Props) {
                                   {t('keys.testModal.successDetail', { model: result.model, ms: result.latencyMs })}
                                 </p> : <p className="mt-1" data-testid="key-test-failure-reason">{failureText}</p>}
                               {result.status === 'failure' && result.requestId ? <p className="mt-1 break-all font-mono text-xs" data-testid="key-test-request-id">{t('keys.testModal.requestId', { id: result.requestId })}</p> : null}
-                            </div> : null}{result?.status === 'success' ? <section className="modal-section" aria-label={t('keys.testModal.response')}>
+                            </div> : null}{result?.status === 'success' ? <section className="modal-section tone-emerald bg-linear-to-br from-emerald-500/[0.06] to-transparent card-enter" aria-label={t('keys.testModal.response')}>
                               <h4 className="modal-section-title">{t('keys.testModal.response')}</h4>
                               {result.text ? <p className="max-h-80 overflow-y-auto whitespace-pre-wrap break-words text-sm text-gray-700 dark:text-gray-200"
                                   data-testid="key-test-output-text">{result.text}</p> : null}

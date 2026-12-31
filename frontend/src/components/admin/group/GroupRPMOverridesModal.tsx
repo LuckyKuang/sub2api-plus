@@ -374,12 +374,7 @@ export default function GroupRPMOverridesModal(props: Props) {
                         <td className="whitespace-nowrap px-3 py-2 text-gray-900 dark:text-white">{entry.user_name || '-'}</td>
                         <td className="max-w-[160px] truncate px-3 py-2 surface-muted" title={entry.user_notes}>{entry.user_notes || '-'}</td>
                         <td className="whitespace-nowrap px-3 py-2">
-                          <span className={cls([
-                            'inline-flex rounded-md px-2 py-0.5 text-xs font-medium',
-                            entry.user_status === 'active'
-                              ? 'bg-green-100/[0.15] text-green-700 dark:bg-green-900/30 dark:text-green-400'
-                              : 'surface-inset text-gray-600 dark:text-gray-400'
-                          ])}>{entry.user_status}</span>
+                          <span className={cls(['badge', entry.user_status === 'active' ? 'badge-success' : 'badge-gray'])}>{entry.user_status}</span>
                         </td>
                         <td className="whitespace-nowrap px-3 py-2">
                           <input className="hide-spinner w-20 rounded border border-[var(--surface-edge)] surface-inset px-2 py-1 text-center text-sm font-medium transition-colors focus:border-primary-500 focus:outline-hidden focus:ring-1 focus:ring-primary-500/20"

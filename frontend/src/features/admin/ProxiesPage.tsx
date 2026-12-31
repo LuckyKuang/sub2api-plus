@@ -14,6 +14,7 @@ import { formatDateTime } from '@/utils/format'
 import { proxyExpiryBadgeClass, proxyExpiryLabelKey } from '@/utils/proxyExpiry'
 import { proxyTestSnapshot } from '@/utils/proxyTestSnapshot'
 import { TablePageLayout } from '@/components/layout/TablePageLayout'
+import { PageHead } from '@/components/layout/PageHead'
 import { Icon } from '@/components/common/Icon'
 import { Select } from '@/components/common/Select'
 import { DataTable, type DataColumn as Column } from '@/components/common/DataTable'
@@ -25,6 +26,7 @@ import { DateTimePicker } from '@/components/common/DateTimePicker'
 import { ConfirmDialog } from '@/components/common/overlay'
 import ImportDataModal from '@/components/admin/proxy/ImportDataModal'
 import PlatformTypeBadge from '@/components/common/PlatformTypeBadge'
+import { NumberFlowValue } from '@/components/common/NumberFlowValue'
 
 type ProbeRun<T> = { snapshot?: string; promise: Promise<T | null> }
 
@@ -1340,7 +1342,7 @@ export default function ProxiesView() {
 
   return (
     <>
-      <TablePageLayout filters={<Fragment><div className="filter-bar">
+      <TablePageLayout actions={<PageHead title={t('admin.proxies.title')} description={t('admin.proxies.description')} />} filters={<Fragment><div className="filter-bar">
                   <div className="filter-field filter-field--search relative">
                     <Icon className="absolute left-3 top-1/2 -translate-y-1/2 surface-muted" name="search" size="md" />
                     <input className="input pl-10"
@@ -1440,7 +1442,7 @@ export default function ProxiesView() {
                         {formatLocation(row) ? <span className="text-sm surface-muted">{formatLocation(row)}</span> : <span className="text-sm surface-muted">-</span>}
                       </div></Fragment>), "cell-account_count": ({ row, value }: any) => (<Fragment>{(value || 0) > 0 ? <button className="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium text-primary-700 hover:surface-hover dark:text-primary-300 dark:hover:bg-dark-500 surface-control"
                           type="button"
-                          onClick={() => openAccountsModal(row)}>{t('admin.groups.accountsCount', { count: value || 0 })}</button> : <span className="inline-flex items-center rounded surface-inset px-2 py-0.5 text-xs font-medium text-gray-800 dark:text-gray-300">{t('admin.groups.accountsCount', { count: 0 })}</span>}</Fragment>), "cell-latency": ({ row }: any) => (<Fragment><div className="flex flex-col gap-1">
+                          onClick={() => openAccountsModal(row)}>{t('admin.groups.accountsCount', { count: value || 0 })}</button> : <span className="badge badge-gray">{t('admin.groups.accountsCount', { count: 0 })}</span>}</Fragment>), "cell-latency": ({ row }: any) => (<Fragment><div className="flex flex-col gap-1">
                         {row.latency_status === 'failed' ? <span className="badge badge-danger" title={row.latency_message || undefined}>{t('admin.proxies.latencyFailed')}</span> : typeof row.latency_ms === 'number' ? <span className={cls(['badge', row.latency_ms < 200 ? 'badge-success' : 'badge-warning'])}>{row.latency_ms}{"ms "}</span> : <span className="text-sm surface-muted">-</span>}
                         {typeof row.quality_checked === 'number' ? <div className="flex items-center gap-1 text-xs surface-muted" title={row.quality_summary || undefined}>
                             <span>
@@ -1845,14 +1847,17 @@ export default function ProxiesView() {
                   <button className="btn btn-secondary" onClick={closeQualityReportDialog}>{t('common.close')}</button>
                 </div></Fragment>}>
               {state.qualityReport ? <div className="modal-section">
-                  <div className="surface-subcard p-4">
+                  <div className="surface-subcard tone-cyan p-4">
                     <div className="flex items-center justify-between gap-4">
-                      <div>
-                        <div className="text-sm surface-muted">{state.qualityReportProxy?.name || '-'}</div>
-                        <div className="mt-1 text-sm surface-muted">{state.qualityReport.summary}</div>
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span className="kpi-icon shrink-0"><Icon name="shield" size="sm" /></span>
+                        <div className="min-w-0">
+                          <div className="text-sm surface-muted">{state.qualityReportProxy?.name || '-'}</div>
+                          <div className="mt-1 text-sm surface-muted">{state.qualityReport.summary}</div>
+                        </div>
                       </div>
-                      <div className="text-right">
-                        <div className="text-2xl font-semibold text-gray-900 dark:text-white">{state.qualityReport.score}</div>
+                      <div className="shrink-0 text-right">
+                        <div className="kpi-value mt-0"><NumberFlowValue value={state.qualityReport.score} locales="en-US" /></div>
                         <div className="text-xs surface-muted">{t('admin.proxies.qualityGrade', { grade: state.qualityReport.grade })}</div>
                       </div>
                     </div>
@@ -1862,7 +1867,7 @@ export default function ProxiesView() {
                       <div>
                         {t('admin.proxies.qualityBaseLatency')}
                         {": "}
-                        {typeof state.qualityReport.base_latency_ms === 'number' ? `${state.qualityReport.base_latency_ms}ms` : '-'}
+                        {typeof state.qualityReport.base_latency_ms === 'number' ? <NumberFlowValue value={state.qualityReport.base_latency_ms} suffix="ms" locales="en-US" /> : '-'}
                       </div>
                       <div>
                         {t('admin.proxies.qualityCheckedAt')}

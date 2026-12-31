@@ -50,7 +50,7 @@ export default function OpenAIFastPolicySettings({ value, onChange }: { value: {
   const rules = value.rules ?? []
   const update = (index: number, patch: Partial<OpenAIFastPolicyRule>) => onChange({ ...value, rules: rules.map((rule, i) => i === index ? { ...rule, ...patch } : rule) })
   return <section className="card workspace-shell" data-testid="openai-fast-policy-settings"><div className="section-head"><div className="card-header-stack"><h2 className="text-lg font-semibold">{t('admin.settings.openaiFastPolicy.title')}</h2><p className="text-sm surface-muted">{t('admin.settings.openaiFastPolicy.description')}</p></div></div><div className="section-body space-y-4">
-    {rules.length === 0 && <p className="rounded-lg border border-dashed border-[var(--surface-edge)] p-6 text-center text-sm surface-muted">{t('admin.settings.openaiFastPolicy.empty')}</p>}
+    {rules.length === 0 && <p className="state-card surface-subcard border-dashed text-sm surface-muted">{t('admin.settings.openaiFastPolicy.empty')}</p>}
     {rules.map((rule, index) => {
       const hasModels = Boolean(rule.model_whitelist?.length)
       return <article key={index} className="surface-subcard space-y-4 p-4" data-testid={`openai-fast-policy-rule-${index}`}>

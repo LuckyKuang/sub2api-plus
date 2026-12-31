@@ -199,10 +199,10 @@ export default function UserAllowedGroupsModal(props: Props) {
                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
             </svg>
           </div> : <div className="space-y-6">
-            {exclusiveGroups.length > 0 ? <div>
-              <div className="mb-3 flex items-center gap-2">
+            {exclusiveGroups.length > 0 ? <div className="modal-section">
+              <div className="flex items-center gap-2">
                 <div className="console-data-mark h-1.5 w-1.5 rounded-full bg-purple-500"></div>
-                <h4 className="text-sm font-semibold surface-muted">{t('admin.users.exclusiveGroups')}</h4>
+                <h4 className="modal-section-title">{t('admin.users.exclusiveGroups')}</h4>
                 <span className="text-xs surface-muted">
                   (
                   {exclusiveGroupConfigs.filter(c => c.isSelected).length}
@@ -212,9 +212,9 @@ export default function UserAllowedGroupsModal(props: Props) {
                 </span>
               </div>
               <div className="grid gap-3">
-                {exclusiveGroupConfigs.map((config) => (<div className={cls("group relative overflow-hidden rounded-lg border-2 p-4 transition-all duration-200", config.isSelected
+                {exclusiveGroupConfigs.map((config) => (<div className={cls("group relative overflow-hidden surface-subcard-interactive border-2 p-4", config.isSelected
                   ? 'border-primary-400 bg-primary-50/50 shadow-sm dark:border-primary-500 dark:bg-primary-900/20'
-                  : 'border-[var(--surface-edge)] surface-inset hover:border-[var(--surface-edge)] dark:hover:border-dark-500')}
+                  : 'border-[var(--surface-edge)] hover:border-[var(--surface-edge)] dark:hover:border-dark-500')}
                   key={config.groupId}>
                   <div className="flex items-center gap-4">
                     <div className="shrink-0">
@@ -245,7 +245,7 @@ export default function UserAllowedGroupsModal(props: Props) {
                     </div>
                     <div className="flex shrink-0 items-center gap-3">
                       <label className="text-sm font-medium surface-muted">{t('admin.users.customRate')}</label>
-                      <input className="hide-spinner w-24 rounded-lg border border-[var(--surface-edge)] surface-inset px-3 py-2 text-sm font-medium transition-colors focus:border-primary-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500/20"
+                      <input className="input hide-spinner w-24 text-sm font-medium"
                         type="number"
                         step="0.001"
                         min="0.001"
@@ -257,10 +257,10 @@ export default function UserAllowedGroupsModal(props: Props) {
                 </div>))}
               </div>
             </div> : null}
-            {publicGroups.length > 0 ? <div>
-              <div className="mb-3 flex flex-wrap items-center gap-2">
+            {publicGroups.length > 0 ? <div className="modal-section">
+              <div className="flex flex-wrap items-center gap-2">
                 <div className="console-data-mark h-1.5 w-1.5 rounded-full bg-green-500"></div>
-                <h4 className="text-sm font-semibold surface-muted">
+                <h4 className="modal-section-title">
                   {restrictPublicGroups ? t('admin.users.publicGroupsRestricted') : t('admin.users.publicGroups')}
                 </h4>
                 <span className="text-xs surface-muted">({publicGroupConfigs.length})</span>
@@ -273,9 +273,9 @@ export default function UserAllowedGroupsModal(props: Props) {
                   {t('admin.users.restrictPublicGroups')}
                 </label>
               </div>
-              <p className="mb-3 text-xs surface-muted">{t('admin.users.restrictPublicGroupsHint')}</p>
+              <p className="text-xs surface-muted">{t('admin.users.restrictPublicGroupsHint')}</p>
               <div className="grid gap-3">
-                {publicGroupConfigs.map((config) => (<div className="relative overflow-hidden rounded-lg border-2 border-green-200 bg-green-50/50 p-4 dark:border-green-800/50 dark:bg-green-900/10"
+                {publicGroupConfigs.map((config) => (<div className="relative overflow-hidden surface-subcard-interactive border-2 border-green-200 bg-green-50/50 p-4 dark:border-green-800/50 dark:bg-green-900/10"
                   key={config.groupId}>
                   <div className="flex items-center gap-4">
                     <div className="shrink-0">
@@ -302,7 +302,7 @@ export default function UserAllowedGroupsModal(props: Props) {
                     </div>
                     <div className="flex shrink-0 items-center gap-3">
                       <label className="text-sm font-medium surface-muted">{t('admin.users.customRate')}</label>
-                      <input className="hide-spinner w-24 rounded-lg border border-[var(--surface-edge)] surface-inset px-3 py-2 text-sm font-medium transition-colors focus:border-primary-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500/20"
+                      <input className="input hide-spinner w-24 text-sm font-medium"
                         type="number"
                         step="0.001"
                         min="0.001"

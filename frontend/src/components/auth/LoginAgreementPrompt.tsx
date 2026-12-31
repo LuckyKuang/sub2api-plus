@@ -71,7 +71,7 @@ export function LoginAgreementPrompt({ accepted, documents: rawDocuments, mode: 
               <p className="font-medium">{t('legal.loginAgreementPrompt.noticeTitle')}</p>
               <p className="mt-1 text-primary-700 dark:text-primary-200/80">{t('legal.loginAgreementPrompt.noticeDescription')}</p>
             </div>
-            <button type="button" className="shrink-0 rounded-xl bg-primary-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-primary-700" onClick={onOpen}>
+            <button type="button" className="btn btn-primary btn-sm shrink-0" onClick={onOpen}>
               {t('legal.loginAgreementPrompt.viewTerms')}
             </button>
           </div>
@@ -83,7 +83,7 @@ export function LoginAgreementPrompt({ accepted, documents: rawDocuments, mode: 
           <div role="dialog" aria-modal="true" aria-labelledby="agreement-title" tabIndex={-1} ref={panelRef} className="modal-content w-full max-w-[600px] overflow-hidden">
             <div className="border-b border-[var(--surface-edge)] surface-inset px-6 py-6">
               <div className="flex items-start gap-4">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-50/[0.15] text-primary-700 ring-1 ring-primary-100 dark:bg-primary-500/10 dark:text-primary-300 dark:ring-primary-500/20">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary-500 to-primary-700 text-white shadow-lg shadow-primary-500/25">
                   <Icon name="shield" size="md" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -122,10 +122,10 @@ export function LoginAgreementPrompt({ accepted, documents: rawDocuments, mode: 
 
             <div className="border-t border-[var(--surface-edge)] surface-inset px-6 py-4">
               <div className="grid grid-cols-2 gap-3">
-                <button type="button" className="rounded-xl border border-[var(--surface-edge)] px-4 py-3 text-sm font-semibold transition hover:surface-hover surface-control surface-muted" onClick={onReject}>
+                <button type="button" className="btn btn-secondary" onClick={onReject}>
                   {t('legal.loginAgreementPrompt.reject')}
                 </button>
-                <button type="button" className="rounded-xl bg-primary-600 px-4 py-3 text-sm font-semibold text-white shadow-sm shadow-primary-600/20 transition hover:bg-primary-700" onClick={onAccept}>
+                <button type="button" className="btn btn-primary" onClick={onAccept}>
                   {t('legal.loginAgreementPrompt.accept')}
                 </button>
               </div>

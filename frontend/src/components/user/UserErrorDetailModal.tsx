@@ -58,7 +58,7 @@ export default function UserErrorDetailModal({ embedded, show, errorId, onClose 
       </svg>
     </div> : loadError ? <div className="py-8 text-center text-sm text-red-500">{t('usage.errors.detail.loadFailed')}</div>
       : detail ? <div className="space-y-4 text-sm">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-3">
+        <div className="modal-section grid grid-cols-2 gap-x-6 gap-y-3">
           <div>
             <span className="font-medium surface-muted">{t('usage.errors.time')}</span>
             <p className="mt-0.5 text-gray-900 dark:text-dark-100">{formatDateTime(detail.created_at)}</p>
@@ -92,11 +92,11 @@ export default function UserErrorDetailModal({ embedded, show, errorId, onClose 
             <p className="mt-0.5 text-gray-900 dark:text-dark-100">{detail.upstream_status_code}</p>
           </div>}
         </div>
-        {detail.message && <div>
+        {detail.message && <div className="modal-section">
           <span className="font-medium surface-muted">{t('usage.errors.message')}</span>
           <p className="mt-0.5 break-all text-gray-900 dark:text-dark-100">{detail.message}</p>
         </div>}
-        {detail.error_body && <div>
+        {detail.error_body && <div className="modal-section">
           <span className="font-medium surface-muted">{t('usage.errors.detail.responseBody')}</span>
           <pre className="mt-1 max-h-[40vh] overflow-auto whitespace-pre-wrap break-all rounded-lg border border-[var(--surface-edge)] p-3 text-xs text-gray-800 dark:text-dark-200 surface-inset">{detail.error_body}</pre>
         </div>}

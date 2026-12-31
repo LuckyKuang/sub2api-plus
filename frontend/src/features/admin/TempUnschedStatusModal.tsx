@@ -75,7 +75,7 @@ export function TempUnschedStatusModal({ account, onClose, onRecovered }: {
     {status === undefined ? <div role="status" className="py-8 text-center">{t('common.loading')}</div>
       : !state ? <div className="surface-subcard p-4 text-sm surface-muted">{t(prefix + 'notActive')}</div>
       : <div className="space-y-4">
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50/[0.15] p-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">{t('admin.accounts.recoverStateHint')}</div>
+        <div className="surface-subcard border-emerald-200 bg-emerald-50/[0.15] p-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">{t('admin.accounts.recoverStateHint')}</div>
         {field('accountName', account.name || '-')}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {field('triggeredAt', asTime(state.triggered_at_unix))}
@@ -86,7 +86,7 @@ export function TempUnschedStatusModal({ account, onClose, onRecovered }: {
           {field('ruleOrder', state.matched_keyword && state.rule_index >= 0 ? state.rule_index + 1 : '-')}
         </div>
         {field('errorMessage', state.error_message || '-')}
-        {count > 1 && <div className="rounded-lg border border-blue-200 bg-blue-50/[0.15] p-3 text-sm text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300" data-testid="temp-unsched-trigger-evidence">
+        {count > 1 && <div className="surface-subcard border-blue-200 bg-blue-50/[0.15] p-3 text-sm text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300" data-testid="temp-unsched-trigger-evidence">
           {t(prefix + evidence, { count, threshold, minutes })}
         </div>}
       </div>}

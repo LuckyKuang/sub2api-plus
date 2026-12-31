@@ -4273,7 +4273,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                     <label className="input-label">{t('admin.accounts.accountType')}</label>
                     <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4" data-tour="account-form-type">
                       <button className={cls([
-                    'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                    'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                     accountCategory === 'oauth-based'
                       ? 'border-orange-500 bg-orange-50/[0.15] dark:bg-orange-900/20'
                       : 'border-[var(--surface-edge)] hover:border-orange-300 dark:hover:border-orange-700'
@@ -4292,7 +4292,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                         </div>
                       </button>
                       <button className={cls([
-                    'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                    'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                     accountCategory === 'apikey'
                       ? 'border-purple-500 bg-purple-50/[0.15] dark:bg-purple-900/20'
                       : 'border-[var(--surface-edge)] hover:border-purple-300 dark:hover:border-purple-700'
@@ -4311,7 +4311,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                         </div>
                       </button>
                       <button className={cls([
-                    'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                    'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                     accountCategory === 'bedrock'
                       ? 'border-amber-500 bg-amber-50/[0.15] dark:bg-amber-900/20'
                       : 'border-[var(--surface-edge)] hover:border-amber-300 dark:hover:border-amber-700'
@@ -4330,7 +4330,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                         </div>
                       </button>
                       <button className={cls([
-                    'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                    'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                     accountCategory === 'service_account'
                       ? 'border-sky-500 bg-sky-50/[0.15] dark:bg-sky-900/20'
                       : 'border-[var(--surface-edge)] hover:border-sky-300 dark:hover:border-sky-700'
@@ -4349,13 +4349,13 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                         </div>
                       </button>
                     </div>
-                    {accountCategory === 'service_account' ? <div className="mt-3 rounded-lg border border-sky-200 bg-sky-50/[0.15] px-3 py-2 text-xs text-sky-800 dark:border-sky-800/40 dark:bg-sky-900/20 dark:text-sky-200"><p>{t('admin.accounts.vertexAnthropicHint')}</p></div> : null}
+                    {accountCategory === 'service_account' ? <div className="mt-3 surface-subcard border-sky-200 bg-sky-50/[0.15] px-3 py-2 text-xs text-sky-800 dark:border-sky-800/40 dark:bg-sky-900/20 dark:text-sky-200"><p>{t('admin.accounts.vertexAnthropicHint')}</p></div> : null}
                   </div> : null}
                 {form.platform === 'openai' ? <div>
                     <label className="input-label">{t('admin.accounts.accountType')}</label>
                     <div className="mt-2 grid grid-cols-2 gap-3" data-tour="account-form-type">
                       <button className={cls([
-                    'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                    'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                     accountCategory === 'oauth-based'
                       ? 'border-green-500 bg-green-50/[0.15] dark:bg-green-900/20'
                       : 'border-[var(--surface-edge)] hover:border-green-300 dark:hover:border-green-700'
@@ -4374,7 +4374,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                         </div>
                       </button>
                       <button className={cls([
-                    'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                    'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                     accountCategory === 'apikey'
                       ? 'border-purple-500 bg-purple-50/[0.15] dark:bg-purple-900/20'
                       : 'border-[var(--surface-edge)] hover:border-purple-300 dark:hover:border-purple-700'
@@ -4398,7 +4398,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                     <label className="input-label">{t('admin.accounts.accountType')}</label>
                     <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2" data-tour="account-form-type">
                       <button className={cls([
-                    'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                    'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                     accountCategory === 'oauth-based'
                       ? 'border-zinc-800 bg-zinc-50 dark:bg-zinc-900/30'
                       : 'border-[var(--surface-edge)] hover:border-zinc-400 dark:hover:border-zinc-600'
@@ -4417,7 +4417,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                         </div>
                       </button>
                       <button className={cls([
-                    'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                    'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                     accountCategory === 'apikey'
                       ? 'border-purple-500 bg-purple-50/[0.15] dark:bg-purple-900/20'
                       : 'border-[var(--surface-edge)] hover:border-purple-300 dark:hover:border-purple-700'
@@ -4442,7 +4442,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                     <label className="input-label">{t('admin.accounts.cnProviders.accountMode.title')}</label>
                     <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <button className={cls([
-                    'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                    'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                     openCodeAccountMode === 'zen'
                       ? cnAccentActiveClass
                       : 'border-[var(--surface-edge)] hover:border-gray-400 dark:hover:border-gray-600'
@@ -4459,7 +4459,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                         </div>
                       </button>
                       <button className={cls([
-                    'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                    'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                     openCodeAccountMode === 'go'
                       ? cnAccentActiveClass
                       : 'border-[var(--surface-edge)] hover:border-gray-400 dark:hover:border-gray-600'
@@ -4481,7 +4481,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                     <label className="input-label">{t('admin.accounts.ollamaCloud.accountMode.title')}</label>
                     <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <button className={cls([
-                    'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                    'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                     ollamaAccountMode === 'ollama_legacy'
                       ? cnAccentActiveClass
                       : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
@@ -4500,7 +4500,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                         </div>
                       </button>
                       <button className={cls([
-                    'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                    'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                     ollamaAccountMode === 'ollama_credits'
                       ? cnAccentActiveClass
                       : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
@@ -4545,7 +4545,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                     <label className="input-label">{t('admin.accounts.cnProviders.accountMode.title')}</label>
                     <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
                       {genericAccountModes.map((mode) => (<button className={cls([
-                    'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                    'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                     accountMode === mode
                       ? cnAccentActiveClass
                       : 'border-[var(--surface-edge)] hover:border-gray-400 dark:hover:border-gray-600'
@@ -4565,7 +4565,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                     <label className="input-label">{t('admin.accounts.cnProviders.accountMode.title')}</label>
                     <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2" data-tour="account-form-mode">
                       <button className={cls([
-                    'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                    'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                     accountMode === 'payg'
                       ? cnAccentActiveClass
                       : 'border-[var(--surface-edge)] hover:border-gray-400 dark:hover:border-gray-600'
@@ -4584,7 +4584,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                         </div>
                       </button>
                       {form.platform !== 'deepseek' ? <button className={cls([
-                    'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                    'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                     accountMode === 'coding'
                       ? cnAccentActiveClass
                       : 'border-[var(--surface-edge)] hover:border-gray-400 dark:hover:border-gray-600'
@@ -4608,7 +4608,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                     <label className="input-label">{t('admin.accounts.cnProviders.apiProtocol.title')}</label>
                     <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
                       {cnProtocolOptions.map((opt) => (<button className={cls([
-                    'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                    'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                     apiProtocol === opt.value
                       ? cnAccentActiveClass
                       : 'border-[var(--surface-edge)] hover:border-gray-400 dark:hover:border-gray-600'
@@ -4690,7 +4690,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                     </div>
                     <div className="mt-2 grid grid-cols-3 gap-3" data-tour="account-form-type">
                       <button className={cls([
-                    'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                    'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                     accountCategory === 'oauth-based'
                       ? 'border-blue-500 bg-blue-50/[0.15] dark:bg-blue-900/20'
                       : 'border-[var(--surface-edge)] hover:border-blue-300 dark:hover:border-blue-700'
@@ -4709,7 +4709,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                         </div>
                       </button>
                       <button className={cls([
-                    'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                    'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                     accountCategory === 'apikey'
                       ? 'border-purple-500 bg-purple-50/[0.15] dark:bg-purple-900/20'
                       : 'border-[var(--surface-edge)] hover:border-purple-300 dark:hover:border-purple-700'
@@ -4734,7 +4734,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                         </div>
                       </button>
                       <button className={cls([
-                    'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                    'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                     accountCategory === 'service_account'
                       ? 'border-sky-500 bg-sky-50/[0.15] dark:bg-sky-900/20'
                       : 'border-[var(--surface-edge)] hover:border-sky-300 dark:hover:border-sky-700'
@@ -4753,7 +4753,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                         </div>
                       </button>
                     </div>
-                    {accountCategory === 'apikey' && isOfficialGeminiBaseUrl(apiKeyBaseUrl) ? <div className="mt-3 rounded-lg border border-purple-200 bg-purple-50/[0.15] px-3 py-2 text-xs text-purple-800 dark:border-purple-800/40 dark:bg-purple-900/20 dark:text-purple-200"
+                    {accountCategory === 'apikey' && isOfficialGeminiBaseUrl(apiKeyBaseUrl) ? <div className="mt-3 surface-subcard border-purple-200 bg-purple-50/[0.15] px-3 py-2 text-xs text-purple-800 dark:border-purple-800/40 dark:bg-purple-900/20 dark:text-purple-200"
                         data-testid="gemini-apikey-note">
                         <p>{t('admin.accounts.gemini.accountType.apiKeyNote')}</p>
                         <div className="mt-2 flex flex-wrap gap-2">
@@ -4763,12 +4763,12 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                             rel="noreferrer">{t('admin.accounts.gemini.accountType.apiKeyLink')}</a>
                         </div>
                       </div> : null}
-                    {accountCategory === 'service_account' ? <div className="mt-3 rounded-lg border border-sky-200 bg-sky-50/[0.15] px-3 py-2 text-xs text-sky-800 dark:border-sky-800/40 dark:bg-sky-900/20 dark:text-sky-200"><p>{t('admin.accounts.vertexGeminiHint')}</p></div> : null}
+                    {accountCategory === 'service_account' ? <div className="mt-3 surface-subcard border-sky-200 bg-sky-50/[0.15] px-3 py-2 text-xs text-sky-800 dark:border-sky-800/40 dark:bg-sky-900/20 dark:text-sky-200"><p>{t('admin.accounts.vertexGeminiHint')}</p></div> : null}
                     {accountCategory === 'oauth-based' ? <div className="mt-4">
                         <label className="input-label">{t('admin.accounts.oauth.gemini.oauthTypeLabel')}</label>
                         <div className="mt-2 grid grid-cols-2 gap-3">
                           <button className={cls([
-                      'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                      'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                       geminiOAuthType === 'google_one'
                         ? 'border-purple-500 bg-purple-50/[0.15] dark:bg-purple-900/20'
                         : 'border-[var(--surface-edge)] hover:border-purple-300 dark:hover:border-purple-700'
@@ -4791,7 +4791,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                             </div>
                           </button>
                           <button className={cls([
-                      'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                      'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                       geminiOAuthType === 'code_assist'
                         ? 'border-blue-500 bg-blue-50/[0.15] dark:bg-blue-900/20'
                         : 'border-[var(--surface-edge)] hover:border-blue-300 dark:hover:border-blue-700'
@@ -4840,7 +4840,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                         </div>
                         {showAdvancedOAuth ? <div className="mt-3 group relative">
                             <button className={cls([
-                      'flex w-full items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                      'flex w-full items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                       !geminiAIStudioOAuthEnabled ? 'cursor-not-allowed opacity-60' : '',
                       geminiOAuthType === 'ai_studio'
                         ? 'border-amber-500 bg-amber-50/[0.15] dark:bg-amber-900/20'
@@ -4896,7 +4896,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                     <label className="input-label">{t('admin.accounts.accountType')}</label>
                     <div className="mt-2 grid grid-cols-2 gap-3">
                       <button className={cls([
-                    'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                    'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                     antigravityAccountType === 'oauth'
                       ? 'border-purple-500 bg-purple-50/[0.15] dark:bg-purple-900/20'
                       : 'border-[var(--surface-edge)] hover:border-purple-300 dark:hover:border-purple-700'
@@ -4915,7 +4915,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                         </div>
                       </button>
                       <button className={cls([
-                    'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                    'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                     antigravityAccountType === 'upstream'
                       ? 'border-purple-500 bg-purple-50/[0.15] dark:bg-purple-900/20'
                       : 'border-[var(--surface-edge)] hover:border-purple-300 dark:hover:border-purple-700'
@@ -5053,7 +5053,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                                 type="button"
                                 onClick={() => vertexServiceAccountFileInput.current?.click()}><Icon name="upload" size="sm" />{" "}{t('admin.accounts.vertexSaJsonSelectBtn')}</button>
                             </div>
-                            {vertexClientEmail ? <div className="mt-3 rounded-lg border border-sky-200 surface-inset px-3 py-2 text-xs text-sky-900 dark:border-sky-800/50 dark:text-sky-200">
+                            {vertexClientEmail ? <div className="mt-3 surface-subcard border-sky-200 px-3 py-2 text-xs text-sky-900 dark:border-sky-800/50 dark:text-sky-200">
                                 <div className="truncate">{"Project ID: "}<span className="font-mono">{vertexProjectId}</span></div>
                                 <div className="truncate">{"Client Email: "}<span className="font-mono">{vertexClientEmail}</span></div>
                               </div> : null}
@@ -5084,7 +5084,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                 {form.platform === 'antigravity' ? <div className="modal-section border-t">
                     <label className="input-label">{t('admin.accounts.modelRestriction')}</label>
                     <div>
-                      <div className="mb-3 rounded-lg bg-purple-50/[0.15] p-3 dark:bg-purple-900/20">
+                      <div className="mb-3 surface-subcard bg-purple-50/[0.15] p-3 dark:bg-purple-900/20">
                         <p className="text-xs text-purple-700 dark:text-purple-400">{t('admin.accounts.mapRequestModels')}</p>
                       </div>
                       {antigravityModelMappings.length > 0 ? <div className="mb-3 space-y-2">
@@ -5218,7 +5218,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                       </div> : null}
                     <div className="border-t border-[var(--surface-edge)] pt-4">
                       <label className="input-label">{t('admin.accounts.modelRestriction')}</label>
-                      {isOpenAIModelRestrictionDisabled ? <div className="mb-3 rounded-lg bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
+                      {isOpenAIModelRestrictionDisabled ? <div className="mb-3 surface-subcard bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
                           <p className="text-xs text-amber-700 dark:text-amber-400">{t('admin.accounts.openai.modelRestrictionDisabledByPassthrough')}</p>
                         </div> : <Fragment><div className="mb-4 flex gap-2">
                             <button className={cls([
@@ -5263,7 +5263,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                                 {allowedModels.length === 0 ? <span>{t('admin.accounts.supportsAllModels')}</span> : null}
                               </p>
                             </div> : <div>
-                              <div className="mb-3 rounded-lg bg-purple-50/[0.15] p-3 dark:bg-purple-900/20">
+                              <div className="mb-3 surface-subcard bg-purple-50/[0.15] p-3 dark:bg-purple-900/20">
                                 <p className="text-xs text-purple-700 dark:text-purple-400">
                                   <svg className="mr-1 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round"
@@ -5327,7 +5327,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                         </div>
                         <Toggle modelValue={poolModeEnabled} onChange={(v: any) => { update({ poolModeEnabled: v })}} />
                       </div>
-                      {poolModeEnabled ? <div className="rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
+                      {poolModeEnabled ? <div className="surface-subcard bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
                           <p className="text-xs text-blue-700 dark:text-blue-400">
                             <Icon className="mr-1 inline" name="exclamationCircle" size="sm" strokeWidth={2} />
                             {" "}
@@ -5373,7 +5373,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                             modelValue={explicitCacheUpstreamEnabled}
                             onChange={(v: any) => { update({ explicitCacheUpstreamEnabled: v })}} />
                         </div>
-                        {explicitCacheUpstreamEnabled ? <div className="mt-3 rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
+                        {explicitCacheUpstreamEnabled ? <div className="mt-3 surface-subcard bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
                             <p className="text-xs text-blue-700 dark:text-blue-400">
                               <Icon className="mr-1 inline" name="exclamationCircle" size="sm" strokeWidth={2} />
                               {" "}
@@ -5402,7 +5402,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                         <Toggle modelValue={customErrorCodesEnabled} onChange={(v: any) => { update({ customErrorCodesEnabled: v })}} />
                       </div>
                       {customErrorCodesEnabled ? <div className="space-y-3">
-                          <div className="rounded-lg bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
+                          <div className="surface-subcard bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
                             <p className="text-xs text-amber-700 dark:text-amber-400">
                               <Icon className="mr-1 inline" name="exclamationTriangle" size="sm" strokeWidth={2} />
                               {" "}
@@ -5457,7 +5457,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                           <Toggle modelValue={headerOverrideEnabled} onChange={(v: any) => { update({ headerOverrideEnabled: v })}} />
                         </div>
                         {headerOverrideEnabled ? <div className="space-y-3">
-                            <div className="rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
+                            <div className="surface-subcard bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
                               <p className="text-xs text-blue-700 dark:text-blue-400">
                                 <Icon className="mr-1 inline" name="exclamationCircle" size="sm" strokeWidth={2} />
                                 {" "}
@@ -5609,7 +5609,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                         </div>
                         <Toggle modelValue={poolModeEnabled} onChange={(v: any) => { update({ poolModeEnabled: v })}} />
                       </div>
-                      {poolModeEnabled ? <div className="rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
+                      {poolModeEnabled ? <div className="surface-subcard bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
                           <p className="text-xs text-blue-700 dark:text-blue-400">
                             <Icon className="mr-1 inline" name="exclamationCircle" size="sm" strokeWidth={2} />
                             {" "}
@@ -5759,7 +5759,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                       <Toggle modelValue={headerOverrideEnabled} onChange={(v: any) => { update({ headerOverrideEnabled: v })}} />
                     </div>
                     {headerOverrideEnabled ? <div className="space-y-3">
-                        <div className="rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
+                        <div className="surface-subcard bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
                           <p className="text-xs text-blue-700 dark:text-blue-400">
                             <Icon className="mr-1 inline" name="exclamationCircle" size="sm" strokeWidth={2} />
                             {" "}
@@ -5773,7 +5773,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                   </div> : null}
                 {(form.platform === 'openai' || form.platform === 'grok') && isOAuthFlow ? <div className="modal-section border-t">
                     <label className="input-label">{t('admin.accounts.modelRestriction')}</label>
-                    {isOpenAIModelRestrictionDisabled ? <div className="mb-3 rounded-lg bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
+                    {isOpenAIModelRestrictionDisabled ? <div className="mb-3 surface-subcard bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
                         <p className="text-xs text-amber-700 dark:text-amber-400">{t('admin.accounts.openai.modelRestrictionDisabledByPassthrough')}</p>
                       </div> : <Fragment><div className="mb-4 flex gap-2">
                           <button className={cls([
@@ -5805,7 +5805,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                               {allowedModels.length === 0 ? <span>{t('admin.accounts.supportsAllModels')}</span> : null}
                             </p>
                           </div> : <div>
-                            <div className="mb-3 rounded-lg bg-purple-50/[0.15] p-3 dark:bg-purple-900/20">
+                            <div className="mb-3 surface-subcard bg-purple-50/[0.15] p-3 dark:bg-purple-900/20">
                               <p className="text-xs text-purple-700 dark:text-purple-400">{t('admin.accounts.mapRequestModels')}</p>
                             </div>
                             {modelMappings.length > 0 ? <div className="mb-3 space-y-2">
@@ -5855,7 +5855,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                     <Toggle modelValue={tempUnschedEnabled} onChange={(v: any) => { update({ tempUnschedEnabled: v })}} />
                   </div>
                   {tempUnschedEnabled ? <div className="space-y-3">
-                      <div className="rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
+                      <div className="surface-subcard bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
                         <p className="text-xs text-blue-700 dark:text-blue-400">
                           <Icon className="mr-1 inline" name="exclamationTriangle" size="sm" strokeWidth={2} />
                           {" "}
@@ -5916,7 +5916,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                                     role="radiogroup"
                                     aria-label={t('admin.accounts.tempUnschedulable.scope')}>
                                     {tempUnschedScopeOptions.map((option) => (<button className={cls([
-                              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                              'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                               rule.scope === option.value
                                 ? 'border-primary-500 bg-primary-50/[0.15] dark:bg-primary-900/20'
                                 : 'border-[var(--surface-edge)] hover:border-gray-400 dark:hover:border-gray-600'
@@ -6453,7 +6453,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                     ])}></span>
                       </button>
                     </div>
-                    {isCustomOpenAIBaseUrl(apiKeyBaseUrl) && !openAIIgnoreDefaultServiceTierDowngradeEnabled ? <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
+                    {isCustomOpenAIBaseUrl(apiKeyBaseUrl) && !openAIIgnoreDefaultServiceTierDowngradeEnabled ? <p className="mt-3 surface-subcard bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
                         data-testid="openai-ignore-default-service-tier-downgrade-custom-base-url-hint">{t('admin.accounts.openai.ignoreDefaultServiceTierDowngradeCustomBaseUrlHint')}</p> : null}
                   </div> : null}
                 {form.platform === 'openai' && accountCategory === 'oauth-based' ? <div className="modal-section border-t">
@@ -6549,7 +6549,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                           onChange={(v: any) => { update({ openAIResponsesMode: v })}} />
                       </div>
                     </div>
-                    {!openAITextGenerationCapabilityEnabled ? <p className="rounded-lg bg-amber-50/[0.15] px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
+                    {!openAITextGenerationCapabilityEnabled ? <p className="surface-subcard bg-amber-50/[0.15] px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
                         data-testid="openai-responses-mode-not-applicable">{t('admin.accounts.openai.responsesModeTextDisabledHint')}</p> : null}
                     <div className="flex items-center justify-between gap-4">
                       <div>
@@ -6563,7 +6563,7 @@ export function CreateAccountModalView({ props, controller }: { props: Props; co
                     <div>
                       <label className="input-label mb-2 block">{t('admin.accounts.openai.endpointCapabilities')}</label>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        {openAIEndpointCapabilityOptions.map((option) => (<label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--surface-edge)] px-3 py-2 text-sm"
+                        {openAIEndpointCapabilityOptions.map((option) => (<label className="flex cursor-pointer items-center gap-2 surface-subcard-interactive border border-[var(--surface-edge)] px-3 py-2 text-sm"
                             key={option.value}>
                             <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                               type="checkbox"

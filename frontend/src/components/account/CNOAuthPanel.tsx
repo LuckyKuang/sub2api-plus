@@ -57,7 +57,7 @@ export default function CNOAuthPanel(props: Props) {
   return (
     <div className={cls("modal-section", props.className)}
       data-testid="cn-oauth-panel">
-      <p className="text-sm font-medium">{t('admin.accounts.oauth.domestic.title', { platform: label })}</p>
+      <p className="modal-section-title">{t('admin.accounts.oauth.domestic.title', { platform: label })}</p>
       <p className="input-hint">
         {t(props.platform === 'stepfun' ? 'admin.accounts.oauth.domestic.stepfunDescription' : 'admin.accounts.oauth.domestic.description')}
       </p>

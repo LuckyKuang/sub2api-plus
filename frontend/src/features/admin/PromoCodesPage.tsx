@@ -9,6 +9,7 @@ import type { PromoCode, PromoCodeUsage } from '@/types'
 import type { DataColumn } from '@/components/common/DataTable'
 import { DataTable } from '@/components/common/DataTable'
 import { TablePageLayout } from '@/components/layout/TablePageLayout'
+import { PageHead } from '@/components/layout/PageHead'
 import { Pagination } from '@/components/common/Pagination'
 import { ConfirmDialog, Dialog } from '@/components/common/overlay'
 import { Select, type SelectOption } from '@/components/common/Select'
@@ -388,6 +389,7 @@ export default function PromoCodesPage() {
 
   return <>
     <TablePageLayout
+      actions={<PageHead title={t('admin.promo.title')} description={t('admin.promo.description')} />}
       filters={<div className="filter-bar">
         <div className="filter-field filter-field--search">
           <input

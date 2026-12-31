@@ -2225,7 +2225,7 @@ API 调用规范：
                     </button>
                   </div></Fragment>}>
                 {currentJob ? <div className="space-y-4">
-                    <div className="surface-subcard px-4 py-3">
+                    <div className="modal-section">
                       <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
                         <div className="min-w-0 text-center">
                           <p className="text-xs surface-muted">{t('common.status')}</p>
@@ -2424,7 +2424,7 @@ API 调用规范：
                       <label className="input-label mb-0">{t('batchImage.detail.prompt')}</label>
                       <span className="text-xs surface-muted">{t('batchImage.create.promptAdded', { count: promptRows.length })}</span>
                     </div>
-                    <div className="surface-subcard p-3">
+                    <div className="modal-section">
                       <textarea className="h-[76px] w-full resize-y rounded-lg border border-[var(--surface-edge)] surface-inset px-3 py-2 text-sm leading-5 outline-hidden focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:text-gray-100 dark:focus:ring-primary-900/40"
                         rows={3}
                         placeholder={t('batchImage.create.promptPlaceholder')}
@@ -2509,7 +2509,7 @@ API 调用规范：
                 <div className="space-y-5">
                   <section className="space-y-3">
                     <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('batchImage.guide.uiTitle')}</h3>
-                    <div className="surface-subcard p-3 text-sm leading-6 surface-muted">
+                    <div className="modal-section text-sm leading-6 surface-muted">
                       <p>{t('batchImage.guide.step1')}</p>
                       <p>{t('batchImage.guide.step2')}</p>
                       <p>{t('batchImage.guide.step3')}</p>

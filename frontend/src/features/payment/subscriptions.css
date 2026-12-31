@@ -3,3 +3,16 @@
 }
 .subscriptions-grid { grid-auto-rows: max-content; align-content: start; }
 .subscriptions-grid > .card { min-width: 0; }
+.subscription-card-item {
+  position: relative;
+  background-image: linear-gradient(140deg, rgb(var(--console-accent-500, 79 70 229) / calc(.05 * var(--console-card-alpha, 1))), transparent 55%);
+}
+.subscription-card-item::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background-image: var(--brand-gradient);
+  opacity: .65;
+  pointer-events: none;
+}

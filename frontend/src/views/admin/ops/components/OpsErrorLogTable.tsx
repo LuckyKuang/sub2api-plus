@@ -132,13 +132,13 @@ export default function OpsErrorLogTable(props: Props) {
     const owner = String(log.error_owner || '').toLowerCase()
 
     if (isUpstreamRow(log)) {
-      return { label: t('admin.ops.errorLog.typeUpstream'), className: 'bg-red-100/[0.15] text-red-800 dark:bg-red-900/25 dark:text-red-200' }
+      return { label: t('admin.ops.errorLog.typeUpstream'), className: 'bg-rose-100/[0.15] text-rose-800 dark:bg-rose-900/25 dark:text-rose-200' }
     }
     if (phase === 'request' && owner === 'client') {
       return { label: t('admin.ops.errorLog.typeRequest'), className: 'bg-amber-100/[0.15] text-amber-800 dark:bg-amber-900/25 dark:text-amber-200' }
     }
     if (phase === 'auth' && owner === 'client') {
-      return { label: t('admin.ops.errorLog.typeAuth'), className: 'bg-blue-100/[0.15] text-blue-800 dark:bg-blue-900/25 dark:text-blue-200' }
+      return { label: t('admin.ops.errorLog.typeAuth'), className: 'bg-indigo-100/[0.15] text-indigo-800 dark:bg-indigo-900/25 dark:text-indigo-200' }
     }
     if (phase === 'account_auth') {
       return { label: t('admin.ops.errorLog.typeAccountAuth'), className: 'bg-orange-100/[0.15] text-orange-800 dark:bg-orange-900/25 dark:text-orange-200' }

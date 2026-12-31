@@ -108,7 +108,7 @@ export default function UsageCleanupDialog({ show, filters, modelOptions = [], s
   }
   const statusClass = (status: string) => ({
     pending: 'bg-amber-100/[0.15] text-amber-700 dark:bg-amber-500/20 dark:text-amber-200',
-    running: 'bg-blue-100/[0.15] text-blue-700 dark:bg-blue-500/20 dark:text-blue-200',
+    running: 'bg-indigo-100/[0.15] text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200',
     succeeded: 'bg-emerald-100/[0.15] text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200',
     failed: 'bg-rose-100/[0.15] text-rose-700 dark:bg-rose-500/20 dark:text-rose-200',
     canceled: 'surface-inset surface-muted',

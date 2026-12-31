@@ -17,7 +17,7 @@ export function PasswordInput({ id, label, value, onChange, autoComplete = 'curr
         aria-invalid={invalid} autoComplete={autoComplete} disabled={disabled} required={required} minLength={minLength} onChange={event => onChange(event.target.value)} />
       <button type="button" disabled={disabled} onClick={() => setVisible(!visible)} aria-controls={id}
         aria-label={t(visible ? 'auth.hidePassword' : 'auth.showPassword')}
-        className="absolute inset-y-0 right-0 flex items-center pr-3 transition-colors hover:text-gray-900 dark:hover:text-white surface-muted">
+        className="absolute inset-y-0 right-0 flex items-center rounded-md pr-3 transition-colors hover:text-primary-600 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500/40 surface-muted">
         <Icon name={visible ? 'eyeOff' : 'eye'} />
       </button>
     </div>

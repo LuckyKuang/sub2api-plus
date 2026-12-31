@@ -7,6 +7,7 @@ import { useDocumentDarkMode } from '@/hooks/useDocumentDarkMode'
 import { useChartTooltipStyle } from '@/utils/chartTooltip'
 import { formatTokenShare, sumTokenBuckets } from '@/utils/tokenShare'
 import type { TrendDataPoint } from '@/types'
+import { chartGradient } from './chartFormat'
 import './tokenUsageTrend.css'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler)
@@ -35,9 +36,9 @@ export function TokenUsageTrend({ workspace, fullWidth, trendData, loading }: {
   const dark = useDocumentDarkMode()
   const tooltipStyle = useChartTooltipStyle(dark)
   const colors = {
-    text: dark ? '#e5e5e5' : '#525252',
-    grid: dark ? '#404040' : '#e5e5e5',
-    input: '#3b82f6',
+    text: dark ? '#8b91b8' : '#7a7f9a',
+    grid: dark ? '#272d52' : '#e6e8f4',
+    input: '#4f46e5',
     output: '#10b981',
     cacheCreation: '#f59e0b',
     cacheRead: '#06b6d4',
@@ -46,10 +47,10 @@ export function TokenUsageTrend({ workspace, fullWidth, trendData, loading }: {
   const data = hasData ? {
     labels: trendData.map(d => d.date),
     datasets: [
-      { label: 'Input', data: trendData.map(d => d.input_tokens), borderColor: colors.input, backgroundColor: `${colors.input}20`, fill: true, tension: 0.3 },
-      { label: 'Output', data: trendData.map(d => d.output_tokens), borderColor: colors.output, backgroundColor: `${colors.output}20`, fill: true, tension: 0.3 },
-      { label: 'Cache Creation', data: trendData.map(d => d.cache_creation_tokens), borderColor: colors.cacheCreation, backgroundColor: `${colors.cacheCreation}20`, fill: true, tension: 0.3 },
-      { label: 'Cache Read', data: trendData.map(d => d.cache_read_tokens), borderColor: colors.cacheRead, backgroundColor: `${colors.cacheRead}20`, fill: true, tension: 0.3 },
+      { label: 'Input', data: trendData.map(d => d.input_tokens), borderColor: colors.input, backgroundColor: chartGradient(colors.input), fill: true, tension: 0.3 },
+      { label: 'Output', data: trendData.map(d => d.output_tokens), borderColor: colors.output, backgroundColor: chartGradient(colors.output), fill: true, tension: 0.3 },
+      { label: 'Cache Creation', data: trendData.map(d => d.cache_creation_tokens), borderColor: colors.cacheCreation, backgroundColor: chartGradient(colors.cacheCreation), fill: true, tension: 0.3 },
+      { label: 'Cache Read', data: trendData.map(d => d.cache_read_tokens), borderColor: colors.cacheRead, backgroundColor: chartGradient(colors.cacheRead), fill: true, tension: 0.3 },
     ],
   } : null
   const options = {

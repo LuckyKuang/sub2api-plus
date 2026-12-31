@@ -79,12 +79,12 @@ export function AmountInput({ amounts = DEFAULT_AMOUNTS, value, onChange, min = 
         {filteredAmounts.map(amt => {
           const quote = quoteFor(amt)
           return <button key={amt} type="button" data-testid={`quick-amount-${amt}`} aria-pressed={value === amt} onClick={() => selectAmount(amt)}
-            className={cx('relative rounded-xl border-2 px-3 py-3 text-center font-medium tabular-nums transition-colors',
+            className={cx('relative rounded-lg border-2 px-3 py-3 text-center font-medium tabular-nums transition-all',
               value === amt
-                ? 'border-primary-500 bg-primary-50/[0.15] text-primary-700 dark:border-primary-400 dark:bg-primary-900/40 dark:text-primary-300'
+                ? 'border-primary-500 bg-linear-to-br from-primary-50 to-primary-100/50 text-primary-700 shadow-md shadow-primary-500/15 dark:border-primary-400 dark:from-primary-900/40 dark:to-primary-950/40 dark:text-primary-300'
                 : quote.percent > 0
                   ? 'border-red-200 surface-inset text-gray-700 hover:border-red-300 dark:border-red-500/40 dark:text-gray-200 dark:hover:border-red-400/60'
-                  : 'border-[var(--surface-edge)] surface-inset text-gray-700 hover:border-[var(--surface-edge)] dark:text-gray-200 dark:hover:border-dark-500')}>
+                  : 'border-[var(--surface-edge)] surface-inset text-gray-700 hover:border-primary-400 dark:text-gray-200 dark:hover:border-dark-500')}>
             {quote.percent > 0 && <span className="pointer-events-none absolute -right-2 -top-3 z-10 rotate-12" data-testid="quick-amount-bonus-badge">
               <span className="relative flex items-center gap-1 whitespace-nowrap rounded-md bg-red-600 py-0.5 pl-1.5 pr-1 text-[11px] font-extrabold leading-tight tracking-tight text-white shadow-md ring-2 ring-white before:pointer-events-none before:absolute before:inset-[2px] before:rounded-sm before:border before:border-dotted before:border-white/70 dark:bg-red-500 dark:ring-dark-800">
                 <span>{badgeText(amt)}</span>

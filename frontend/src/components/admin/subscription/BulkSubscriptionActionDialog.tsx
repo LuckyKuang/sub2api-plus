@@ -165,7 +165,7 @@ export default function BulkSubscriptionActionDialog({ show, action, subscriptio
   >
     <form id="bulk-subscription-action-form" className="modal-section" noValidate onSubmit={event => { event.preventDefault(); void submit() }}>
       <div>
-        <p className="mb-2 text-sm font-medium text-gray-900 dark:text-gray-100">
+        <p className="mb-2 modal-section-title">
           {t('admin.subscriptions.bulk.confirmTargets', { count: targets.length })}
         </p>
         <ul className="max-h-48 divide-y divide-[var(--surface-edge)] overflow-y-auto surface-subcard">

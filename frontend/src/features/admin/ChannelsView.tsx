@@ -15,6 +15,7 @@ import { listPlatformIds, supportsPricingModelSync } from '@/constants/platformC
 import { getPersistedPageSize } from '@/hooks/usePersistedPageSize'
 import { createKeyedDebouncedSearch } from '@/hooks/useKeyedDebouncedSearch'
 import { TablePageLayout } from '@/components/layout/TablePageLayout'
+import { PageHead } from '@/components/layout/PageHead'
 import { Icon } from '@/components/common/Icon'
 import { Select } from '@/components/common/Select'
 import { DataTable, type DataColumn as Column } from '@/components/common/DataTable'
@@ -1269,7 +1270,7 @@ export default function ChannelsView() {
 
   return (
     <>
-      <TablePageLayout filters={<Fragment><div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+      <TablePageLayout actions={<PageHead title={t('admin.channels.title')} description={t('admin.channels.description')} />} filters={<Fragment><div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
                   <div className="filter-bar flex-1">
                     <div className="filter-field filter-field--search relative">
                       <Icon className="absolute left-3 top-1/2 -translate-y-1/2 surface-muted" name="search" size="md" />
@@ -1303,7 +1304,7 @@ export default function ChannelsView() {
                   defaultSortKey="created_at"
                   defaultSortOrder="desc"
                   onSortChange={handleSort}
-                  slots={{ "cell-name": ({ value }: any) => (<Fragment><span className="font-medium text-gray-900 dark:text-white">{value}</span></Fragment>), "cell-description": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{value || '-'}</span></Fragment>), "cell-status": ({ row }: any) => (<Fragment><Toggle aria-label={`${t('admin.channels.form.status')} ${row.name}`} modelValue={row.status === 'active'} onChange={() => toggleChannelStatus(row)} /></Fragment>), "cell-group_count": ({ row }: any) => (<Fragment><span className="inline-flex items-center rounded surface-inset px-2 py-0.5 text-xs font-medium text-gray-800 dark:text-gray-300">{(row.group_ids || []).length}{" "}{t('admin.channels.groupsUnit', 'groups')}</span></Fragment>), "cell-pricing_count": ({ row }: any) => (<Fragment><span className="inline-flex items-center rounded surface-inset px-2 py-0.5 text-xs font-medium text-gray-800 dark:text-gray-300">{(row.model_pricing || []).length}{" "}{t('admin.channels.pricingUnit', 'pricing rules')}</span></Fragment>), "cell-created_at": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{formatDate(value)}</span></Fragment>), "cell-actions": ({ row }: any) => (<Fragment><div className="table-actions">
+                  slots={{ "cell-name": ({ value }: any) => (<Fragment><span className="font-medium text-gray-900 dark:text-white">{value}</span></Fragment>), "cell-description": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{value || '-'}</span></Fragment>), "cell-status": ({ row }: any) => (<Fragment><Toggle aria-label={`${t('admin.channels.form.status')} ${row.name}`} modelValue={row.status === 'active'} onChange={() => toggleChannelStatus(row)} /></Fragment>), "cell-group_count": ({ row }: any) => (<Fragment><span className="badge badge-gray">{(row.group_ids || []).length}{" "}{t('admin.channels.groupsUnit', 'groups')}</span></Fragment>), "cell-pricing_count": ({ row }: any) => (<Fragment><span className="badge badge-gray">{(row.model_pricing || []).length}{" "}{t('admin.channels.pricingUnit', 'pricing rules')}</span></Fragment>), "cell-created_at": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{formatDate(value)}</span></Fragment>), "cell-actions": ({ row }: any) => (<Fragment><div className="table-actions">
                       <button className="table-action" onClick={() => openEditDialog(row)}><Icon name="edit" size="sm" /><span className="text-xs">{t('common.edit', 'Edit')}</span></button>
                       <button className="table-action table-action-danger" onClick={() => handleDelete(row)}>
                         <Icon name="trash" size="sm" />

@@ -22,6 +22,7 @@ import type { SubscriptionPlan } from '@/types/payment'
 import type { DataColumn } from '@/components/common/DataTable'
 import { DataTable } from '@/components/common/DataTable'
 import { TablePageLayout } from '@/components/layout/TablePageLayout'
+import { PageHead } from '@/components/layout/PageHead'
 import { Pagination } from '@/components/common/Pagination'
 import { ConfirmDialog, Dialog } from '@/components/common/overlay'
 import { Select, type SelectOption, type SelectValue } from '@/components/common/Select'
@@ -716,6 +717,7 @@ export default function RedeemPage() {
 
   return <>
     <TablePageLayout
+      actions={<PageHead title={t('admin.redeem.title')} description={t('admin.redeem.description')} />}
       filters={<div className="filter-bar">
         <div className="filter-field filter-field--search">
           <input

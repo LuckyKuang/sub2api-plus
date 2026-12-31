@@ -30,10 +30,9 @@ export default function AgreementSettings({ draft, edit }: SettingsEditorProps) 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_220px]">
         <div>
           <span className="mb-2 block text-sm font-medium surface-muted">{text('mode')}</span>
-          <div className="grid grid-cols-2 gap-2 rounded-lg surface-inset p-1">
+          <div className="segmented-control" role="group" aria-label={text('mode')}>
             {(['modal', 'checkbox'] as const).map(value => <button key={value} type="button" aria-pressed={mode === value}
-              className={'inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition surface-control ' +
-                (mode === value ? 'surface-field text-primary-700 shadow-sm dark:text-primary-300' : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white')}
+              className="segmented-option"
               onClick={() => edit({ login_agreement_mode: value })}>
               <Icon name={value === 'modal' ? 'shield' : 'checkCircle'} />{text(value)}
             </button>)}

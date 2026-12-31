@@ -51,8 +51,8 @@ export function TotpLoginModal({ userEmailMasked, onVerify, onCancel }: TotpLogi
       <div ref={panel} role="dialog" aria-modal="true" aria-labelledby="totp-title" tabIndex={-1}
         className="modal-content relative w-full max-w-md p-6 transition-all">
         <div className="mb-6 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-primary-100/[0.15] dark:bg-primary-900/30">
-            <svg aria-hidden="true" className="h-6 w-6 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-linear-to-br from-primary-500 to-primary-700 shadow-lg shadow-primary-500/25">
+            <svg aria-hidden="true" className="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
             </svg>
           </div>
@@ -67,7 +67,7 @@ export function TotpLoginModal({ userEmailMasked, onVerify, onCancel }: TotpLogi
           <div className="flex justify-center gap-1.5 sm:gap-2">
             {digits.map((digit, index) => <input key={index} ref={node => { cells.current[index] = node }}
               aria-label={t('profile.totp.enterCode') + ' ' + (index + 1)} type="text" maxLength={1} inputMode="numeric" pattern="[0-9]" autoComplete="off"
-              className="h-12 min-w-0 max-w-10 flex-1 rounded-xl border border-[var(--surface-edge)] text-center text-lg font-semibold focus:border-primary-500 focus:ring-primary-500"
+              className="h-12 min-w-0 max-w-10 flex-1 rounded-lg border border-[var(--surface-edge)] text-center text-lg font-semibold focus:border-primary-500 focus:ring-primary-500"
               disabled={verifying} value={digit} onChange={event => {
                 const next = event.target.value.replace(/\D/g, '').slice(0, 1)
                 void update(digits.map((old, i) => index === i ? next : old), next ? index + 1 : index)

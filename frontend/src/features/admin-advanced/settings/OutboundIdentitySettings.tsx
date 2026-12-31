@@ -189,10 +189,12 @@ export default function OutboundIdentitySettings(props: any) {
   return (
     <>
       <div className={cls("space-y-6", props.className)} data-testid="outbound-identity-settings">
-        <div>
-          <h2 className="text-lg font-semibold">{t('admin.settings.outboundIdentity.title')}</h2>
-          <p className="mt-2 text-sm surface-muted">{t('admin.settings.outboundIdentity.description')}</p>
-        </div>
+        <header className="card page-head-card">
+          <div className="page-head-copy">
+            <h2 className="page-head-title">{t('admin.settings.outboundIdentity.title')}</h2>
+            <p className="page-head-desc">{t('admin.settings.outboundIdentity.description')}</p>
+          </div>
+        </header>
         {error ? <p className="text-sm text-red-600" role="alert">{error}</p> : null}
         {loading ? <p className="text-sm surface-muted">{t('common.loading')}</p> : null}
         {view ? <Fragment>{identityGroups.map((group) => (<section className="card workspace-shell" data-identity-group={group.key} key={group.key}>
@@ -220,7 +222,7 @@ export default function OutboundIdentitySettings(props: any) {
                 <div className="mt-3">
                   <p className="mb-1 surface-muted">{t('admin.settings.outboundIdentity.headers')}</p>
                   <dl className="grid gap-1 sm:grid-cols-[auto_1fr]" data-testid="outbound-identity-headers">
-                    {Object.entries(effective(preset)?.headers ?? {}).map(([name, value]) => (<Fragment key={name}><dt className="font-mono text-xs text-gray-500">{name}</dt><dd className="break-all font-mono text-xs">{value === '' ? t('admin.settings.outboundIdentity.emptyOfficialValue') : value}</dd></Fragment>))}
+                    {Object.entries(effective(preset)?.headers ?? {}).map(([name, value]) => (<Fragment key={name}><dt className="font-mono text-xs surface-muted">{name}</dt><dd className="break-all font-mono text-xs">{value === '' ? t('admin.settings.outboundIdentity.emptyOfficialValue') : value}</dd></Fragment>))}
                   </dl>
                 </div>
               </div>
@@ -231,7 +233,7 @@ export default function OutboundIdentitySettings(props: any) {
                   {t('admin.settings.outboundIdentity.headers')}
                 </p>
                 <dl className="grid gap-1 sm:grid-cols-[auto_1fr]" data-testid="outbound-identity-wire-headers">
-                  {Object.entries(wire.headers ?? {}).map(([name, value]) => (<Fragment key={name}><dt className="font-mono text-xs text-gray-500">{name}</dt><dd className="break-all font-mono text-xs">{value === '' ? t('admin.settings.outboundIdentity.emptyOfficialValue') : value}</dd></Fragment>))}
+                  {Object.entries(wire.headers ?? {}).map(([name, value]) => (<Fragment key={name}><dt className="font-mono text-xs surface-muted">{name}</dt><dd className="break-all font-mono text-xs">{value === '' ? t('admin.settings.outboundIdentity.emptyOfficialValue') : value}</dd></Fragment>))}
                 </dl>
               </div>))}
               {controlIdentity(preset) ? <div className="surface-subcard p-4 text-sm">
@@ -239,7 +241,7 @@ export default function OutboundIdentitySettings(props: any) {
                 {preset === 'deepseek' ? <p className="mb-3 text-xs surface-muted" data-testid="deepseek-offset-hint">{t('admin.settings.outboundIdentity.deepseekOffsetHint')}</p> : null}
                 {preset === 'zcode' ? <p className="mb-3 text-xs surface-muted" data-testid="zcode-kernel-hint">{t('admin.settings.outboundIdentity.zcodeKernelHint')}</p> : null}
                 <dl className="grid gap-1 sm:grid-cols-[auto_1fr]" data-testid="outbound-identity-control-headers">
-                  {Object.entries(controlIdentity(preset)?.headers ?? {}).map(([name, value]) => (<Fragment key={name}><dt className="font-mono text-xs text-gray-500">{name}</dt><dd className="break-all font-mono text-xs">{value === '' ? t('admin.settings.outboundIdentity.emptyOfficialValue') : value}</dd></Fragment>))}
+                  {Object.entries(controlIdentity(preset)?.headers ?? {}).map(([name, value]) => (<Fragment key={name}><dt className="font-mono text-xs surface-muted">{name}</dt><dd className="break-all font-mono text-xs">{value === '' ? t('admin.settings.outboundIdentity.emptyOfficialValue') : value}</dd></Fragment>))}
                 </dl>
               </div> : null}
               {preset === 'codex' ? ((props as any).codex ?? props.children) : isVersionless(preset) ? <p className="text-xs surface-muted">{t('admin.settings.outboundIdentity.versionlessHint')}</p> : preset === 'minimax_apikey' ? <p className="text-xs surface-muted">{t('admin.settings.outboundIdentity.pinnedSdkHint')}</p> : <Fragment><label className="block text-sm">

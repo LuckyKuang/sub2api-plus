@@ -26,6 +26,7 @@ import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatDateTime as formatDateTimeValue } from '@/utils/format'
 import { WorkspaceTabs } from '@/components/common/WorkspaceTabs'
 import { Icon } from '@/components/common/Icon'
+import { NumberFlowValue } from '@/components/common/NumberFlowValue'
 import { Select } from '@/components/common/Select'
 import { DateTimePicker } from '@/components/common/DateTimePicker'
 import { Pagination } from '@/components/common/Pagination'
@@ -47,9 +48,10 @@ type OverviewItem = {
   key: string
   label: string
   value: string
+  numericValue?: number
   meta: string
   icon: OverviewIcon
-  iconClass: string
+  tone: string
   badge?: string
   badgeClass?: string
 }
@@ -492,9 +494,9 @@ export default function RiskControlView(props: any) {
   })()
   const runtimeBadgeClass = (() => {
     if (!status?.risk_control_enabled || !configForm.enabled || configForm.mode === 'off') {
-      return 'surface-inset surface-muted'
+      return 'badge-gray'
     }
-    return 'bg-emerald-50/[0.15] text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300'
+    return 'badge-success'
   })()
   const overviewItems: OverviewItem[] = [
     {
@@ -503,9 +505,7 @@ export default function RiskControlView(props: any) {
       value: configForm.enabled ? t('admin.riskControl.overview.enabled') : t('admin.riskControl.overview.disabled'),
       meta: modeLabel(configForm.mode),
       icon: 'shield',
-      iconClass: configForm.enabled
-        ? 'bg-emerald-50/[0.15] text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-300'
-        : 'surface-inset surface-muted',
+      tone: configForm.enabled ? 'tone-emerald' : 'tone-amber',
       badge: runtimeBadgeText,
       badgeClass: runtimeBadgeClass,
     },
@@ -515,7 +515,7 @@ export default function RiskControlView(props: any) {
       value: configForm.api_key_configured ? t('admin.riskControl.apiKeyCount', { count: configForm.api_key_count }) : t('admin.riskControl.notConfigured'),
       meta: configForm.api_key_configured ? apiKeyHealthSummary || configForm.model || '-' : configForm.model || '-',
       icon: 'key',
-      iconClass: 'bg-sky-50/[0.15] text-sky-600 dark:bg-sky-900/20 dark:text-sky-300',
+      tone: 'tone-cyan',
     },
     {
       key: 'scope',
@@ -523,15 +523,16 @@ export default function RiskControlView(props: any) {
       value: configForm.all_groups ? t('admin.riskControl.allGroups') : selectedGroupCount,
       meta: modelFilterSummary,
       icon: 'users',
-      iconClass: 'bg-violet-50/[0.15] text-violet-600 dark:bg-violet-900/20 dark:text-violet-300',
+      tone: 'tone-indigo',
     },
     {
       key: 'logs',
       label: t('admin.riskControl.overview.logs'),
       value: formatNumber(pagination.total),
+      numericValue: pagination.total,
       meta: t('admin.riskControl.overview.currentFilter'),
       icon: 'document',
-      iconClass: 'bg-amber-50/[0.15] text-amber-600 dark:bg-amber-900/20 dark:text-amber-300',
+      tone: 'tone-amber',
     },
   ]
   const moderationScoreRows: ModerationScoreRow[] = (() => {
@@ -563,18 +564,18 @@ export default function RiskControlView(props: any) {
   const showPreBlockRuntimeCard = runtimeMode === 'pre_block'
   const showWorkerRuntimeCard = runtimeMode === 'observe'
   const extractionMetricItems = [
-    { key: 'attempted', label: t('admin.riskControl.extractionAttempted'), value: formatNumber(status?.extraction_attempted ?? 0), valueClass: 'text-gray-900 dark:text-white' },
-    { key: 'succeeded', label: t('admin.riskControl.extractionSucceeded'), value: formatNumber(status?.extraction_succeeded ?? 0), valueClass: 'text-emerald-700 dark:text-emerald-300' },
-    { key: 'empty', label: t('admin.riskControl.extractionEmpty'), value: formatNumber(status?.extraction_empty ?? 0), valueClass: 'text-gray-900 dark:text-white' },
-    { key: 'failed', label: t('admin.riskControl.extractionFailed'), value: formatNumber(status?.extraction_failed ?? 0), valueClass: (status?.extraction_failed ?? 0) > 0 ? 'text-red-700 dark:text-red-300' : 'text-gray-900 dark:text-white' },
+    { key: 'attempted', label: t('admin.riskControl.extractionAttempted'), value: status?.extraction_attempted ?? 0, valueClass: 'text-gray-900 dark:text-white' },
+    { key: 'succeeded', label: t('admin.riskControl.extractionSucceeded'), value: status?.extraction_succeeded ?? 0, valueClass: 'text-emerald-700 dark:text-emerald-300' },
+    { key: 'empty', label: t('admin.riskControl.extractionEmpty'), value: status?.extraction_empty ?? 0, valueClass: 'text-gray-900 dark:text-white' },
+    { key: 'failed', label: t('admin.riskControl.extractionFailed'), value: status?.extraction_failed ?? 0, valueClass: (status?.extraction_failed ?? 0) > 0 ? 'text-red-700 dark:text-red-300' : 'text-gray-900 dark:text-white' },
   ]
   const preBlockMetricItems = [
-    { key: 'active', label: t('admin.riskControl.preBlockActive'), value: formatNumber(status?.pre_block_active ?? 0), meta: t('admin.riskControl.preBlockActiveHint'), class: 'bg-sky-50/[0.15] dark:bg-sky-900/10', valueClass: 'text-sky-700 dark:text-sky-300' },
-    { key: 'checked', label: t('admin.riskControl.preBlockChecked'), value: formatNumber(status?.pre_block_checked ?? 0), meta: t('admin.riskControl.preBlockCheckedHint'), class: 'surface-subcard', valueClass: 'text-gray-900 dark:text-white' },
-    { key: 'allowed', label: t('admin.riskControl.preBlockAllowed'), value: formatNumber(status?.pre_block_allowed ?? 0), meta: t('admin.riskControl.preBlockAllowedHint'), class: 'bg-emerald-50/[0.15] dark:bg-emerald-900/10', valueClass: 'text-emerald-700 dark:text-emerald-300' },
-    { key: 'blocked', label: t('admin.riskControl.preBlockBlocked'), value: formatNumber(status?.pre_block_blocked ?? 0), meta: t('admin.riskControl.preBlockBlockedHint'), class: 'bg-rose-50/[0.15] dark:bg-rose-900/10', valueClass: 'text-rose-700 dark:text-rose-300' },
-    { key: 'errors', label: t('admin.riskControl.preBlockErrors'), value: formatNumber(status?.pre_block_errors ?? 0), meta: t('admin.riskControl.preBlockErrorsHint'), class: 'bg-amber-50/[0.15] dark:bg-amber-900/10', valueClass: 'text-amber-700 dark:text-amber-300' },
-    { key: 'latency', label: t('admin.riskControl.preBlockAvgLatency'), value: `${formatNumber(status?.pre_block_avg_latency_ms ?? 0)} ms`, meta: t('admin.riskControl.preBlockAvgLatencyHint'), class: 'bg-violet-50/[0.15] dark:bg-violet-900/10', valueClass: 'text-violet-700 dark:text-violet-300' },
+    { key: 'active', label: t('admin.riskControl.preBlockActive'), value: status?.pre_block_active ?? 0, suffix: '', meta: t('admin.riskControl.preBlockActiveHint'), tone: 'tone-cyan' },
+    { key: 'checked', label: t('admin.riskControl.preBlockChecked'), value: status?.pre_block_checked ?? 0, suffix: '', meta: t('admin.riskControl.preBlockCheckedHint'), tone: 'tone-indigo' },
+    { key: 'allowed', label: t('admin.riskControl.preBlockAllowed'), value: status?.pre_block_allowed ?? 0, suffix: '', meta: t('admin.riskControl.preBlockAllowedHint'), tone: 'tone-emerald' },
+    { key: 'blocked', label: t('admin.riskControl.preBlockBlocked'), value: status?.pre_block_blocked ?? 0, suffix: '', meta: t('admin.riskControl.preBlockBlockedHint'), tone: 'tone-rose' },
+    { key: 'errors', label: t('admin.riskControl.preBlockErrors'), value: status?.pre_block_errors ?? 0, suffix: '', meta: t('admin.riskControl.preBlockErrorsHint'), tone: 'tone-amber' },
+    { key: 'latency', label: t('admin.riskControl.preBlockAvgLatency'), value: status?.pre_block_avg_latency_ms ?? 0, suffix: ' ms', meta: t('admin.riskControl.preBlockAvgLatencyHint'), tone: 'tone-pink' },
   ]
   const preBlockAPIKeyLoads: ContentModerationAPIKeyLoad[] = [...(status?.pre_block_api_key_loads ?? [])].sort((a, b) => a.index - b.index)
   const preBlockAPIKeyMaxTotal = Math.max(1, ...preBlockAPIKeyLoads.map((item) => item.total || 0))
@@ -1547,36 +1548,32 @@ export default function RiskControlView(props: any) {
   return (
     <>
       <div className={cls("workspace-page", props.className)}>
-              {loading ? <div className="flex items-center justify-center py-16"><div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-600"></div></div> : <Fragment><div className="card workspace-fixed" data-testid="risk-page-heading">
-                    <div className="section-head">
-                    <div className="min-w-0">
-                      <h1 className="text-xl font-semibold text-gray-900 dark:text-white">{t('admin.riskControl.title')}</h1>
-                      <p className="mt-1 text-sm surface-muted">{t('admin.riskControl.description')}</p>
+              {loading ? <div className="flex items-center justify-center py-16"><div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-500"></div></div> : <Fragment><header className="workspace-fixed card page-head-card" data-testid="risk-page-heading">
+                    <div className="page-head-copy min-w-0 flex-1">
+                      <h1 className="page-head-title">{t('admin.riskControl.title')}</h1>
+                      <p className="page-head-desc">{t('admin.riskControl.description')}</p>
                     </div>
+                    <div className="page-head-actions" data-testid="risk-page-actions">
+                      <button className="btn btn-secondary inline-flex items-center gap-2"
+                        type="button"
+                        disabled={statusLoading}
+                        onClick={() => loadStatus(false)}>
+                        <Icon className={cls(statusLoading ? 'animate-spin' : '')} name="refresh" size="sm" />
+                        {" "}
+                        {t('admin.riskControl.refreshStatus')}
+                      </button>
+                      <button className="btn btn-primary inline-flex items-center gap-2"
+                        type="button"
+                        onClick={openSettings}><Icon name="cog" size="sm" />{" "}{t('admin.riskControl.openSettings')}</button>
                     </div>
-                    <div className="section-body">
-                    <div className="flex flex-wrap items-center justify-between gap-2" data-testid="risk-page-toolbar">
+                    <div className="min-w-0 w-full" data-testid="risk-page-toolbar">
                       <WorkspaceTabs embedded
                         tabs={pageTabs}
                         label={t('admin.riskControl.title')}
                         value={activePageTab}
                         onChange={(v: any) => update({ activePageTab: v })} />
-                      <div className="ml-auto flex flex-wrap items-center justify-end gap-2" data-testid="risk-page-actions">
-                        <button className="btn btn-secondary h-[var(--control-height)] inline-flex items-center gap-2"
-                          type="button"
-                          disabled={statusLoading}
-                          onClick={() => loadStatus(false)}>
-                          <Icon className={cls(statusLoading ? 'animate-spin' : '')} name="refresh" size="sm" />
-                          {" "}
-                          {t('admin.riskControl.refreshStatus')}
-                        </button>
-                        <button className="btn btn-primary h-[var(--control-height)] inline-flex items-center gap-2"
-                          type="button"
-                          onClick={openSettings}><Icon name="cog" size="sm" />{" "}{t('admin.riskControl.openSettings')}</button>
-                      </div>
                     </div>
-                    </div>
-                  </div><div className="workspace-shell workspace-scroll"
+                  </header><div className="workspace-shell workspace-scroll"
                     id="risk-overview-panel"
                     role="tabpanel"
                     aria-label={t('workspace.riskControl')}
@@ -1584,19 +1581,15 @@ export default function RiskControlView(props: any) {
                     style={sty({ display: (activePageTab === 'overview') ? undefined : 'none' })}>
                     <div className="workspace-stack space-y-6">
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-                        {overviewItems.map((item) => (<div className="card px-4 py-3.5" data-test={`risk-overview-${item.key}`} key={item.key}>
-                            <div className="flex min-w-0 items-center gap-3">
-                              <div className={cls("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", item.iconClass)}><Icon name={item.icon} size="sm" /></div>
-                              <div className="min-w-0 flex-1">
-                                <div className="flex min-w-0 items-center justify-between gap-2">
-                                  <p className="truncate text-xs font-medium surface-muted">{item.label}</p>
-                                  {item.badge ? <span className={cls("inline-flex shrink-0 items-center rounded-md px-2 py-0.5 text-xs font-medium", item.badgeClass)}>{item.badge}</span> : null}
-                                </div>
-                                <div className="mt-1 flex min-w-0 items-baseline gap-2">
-                                  <p className="truncate text-xl font-semibold leading-7 tabular-nums text-gray-900 dark:text-white">{item.value}</p>
-                                  {item.meta ? <p className="truncate text-xs surface-muted">{item.meta}</p> : null}
-                                </div>
-                              </div>
+                        {overviewItems.map((item) => (<div className={cls("card kpi-card", item.tone)} data-test={`risk-overview-${item.key}`} key={item.key}>
+                            <div className="kpi-top">
+                              <span className="min-w-0 truncate">{item.label}</span>
+                              <span className="kpi-icon"><Icon name={item.icon} size="sm" /></span>
+                            </div>
+                            <div className="kpi-value">{item.numericValue !== undefined ? <NumberFlowValue value={item.numericValue} /> : item.value}</div>
+                            <div className="kpi-meta">
+                              {item.meta ? <span className="min-w-0 truncate">{item.meta}</span> : <span />}
+                              {item.badge ? <span className={cls("badge", item.badgeClass)}>{item.badge}</span> : null}
                             </div>
                           </div>))}
                       </div>
@@ -1609,7 +1602,7 @@ export default function RiskControlView(props: any) {
                           <dl className="grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-4">
                             {extractionMetricItems.map((item) => (<div className="min-w-[7rem]" data-test={`content-extraction-metric-${item.key}`} key={item.key}>
                                 <dt className="text-xs surface-muted">{item.label}</dt>
-                                <dd className={cls("mt-1 text-lg font-semibold tabular-nums", item.valueClass)}>{item.value}</dd>
+                                <dd className={cls("mt-1 text-lg font-semibold tabular-nums", item.valueClass)}><NumberFlowValue value={item.value} /></dd>
                               </div>))}
                           </dl>
                         </div>
@@ -1625,10 +1618,10 @@ export default function RiskControlView(props: any) {
                             </div>
                             <div className="section-body">
                               <div className="grid grid-cols-2 gap-3 md:grid-cols-3" data-test="pre-block-metric-grid">
-                                {preBlockMetricItems.map((item) => (<div className={cls("rounded-lg p-4", item.class)} key={item.key}>
+                                {preBlockMetricItems.map((item) => (<div className={cls("card kpi-card", item.tone)} key={item.key}>
                                     <p className="text-xs surface-muted">{item.label}</p>
-                                    <p className={cls("mt-2 truncate text-2xl font-semibold leading-8 tabular-nums", item.valueClass)}>{item.value}</p>
-                                    {item.meta ? <p className="mt-1 truncate text-xs surface-muted">{item.meta}</p> : null}
+                                    <p className="kpi-value"><NumberFlowValue value={item.value} suffix={item.suffix} /></p>
+                                    {item.meta ? <p className="kpi-meta">{item.meta}</p> : null}
                                   </div>))}
                               </div>
                             </div>
@@ -1674,7 +1667,7 @@ export default function RiskControlView(props: any) {
                                           </div>
                                         </div>
                                       </div>
-                                      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-gray-200/70 dark:bg-dark-900">
+                                      <div className="mt-3 h-1.5 overflow-hidden rounded-full surface-inset">
                                         <div className="console-data-mark h-full rounded-full bg-sky-500" style={sty({ width: preBlockAPIKeyLoadWidth(item.total) })}></div>
                                       </div>
                                     </div>))}
@@ -1709,27 +1702,27 @@ export default function RiskControlView(props: any) {
                                   </div>
                                   <span className="text-sm font-semibold tabular-nums text-gray-900 dark:text-white">{queueUsagePercent}</span>
                                 </div>
-                                <div className="mt-4 h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-dark-700">
+                                <div className="mt-4 h-2 overflow-hidden rounded-full surface-inset">
                                   <div className="console-data-mark h-full rounded-full bg-primary-500 transition-all duration-300"
                                     style={sty(queueUsageStyle)}></div>
                                 </div>
                               </div>
                               <div className="grid grid-cols-2 gap-3">
-                                <div className="surface-subcard p-4">
+                                <div className="card kpi-card tone-cyan">
                                   <p className="text-xs surface-muted">{t('admin.riskControl.activeWorkers')}</p>
-                                  <p className="mt-2 text-2xl font-semibold tabular-nums text-gray-900 dark:text-white">{status?.active_workers ?? 0}</p>
+                                  <p className="kpi-value"><NumberFlowValue value={status?.active_workers ?? 0} /></p>
                                 </div>
-                                <div className="rounded-lg border border-emerald-200/60 bg-emerald-50/[0.15] p-4 dark:border-emerald-800/40 dark:bg-emerald-900/10">
+                                <div className="card kpi-card tone-emerald">
                                   <p className="text-xs surface-muted">{t('admin.riskControl.idleWorkers')}</p>
-                                  <p className="mt-2 text-2xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">{status?.idle_workers ?? configForm.worker_count}</p>
+                                  <p className="kpi-value"><NumberFlowValue value={status?.idle_workers ?? configForm.worker_count} /></p>
                                 </div>
-                                <div className="surface-subcard p-4">
+                                <div className="card kpi-card tone-indigo">
                                   <p className="text-xs surface-muted">{t('admin.riskControl.processed')}</p>
-                                  <p className="mt-2 text-2xl font-semibold tabular-nums text-gray-900 dark:text-white">{formatNumber(status?.processed ?? 0)}</p>
+                                  <p className="kpi-value"><NumberFlowValue value={status?.processed ?? 0} /></p>
                                 </div>
-                                <div className="surface-subcard p-4">
+                                <div className="card kpi-card tone-rose">
                                   <p className="text-xs surface-muted">{t('admin.riskControl.droppedErrors')}</p>
-                                  <p className="mt-2 text-2xl font-semibold tabular-nums text-gray-900 dark:text-white">{formatNumber((status?.dropped ?? 0) + (status?.errors ?? 0))}</p>
+                                  <p className="kpi-value"><NumberFlowValue value={(status?.dropped ?? 0) + (status?.errors ?? 0)} /></p>
                                 </div>
                               </div>
                             </div>
@@ -1856,7 +1849,7 @@ export default function RiskControlView(props: any) {
                                     <div className="text-xs surface-muted">{row.provider || '-'}{" / "}{row.model || '-'}</div>
                                   </td>
                                   <td className="whitespace-nowrap px-5 py-4">
-                                    <span className={cls("inline-flex rounded-md px-2 py-1 text-xs font-medium", resultBadgeClass(row))}>{resultLabel(row)}</span>
+                                    <span className={cls("badge", resultBadgeClass(row))}>{resultLabel(row)}</span>
                                   </td>
                                   <td className="whitespace-nowrap px-5 py-4 text-sm surface-muted">
                                     <div>{row.highest_category || '-'}</div>
@@ -2302,7 +2295,7 @@ export default function RiskControlView(props: any) {
                                       <span>{t('admin.riskControl.auditTestComposite')}</span>
                                       <span className="font-semibold tabular-nums text-gray-900 dark:text-white">{percent(moderationTestResult.composite_score)}</span>
                                     </div>
-                                    <div className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-dark-700">
+                                    <div className="h-2 overflow-hidden rounded-full surface-inset">
                                       <div className={cls("console-data-mark h-full rounded-full", moderationTestResult.flagged ? 'bg-red-500' : 'bg-emerald-500')}
                                         style={sty({ width: percentWidth(moderationTestResult.composite_score) })}></div>
                                     </div>
@@ -2313,7 +2306,7 @@ export default function RiskControlView(props: any) {
                                           <span className="truncate surface-muted">{score.category}</span>
                                           <span className="font-mono tabular-nums surface-muted">{percent(score.score)}{" / "}{percent(score.threshold)}</span>
                                         </div>
-                                        <div className="h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-dark-700">
+                                        <div className="h-1.5 overflow-hidden rounded-full surface-inset">
                                           <div className={cls("console-data-mark h-full rounded-full", score.hit ? 'bg-red-500' : 'bg-primary-500')}
                                             style={sty({ width: percentWidth(score.score) })}></div>
                                         </div>
@@ -2803,9 +2796,9 @@ export default function RiskControlView(props: any) {
                       </div>
                       <pre className="mt-4 max-h-[420px] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--surface-edge)] surface-field p-4 font-mono text-sm leading-6 text-gray-900 dark:text-gray-100">{inputDetailText}</pre>
                     </div>
-                    {inputDetailSecondaryError ? <div data-test="input-detail-upstream-error" className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm dark:border-dark-700 dark:bg-dark-800">
+                    {inputDetailSecondaryError ? <div data-test="input-detail-upstream-error" className="surface-subcard p-4">
                         <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.riskControl.inputDetailUpstreamError')}</p>
-                        <pre className="mt-3 max-h-[280px] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-gray-950 p-4 text-xs leading-6 text-gray-200 shadow-inner dark:bg-black/50">{inputDetailSecondaryError}</pre>
+                        <pre className="code-block mt-3 max-h-[280px] whitespace-pre-wrap break-words text-xs leading-6">{inputDetailSecondaryError}</pre>
                       </div> : null}
                   </div> : null}
               </BaseDialog>

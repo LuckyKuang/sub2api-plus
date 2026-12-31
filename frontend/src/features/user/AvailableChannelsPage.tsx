@@ -15,6 +15,7 @@ import { availableChannelCatalogGeneration, cacheAvailableChannelCatalog, invali
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { Icon } from '@/components/common/Icon'
 import { PlatformIcon } from '@/components/common/PlatformIcon'
+import { PageHead } from '@/components/layout/PageHead'
 import CatalogModelList from '@/components/channels/CatalogModelList'
 import CatalogModelCard from '@/components/channels/CatalogModelCard'
 import CatalogPriceDetails from '@/components/channels/CatalogPriceDetails'
@@ -250,7 +251,7 @@ export default function AvailableChannelsPage({ className }: { className?: strin
   return (
     <>
       <div className={cls("catalog-page workspace-page min-w-0", className)}>
-        <h1 className="sr-only">{t('availableChannels.title')}</h1>
+        <PageHead title={t('availableChannels.title')} description={t('availableChannels.description')} />
         <div className="catalog-toolbar-card workspace-fixed" data-testid="catalog-filters">
           {categoryOptions.length > 1 ? <div className="segmented-control self-start" role="tablist" aria-label={t('availableChannels.catalog.category')}>
             {categoryOptions.map((item) => (<button className="segmented-option"

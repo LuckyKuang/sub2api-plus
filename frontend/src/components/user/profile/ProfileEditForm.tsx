@@ -58,7 +58,7 @@ export default function ProfileEditForm(props: Props) {
 
   return (
     <>
-      <div data-support-readonly="" className={cls(embedded ? 'space-y-4' : 'card', props.className)}>
+      <div data-support-readonly="" className={cls(embedded ? 'space-y-4' : 'card card-enter', props.className)}>
         {!embedded ? <div className="section-head">
           <h2 className="card-title">{t('profile.editProfile')}</h2>
         </div> : null}

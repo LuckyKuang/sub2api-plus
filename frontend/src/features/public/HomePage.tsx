@@ -122,14 +122,14 @@ export default function HomePage() {
 
     <main className="flex min-w-0 flex-1 items-center justify-center px-4 py-8">
       <div className="home-compact-card w-full min-w-0 max-w-2xl px-5 py-8 text-center sm:px-8 sm:py-10">
-        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl border border-[var(--surface-edge)] surface-inset p-2 shadow-sm">
+        <div className="home-nav-logo mx-auto mb-4 flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl border p-2 shadow-sm">
           <img
             src={siteLogo || '/logo.svg'}
             alt="Logo"
             className="h-full w-full object-contain"
           />
         </div>
-        <h1 className="[overflow-wrap:anywhere] text-2xl font-bold tracking-tight text-gray-950 dark:text-white md:text-3xl">{siteName}</h1>
+        <h1 className="home-compact-title [overflow-wrap:anywhere] text-2xl font-bold tracking-tight md:text-3xl">{siteName}</h1>
         <p className="mt-3 whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-relaxed surface-muted">{siteSubtitle}</p>
         <Link
           to={isAuthenticated ? dashboardPath : '/login'}
@@ -251,7 +251,7 @@ export default function HomePage() {
           </div>
 
           <div className="home-bento">
-            <article className="home-bento-card home-bento-wide">
+            <article className="home-bento-card home-bento-wide tone-indigo">
               <span className="home-feature-icon"><Icon name="server" /></span>
               <h3>{t('home.features.unifiedGateway')}</h3>
               <p>{t('home.features.unifiedGatewayDesc')}</p>
@@ -262,31 +262,31 @@ export default function HomePage() {
               </div>
             </article>
 
-            <article className="home-bento-card">
+            <article className="home-bento-card tone-emerald">
               <span className="home-feature-icon"><Icon name="swap" /></span>
               <h3>{t('home.features.multiAccount')}</h3>
               <p>{t('home.features.multiAccountDesc')}</p>
             </article>
 
-            <article className="home-bento-card">
+            <article className="home-bento-card tone-amber">
               <span className="home-feature-icon"><Icon name="chart" /></span>
               <h3>{t('home.features.balanceQuota')}</h3>
               <p>{t('home.features.balanceQuotaDesc')}</p>
             </article>
 
-            <article className="home-bento-card">
+            <article className="home-bento-card tone-pink">
               <span className="home-feature-icon"><Icon name="ticket" /></span>
               <h3>{t('home.features.subscription')}</h3>
               <p>{t('home.features.subscriptionDesc')}</p>
             </article>
 
-            <article className="home-bento-card">
+            <article className="home-bento-card tone-cyan">
               <span className="home-feature-icon"><Icon name="signal" /></span>
               <h3>{t('home.features.channelMonitor')}</h3>
               <p>{t('home.features.channelMonitorDesc')}</p>
             </article>
 
-            <article className="home-bento-card">
+            <article className="home-bento-card tone-rose">
               <span className="home-feature-icon"><Icon name="grid" /></span>
               <h3>{t('home.features.modelPlaza')}</h3>
               <p>{t('home.features.modelPlazaDesc')}</p>
@@ -336,17 +336,17 @@ export default function HomePage() {
           </div>
 
           <ol className="home-steps">
-            <li className="home-step">
+            <li className="home-step tone-indigo">
               <span className="home-step-number">1</span>
               <h3>{t('home.steps.one.title')}</h3>
               <p>{t('home.steps.one.desc')}</p>
             </li>
-            <li className="home-step">
+            <li className="home-step tone-cyan">
               <span className="home-step-number">2</span>
               <h3>{t('home.steps.two.title')}</h3>
               <p>{t('home.steps.two.desc')}</p>
             </li>
-            <li className="home-step">
+            <li className="home-step tone-pink">
               <span className="home-step-number">3</span>
               <h3>{t('home.steps.three.title')}</h3>
               <p>{t('home.steps.three.desc')}</p>

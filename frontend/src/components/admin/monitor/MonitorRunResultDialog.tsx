@@ -36,7 +36,7 @@ export default function MonitorRunResultDialog(props: Props) {
               <MonitorQuotaView className="mt-1" snapshot={r.quota} />
             </div>
             <div className="flex items-center gap-2">
-              <span className={cls("inline-flex items-center rounded-md px-2 py-0.5 text-[11px]", statusBadgeClass(r.status))}>{statusLabel(r.status)}</span>
+              <span className={cls("badge", statusBadgeClass(r.status))}>{statusLabel(r.status)}</span>
               <span className="text-xs tabular-nums surface-muted" title={t('monitorCommon.timingHint')}>
                 {t('monitorCommon.firstText')}
                 {" "}

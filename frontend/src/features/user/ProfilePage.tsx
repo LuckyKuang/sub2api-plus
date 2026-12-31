@@ -17,6 +17,7 @@ import ProfilePasswordForm from '@/components/user/profile/ProfilePasswordForm'
 import ProfileBalanceNotifyCard from '@/components/user/profile/ProfileBalanceNotifyCard'
 import ProfileTotpCard from '@/components/user/profile/ProfileTotpCard'
 import ProfilePasskeyCard from '@/components/user/profile/ProfilePasskeyCard'
+import { PageHead } from '@/components/layout/PageHead'
 import { useSupportReadonlyDom } from '@/lib/supportReadonlyDom'
 import './profilePage.css'
 
@@ -84,6 +85,7 @@ export default function ProfilePage({ className }: { className?: string } = {}) 
   return (
     <>
       <div className={cls("space-y-6", className)} data-testid="profile-shell">
+        <PageHead title={t('profile.title')} description={t('profile.description')} />
         <ProfileInfoCard user={user}
           groupBalances={groupBalances}
           linuxdoEnabled={linuxdoOAuthEnabled}
@@ -93,9 +95,9 @@ export default function ProfilePage({ className }: { className?: string } = {}) 
           wechatEnabled={wechatOAuthEnabled}
           wechatOpenEnabled={wechatOAuthOpenEnabled}
           wechatMpEnabled={wechatOAuthMPEnabled} />
-        {contactInfo ? <div className="card workspace-shell bg-primary-50/[0.15] p-5 sm:p-6 dark:bg-primary-900/20">
+        {contactInfo ? <div className="card workspace-shell card-enter bg-primary-50/[0.15] p-5 sm:p-6 dark:bg-primary-900/20">
           <div className="flex items-center gap-4">
-            <div className="shrink-0 rounded-lg bg-primary-100/[0.15] p-3 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400"><Icon name="chat" size="lg" /></div>
+            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-linear-to-br from-indigo-500 to-cyan-500 text-white shadow-sm"><Icon name="chat" size="lg" /></div>
             <div className="min-w-0">
               <h3 className="font-semibold text-primary-800 dark:text-primary-200">{t('common.contactSupport')}</h3>
               <p className="break-words text-sm font-medium [overflow-wrap:anywhere]">{contactInfo}</p>

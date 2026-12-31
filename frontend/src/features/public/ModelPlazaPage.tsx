@@ -6,6 +6,7 @@ import PlazaNavBar from '@/components/modelPlaza/PlazaNavBar'
 import { modelPlazaLayout, useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useLocaleRefresh } from '@/utils/localeRefresh'
+import './home.css'
 
 export default function ModelPlazaPage() {
   const { search } = useLocation()

@@ -7,6 +7,7 @@ import { Chart as ChartJS, BarElement, CategoryScale, Legend, LinearScale, Toolt
 import { Bar } from '@/lib/chartShim'
 import type { OpsLatencyHistogramResponse } from '@/api/admin/ops'
 import type { ChartState } from '../types'
+import { chartGradient } from '@/components/charts/chartFormat'
 import { HelpTooltip } from '@/components/common/HelpTooltip'
 import { EmptyState } from '@/components/common/primitives'
 
@@ -29,9 +30,9 @@ export default function OpsLatencyChart(props: Props) {
   const { t } = useTranslation()
 
   const colors = {
-    blue: '#3b82f6',
-    grid: isDarkMode ? '#404040' : '#e5e5e5',
-    text: isDarkMode ? '#e5e5e5' : '#525252'
+    indigo: '#4f46e5',
+    grid: isDarkMode ? '#272d52' : '#e6e8f4',
+    text: isDarkMode ? '#8b91b8' : '#7a7f9a'
   }
   const hasData = (props.latencyData?.total_requests ?? 0) > 0
   const state: ChartState = hasData ? 'ready' : props.loading ? 'loading' : 'empty'
@@ -41,7 +42,7 @@ export default function OpsLatencyChart(props: Props) {
       {
         label: t('admin.ops.requests'),
         data: props.latencyData.buckets.map((b) => b.count),
-        backgroundColor: colors.blue,
+        backgroundColor: chartGradient(colors.indigo, 0.75),
         borderRadius: 4,
         barPercentage: 0.6
       }
@@ -71,7 +72,7 @@ export default function OpsLatencyChart(props: Props) {
     <div className={cls("card flex flex-col md:h-full", props.className)} data-testid="ops-latency-chart">
       <div className="section-head shrink-0">
         <h3 className="card-title flex items-center gap-2">
-          <svg className="h-4 w-4 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="h-4 w-4 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
           </svg>
           {" "}

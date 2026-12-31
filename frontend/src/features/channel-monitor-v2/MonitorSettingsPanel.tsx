@@ -202,10 +202,10 @@ export default function MonitorSettingsPanel(props: any) {
   return (
     <>
       <section className={cls("w-full space-y-5 py-2", props.className)}>
-        <header className="page-header page-head-card card workspace-shell mb-0 flex flex-wrap items-center justify-between gap-3 max-md:items-stretch">
+        <header className="page-header page-head-card card workspace-shell tone-indigo mb-0 flex flex-wrap items-center justify-between gap-3 max-md:items-stretch">
           <div className="min-w-0">
             <h2 className="page-title flex items-center gap-2 text-xl font-black text-gray-900 dark:text-white">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50/[0.15] text-blue-500 dark:bg-blue-900/30 dark:text-blue-400"><Icon name="chart" size="sm" /></span>
+              <span className="kpi-icon"><Icon name="chart" size="sm" /></span>
               {" "}
               {t('channelMonitorV2.settings.title')}
             </h2>

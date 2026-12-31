@@ -591,7 +591,7 @@ export default function ChannelStatusV2View() {
                 <header className="page-header section-head mb-0">
                   <div className="min-w-0">
                     <h1 className="page-title flex items-center gap-2 text-lg font-black text-gray-900 dark:text-white">
-                      <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50/[0.15] text-blue-500 dark:bg-blue-900/30 dark:text-blue-400"><Icon name="chart" size="sm" /></span>
+                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-linear-to-br from-indigo-500 to-cyan-500 text-white shadow-sm"><Icon name="chart" size="sm" /></span>
                       {" "}
                       {t('channelMonitorV2.title')}
                     </h1>
@@ -687,7 +687,7 @@ export default function ChannelStatusV2View() {
                 </div>
               </section>
               <div className="workspace-shell workspace-scroll" data-testid="channel-status-activity">
-                {snapshot ? <section className={cls("grid grid-cols-2 gap-2.5 sm:grid-cols-3", showThroughput ? 'xl:grid-cols-5' : 'xl:grid-cols-4')}
+                {snapshot ? <section className={cls("grid grid-cols-2 gap-2.5 sm:grid-cols-3 card-enter", showThroughput ? 'xl:grid-cols-5' : 'xl:grid-cols-4')}
                     aria-label={t('channelMonitorV2.summaryAria')}>
                     <MetricCell label={t('channelMonitorV2.metrics.successRate')}
                       value={formatPercent(1 - snapshot.metrics.error_rate)}
@@ -726,7 +726,7 @@ export default function ChannelStatusV2View() {
                       viewState={matrixViewState}
                       onUpdateViewState={(v: any) => { setMatrixViewState(v) }} /> : loading ? <div className="card workspace-shell flex min-h-[320px] items-center justify-center text-sm surface-muted"><span className="animate-pulse">{t('common.loading')}</span></div> : null}
                 </div>
-                <section className="card workspace-shell flex min-h-0 flex-col overflow-hidden">
+                <section className="card workspace-shell card-enter flex min-h-0 flex-col overflow-hidden">
                   <div className="px-4 pt-3 sm:px-5">
                     <nav className="card-tabs w-full max-w-md sm:w-auto" role="tablist" aria-label={t('channelMonitorV2.tabs.aria')}>
                       {tabs.map((item) => (<button className="card-tab flex-1 sm:flex-none"

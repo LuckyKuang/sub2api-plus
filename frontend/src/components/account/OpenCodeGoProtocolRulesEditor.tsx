@@ -143,7 +143,7 @@ export default function OpenCodeGoProtocolRulesEditor(rawProps: Props) {
           </div>
         ))}
       </div> : null}
-      <div className="mb-2 flex items-center gap-2 rounded-lg border border-dashed border-[var(--surface-edge)] surface-inset px-3 py-2 text-xs surface-muted"
+      <div className="mb-2 flex items-center gap-2 surface-subcard border-dashed border-[var(--surface-edge)] px-3 py-2 text-xs surface-muted"
         data-testid="opencode-go-protocol-fallback">
         <span className="flex-1 font-mono">*</span>
         <span>

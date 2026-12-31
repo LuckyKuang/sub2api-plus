@@ -7,8 +7,8 @@ export function PaymentLoadError({ title, message, workspace }: { title: string;
   const { t } = useTranslation()
   const navigate = useNavigate()
   return <div role="alert" className={'card state-card' + (workspace ? ' workspace-shell' : '')}>
-    <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-xl bg-red-100/[0.15] dark:bg-red-900/30">
-      <Icon name="exclamationCircle" size="xl" className="text-red-500" />
+    <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-xl bg-linear-to-br from-rose-400 to-rose-600 text-white shadow-lg shadow-rose-500/25">
+      <Icon name="exclamationCircle" size="xl" />
     </div>
     <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{title}</h3>
     <p className="mt-2 text-sm surface-muted">{message}</p>

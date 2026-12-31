@@ -165,7 +165,7 @@ export default function OllamaCloudUsageSettings(props: Props) {
             {state.configured ? t('admin.accounts.ollamaCloud.configured') : t('admin.accounts.ollamaCloud.notConfigured')}
           </span>
         </div>
-        {loading ? <div className="flex h-20 items-center justify-center surface-muted"><Icon className="animate-spin" name="refresh" size="sm" /></div> : <Fragment>{!state.encryption_key_configured ? <div className="rounded border border-amber-200 bg-amber-50/[0.15] px-3 py-2 text-xs text-amber-800 dark:border-amber-800/50 dark:bg-amber-900/20 dark:text-amber-200">{t('admin.accounts.ollamaCloud.encryptionKeyRequired')}</div> : null}{snapshot ? <div className="border-y border-[var(--surface-edge)] py-3" data-testid="ollama-cloud-usage-details">
+        {loading ? <div className="flex h-20 items-center justify-center surface-muted"><Icon className="animate-spin" name="refresh" size="sm" /></div> : <Fragment>{!state.encryption_key_configured ? <div className="surface-subcard border-amber-200 bg-amber-50/[0.15] px-3 py-2 text-xs text-amber-800 dark:border-amber-800/50 dark:bg-amber-900/20 dark:text-amber-200">{t('admin.accounts.ollamaCloud.encryptionKeyRequired')}</div> : null}{snapshot ? <div className="border-y border-[var(--surface-edge)] py-3" data-testid="ollama-cloud-usage-details">
           <div className="grid grid-cols-[minmax(4rem,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs">
             <span className="surface-muted">{t('admin.accounts.ollamaCloud.plan')}</span>
             <span className="break-words text-gray-900 dark:text-white">{snapshot.data?.plan || '-'}</span>

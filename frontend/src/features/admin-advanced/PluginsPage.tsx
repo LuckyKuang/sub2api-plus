@@ -14,15 +14,21 @@ interface AccountOverride { platform: string; account_type: string; text: string
 interface RequestConfig { name?: string; description?: string; prompt?: string; default_text?: string; group_ids?: number[]; platform_overrides?: Record<string, string>; account_overrides?: AccountOverride[] }
 
 function stateClass(state: PluginInstallation['state']): string {
-  if (state === 'enabled') return 'bg-emerald-100/[0.15] text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-  if (state === 'error' || state === 'incompatible') return 'bg-red-100/[0.15] text-red-700 dark:bg-red-900/30 dark:text-red-300'
-  if (state === 'starting') return 'bg-amber-100/[0.15] text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
-  return 'surface-inset surface-muted'
+  if (state === 'enabled') return 'badge-success'
+  if (state === 'error' || state === 'incompatible') return 'badge-danger'
+  if (state === 'starting') return 'badge-warning'
+  return 'badge-gray'
+}
+function stateTone(state: PluginInstallation['state']): string {
+  if (state === 'enabled') return 'tone-emerald'
+  if (state === 'error' || state === 'incompatible') return 'tone-rose'
+  if (state === 'starting') return 'tone-amber'
+  return 'tone-indigo'
 }
 function compatibilityClass(status: PluginInstallation['compatibility']['status']): string {
-  if (status === 'compatible') return 'bg-emerald-100/[0.15] text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-  if (status === 'untested') return 'bg-amber-100/[0.15] text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
-  return 'bg-red-100/[0.15] text-red-700 dark:bg-red-900/30 dark:text-red-300'
+  if (status === 'compatible') return 'badge-success'
+  if (status === 'untested') return 'badge-warning'
+  return 'badge-danger'
 }
 function isRequestOnly(plugin: PluginInstallation | null): boolean {
   if (!plugin) return false
@@ -211,36 +217,34 @@ export default function PluginsPage() {
   const configuredRequestPlatforms = platforms.filter(platform => requestConfig.platform_overrides?.[platform]?.trim())
 
   return <div className="workspace-page" data-testid="plugins-page">
-    <section className="card workspace-fixed">
-      <div className="section-head">
-        <div className="min-w-0">
-          <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t('admin.plugins.title')}</h2>
-          <p className="mt-0.5 max-w-3xl text-[13px] surface-muted">{t('admin.plugins.description')}</p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <input ref={fileRef} className="hidden" type="file" accept=".s2plugin,application/zip" onChange={event => void upload(event)} />
-          <button type="button" className="btn btn-primary" disabled={query.isFetching} onClick={() => fileRef.current?.click()}>
-            <Icon name="upload" size="sm" />
-            {query.isFetching ? t('common.processing') : t('admin.plugins.upload')}
-          </button>
-          <button type="button" className="btn btn-secondary" disabled={query.isFetching} title={t('common.refresh')} onClick={() => void loadPlugins()}>
-            <Icon name="refresh" size="sm" />
-            <span className="sr-only">{t('common.refresh')}</span>
-          </button>
-        </div>
+    <header className="card workspace-fixed page-head-card">
+      <div className="page-head-copy min-w-0 flex-1">
+        <h2 className="page-head-title">{t('admin.plugins.title')}</h2>
+        <p className="page-head-desc max-w-3xl">{t('admin.plugins.description')}</p>
       </div>
-      <div className="section-body flex flex-col gap-3">
+      <div className="page-head-actions">
+        <input ref={fileRef} className="hidden" type="file" accept=".s2plugin,application/zip" onChange={event => void upload(event)} />
+        <button type="button" className="btn btn-primary" disabled={query.isFetching} onClick={() => fileRef.current?.click()}>
+          <Icon name="upload" size="sm" />
+          {query.isFetching ? t('common.processing') : t('admin.plugins.upload')}
+        </button>
+        <button type="button" className="btn btn-secondary" disabled={query.isFetching} title={t('common.refresh')} onClick={() => void loadPlugins()}>
+          <Icon name="refresh" size="sm" />
+          <span className="sr-only">{t('common.refresh')}</span>
+        </button>
+      </div>
+      <div className="flex w-full min-w-0 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-1.5 text-xs surface-muted">
-          <span className="rounded-md surface-inset px-2 py-0.5">{t('admin.plugins.onlyOpenAI')}</span>
-          <span className="rounded-md surface-inset px-2 py-0.5">{t('admin.plugins.noAccountCoupling')}</span>
+          <span className="badge badge-gray">{t('admin.plugins.onlyOpenAI')}</span>
+          <span className="badge badge-gray">{t('admin.plugins.noAccountCoupling')}</span>
           <span className="text-xs surface-muted">{t('admin.plugins.uploadHint')}</span>
         </div>
-        <div className="rounded-lg border border-blue-200/80 bg-blue-50/[0.15] px-3 py-2 text-xs leading-relaxed text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200">
+        <div className="surface-subcard px-3 py-2 text-xs leading-relaxed surface-muted">
           <p>{t('admin.plugins.runtimeNotice')}</p>
           <p className="mt-0.5">{t('admin.plugins.menuNotice')}</p>
         </div>
       </div>
-    </section>
+    </header>
 
     <div className="workspace-shell workspace-scroll" data-test="plugin-list-scroll">
       {query.isLoading ? <div className="flex min-h-40 items-center justify-center text-[13px] surface-muted">{t('common.loading')}</div>
@@ -253,18 +257,21 @@ export default function PluginsPage() {
           {plugins.map(plugin => {
             const enabled = hasEnabledBinding(plugin)
             const rollout = rollouts[plugin.id] ?? currentRollout(plugin)
-            return <article key={plugin.id} className="card overflow-hidden">
+            return <article key={plugin.id} className={`card overflow-hidden ${stateTone(plugin.state)}`}>
               <div className="section-head">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <h3 className="truncate text-[15px] font-semibold text-gray-900 dark:text-white">{plugin.name}</h3>
-                    <span className="font-mono text-xs surface-muted">v{plugin.version}</span>
-                    <span className={'whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium ' + stateClass(plugin.state)}>{t(`admin.plugins.${plugin.state}`)}</span>
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="kpi-icon shrink-0"><Icon name="cube" size="sm" /></span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <h3 className="truncate text-[15px] font-semibold text-gray-900 dark:text-white">{plugin.name}</h3>
+                      <span className="font-mono text-xs surface-muted">v{plugin.version}</span>
+                      <span className={'badge ' + stateClass(plugin.state)}>{t(`admin.plugins.${plugin.state}`)}</span>
+                    </div>
+                    <p className="mt-0.5 text-xs surface-muted">{plugin.plugin_key}{plugin.author ? <span> · {plugin.author}</span> : null}</p>
+                    {plugin.description ? <p className="mt-1.5 text-[13px] surface-muted">{plugin.description}</p> : null}
                   </div>
-                  <p className="mt-0.5 text-xs surface-muted">{plugin.plugin_key}{plugin.author ? <span> · {plugin.author}</span> : null}</p>
-                  {plugin.description ? <p className="mt-1.5 text-[13px] surface-muted">{plugin.description}</p> : null}
                 </div>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => void openConfiguration(plugin)}>
+                <button type="button" className="btn btn-secondary btn-sm shrink-0" onClick={() => void openConfiguration(plugin)}>
                   <Icon name="cog" size="sm" />
                   {t('admin.plugins.configure')}
                 </button>
@@ -273,7 +280,7 @@ export default function PluginsPage() {
                 <div>
                   <p className="text-[11px] font-medium uppercase surface-muted">{t('admin.plugins.compatibility')}</p>
                   <div className="mt-1.5 flex items-center gap-1.5">
-                    <span className={'whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium ' + compatibilityClass(plugin.compatibility.status)}>{t(`admin.plugins.${plugin.compatibility.status}`)}</span>
+                    <span className={'badge ' + compatibilityClass(plugin.compatibility.status)}>{t(`admin.plugins.${plugin.compatibility.status}`)}</span>
                     <span className="text-xs surface-muted">{plugin.compatibility.message}</span>
                   </div>
                   <dl className="mt-2 grid grid-cols-[auto,1fr] gap-x-2.5 gap-y-0.5 text-xs">
@@ -285,8 +292,8 @@ export default function PluginsPage() {
                 <div>
                   <p className="text-[11px] font-medium uppercase surface-muted">{t('admin.plugins.runtime')}</p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
-                    <span className={'whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] ' + (plugin.runtime_healthy ? 'bg-emerald-100/[0.15] text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' : 'surface-inset text-gray-600 dark:text-gray-300')}>{plugin.runtime_healthy ? t('admin.plugins.healthy') : t('admin.plugins.unhealthy')}</span>
-                    <span className="rounded surface-inset px-1.5 py-0.5 text-[11px] surface-muted">{t('admin.plugins.signature')}: {t(`admin.plugins.${plugin.signature_status}`)}</span>
+                    <span className={'badge ' + (plugin.runtime_healthy ? 'badge-success' : 'badge-gray')}>{plugin.runtime_healthy ? t('admin.plugins.healthy') : t('admin.plugins.unhealthy')}</span>
+                    <span className="badge badge-gray">{t('admin.plugins.signature')}: {t(`admin.plugins.${plugin.signature_status}`)}</span>
                   </div>
                   {plugin.last_error ? <p className="mt-2 break-words text-xs text-red-600 dark:text-red-400">{plugin.last_error}</p>
                     : plugin.runtime_message ? <p className="mt-2 break-words text-xs surface-muted">{plugin.runtime_message}</p> : null}

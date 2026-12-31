@@ -27,15 +27,15 @@ export function PlanModelCatalog({ catalog, dialog, className }: { catalog?: Sal
           <button type="button" className="btn btn-secondary" onClick={() => setOpen(false)}>{t('common.close')}</button>
           <button type="button" className="btn btn-primary" onClick={() => { setOpen(false); navigate('/available-channels') }}>{t('billingRates.viewAvailableChannels')}</button>
         </div>}>
-        <div className="space-y-3 text-xs">
+        <div className="modal-section text-xs">
           <p className="surface-subcard px-3 py-2 leading-5 surface-muted">{t('billingRates.catalogDialogHint')}</p>
           <PlanModelCatalogList catalog={catalog} />
         </div>
       </Dialog>
     </div>
   }
-  return <details className={`surface-subcard space-y-3 p-3 text-xs${className ? ` ${className}` : ''}`}>
-    <summary className="cursor-pointer font-medium">{t('billingRates.models')} · {catalog.models.length}</summary>
+  return <details className={`modal-section text-xs${className ? ` ${className}` : ''}`}>
+    <summary className="cursor-pointer font-medium text-primary-600 dark:text-primary-400">{t('billingRates.models')} · {catalog.models.length}</summary>
     <PlanModelCatalogList catalog={catalog} />
   </details>
 }

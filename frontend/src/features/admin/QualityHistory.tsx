@@ -6,6 +6,7 @@ import { Icon } from '@/components/common/Icon'
 import { PlatformIcon } from '@/components/common/PlatformIcon'
 import { Pagination } from '@/components/common/Pagination'
 import { EmptyState } from '@/components/common/primitives'
+import { NumberFlowValue } from '@/components/common/NumberFlowValue'
 import { useAdminQuery } from './hooks'
 
 function Status({ value }: { value: string }) {
@@ -78,7 +79,7 @@ function Results({ run, plan, ids, toggle }: { run: QualityRun; plan: QualityPla
                 <pre className="surface-subcard mt-1.5 max-h-60 overflow-auto whitespace-pre-wrap break-words p-2.5 font-mono text-[11px]">{item.response}</pre>
               </details>}
             </td>
-            <td className="whitespace-nowrap text-xs tabular-nums">{item.duration_ms == null ? '—' : item.duration_ms + ' ms'}</td>
+            <td className="whitespace-nowrap text-xs tabular-nums">{item.duration_ms == null ? '—' : <NumberFlowValue value={item.duration_ms} suffix=" ms" locales="en-US" />}</td>
             <td><div className="flex items-center gap-2 text-xs">
               <input type="checkbox" aria-label={label + ' ' + item.question_id} checked={checked} disabled={!checked && ids.length >= 4}
                 className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600" onChange={() => toggle(item.id)} />
@@ -140,7 +141,7 @@ export function QualityHistory({ plan, onClose }: { plan: QualityPlan; onClose()
           </span>
           <span className="mt-2 flex items-center justify-between gap-2 text-xs surface-muted">
             <span>{t('admin.qualityInspection.' + run.trigger, { defaultValue: run.trigger })}</span>
-            <span className="tabular-nums">{run.request_count} {t('admin.qualityInspection.requests', { defaultValue: 'requests' })}</span>
+            <span className="tabular-nums"><NumberFlowValue value={run.request_count} suffix={' ' + t('admin.qualityInspection.requests', { defaultValue: 'requests' })} locales="en-US" /></span>
           </span>
         </button>)}
         {history.isLoading ? <p role="status">{t('admin.qualityInspection.loading')}</p> : !runs.length ?

@@ -90,7 +90,7 @@ export default function OAuthCallbackPage() {
       <section className="card w-full max-w-2xl overflow-hidden">
         <div className={'section-head flex-col items-center justify-center gap-2 text-center' + (processing || invalid || error ? ' border-b-0' : '')}>
           {processing && <div role="status" className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" />}
-          <h1 className="text-lg font-semibold text-gray-900 dark:text-white">{t(invalid || error ? 'auth.oauth.invalidCallbackTitle' : 'auth.oauth.callbackTitle')}</h1>
+          <h1 className="text-gradient text-lg font-semibold">{t(invalid || error ? 'auth.oauth.invalidCallbackTitle' : 'auth.oauth.callbackTitle')}</h1>
           <p className="text-sm surface-muted">{t(invalid || error ? 'auth.oauth.invalidCallbackHint' : 'auth.oauth.callbackHint')}</p>
           {(invalid || error) ? <Link className="btn btn-primary mt-2" to="/login">{t('auth.backToLogin')}</Link> : null}
         </div>
@@ -113,7 +113,7 @@ export default function OAuthCallbackPage() {
       <PasswordInput id="callback-confirm" label={t('auth.confirmPassword')} value={confirm} onChange={setConfirm} autoComplete="new-password" />
       {invitationRequired && <Input label={t('auth.invitationCodeLabel')} value={invitation} onChange={setInvitation} />}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      <Button type="submit" className="w-full" loading={busy}>{t('auth.oidc.completeRegistration')}</Button>
+      <Button type="submit" size="lg" className="w-full" loading={busy}>{t('auth.oidc.completeRegistration')}</Button>
     </form>}
   </AuthLayout>
 }

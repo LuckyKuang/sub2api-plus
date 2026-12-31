@@ -9,7 +9,7 @@ import type { SettingsEditorProps } from '../settingsModel'
 const label = 'mb-2 block text-sm font-medium surface-muted'
 const smallLabel = 'mb-1 block text-xs font-medium surface-muted'
 const addButton = 'flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[var(--surface-edge)] text-sm transition-colors hover:border-primary-400 hover:text-primary-600 dark:hover:border-primary-500 dark:hover:text-primary-400 surface-control surface-muted'
-const removeButton = 'rounded p-1 text-red-400 hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 surface-control'
+const removeButton = 'rounded-md p-1 text-red-400 hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 surface-control'
 
 function CustomEndpoints({ items, onChange }: { items: CustomEndpoint[]; onChange: (items: CustomEndpoint[]) => void }) {
   const { t } = useTranslation()
@@ -129,7 +129,7 @@ export default function GeneralSettings({ draft, edit }: SettingsEditorProps) {
         </div>
       </div>
       <div className="section-body space-y-6">
-        <div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50/[0.15] p-4 dark:border-amber-800 dark:bg-amber-900/20">
+        <div className="surface-subcard flex items-center justify-between border-amber-300 p-4">
           <div>
             <h3 className="text-sm font-medium text-gray-900 dark:text-white">{text('backendMode')}</h3>
             <p className="mt-1 text-xs surface-muted">{text('backendModeDescription')}</p>

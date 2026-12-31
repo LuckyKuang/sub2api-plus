@@ -1,3 +1,9 @@
+.usage-page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 2px;
+}
 @media (min-width: 1024px) {
   .usage-workspace .usage-detail-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
   .usage-workspace .usage-detail-tabs > button { flex: none; white-space: nowrap; }

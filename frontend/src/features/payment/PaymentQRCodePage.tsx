@@ -7,6 +7,7 @@ import { useAppStore } from '@/stores/app'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { sanitizeUrl } from '@/utils/url'
 import { Button } from '@/components/common/primitives'
+import { Icon } from '@/components/common/Icon'
 import alipayIcon from '@/assets/icons/alipay.svg'
 import wxpayIcon from '@/assets/icons/wxpay.svg'
 import { isBuiltInAlipayMethod, isBuiltInWxpayMethod } from './paymentUtils'
@@ -85,9 +86,10 @@ function PaymentQRCode({ params }: { params: URLSearchParams }) {
   }
   const title = isBuiltInAlipayMethod(paymentType) ? t('payment.qr.scanAlipay') : isBuiltInWxpayMethod(paymentType) ? t('payment.qr.scanWxpay') : t('payment.qr.scanToPay')
   const hint = isBuiltInAlipayMethod(paymentType) ? t('payment.qr.scanAlipayHint') : isBuiltInWxpayMethod(paymentType) ? t('payment.qr.scanWxpayHint') : ''
-  return <section className="card centered-card state-card max-w-md gap-6 p-5 sm:p-8">
+  return <section className="card centered-card state-card max-w-md gap-6 bg-linear-to-br from-primary-500/[0.06] via-transparent to-cyan-500/[0.05] p-5 sm:p-8">
+    <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-linear-to-br from-cyan-400 to-primary-600 text-white shadow-lg shadow-primary-500/25"><Icon name="creditCard" size="lg" /></span>
     <h2 className="text-xl font-semibold text-gray-900 dark:text-white">{qrUrl ? title : t('payment.qr.payInNewWindow')}</h2>
-    {qrUrl && <div className="w-full rounded-xl border border-[var(--surface-edge)] surface-opaque p-3"><canvas ref={canvas} className="mx-auto h-auto! max-w-full" /></div>}
+    {qrUrl && <div className="w-full rounded-xl border border-primary-500/20 surface-opaque p-3 shadow-sm"><canvas ref={canvas} className="mx-auto h-auto! max-w-full" /></div>}
     {qrUrl && !expired && hint && <p className="text-center text-sm surface-muted">{hint}</p>}
     {expired ? <div className="text-center">
       <p className="text-lg font-medium text-red-500">{t('payment.qr.expired')}</p>

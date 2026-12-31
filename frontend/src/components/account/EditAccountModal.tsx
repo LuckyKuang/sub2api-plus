@@ -3418,7 +3418,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           <label className="input-label">{t('admin.accounts.cnProviders.accountMode.title')}</label>
                           <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <button className={cls([
-                      'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                      'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                       editOpenCodeAccountMode === 'zen'
                         ? 'border-amber-500 bg-amber-50/[0.15] dark:bg-amber-900/20'
                         : 'border-[var(--surface-edge)] hover:border-gray-400 dark:hover:border-gray-600'
@@ -3435,7 +3435,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                               </div>
                             </button>
                             <button className={cls([
-                      'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                      'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                       editOpenCodeAccountMode === 'go'
                         ? 'border-amber-500 bg-amber-50/[0.15] dark:bg-amber-900/20'
                         : 'border-[var(--surface-edge)] hover:border-gray-400 dark:hover:border-gray-600'
@@ -3457,7 +3457,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           <label className="input-label">{t('admin.accounts.cnProviders.accountMode.title')}</label>
                           <div className="mt-2 flex flex-wrap gap-2">
                             {genericAccountModes.map((mode) => (<button className={cls([
-                      'rounded-lg border-2 px-3 py-1.5 text-xs transition-all',
+                      'surface-subcard-interactive rounded-lg border-2 px-3 py-1.5 text-xs transition-all',
                       editAccountMode === mode
                         ? 'border-primary-500 bg-primary-50/[0.15] font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
                         : 'border-[var(--surface-edge)] text-gray-700 hover:border-gray-400 dark:text-gray-300 dark:hover:border-gray-600'
@@ -3482,7 +3482,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           <label className="input-label">{t('admin.accounts.cnProviders.accountMode.title')}</label>
                           <div className="mt-2 flex flex-wrap gap-2">
                             {cnAccountModeOptions.map((opt) => (<button className={cls([
-                      'rounded-lg border-2 px-3 py-1.5 text-xs transition-all',
+                      'surface-subcard-interactive rounded-lg border-2 px-3 py-1.5 text-xs transition-all',
                       editAccountMode === opt.value
                         ? 'border-primary-500 bg-primary-50/[0.15] font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
                         : 'border-[var(--surface-edge)] text-gray-700 hover:border-gray-400 dark:text-gray-300 dark:hover:border-gray-600'
@@ -3497,7 +3497,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           <label className="input-label">{t('admin.accounts.cnProviders.apiProtocol.title')}</label>
                           <div className="mt-2 flex flex-wrap gap-2">
                             {cnProtocolOptions.map((opt) => (<button className={cls([
-                      'rounded-lg border-2 px-3 py-1.5 text-xs transition-all',
+                      'surface-subcard-interactive rounded-lg border-2 px-3 py-1.5 text-xs transition-all',
                       editApiProtocol === opt.value
                         ? 'border-primary-500 bg-primary-50/[0.15] font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
                         : 'border-[var(--surface-edge)] text-gray-700 hover:border-gray-400 dark:text-gray-300 dark:hover:border-gray-600'
@@ -3570,7 +3570,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                       {props.account.platform !== 'antigravity' ? <div className="border-t border-[var(--surface-edge)] pt-4"
                           data-testid={props.account.platform === 'grok' ? 'grok-model-settings' : undefined}>
                           <label className="input-label">{t('admin.accounts.modelRestriction')}</label>
-                          {isOpenAIModelRestrictionDisabled ? <div className="mb-3 rounded-lg bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
+                          {isOpenAIModelRestrictionDisabled ? <div className="mb-3 surface-subcard bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
                               <p className="text-xs text-amber-700 dark:text-amber-400">{t('admin.accounts.openai.modelRestrictionDisabledByPassthrough')}</p>
                             </div> : <Fragment><div className={cls(props.account.platform === 'grok'
                       ? 'mb-4 flex gap-1 rounded-lg border border-[var(--surface-edge)] surface-inset p-1'
@@ -3641,7 +3641,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                                     {allowedModels.length === 0 && modelMappings.length === 0 ? <span>{t('admin.accounts.supportsAllModels')}</span> : null}
                                   </p>
                                 </div> : <div data-testid={props.account.platform === 'grok' ? 'grok-model-mapping-editor' : undefined}>
-                                  <div className={cls(props.account.platform === 'grok' ? 'mb-3' : 'mb-3 rounded-lg bg-purple-50/[0.15] p-3 dark:bg-purple-900/20')}>
+                                  <div className={cls(props.account.platform === 'grok' ? 'mb-3' : 'mb-3 surface-subcard bg-purple-50/[0.15] p-3 dark:bg-purple-900/20')}>
                                     <p className={cls(props.account.platform === 'grok' ? 'text-xs text-gray-500 dark:text-dark-400' : 'text-xs text-purple-700 dark:text-purple-400')}>
                                       {props.account.platform !== 'grok' ? <svg className="mr-1 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                           <path strokeLinecap="round"
@@ -3721,7 +3721,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           </div>
                           <Toggle modelValue={poolModeEnabled} onChange={(v: any) => { update({ poolModeEnabled: v })}} />
                         </div>
-                        {poolModeEnabled ? <div className="rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
+                        {poolModeEnabled ? <div className="surface-subcard bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
                             <p className="text-xs text-blue-700 dark:text-blue-400">
                               <Icon className="mr-1 inline" name="exclamationCircle" size="sm" strokeWidth={2} />
                               {" "}
@@ -3767,7 +3767,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                               modelValue={explicitCacheUpstreamEnabled}
                               onChange={(v: any) => { update({ explicitCacheUpstreamEnabled: v })}} />
                           </div>
-                          {explicitCacheUpstreamEnabled ? <div className="mt-3 rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
+                          {explicitCacheUpstreamEnabled ? <div className="mt-3 surface-subcard bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
                               <p className="text-xs text-blue-700 dark:text-blue-400">
                                 <Icon className="mr-1 inline" name="exclamationCircle" size="sm" strokeWidth={2} />
                                 {" "}
@@ -3796,7 +3796,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           <Toggle modelValue={customErrorCodesEnabled} onChange={(v: any) => { update({ customErrorCodesEnabled: v })}} />
                         </div>
                         {customErrorCodesEnabled ? <div className="space-y-3">
-                            <div className="rounded-lg bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
+                            <div className="surface-subcard bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
                               <p className="text-xs text-amber-700 dark:text-amber-400">
                                 <Icon className="mr-1 inline" name="exclamationTriangle" size="sm" strokeWidth={2} />
                                 {" "}
@@ -3855,7 +3855,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           options={[{ value: 'auto', label: t('admin.accounts.grokMediaEligibility.auto') }, { value: 'enabled', label: t('admin.accounts.grokMediaEligibility.enabled') }, { value: 'disabled', label: t('admin.accounts.grokMediaEligibility.disabled') }]}
                           value={grokMediaEligibilityMode}
                           onChange={(v: any) => { update({ grokMediaEligibilityMode: v })}} />
-                        {grokMediaEligibilityLoading ? <p className="text-xs surface-muted">{t('admin.accounts.grokMediaEligibility.loading')}</p> : grokMediaEligibilityError ? <p className="text-xs text-red-600 dark:text-red-400">{grokMediaEligibilityError}</p> : grokMediaEligibilityState ? <div className="rounded-lg surface-inset p-3 text-xs">
+                        {grokMediaEligibilityLoading ? <p className="text-xs surface-muted">{t('admin.accounts.grokMediaEligibility.loading')}</p> : grokMediaEligibilityError ? <p className="text-xs text-red-600 dark:text-red-400">{grokMediaEligibilityError}</p> : grokMediaEligibilityState ? <div className="surface-subcard p-3 text-xs">
                             <span className="font-medium">{t('admin.accounts.grokMediaEligibility.current')}</span>
                             <span className="ml-1" data-testid="grok-media-eligibility-status">
                               {grokMediaEligibilityState.eligible ? t('admin.accounts.grokMediaEligibility.eligible') : t('admin.accounts.grokMediaEligibility.ineligible')}
@@ -3863,7 +3863,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                               {t(`admin.accounts.grokMediaEligibility.reasons.${grokMediaEligibilityState.reason}`)}
                             </span>
                           </div> : null}
-                        {grokMediaEligibilityMode === 'enabled' ? <div className="rounded-lg bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
+                        {grokMediaEligibilityMode === 'enabled' ? <div className="surface-subcard bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
                             <p className="text-xs text-amber-700 dark:text-amber-400">
                               <Icon className="mr-1 inline" name="exclamationTriangle" size="sm" strokeWidth={2} />
                               {" "}
@@ -3901,7 +3901,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                         <Toggle modelValue={headerOverrideEnabled} onChange={(v: any) => { update({ headerOverrideEnabled: v })}} />
                       </div>
                       {headerOverrideEnabled ? <div className="space-y-3">
-                          <div className="rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
+                          <div className="surface-subcard bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
                             <p className="text-xs text-blue-700 dark:text-blue-400">
                               <Icon className="mr-1 inline" name="exclamationCircle" size="sm" strokeWidth={2} />
                               {" "}
@@ -3916,7 +3916,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                   {(props.account.platform === 'openai' || props.account.platform === 'grok' || props.account.platform === 'stepfun') && props.account.type === 'oauth' ? <div className="modal-section border-t"
                       data-testid={props.account.platform === 'grok' ? 'grok-model-settings' : undefined}>
                       <label className="input-label">{t('admin.accounts.modelRestriction')}</label>
-                      {isOpenAIModelRestrictionDisabled ? <div className="mb-3 rounded-lg bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
+                      {isOpenAIModelRestrictionDisabled ? <div className="mb-3 surface-subcard bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
                           <p className="text-xs text-amber-700 dark:text-amber-400">{t('admin.accounts.openai.modelRestrictionDisabledByPassthrough')}</p>
                         </div> : <Fragment><div className={cls(props.account.platform === 'grok'
                     ? 'mb-4 flex gap-1 rounded-lg border border-[var(--surface-edge)] surface-inset p-1'
@@ -3977,7 +3977,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                                 {allowedModels.length === 0 && modelMappings.length === 0 ? <span>{t('admin.accounts.supportsAllModels')}</span> : null}
                               </p>
                             </div> : <div data-testid={props.account.platform === 'grok' ? 'grok-model-mapping-editor' : undefined}>
-                              <div className={cls(props.account.platform === 'grok' ? 'mb-3' : 'mb-3 rounded-lg bg-purple-50/[0.15] p-3 dark:bg-purple-900/20')}>
+                              <div className={cls(props.account.platform === 'grok' ? 'mb-3' : 'mb-3 surface-subcard bg-purple-50/[0.15] p-3 dark:bg-purple-900/20')}>
                                 <p className={cls(props.account.platform === 'grok' ? 'text-xs text-gray-500 dark:text-dark-400' : 'text-xs text-purple-700 dark:text-purple-400')}>{t('admin.accounts.mapRequestModels')}</p>
                               </div>
                               {props.account.platform === 'grok' ? <div className="mb-1.5 grid grid-cols-[minmax(0,1fr)_1rem_minmax(0,1.2fr)_2rem] gap-1.5 text-xs text-gray-500 dark:text-dark-400 sm:gap-2">
@@ -4141,7 +4141,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                               {allowedModels.length === 0 && modelMappings.length === 0 ? <span>{t('admin.accounts.supportsAllModels')}</span> : null}
                             </p>
                           </div> : <div>
-                            <div className="mb-3 rounded-lg bg-purple-50/[0.15] p-3 dark:bg-purple-900/20">
+                            <div className="mb-3 surface-subcard bg-purple-50/[0.15] p-3 dark:bg-purple-900/20">
                               <p className="text-xs text-purple-700 dark:text-purple-400">
                                 <svg className="mr-1 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                   <path strokeLinecap="round"
@@ -4317,7 +4317,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                           </div>
                           <Toggle modelValue={poolModeEnabled} onChange={(v: any) => { update({ poolModeEnabled: v })}} />
                         </div>
-                        {poolModeEnabled ? <div className="rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
+                        {poolModeEnabled ? <div className="surface-subcard bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
                             <p className="text-xs text-blue-700 dark:text-blue-400">
                               <Icon className="mr-1 inline" name="exclamationCircle" size="sm" strokeWidth={2} />
                               {" "}
@@ -4366,7 +4366,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                   {props.account.platform === 'antigravity' ? <div className="modal-section border-t">
                       <label className="input-label">{t('admin.accounts.modelRestriction')}</label>
                       <div>
-                        <div className="mb-3 rounded-lg bg-purple-50/[0.15] p-3 dark:bg-purple-900/20">
+                        <div className="mb-3 surface-subcard bg-purple-50/[0.15] p-3 dark:bg-purple-900/20">
                           <p className="text-xs text-purple-700 dark:text-purple-400">{t('admin.accounts.mapRequestModels')}</p>
                         </div>
                         <div className="mb-3 flex flex-wrap gap-2">
@@ -4441,7 +4441,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                       <Toggle modelValue={tempUnschedEnabled} onChange={(v: any) => { update({ tempUnschedEnabled: v })}} />
                     </div>
                     {tempUnschedEnabled ? <div className="space-y-3">
-                        <div className="rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
+                        <div className="surface-subcard bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
                           <p className="text-xs text-blue-700 dark:text-blue-400">
                             <Icon className="mr-1 inline" name="exclamationTriangle" size="sm" strokeWidth={2} />
                             {" "}
@@ -4502,7 +4502,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                                       role="radiogroup"
                                       aria-label={t('admin.accounts.tempUnschedulable.scope')}>
                                       {tempUnschedScopeOptions.map((option) => (<button className={cls([
-                              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                              'flex items-center gap-3 surface-subcard-interactive border-2 p-3 text-left transition-all',
                               rule.scope === option.value
                                 ? 'border-primary-500 bg-primary-50/[0.15] dark:bg-primary-900/20'
                                 : 'border-[var(--surface-edge)] hover:border-gray-400 dark:hover:border-gray-600'
@@ -4750,7 +4750,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                       </div>
                     </div> : null}
                   {props.account?.platform === 'openai' && (props.account?.type === 'oauth' || props.account?.type === 'setup-token' || props.account?.type === 'apikey') ? <div className="modal-section border-t">
-                      <div className="overflow-hidden rounded-lg border border-sky-100 bg-sky-50/60 shadow-sm dark:border-sky-900/50 dark:bg-sky-950/20">
+                      <div className="overflow-hidden surface-subcard border-sky-100 bg-sky-50/60 shadow-sm dark:border-sky-900/50 dark:bg-sky-950/20">
                         <div className="flex items-start gap-3 px-4 py-3">
                           <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md surface-inset text-sky-600 shadow-sm ring-1 ring-sky-100 dark:text-sky-300 dark:ring-sky-900/60"><Icon name="sparkles" size="sm" /></div>
                           <div className="min-w-0 flex-1">
@@ -4764,7 +4764,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                         <div className="border-t border-sky-100 surface-inset p-2 dark:border-sky-900/50">
                           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                             {codexImageToolOptions.map((option) => (<button className={cls([
-                        'group flex min-h-[62px] items-start gap-2 rounded-lg border px-3 py-2 text-left transition-all',
+                        'group flex min-h-[62px] items-start gap-2 surface-subcard-interactive border px-3 py-2 text-left transition-all',
                         codexImageToolMode === option.value
                           ? option.selectedCardClass
                           : 'border-transparent bg-transparent text-slate-600 hover:border-[var(--surface-edge)] hover:surface-hover dark:text-slate-300 dark:hover:border-dark-500 dark:hover:surface-hover'
@@ -4817,7 +4817,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                             onChange={(v: any) => { update({ openAIResponsesMode: v })}} />
                         </div>
                       </div>
-                      {openAITextGenerationCapabilityEnabled ? <div className="rounded-lg surface-inset px-3 py-2 text-xs surface-muted"><span className="font-medium">{t(openAIResponsesStatusKey)}</span></div> : <div className="rounded-lg bg-amber-50/[0.15] px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
+                      {openAITextGenerationCapabilityEnabled ? <div className="surface-subcard px-3 py-2 text-xs surface-muted"><span className="font-medium">{t(openAIResponsesStatusKey)}</span></div> : <div className="surface-subcard bg-amber-50/[0.15] px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
                           data-testid="openai-responses-mode-not-applicable">{t('admin.accounts.openai.responsesModeTextDisabledHint')}</div>}
                       <div className="flex items-center justify-between gap-4">
                         <div>
@@ -4831,7 +4831,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                       <div>
                         <label className="input-label mb-2 block">{t('admin.accounts.openai.endpointCapabilities')}</label>
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                          {openAIEndpointCapabilityOptions.map((option) => (<label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--surface-edge)] px-3 py-2 text-sm"
+                          {openAIEndpointCapabilityOptions.map((option) => (<label className="flex cursor-pointer items-center gap-2 surface-subcard-interactive border border-[var(--surface-edge)] px-3 py-2 text-sm"
                               key={option.value}>
                               <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                                 type="checkbox"
@@ -5015,7 +5015,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                     ])}></span>
                         </button>
                       </div>
-                      {isCustomOpenAIBaseUrl(editBaseUrl) && !openAIIgnoreDefaultServiceTierDowngradeEnabled ? <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
+                      {isCustomOpenAIBaseUrl(editBaseUrl) && !openAIIgnoreDefaultServiceTierDowngradeEnabled ? <p className="mt-3 surface-subcard bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
                           data-testid="openai-ignore-default-service-tier-downgrade-custom-base-url-hint">{t('admin.accounts.openai.ignoreDefaultServiceTierDowngradeCustomBaseUrlHint')}</p> : null}
                     </div> : null}
                   {props.account?.platform === 'openai' && (props.account?.type === 'oauth' || props.account?.type === 'setup-token') ? <div className="modal-section border-t">
@@ -5086,7 +5086,7 @@ export function EditAccountModalView({ props, controller }: { props: Props & { a
                             onChange={(v: any) => { update({ openAICompactMode: v })}} />
                         </div>
                       </div>
-                      <div className="rounded-lg surface-inset px-3 py-2 text-xs surface-muted">
+                      <div className="surface-subcard px-3 py-2 text-xs surface-muted">
                         <span className="font-medium">{t(openAICompactStatusKey)}</span>
                         {props.account?.extra?.openai_compact_checked_at ? <span className="ml-2 surface-muted">
                             {t('admin.accounts.openai.compactLastChecked')}

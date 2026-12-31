@@ -101,6 +101,7 @@ import {
   videoModelPriceFamilyRows,
 } from "./groupsVideoModelPricing";
 import { TablePageLayout } from '@/components/layout/TablePageLayout'
+import { PageHead } from '@/components/layout/PageHead'
 import { Icon } from '@/components/common/Icon'
 import { Select } from '@/components/common/Select'
 import { DataTable, type DataColumn as Column } from '@/components/common/DataTable'
@@ -3137,7 +3138,7 @@ function GroupsViewContent({ search }: { search: string }) {
 
   return (
     <>
-      <TablePageLayout filters={<Fragment><div className="filter-bar">
+      <TablePageLayout actions={<PageHead title={t('admin.groups.title')} description={t('admin.groups.description')} />} filters={<Fragment><div className="filter-bar">
                   <div className="filter-bar filter-bar--inline">
                     <div className="filter-field filter-field--search relative">
                       <Icon className="absolute left-3 top-1/2 -translate-y-1/2 surface-muted" name="search" size="md" />
@@ -3197,7 +3198,7 @@ function GroupsViewContent({ search }: { search: string }) {
                   defaultSortOrder="asc"
                   onSortChange={handleSort}
                   slots={{ "cell-name": ({ value }: any) => (<Fragment><span className="font-medium text-gray-900 dark:text-white">{value}</span></Fragment>), "cell-id": ({ value }: any) => (<Fragment><span className="font-mono text-xs surface-muted">#{value}</span></Fragment>), "cell-platform": ({ value }: any) => (<Fragment><span className={cls([
-                      'inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-medium',
+                      'badge gap-1.5',
                       value === 'anthropic'
                         ? 'bg-orange-100/[0.15] text-orange-700 dark:bg-orange-900/30 dark:text-orange-400'
                         : value === 'openai'
@@ -3225,7 +3226,7 @@ function GroupsViewContent({ search }: { search: string }) {
                       {t("admin.groups.platforms." + value, platformLabel(value))}
                     </span></Fragment>), "cell-billing_type": ({ row }: any) => (<Fragment><div className="space-y-1">
                       <span className={cls([
-                        'inline-block rounded-md px-2 py-0.5 text-xs font-medium',
+                        'badge',
                         row.subscription_type === 'subscription'
                           ? 'bg-violet-100/[0.15] text-violet-700 dark:bg-violet-900/30 dark:text-violet-400'
                           : 'surface-inset text-gray-600 dark:text-gray-300',

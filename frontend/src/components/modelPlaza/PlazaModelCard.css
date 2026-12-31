@@ -5,17 +5,30 @@
   flex-direction: column;
   gap: 10px;
   padding: 12px 14px;
+  overflow: hidden;
   border: 1px solid var(--surface-edge);
   border-radius: var(--surface-radius-card);
   background: var(--surface-fill);
+  background-image: linear-gradient(140deg, rgb(var(--console-accent-500, 79 70 229) / calc(.05 * var(--console-card-alpha, 1))), transparent 55%);
   box-shadow: var(--surface-shadow);
   color: var(--surface-text);
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition: transform 200ms cubic-bezier(.2, .8, .2, 1), border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.plaza-model-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background-image: var(--brand-gradient);
+  opacity: .8;
+  pointer-events: none;
 }
 
 .plaza-model-card:hover, .plaza-model-card:focus-within {
-  border-color: var(--console-control-hover-edge);
-  box-shadow: 0 1px 2px rgb(20 24 20 / calc(.05 * var(--console-card-alpha, 1))), 0 16px 34px -24px rgb(20 24 20 / calc(.3 * var(--console-card-alpha, 1)));
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, rgb(var(--console-accent-500, 79 70 229)) 40%, var(--surface-edge));
+  box-shadow: 0 18px 40px -24px rgb(var(--console-accent-500, 79 70 229) / 55%);
 }
 .model-name { font-size: 0.9375rem; line-height: 1.35; font-weight: 650; }
 .open-model { overflow-wrap: anywhere; text-align: left; }
@@ -33,12 +46,21 @@
   border-radius: var(--surface-radius-control);
 }
 
+.model-mark {
+  background-image: linear-gradient(135deg, rgb(var(--console-accent-500, 79 70 229) / calc(.12 * var(--console-card-alpha, 1))), transparent 70%);
+  box-shadow: inset 0 0 0 1px var(--surface-edge);
+}
+
 .model-copy { position: relative; color: var(--surface-muted); }
 .model-copy:hover, .model-copy:focus-visible { background: var(--surface-hover); color: var(--console-accent-readable); }
 .model-prices { margin-top: auto; }
-.price-number { font-size: 0.95rem; line-height: 1.35; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.price-number { font-size: 0.95rem; line-height: 1.35; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--console-accent-readable); overflow-wrap: anywhere; }
 
 .plaza-model-card footer { padding-top: 8px; border-top: 1px solid var(--surface-edge); color: var(--console-accent-readable); }
 @media (max-width: 639px) {
   .plaza-model-card { gap: 8px; padding: 10px 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plaza-model-card { transition: none; }
+  .plaza-model-card:hover, .plaza-model-card:focus-within { transform: none; }
 }

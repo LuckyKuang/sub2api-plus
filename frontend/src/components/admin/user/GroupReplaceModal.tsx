@@ -70,7 +70,7 @@ export default function GroupReplaceModal(props: Props) {
           {submitting ? t('common.saving') : t('admin.users.replaceGroupConfirm')}
         </button>
       </div></>}>
-      {props.oldGroup ? <div className="space-y-4">
+      {props.oldGroup ? <div className="modal-section">
         <p className="text-sm surface-muted">{t('admin.users.replaceGroupHint', { old: props.oldGroup.name })}</p>
         <div className="surface-subcard p-3">
           <div className="flex items-center gap-2">
@@ -82,7 +82,7 @@ export default function GroupReplaceModal(props: Props) {
         </div>
         {availableGroups.length > 0 ? <div className="max-h-64 space-y-2 overflow-y-auto">
           {availableGroups.map(group => (
-            <label className={cls("flex cursor-pointer items-center gap-3 rounded-lg border-2 p-3 transition-all", selectedGroupId === group.id
+            <label className={cls("flex cursor-pointer items-center gap-3 surface-subcard-interactive border-2 p-3", selectedGroupId === group.id
               ? 'border-primary-400 bg-primary-50/50 dark:border-primary-500 dark:bg-primary-900/20'
               : 'border-[var(--surface-edge)] hover:border-[var(--surface-edge)] dark:hover:border-dark-500')}
               key={group.id}>
@@ -102,7 +102,7 @@ export default function GroupReplaceModal(props: Props) {
               </div>
             </label>
           ))}
-        </div> : <div className="py-6 text-center text-sm surface-muted">{t('admin.users.noOtherGroups')}</div>}
+        </div> : <div className="state-card text-sm surface-muted">{t('admin.users.noOtherGroups')}</div>}
       </div> : null}
     </BaseDialog>
   )

@@ -70,9 +70,9 @@ export function OpsConcurrencyCard({ platform, groupId }: { platform: string; gr
   })
   const rows = query.data?.rows ?? []
   const dimension = users ? 'byUser' : groupId ? 'byAccount' : platform ? 'byGroup' : 'byPlatform'
-  return <div data-testid="ops-concurrency-card" className="card flex h-[360px] min-w-0 flex-col overflow-hidden">
+  return <div data-testid="ops-concurrency-card" className="card tone-indigo flex h-[360px] min-w-0 flex-col overflow-hidden">
     <div className="section-head flex shrink-0 items-center justify-between gap-3">
-      <h3 className="card-title flex items-center gap-2"><Icon name="bolt" className="text-blue-500" />{t('admin.ops.concurrency.title')}</h3>
+      <h3 className="card-title flex items-center gap-2"><Icon name="bolt" className="text-indigo-500" />{t('admin.ops.concurrency.title')}</h3>
       <div className="flex items-center gap-2">
         <button type="button" className="surface-control flex rounded-lg px-2 py-1 hover:surface-hover" aria-pressed={users}
           title={t(users ? 'admin.ops.concurrency.switchToPlatform' : 'admin.ops.concurrency.switchToUser')} onClick={() => setUsers(!users)}><Icon name="user" size="xs" /></button>
@@ -91,7 +91,7 @@ export function OpsConcurrencyCard({ platform, groupId }: { platform: string; gr
         {!rows.length ? <div className="flex flex-1 items-center justify-center text-sm surface-muted">{t(query.isLoading ? 'common.loading' : 'admin.ops.concurrency.empty')}</div> :
           <div className="custom-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto p-3">{rows.map(row => {
             const pct = Math.round(row.load_percentage)
-            const tone = pct >= 90 ? 'bg-red-500 dark:bg-red-600' : pct >= 70 ? 'bg-orange-500 dark:bg-orange-600' : pct >= 50 ? 'bg-yellow-500 dark:bg-yellow-600' : 'bg-green-500 dark:bg-green-600'
+            const tone = pct >= 90 ? 'bg-rose-500 dark:bg-rose-600' : pct >= 70 ? 'bg-orange-500 dark:bg-orange-600' : pct >= 50 ? 'bg-amber-500 dark:bg-amber-600' : 'bg-emerald-500 dark:bg-emerald-600'
             return <div key={row.key} className="surface-subcard p-3 text-[10px] tabular-nums">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="truncate text-[11px] font-bold" title={row.name}>{row.name}</span>

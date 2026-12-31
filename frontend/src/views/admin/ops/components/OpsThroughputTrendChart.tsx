@@ -10,6 +10,7 @@ import type { OpsThroughputGroupBreakdownItem, OpsThroughputPlatformBreakdownIte
 import type { ChartState } from '../types'
 import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'
 import { formatNumber } from '@/utils/format'
+import { chartGradient } from '@/components/charts/chartFormat'
 import { HelpTooltip } from '@/components/common/HelpTooltip'
 import { EmptyState } from '@/components/common/primitives'
 
@@ -51,12 +52,12 @@ export default function OpsThroughputTrendChart(props: Props) {
 
   const isDarkMode = useDocumentDarkMode()
   const colors = {
-    blue: '#3b82f6',
-    blueAlpha: '#3b82f620',
+    blue: '#4f46e5',
+    blueAlpha: chartGradient('#4f46e5', 0.24),
     green: '#10b981',
-    greenAlpha: '#10b98120',
-    grid: isDarkMode ? '#404040' : '#e5e5e5',
-    text: isDarkMode ? '#e5e5e5' : '#525252'
+    greenAlpha: chartGradient('#10b981', 0.2),
+    grid: isDarkMode ? '#272d52' : '#e6e8f4',
+    text: isDarkMode ? '#8b91b8' : '#7a7f9a'
   }
 
   const totalRequests = sumNumbers(props.points.map((p) => p.request_count))
@@ -174,7 +175,7 @@ export default function OpsThroughputTrendChart(props: Props) {
         <div className="section-head flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
           data-testid="throughput-chart-header">
           <h3 className="card-title flex min-w-0 items-center gap-2">
-            <svg className="h-4 w-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg className="h-4 w-4 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
             </svg>
             {" "}
@@ -184,9 +185,9 @@ export default function OpsThroughputTrendChart(props: Props) {
           </h3>
           <div className="flex w-full min-w-0 flex-wrap items-center gap-2 text-xs sm:w-auto sm:justify-end surface-muted"
             data-testid="throughput-chart-toolbar">
-            <span className="flex shrink-0 items-center gap-1"><span className="console-data-mark h-2 w-2 rounded-full bg-blue-500"></span>QPS</span>
+            <span className="flex shrink-0 items-center gap-1"><span className="console-data-mark h-2 w-2 rounded-full bg-indigo-500"></span>QPS</span>
             <span className="flex shrink-0 items-center gap-1">
-              <span className="console-data-mark h-2 w-2 rounded-full bg-green-500"></span>
+              <span className="console-data-mark h-2 w-2 rounded-full bg-emerald-500"></span>
               {t('admin.ops.tpsK')}
             </span>
             {!props.fullscreen ? <Fragment><button className="inline-flex shrink-0 items-center rounded-lg border border-[var(--surface-edge)] px-2 py-1 text-[11px] font-semibold hover:surface-hover disabled:opacity-50 surface-control surface-muted"

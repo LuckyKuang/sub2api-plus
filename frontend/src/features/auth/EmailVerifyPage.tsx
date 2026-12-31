@@ -145,7 +145,7 @@ export default function EmailVerifyPage() {
     </button>}>
     {!hasData && !pendingFlow ? <div role="alert" className="modal-section border-amber-200 bg-amber-50/[0.15] dark:border-amber-800/50 dark:bg-amber-900/20">
       <div className="flex items-start gap-3">
-        <Icon name="exclamationCircle" size="md" className="shrink-0 text-amber-500" />
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-amber-400 to-amber-600 text-white shadow-lg shadow-amber-500/25"><Icon name="exclamationCircle" size="md" /></span>
         <div className="text-sm text-amber-700 dark:text-amber-400">
           <p className="font-medium">{t('auth.sessionExpired')}</p><p className="mt-1">{t('auth.sessionExpiredDesc')}</p>
         </div>
@@ -159,7 +159,7 @@ export default function EmailVerifyPage() {
         <p className="input-hint text-center">{t('auth.verificationCodeHint')}</p>
       </div>
       {sent && <div role="status" className="modal-section border-green-200 bg-green-50/[0.15] dark:border-green-800/50 dark:bg-green-900/20">
-        <div className="flex items-start gap-3"><Icon name="checkCircle" size="md" className="shrink-0 text-green-500" />
+        <div className="flex items-start gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-emerald-400 to-emerald-600 text-white shadow-lg shadow-emerald-500/25"><Icon name="checkCircle" size="md" /></span>
           <p className="text-sm text-green-700 dark:text-green-400">{t('auth.codeSentSuccess')}</p>
         </div>
       </div>}
@@ -169,7 +169,7 @@ export default function EmailVerifyPage() {
       {pendingFlow && settings && (actionCaptcha || turnstile) && <CaptchaWidget ref={createCaptcha} settings={settings}
         onVerify={() => { setCreateVerified(true); setError('') }} onExpire={() => { setCreateVerified(false); setError(t('auth.turnstileExpired')) }}
         onError={() => { setCreateVerified(false); setError(t('auth.turnstileFailed')) }} />}
-      <Button type="submit" className="w-full" loading={busy} disabled={!settings || !code || (pendingFlow && turnstile && !createVerified)}
+      <Button type="submit" size="lg" className="w-full" loading={busy} disabled={!settings || !code || (pendingFlow && turnstile && !createVerified)}
         icon={<Icon name="checkCircle" size="md" className="mr-2" />}>{busy ? t('auth.verifying') : t('auth.verifyAndCreate')}</Button>
       <div className="text-center">
         {countdown > 0 ? <button type="button" disabled className="cursor-not-allowed text-sm surface-muted">

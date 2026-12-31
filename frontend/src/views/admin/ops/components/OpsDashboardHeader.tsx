@@ -12,6 +12,7 @@ import { formatDateTimeLocalInput, formatNumber } from '@/utils/format'
 import { formatMemorySizeMB } from '../utils/opsFormatters'
 import { Select } from '@/components/common/Select'
 import { Icon } from '@/components/common/Icon'
+import { NumberFlowValue } from '@/components/common/NumberFlowValue'
 import { HelpTooltip } from '@/components/common/HelpTooltip'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
 import { DateTimePicker } from '@/components/common/DateTimePicker'
@@ -272,18 +273,15 @@ export default function OpsDashboardHeader(rawProps: Props) {
   function getThresholdColorClass(level: ThresholdLevel): string {
     switch (level) {
       case 'critical':
-        return 'text-red-600 dark:text-red-400'
+        return 'text-rose-600 dark:text-rose-400'
       case 'warning':
-        return 'text-yellow-600 dark:text-yellow-400'
+        return 'text-amber-600 dark:text-amber-400'
       default:
-        return 'text-green-600 dark:text-green-400'
+        return 'text-emerald-600 dark:text-emerald-400'
     }
   }
 
   // --- Realtime / Overview labels ---
-
-  const totalRequestsLabel = formatNumber(overview?.request_count_total ?? 0)
-  const totalTokensLabel = formatNumber(overview?.token_consumed ?? 0)
 
   const [realtimeTrafficSummary, setRealtimeTrafficSummary] = useState<OpsRealtimeTrafficSummary | null>(null)
   const [, setRealtimeTrafficLoading] = useState(false)
@@ -478,21 +476,21 @@ export default function OpsDashboardHeader(rawProps: Props) {
   })()
 
   const healthScoreColor = (() => {
-    if (isSystemIdle) return '#9ca3af' // gray-400
+    if (isSystemIdle) return '#94a3b8'
     const score = healthScoreValue
-    if (score == null) return '#9ca3af'
-    if (score >= 90) return '#10b981' // green
-    if (score >= 60) return '#f59e0b' // yellow
-    return '#ef4444' // red
+    if (score == null) return '#94a3b8'
+    if (score >= 90) return '#10b981'
+    if (score >= 60) return '#f59e0b'
+    return '#f43f5e'
   })()
 
   const healthScoreClass = (() => {
     if (isSystemIdle) return 'text-gray-400'
     const score = healthScoreValue
     if (score == null) return 'text-gray-400'
-    if (score >= 90) return 'text-green-500'
-    if (score >= 60) return 'text-yellow-500'
-    return 'text-red-500'
+    if (score >= 90) return 'text-emerald-500'
+    if (score >= 60) return 'text-amber-500'
+    return 'text-rose-500'
   })()
 
   const circleSize = props.fullscreen ? 140 : 100
@@ -687,7 +685,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
     const v = cpuPercentValue
     if (v == null) return 'text-gray-900 dark:text-white'
     if (v >= 95) return 'text-rose-600 dark:text-rose-400'
-    if (v >= 80) return 'text-yellow-600 dark:text-yellow-400'
+    if (v >= 80) return 'text-amber-600 dark:text-amber-400'
     return 'text-emerald-600 dark:text-emerald-400'
   })()
 
@@ -700,7 +698,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
     const v = memPercentValue
     if (v == null) return 'text-gray-900 dark:text-white'
     if (v >= 95) return 'text-rose-600 dark:text-rose-400'
-    if (v >= 85) return 'text-yellow-600 dark:text-yellow-400'
+    if (v >= 85) return 'text-amber-600 dark:text-amber-400'
     return 'text-emerald-600 dark:text-emerald-400'
   })()
 
@@ -745,7 +743,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
     if (systemMetrics?.db_ok === false) return 'text-rose-600 dark:text-rose-400'
     if (dbUsagePercent != null) {
       if (dbUsagePercent >= 90) return 'text-rose-600 dark:text-rose-400'
-      if (dbUsagePercent >= 70) return 'text-yellow-600 dark:text-yellow-400'
+      if (dbUsagePercent >= 70) return 'text-amber-600 dark:text-amber-400'
       return 'text-emerald-600 dark:text-emerald-400'
     }
     if (systemMetrics?.db_ok === true) return 'text-emerald-600 dark:text-emerald-400'
@@ -788,7 +786,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
     if (systemMetrics?.redis_ok === false) return 'text-rose-600 dark:text-rose-400'
     if (redisUsagePercent != null) {
       if (redisUsagePercent >= 90) return 'text-rose-600 dark:text-rose-400'
-      if (redisUsagePercent >= 70) return 'text-yellow-600 dark:text-yellow-400'
+      if (redisUsagePercent >= 70) return 'text-amber-600 dark:text-amber-400'
       return 'text-emerald-600 dark:text-emerald-400'
     }
     if (systemMetrics?.redis_ok === true) return 'text-emerald-600 dark:text-emerald-400'
@@ -829,7 +827,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
       case 'ok':
         return 'text-emerald-600 dark:text-emerald-400'
       case 'warning':
-        return 'text-yellow-600 dark:text-yellow-400'
+        return 'text-amber-600 dark:text-amber-400'
       case 'critical':
         return 'text-rose-600 dark:text-rose-400'
       default:
@@ -874,7 +872,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
       case 'ok':
         return 'text-emerald-600 dark:text-emerald-400'
       case 'warn':
-        return 'text-yellow-600 dark:text-yellow-400'
+        return 'text-amber-600 dark:text-amber-400'
       default:
         return 'text-gray-900 dark:text-white'
     }
@@ -898,7 +896,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                 data-testid="ops-toolbar">
                 <div className="ops-toolbar-summary flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <h1 className="page-head-title flex items-center gap-2 text-xl font-black text-gray-900 dark:text-white">
-                    <svg className="h-6 w-6 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg className="h-6 w-6 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round"
                         strokeLinejoin="round"
                         strokeWidth="2"
@@ -910,7 +908,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                   {!props.fullscreen ? <div className="flex flex-wrap items-center gap-2 text-xs surface-muted">
                       <span className="flex items-center gap-1.5" title={props.loading ? t('admin.ops.loadingText') : t('admin.ops.ready')}>
                         <span className="relative flex h-2 w-2">
-                          <span className={cls("console-data-mark relative inline-flex h-2 w-2 rounded-full", props.loading ? 'bg-gray-400' : 'bg-green-500')}></span>
+                          <span className={cls("console-data-mark relative inline-flex h-2 w-2 rounded-full", props.loading ? 'bg-gray-400' : 'bg-emerald-500')}></span>
                         </span>
                         {" "}
                         {props.loading ? t('admin.ops.loadingText') : t('admin.ops.ready')}
@@ -952,7 +950,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                         </svg>
                       </button> : null}
                     {!props.fullscreen ? <div className="ops-toolbar-separator mx-1 hidden h-4 w-[1px] bg-[var(--surface-edge)] sm:block"></div> : null}
-                    {!props.fullscreen ? <button className="flex h-8 items-center gap-1.5 rounded-lg bg-blue-100/[0.15] px-3 text-xs font-bold text-blue-700 transition-colors hover:bg-blue-200/25 dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50"
+                    {!props.fullscreen ? <button className="flex h-8 items-center gap-1.5 rounded-lg bg-primary-500/[0.12] px-3 text-xs font-bold text-primary-700 transition-colors hover:bg-primary-500/20 dark:bg-primary-900/30 dark:text-primary-300 dark:hover:bg-primary-900/50"
                         type="button"
                         title={t('admin.ops.alertRules.title')}
                         onClick={() => emit('openAlertRules')}>
@@ -1008,22 +1006,22 @@ export default function OpsDashboardHeader(rawProps: Props) {
                                 <div className="pointer-events-none absolute left-1/2 top-full z-50 mt-2 w-72 -translate-x-1/2 opacity-0 transition-opacity duration-200 group-hover:pointer-events-auto group-hover:opacity-100 md:left-full md:top-0 md:ml-2 md:mt-0 md:translate-x-0">
                                   <div className="surface-panel rounded-lg border border-[var(--surface-edge)] p-4">
                                     <h4 className="mb-3 flex items-center gap-2 border-b border-[var(--surface-edge)] pb-2 text-sm font-bold text-gray-900 dark:text-white">
-                                      <Icon className="text-blue-500" name="brain" size="sm" />
+                                      <Icon className="text-indigo-500" name="brain" size="sm" />
                                       {" "}
                                       {t('admin.ops.diagnosis.title')}
                                     </h4>
                                     <div className="space-y-3">
                                       {diagnosisReport.map((item, idx) => (<div className="flex gap-3" key={idx}>
                                           <div className="mt-0.5 shrink-0">
-                                            {item.type === 'critical' ? <svg className="h-4 w-4 text-red-500" fill="currentColor" viewBox="0 0 20 20">
+                                            {item.type === 'critical' ? <svg className="h-4 w-4 text-rose-500" fill="currentColor" viewBox="0 0 20 20">
                                                 <path fillRule="evenodd"
                                                   d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
                                                   clipRule="evenodd"></path>
-                                              </svg> : item.type === 'warning' ? <svg className="h-4 w-4 text-yellow-500" fill="currentColor" viewBox="0 0 20 20">
+                                              </svg> : item.type === 'warning' ? <svg className="h-4 w-4 text-amber-500" fill="currentColor" viewBox="0 0 20 20">
                                                 <path fillRule="evenodd"
                                                   d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
                                                   clipRule="evenodd"></path>
-                                              </svg> : <svg className="h-4 w-4 text-blue-500" fill="currentColor" viewBox="0 0 20 20">
+                                              </svg> : <svg className="h-4 w-4 text-indigo-500" fill="currentColor" viewBox="0 0 20 20">
                                                 <path fillRule="evenodd"
                                                   d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 100 2 1 1 0 000-2zm-1 3a1 1 0 012 0v4a1 1 0 11-2 0v-4z"
                                                   clipRule="evenodd"></path>
@@ -1032,7 +1030,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                                           <div className="flex-1">
                                             <div className="text-xs font-semibold text-gray-900 dark:text-white">{item.message}</div>
                                             <div className="mt-0.5 text-[11px] surface-muted">{item.impact}</div>
-                                            {item.action ? <div className="mt-1 text-[11px] text-blue-600 dark:text-blue-400 flex items-center gap-1"><Icon name="lightbulb" size="xs" />{" "}{item.action}</div> : null}
+                                            {item.action ? <div className="mt-1 text-[11px] text-primary-600 dark:text-primary-400 flex items-center gap-1"><Icon name="lightbulb" size="xs" />{" "}{item.action}</div> : null}
                                           </div>
                                         </div>))}
                                     </div>
@@ -1079,15 +1077,15 @@ export default function OpsDashboardHeader(rawProps: Props) {
                                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                                   <div className="flex items-center gap-2">
                                     <div className="relative flex h-3 w-3 shrink-0">
-                                      <span className="console-data-mark absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-400 opacity-75"></span>
-                                      <span className="console-data-mark relative inline-flex h-3 w-3 rounded-full bg-blue-500"></span>
+                                      <span className="console-data-mark absolute inline-flex h-full w-full animate-ping rounded-full bg-indigo-400 opacity-75"></span>
+                                      <span className="console-data-mark relative inline-flex h-3 w-3 rounded-full bg-indigo-500"></span>
                                     </div>
                                     <h3 className="text-xs font-bold uppercase tracking-wider surface-muted">{t('admin.ops.realtime.title')}</h3>
                                     {!props.fullscreen ? <HelpTooltip content={t('admin.ops.tooltips.qps')} /> : null}
                                   </div>
                                   <div className="flex flex-wrap gap-1">
                                     {availableRealtimeWindows.map((window) => (<button className={cls("rounded px-1.5 py-0.5 text-[9px] font-bold transition-colors sm:px-2 sm:text-[10px] surface-control", realtimeWindow === window
-                                  ? 'bg-blue-500 text-white'
+                                  ? 'bg-primary-600 text-white'
                                   : 'surface-field text-gray-600 hover:bg-gray-300 dark:text-gray-400 dark:hover:surface-hover')}
                                         type="button"
                                         onClick={() => { changeRealtimeWindow(window) }}
@@ -1099,11 +1097,11 @@ export default function OpsDashboardHeader(rawProps: Props) {
                                     <div className={cls([props.fullscreen ? 'text-xs' : 'text-[10px]', 'font-bold uppercase text-gray-400'])}>{t('admin.ops.current')}</div>
                                     <div className="mt-0.5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
                                       <div className="flex items-baseline gap-1.5">
-                                        <span className={cls([props.fullscreen ? 'text-4xl' : 'text-xl sm:text-2xl', 'font-black text-gray-900 dark:text-white'])}>{displayRealTimeQps.toFixed(1)}</span>
+                                        <NumberFlowValue value={displayRealTimeQps} format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }} className={cls([props.fullscreen ? 'text-4xl' : 'text-xl sm:text-2xl', 'font-black text-gray-900 dark:text-white'])} />
                                         <span className={cls([props.fullscreen ? 'text-sm' : 'text-xs', 'font-bold surface-muted'])}>QPS</span>
                                       </div>
                                       <div className="flex items-baseline gap-1.5">
-                                        <span className={cls([props.fullscreen ? 'text-4xl' : 'text-xl sm:text-2xl', 'font-black text-gray-900 dark:text-white'])}>{displayRealTimeTps.toFixed(1)}</span>
+                                        <NumberFlowValue value={displayRealTimeTps} format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }} className={cls([props.fullscreen ? 'text-4xl' : 'text-xl sm:text-2xl', 'font-black text-gray-900 dark:text-white'])} />
                                         <span className={cls([props.fullscreen ? 'text-sm' : 'text-xs', 'font-bold surface-muted'])}>{t('admin.ops.tps')}</span>
                                       </div>
                                     </div>
@@ -1140,7 +1138,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                                     <svg className="h-full w-full" viewBox="0 0 280 32" preserveAspectRatio="none">
                                       <path d="M0 16 Q 20 16, 40 16 T 80 16 T 120 10 T 160 22 T 200 16 T 240 16 T 280 16"
                                         fill="none"
-                                        stroke="#3b82f6"
+                                        stroke="#4f46e5"
                                         strokeWidth="2"
                                         vectorEffect="non-scaling-stroke">
                                         <animate attributeName="d"
@@ -1253,7 +1251,7 @@ export default function OpsDashboardHeader(rawProps: Props) {
                                   <div className="text-[10px] font-bold uppercase tracking-wider surface-muted">{t('admin.ops.jobs')}</div>
                                   {!props.fullscreen ? <HelpTooltip content={t('admin.ops.tooltips.jobs')} /> : null}
                                 </div>
-                                {!props.fullscreen ? <button className="text-[10px] font-bold text-blue-500 hover:underline surface-control" type="button" onClick={openJobsDetails}>{t('admin.ops.requestDetails.details')}</button> : null}
+                                {!props.fullscreen ? <button className="text-[10px] font-bold text-primary-600 hover:underline surface-control" type="button" onClick={openJobsDetails}>{t('admin.ops.requestDetails.details')}</button> : null}
                               </div>
                               <div className={cls("mt-0.5 text-base font-black", jobsStatusClass)}>{jobsStatusLabel}</div>
                               {!props.fullscreen ? <div className="mt-0.5 truncate text-[10px] surface-muted"
@@ -1270,24 +1268,24 @@ export default function OpsDashboardHeader(rawProps: Props) {
                           </div>
                         </div>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:h-full lg:col-span-7 lg:grid-cols-3">
-                          <div className="card p-4" style={{ order: "1" }}>
-                            <div className="flex items-center justify-between">
+                          <div className="card kpi-card tone-indigo" style={{ order: "1" }}>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-1">
                                 <span className="text-[10px] font-bold uppercase surface-muted">{t('admin.ops.requestsTitle')}</span>
                                 {!props.fullscreen ? <HelpTooltip content={t('admin.ops.tooltips.totalRequests')} /> : null}
                               </div>
-                              {!props.fullscreen ? <button className="text-[10px] font-bold text-blue-500 hover:underline surface-control"
+                              {!props.fullscreen ? <button className="text-[10px] font-bold text-primary-600 hover:underline surface-control"
                                   type="button"
                                   onClick={() => openDetails({ title: t('admin.ops.requestDetails.title') })}>{t('admin.ops.requestDetails.details')}</button> : null}
                             </div>
                             <div className="mt-2 space-y-2 text-xs">
                               <div className="flex justify-between">
                                 <span className="surface-muted">{t('admin.ops.requests')}:</span>
-                                <span className="font-bold text-gray-900 dark:text-white">{totalRequestsLabel}</span>
+                                <NumberFlowValue value={overview.request_count_total ?? 0} className="font-bold text-gray-900 dark:text-white" />
                               </div>
                               <div className="flex justify-between">
                                 <span className="surface-muted">{t('admin.ops.tokens')}:</span>
-                                <span className="font-bold text-gray-900 dark:text-white">{totalTokensLabel}</span>
+                                <NumberFlowValue value={overview.token_consumed ?? 0} className="font-bold text-gray-900 dark:text-white" />
                               </div>
                               <div className="flex justify-between">
                                 <span className="surface-muted">{t('admin.ops.avgQps')}:</span>
@@ -1299,43 +1297,41 @@ export default function OpsDashboardHeader(rawProps: Props) {
                               </div>
                             </div>
                           </div>
-                          <div className="card p-4" style={{ order: "2" }}>
-                            <div className="flex items-center justify-between">
+                          <div className="card kpi-card tone-emerald" style={{ order: "2" }}>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-2">
                                 <span className="text-[10px] font-bold uppercase surface-muted">{t('admin.ops.sla')}</span>
                                 {!props.fullscreen ? <HelpTooltip content={t('admin.ops.tooltips.sla')} /> : null}
-                                <span className={cls("console-data-mark h-1.5 w-1.5 rounded-full", getSLAThresholdLevel(slaPercent) === 'critical' ? 'bg-red-500' : getSLAThresholdLevel(slaPercent) === 'warning' ? 'bg-yellow-500' : 'bg-green-500')}></span>
+                                <span className={cls("console-data-mark h-1.5 w-1.5 rounded-full", getSLAThresholdLevel(slaPercent) === 'critical' ? 'bg-rose-500' : getSLAThresholdLevel(slaPercent) === 'warning' ? 'bg-amber-500' : 'bg-emerald-500')}></span>
                               </div>
-                              {!props.fullscreen ? <button className="text-[10px] font-bold text-blue-500 hover:underline surface-control"
+                              {!props.fullscreen ? <button className="text-[10px] font-bold text-primary-600 hover:underline surface-control"
                                   type="button"
                                   onClick={() => openDetails({ title: t('admin.ops.requestDetails.title'), kind: 'error' })}>{t('admin.ops.requestDetails.details')}</button> : null}
                             </div>
-                            <div className={cls("mt-2 text-3xl font-black", getThresholdColorClass(getSLAThresholdLevel(slaPercent)))}>{slaPercent == null ? '-' : `${slaPercent.toFixed(3)}%`}</div>
+                            <div className={cls("mt-2 text-3xl font-black", getThresholdColorClass(getSLAThresholdLevel(slaPercent)))}>{slaPercent == null ? '-' : <NumberFlowValue value={slaPercent} format={{ minimumFractionDigits: 3, maximumFractionDigits: 3 }} suffix="%" />}</div>
                             <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-700">
-                              <div className={cls("console-data-mark h-full transition-all", getSLAThresholdLevel(slaPercent) === 'critical' ? 'bg-red-500' : getSLAThresholdLevel(slaPercent) === 'warning' ? 'bg-yellow-500' : 'bg-green-500')}
+                              <div className={cls("console-data-mark h-full transition-all", getSLAThresholdLevel(slaPercent) === 'critical' ? 'bg-rose-500' : getSLAThresholdLevel(slaPercent) === 'warning' ? 'bg-amber-500' : 'bg-emerald-500')}
                                 style={sty({ width: `${Math.max((slaPercent ?? 0) - 90, 0) * 10}%` })}></div>
                             </div>
                             <div className="mt-3 text-xs">
                               <div className="flex justify-between">
                                 <span className="surface-muted">{t('admin.ops.exceptions')}:</span>
-                                <span className="font-bold text-gray-900 dark:text-white">
-                                  {formatNumber((overview.request_count_sla ?? 0) - (overview.success_count ?? 0))}
-                                </span>
+                                <NumberFlowValue value={(overview.request_count_sla ?? 0) - (overview.success_count ?? 0)} className="font-bold text-gray-900 dark:text-white" />
                               </div>
                             </div>
                           </div>
-                          <div className="card p-4" style={{ order: "4" }}>
-                            <div className="flex items-center justify-between">
+                          <div className="card kpi-card tone-cyan" style={{ order: "4" }}>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-1">
                                 <span className="text-[10px] font-bold uppercase surface-muted">{t('admin.ops.latencyDuration')}</span>
                                 {!props.fullscreen ? <HelpTooltip content={t('admin.ops.tooltips.latency')} /> : null}
                               </div>
-                              {!props.fullscreen ? <button className="text-[10px] font-bold text-blue-500 hover:underline surface-control"
+                              {!props.fullscreen ? <button className="text-[10px] font-bold text-primary-600 hover:underline surface-control"
                                   type="button"
                                   onClick={() => openDetails({ title: t('admin.ops.latencyDuration'), sort: 'duration_desc' })}>{t('admin.ops.requestDetails.details')}</button> : null}
                             </div>
                             <div className="mt-2 flex items-baseline gap-2">
-                              <div className="text-3xl font-black text-gray-900 dark:text-white">{durationP99Ms ?? '-'}</div>
+                              <div className="text-3xl font-black text-gray-900 dark:text-white">{durationP99Ms == null ? '-' : <NumberFlowValue value={durationP99Ms} format={{ useGrouping: false }} />}</div>
                               <span className="text-xs font-bold surface-muted">ms (P99)</span>
                             </div>
                             <div className="mt-3 grid grid-cols-1 gap-x-3 gap-y-1 text-xs 2xl:grid-cols-2">
@@ -1366,18 +1362,18 @@ export default function OpsDashboardHeader(rawProps: Props) {
                               </div>
                             </div>
                           </div>
-                          <div className="card p-4" style={{ order: "5" }}>
-                            <div className="flex items-center justify-between">
+                          <div className="card kpi-card tone-amber" style={{ order: "5" }}>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-1">
                                 <span className="text-[10px] font-bold uppercase surface-muted">TTFT</span>
                                 {!props.fullscreen ? <HelpTooltip content={t('admin.ops.tooltips.ttft')} /> : null}
                               </div>
-                              {!props.fullscreen ? <button className="text-[10px] font-bold text-blue-500 hover:underline surface-control"
+                              {!props.fullscreen ? <button className="text-[10px] font-bold text-primary-600 hover:underline surface-control"
                                   type="button"
                                   onClick={() => openDetails({ title: t('admin.ops.ttftLabel'), kind: 'success', sort: 'ttft_desc' })}>{t('admin.ops.requestDetails.details')}</button> : null}
                             </div>
                             <div className="mt-2 flex items-baseline gap-2">
-                              <div className={cls("text-3xl font-black", getThresholdColorClass(getTTFTThresholdLevel(ttftP99Ms)))}>{ttftP99Ms ?? '-'}</div>
+                              <div className={cls("text-3xl font-black", getThresholdColorClass(getTTFTThresholdLevel(ttftP99Ms)))}>{ttftP99Ms == null ? '-' : <NumberFlowValue value={ttftP99Ms} format={{ useGrouping: false }} />}</div>
                               <span className="text-xs font-bold surface-muted">ms (P99)</span>
                             </div>
                             <div className="mt-3 grid grid-cols-1 gap-x-3 gap-y-1 text-xs 2xl:grid-cols-2">
@@ -1408,58 +1404,58 @@ export default function OpsDashboardHeader(rawProps: Props) {
                               </div>
                             </div>
                           </div>
-                          <div className="card p-4" style={{ order: "3" }}>
-                            <div className="flex items-center justify-between">
+                          <div className="card kpi-card tone-rose" style={{ order: "3" }}>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-1">
                                 <span className="text-[10px] font-bold uppercase surface-muted">{t('admin.ops.requestErrors')}</span>
                                 {!props.fullscreen ? <HelpTooltip content={t('admin.ops.tooltips.errors')} /> : null}
                               </div>
-                              {!props.fullscreen ? <button className="text-[10px] font-bold text-blue-500 hover:underline surface-control"
+                              {!props.fullscreen ? <button className="text-[10px] font-bold text-primary-600 hover:underline surface-control"
                                   type="button"
                                   onClick={() => openErrorDetails('request')}>{t('admin.ops.requestDetails.details')}</button> : null}
                             </div>
-                            <div className={cls("mt-2 text-3xl font-black", getThresholdColorClass(getRequestErrorRateThresholdLevel(errorRatePercent)))}>{errorRatePercent == null ? '-' : `${errorRatePercent.toFixed(2)}%`}</div>
+                            <div className={cls("mt-2 text-3xl font-black", getThresholdColorClass(getRequestErrorRateThresholdLevel(errorRatePercent)))}>{errorRatePercent == null ? '-' : <NumberFlowValue value={errorRatePercent} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} suffix="%" />}</div>
                             <div className="mt-3 space-y-1 text-xs">
                               <div className="flex justify-between">
                                 <span className="surface-muted">{t('admin.ops.errorCount')}:</span>
-                                <span className="font-bold text-gray-900 dark:text-white">{formatNumber(overview.error_count_sla ?? 0)}</span>
+                                <NumberFlowValue value={overview.error_count_sla ?? 0} className="font-bold text-gray-900 dark:text-white" />
                               </div>
                               <div className="flex justify-between">
                                 <span className="surface-muted">{t('admin.ops.businessLimited')}:</span>
-                                <span className="font-bold text-gray-900 dark:text-white">{formatNumber(overview.business_limited_count ?? 0)}</span>
+                                <NumberFlowValue value={overview.business_limited_count ?? 0} className="font-bold text-gray-900 dark:text-white" />
                               </div>
                             </div>
                           </div>
-                          <div className="card p-4" style={{ order: "6" }}>
-                            <div className="flex items-center justify-between">
+                          <div className="card kpi-card tone-pink" style={{ order: "6" }}>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-1">
                                 <span className="text-[10px] font-bold uppercase surface-muted">{t('admin.ops.upstreamErrors')}</span>
                                 {!props.fullscreen ? <HelpTooltip content={t('admin.ops.tooltips.upstreamErrors')} /> : null}
                               </div>
-                              {!props.fullscreen ? <button className="text-[10px] font-bold text-blue-500 hover:underline surface-control"
+                              {!props.fullscreen ? <button className="text-[10px] font-bold text-primary-600 hover:underline surface-control"
                                   type="button"
                                   onClick={() => openErrorDetails('upstream')}>{t('admin.ops.requestDetails.details')}</button> : null}
                             </div>
                             <div className={cls("mt-2 text-3xl font-black", getThresholdColorClass(getUpstreamErrorRateThresholdLevel(upstreamErrorRatePercent)))}>
-                              {upstreamErrorRatePercent == null ? '-' : `${upstreamErrorRatePercent.toFixed(2)}%`}
+                              {upstreamErrorRatePercent == null ? '-' : <NumberFlowValue value={upstreamErrorRatePercent} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} suffix="%" />}
                             </div>
                             <div className="mt-3 space-y-1 text-xs">
                               <div className="flex justify-between">
                                 <span className="surface-muted">{t('admin.ops.errorCountExcl429529')}:</span>
-                                <span className="font-bold text-gray-900 dark:text-white">{formatNumber(overview.upstream_error_count_excl_429_529 ?? 0)}</span>
+                                <NumberFlowValue value={overview.upstream_error_count_excl_429_529 ?? 0} className="font-bold text-gray-900 dark:text-white" />
                               </div>
                               <div className="flex justify-between">
                                 <span className="surface-muted">429/529:</span>
-                                <span className="font-bold text-gray-900 dark:text-white">
-                                  {formatNumber((overview.upstream_429_count ?? 0) + (overview.upstream_529_count ?? 0))}
-                                </span>
+                                <NumberFlowValue value={(overview.upstream_429_count ?? 0) + (overview.upstream_529_count ?? 0)} className="font-bold text-gray-900 dark:text-white" />
                               </div>
                             </div>
                           </div>
-                          <div className="card p-4" data-testid="output-tps-card" style={{ order: "7" }}>
-                            <div className="flex items-center gap-1">
-                              <span className="text-[10px] font-bold uppercase surface-muted">{t('admin.ops.outputTps')}</span>
-                              {!props.fullscreen ? <HelpTooltip content={t('admin.ops.tooltips.outputTps')} /> : null}
+                          <div className="card kpi-card tone-indigo" data-testid="output-tps-card" style={{ order: "7" }}>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-1">
+                                <span className="text-[10px] font-bold uppercase surface-muted">{t('admin.ops.outputTps')}</span>
+                                {!props.fullscreen ? <HelpTooltip content={t('admin.ops.tooltips.outputTps')} /> : null}
+                              </div>
                             </div>
                             <div className="mt-2 flex flex-wrap items-baseline gap-2">
                               <div className="text-3xl font-black text-gray-900 dark:text-white" data-testid="output-tps-p50">
@@ -1542,10 +1538,10 @@ export default function OpsDashboardHeader(rawProps: Props) {
                       onChange={(v: any) => { setCustomEndTimeInput(v) }} />
                   </div>
                   <div className="flex justify-end gap-3 pt-2">
-                    <button className="rounded-lg px-4 py-2 text-sm font-medium hover:surface-hover surface-control surface-muted"
+                    <button className="btn btn-secondary"
                       type="button"
                       onClick={handleCustomTimeRangeCancel}>{t('common.cancel')}</button>
-                    <button className="rounded-lg bg-blue-500 px-4 py-2 text-sm font-medium text-white hover:bg-blue-600"
+                    <button className="btn btn-primary"
                       type="button"
                       onClick={handleCustomTimeRangeConfirm}>{t('common.confirm')}</button>
                   </div>

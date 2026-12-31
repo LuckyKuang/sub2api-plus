@@ -301,10 +301,10 @@ export default function OpsConcurrencyCard(props: Props) {
   }, [showByUser])
 
   function getLoadBarClass(loadPct: number): string {
-    if (loadPct >= 90) return 'bg-red-500 dark:bg-red-600'
+    if (loadPct >= 90) return 'bg-rose-500 dark:bg-rose-600'
     if (loadPct >= 70) return 'bg-orange-500 dark:bg-orange-600'
-    if (loadPct >= 50) return 'bg-yellow-500 dark:bg-yellow-600'
-    return 'bg-green-500 dark:bg-green-600'
+    if (loadPct >= 50) return 'bg-amber-500 dark:bg-amber-600'
+    return 'bg-emerald-500 dark:bg-emerald-600'
   }
 
   function getLoadBarStyle(loadPct: number): string {
@@ -312,10 +312,10 @@ export default function OpsConcurrencyCard(props: Props) {
   }
 
   function getLoadTextClass(loadPct: number): string {
-    if (loadPct >= 90) return 'text-red-600 dark:text-red-400'
+    if (loadPct >= 90) return 'text-rose-600 dark:text-rose-400'
     if (loadPct >= 70) return 'text-orange-600 dark:text-orange-400'
-    if (loadPct >= 50) return 'text-yellow-600 dark:text-yellow-400'
-    return 'text-green-600 dark:text-green-400'
+    if (loadPct >= 50) return 'text-amber-600 dark:text-amber-400'
+    return 'text-emerald-600 dark:text-emerald-400'
   }
 
   function formatDuration(seconds: number): string {
@@ -336,10 +336,10 @@ export default function OpsConcurrencyCard(props: Props) {
 
   return (
     <>
-      <div className={cls("card flex h-full flex-col overflow-hidden", props.className)}>
+      <div className={cls("card tone-indigo flex h-full flex-col overflow-hidden", props.className)}>
         <div className="section-head flex shrink-0 items-center justify-between gap-3">
           <h3 className="card-title flex items-center gap-2">
-            <svg className="h-4 w-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg className="h-4 w-4 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
             </svg>
             {" "}
@@ -347,7 +347,7 @@ export default function OpsConcurrencyCard(props: Props) {
           </h3>
           <div className="flex items-center gap-2">
             <button className={cls("flex items-center justify-center rounded-lg px-2 py-1 transition-colors surface-control", showByUser
-              ? 'bg-blue-100/[0.15] text-blue-600 dark:bg-blue-900/30 dark:text-blue-400'
+              ? 'bg-primary-500/[0.12] text-primary-600 dark:bg-primary-900/30 dark:text-primary-300'
               : 'surface-field text-gray-500 hover:surface-hover hover:text-gray-700 dark:text-gray-400 dark:hover:surface-hover dark:hover:text-gray-300')}
               title={showByUser ? t('admin.ops.concurrency.switchToPlatform') : t('admin.ops.concurrency.switchToUser')}
               onClick={() => setShowByUser(v => !v)}>
@@ -423,14 +423,14 @@ export default function OpsConcurrencyCard(props: Props) {
                       d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
                   </svg>
                   <span className="surface-muted">
-                    <span className="font-bold text-green-600 dark:text-green-400">{row.available_accounts}</span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">{row.available_accounts}</span>
                     /
                     {row.total_accounts}
                   </span>
                   <span className="surface-muted">{row.availability_percentage}%</span>
                 </div>
                 {row.rate_limited_accounts > 0 ? <span className="rounded-md bg-amber-100/[0.15] px-1.5 py-0.5 font-semibold text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">{t('admin.ops.concurrency.rateLimited', { count: row.rate_limited_accounts })}</span> : null}
-                {row.error_accounts > 0 ? <span className="rounded-md bg-red-100/[0.15] px-1.5 py-0.5 font-semibold text-red-700 dark:bg-red-900/30 dark:text-red-400">{t('admin.ops.concurrency.errorAccounts', { count: row.error_accounts })}</span> : null}
+                {row.error_accounts > 0 ? <span className="rounded-md bg-rose-100/[0.15] px-1.5 py-0.5 font-semibold text-rose-700 dark:bg-rose-900/30 dark:text-rose-400">{t('admin.ops.concurrency.errorAccounts', { count: row.error_accounts })}</span> : null}
                 {row.waiting_in_queue > 0 ? <span className="rounded-md bg-purple-100/[0.15] px-1.5 py-0.5 font-semibold text-purple-700 dark:bg-purple-900/30 dark:text-purple-400">{t('admin.ops.concurrency.queued', { count: row.waiting_in_queue })}</span> : null}
               </div>
             </div>))}
@@ -443,7 +443,7 @@ export default function OpsConcurrencyCard(props: Props) {
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <span className="font-mono text-[11px] font-bold tabular-nums text-gray-900 dark:text-white">{row.current_in_use}/{row.max_capacity}</span>
-                  {row.is_available ? <span className="inline-flex items-center gap-1 rounded bg-green-100/[0.15] px-1.5 py-0.5 text-[10px] font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400">
+                  {row.is_available ? <span className="inline-flex items-center gap-1 rounded bg-emerald-100/[0.15] px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
                     <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path>
                     </svg>
@@ -455,7 +455,7 @@ export default function OpsConcurrencyCard(props: Props) {
                     </svg>
                     {" "}
                     {formatDuration(row.rate_limit_remaining_sec || 0)}
-                  </span> : row.is_overloaded ? <span className="inline-flex items-center gap-1 rounded bg-red-100/[0.15] px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400">
+                  </span> : row.is_overloaded ? <span className="inline-flex items-center gap-1 rounded bg-rose-100/[0.15] px-1.5 py-0.5 text-[10px] font-medium text-rose-700 dark:bg-rose-900/30 dark:text-rose-400">
                     <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round"
                         strokeLinejoin="round"
@@ -464,7 +464,7 @@ export default function OpsConcurrencyCard(props: Props) {
                     </svg>
                     {" "}
                     {formatDuration(row.overload_remaining_sec || 0)}
-                  </span> : row.has_error ? <span className="inline-flex items-center gap-1 rounded bg-red-100/[0.15] px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400">
+                  </span> : row.has_error ? <span className="inline-flex items-center gap-1 rounded bg-rose-100/[0.15] px-1.5 py-0.5 text-[10px] font-medium text-rose-700 dark:bg-rose-900/30 dark:text-rose-400">
                     <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path>
                     </svg>

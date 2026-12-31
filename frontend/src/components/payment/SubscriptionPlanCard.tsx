@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import type { SubscriptionPlan } from '@/types/payment'
 import type { UserSubscription } from '@/types'
 import { cx } from '@/components/common/primitives'
+import { Icon } from '@/components/common/Icon'
+import { NumberFlowValue } from '@/components/common/NumberFlowValue'
 import { useAppStore } from '@/stores/app'
 import { hasPeakRate as groupHasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
 import { currencySymbol, planValiditySuffix } from '@/features/payment/paymentUtils'
@@ -24,10 +26,11 @@ const MODEL_SCOPE_LABELS: Record<string, string> = { claude: 'Claude', gemini_te
 const formatRateX = (rate: number) => `${Number(rate.toPrecision(10))}x`
 const formatUsd = (value: number) => `$${Number(value.toFixed(2))}`
 
-export function SubscriptionPlanCard({ plan, activeSubscriptions, catalog, onSelect }: {
+export function SubscriptionPlanCard({ plan, activeSubscriptions, catalog, recommended, onSelect }: {
   plan: SubscriptionPlan
   activeSubscriptions?: UserSubscription[]
   catalog?: boolean
+  recommended?: boolean
   onSelect: (plan: SubscriptionPlan) => void
 }) {
   const { t } = useTranslation()
@@ -76,7 +79,8 @@ export function SubscriptionPlanCard({ plan, activeSubscriptions, catalog, onSel
   const peak = groupHasPeakRate(plan)
   const modelScopeLabels = platform === 'antigravity' && plan.supported_model_scopes?.length ? plan.supported_model_scopes.map(s => MODEL_SCOPE_LABELS[s] || s) : []
 
-  return <div className={cx('subscription-plan-card card group relative flex min-w-0 flex-col overflow-hidden transition-all', catalog && 'subscription-plan-catalog', 'hover:shadow-xl hover:-translate-y-0.5', platformBorderClass(platform))}>
+  return <div className={cx('subscription-plan-card card group relative flex min-w-0 flex-col overflow-hidden transition-all', recommended && 'subscription-plan-recommended', catalog && 'subscription-plan-catalog', 'hover:shadow-xl hover:-translate-y-0.5', platformBorderClass(platform))}>
+    {recommended && <span className="plan-recommended-badge" aria-hidden="true"><Icon name="sparkles" size="xs" /></span>}
     <div className="plan-content flex min-w-0 flex-1 flex-col p-3.5">
       {/* Header: name + badge + price */}
       <div className="plan-header mb-2.5 flex items-start justify-between gap-2">
@@ -87,7 +91,7 @@ export function SubscriptionPlanCard({ plan, activeSubscriptions, catalog, onSel
         <div className="plan-price shrink-0 text-right">
           <div className="flex items-baseline gap-1">
             <span className="text-xs surface-muted">{currencySymbol(plan.currency || 'USD')}</span>
-            <span className={cx('text-xl font-extrabold tracking-tight tabular-nums', textClass)}>{plan.price}</span>
+            <NumberFlowValue value={plan.price} locales="en-US" className={cx('text-xl font-extrabold tracking-tight', textClass)} />
             {plan.currency && <span className="text-xs font-medium surface-muted">{plan.currency}</span>}
           </div>
           <div className="flex items-center justify-end gap-1">
@@ -122,7 +126,7 @@ export function SubscriptionPlanCard({ plan, activeSubscriptions, catalog, onSel
             <div className={cx('console-data-mark absolute inset-y-0 left-0 rounded-full transition-all duration-300', bar.barClass)} style={{ width: bar.width }} />
           </div>
         </div>)}
-        {limitBars.length === 0 && <div className="flex items-center gap-2 rounded-lg bg-linear-to-r from-emerald-50 to-teal-50 px-2 py-1 dark:from-emerald-900/20 dark:to-teal-900/20">
+        {limitBars.length === 0 && <div className="flex items-center gap-2 rounded-lg bg-linear-to-r from-emerald-500/10 to-teal-500/10 px-2 py-1">
           <span className="text-base text-emerald-600 dark:text-emerald-400">∞</span>
           <span className="font-medium text-emerald-700 dark:text-emerald-300">{t('payment.planCard.unlimited')}</span>
         </div>}

@@ -2,8 +2,11 @@ import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PaymentOrder } from '@/types/payment'
 import { DataTable, type DataColumn } from '@/components/common/DataTable'
+import { NumberFlowValue } from '@/components/common/NumberFlowValue'
 import { OrderStatusBadge } from '@/components/payment/OrderStatusBadge'
 import { currencySymbol } from '@/features/payment/paymentUtils'
+
+const AMOUNT_FORMAT = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
 
 export function OrderTable({ orders, loading, showUser, className, actions }: {
   orders: PaymentOrder[]; loading: boolean; showUser?: boolean; className?: string; actions?: (row: PaymentOrder) => ReactNode
@@ -31,7 +34,7 @@ export function OrderTable({ orders, loading, showUser, className, actions }: {
         {row.plan_name && <p className="mt-1 text-xs surface-muted">{row.plan_name}</p>}
       </> },
       { key: 'pay_amount', label: t('payment.orders.payAmount'), render: row => <div className="text-sm">
-        <span className="font-medium text-gray-900 dark:text-white">{currencySymbol(row.currency)}{row.pay_amount.toFixed(2)}</span>
+        <NumberFlowValue value={row.pay_amount} format={AMOUNT_FORMAT} locales="en-US" prefix={currencySymbol(row.currency)} className="font-medium text-gray-900 dark:text-white" />
         {row.fee_rate > 0 && <span className="ml-1 text-xs surface-muted" title={t('payment.orders.fee') + ': ' + row.fee_rate + '%'}>({t('payment.orders.fee')} {row.fee_rate}%)</span>}
         {((row.order_source === 'redeem' && row.order_type === 'balance') || row.amount !== row.pay_amount || (row.bonus_amount ?? 0) > 0) && <div className="text-xs surface-muted">
           {t('payment.orders.creditedAmount')}: {creditedAmountSymbol}{row.amount.toFixed(2)}

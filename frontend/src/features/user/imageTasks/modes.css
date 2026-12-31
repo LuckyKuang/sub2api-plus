@@ -45,6 +45,12 @@
   border-radius: var(--surface-radius-tag);
   background: rgb(79 70 229 / 12%);
   color: rgb(79 70 229);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.image-tasks-shell .mode-card-active .mode-card-icon {
+  background-color: transparent;
+  background-image: var(--brand-gradient);
+  color: #ffffff;
 }
 .image-tasks-shell .mode-card-title { font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
 

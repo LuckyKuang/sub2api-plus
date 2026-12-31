@@ -13,6 +13,7 @@ import { OrderStatusBadge } from '@/components/payment/OrderStatusBadge'
 import { OrderTable } from '@/components/payment/OrderTable'
 import { formatOrderDateTime } from '@/components/payment/orderUtils'
 import { currencySymbol } from '@/features/payment/paymentUtils'
+import { PageHead } from '@/components/layout/PageHead'
 
 interface AuditLog { id: number; action: string; detail: string | null; operator: string | null; created_at: string }
 const creditedAmountSymbol = currencySymbol('USD')
@@ -194,6 +195,7 @@ export default function OrdersPage() {
 
   return <>
     <div className="workspace-page">
+      <PageHead title={t('nav.orderManagement')} />
       <div className="card workspace-fixed p-4" data-test="admin-orders-filters">
         <div className="filter-bar">
           <div className="filter-field filter-field--search">

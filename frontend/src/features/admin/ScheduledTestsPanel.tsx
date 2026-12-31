@@ -13,6 +13,7 @@ import { HelpTooltip } from '@/components/common/HelpTooltip'
 import { Input } from '@/components/common/primitives'
 import { Toggle } from '@/components/common/Toggle'
 import { ConfirmDialog } from '@/components/common/overlay'
+import { NumberFlowValue } from '@/components/common/NumberFlowValue'
 
 interface Props {
   show: boolean
@@ -455,9 +456,9 @@ export default function ScheduledTestsPanel(props: Props) {
                               </div>
                             </div>
                             <div className="mt-3 flex justify-end gap-2">
-                              <button className="rounded-lg px-3 py-1.5 text-sm font-medium transition-colors hover:surface-hover dark:hover:bg-dark-500 surface-control surface-muted"
+                              <button className="btn btn-secondary"
                                 onClick={cancelEdit}>{t('common.cancel')}</button>
-                              <button className="flex items-center gap-1.5 rounded-lg bg-primary-500 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
+                              <button className="btn btn-primary"
                                 onClick={handleEdit}
                                 disabled={!editForm.model_id || !editForm.cron_expression || updating}>
                                 {updating ? <Icon className="animate-spin" name="refresh" size="sm" strokeWidth={2} /> : null}
@@ -474,21 +475,18 @@ export default function ScheduledTestsPanel(props: Props) {
                                 {results.map((result) => (<div className="surface-subcard p-3" key={result.id}>
                                     <div className="flex items-center justify-between">
                                       <div className="flex items-center gap-2">
-                                        <span className={cls([
-                              'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium',
-                              result.status === 'success'
-                                ? 'bg-green-100/[0.15] text-green-700 dark:bg-green-500/20 dark:text-green-400'
+                                        <span className={cls(['badge', result.status === 'success'
+                                ? 'badge-success'
                                 : result.status === 'running'
-                                  ? 'bg-blue-100/[0.15] text-blue-700 dark:bg-blue-500/20 dark:text-blue-400'
-                                  : 'bg-red-100/[0.15] text-red-700 dark:bg-red-500/20 dark:text-red-400'
-                            ])}>
+                                  ? 'badge-primary'
+                                  : 'badge-danger'])}>
                                           {result.status === 'success'
                                 ? t('admin.scheduledTests.success')
                                 : result.status === 'running'
                                   ? t('admin.scheduledTests.running')
                                   : t('admin.scheduledTests.failed')}
                                         </span>
-                                        {result.latency_ms > 0 ? <span className="text-xs surface-muted">{result.latency_ms}{"ms "}</span> : null}
+                                        {result.latency_ms > 0 ? <span className="text-xs surface-muted"><NumberFlowValue value={result.latency_ms} suffix="ms" locales="en-US" /></span> : null}
                                       </div>
                                       <span className="text-xs surface-muted">{formatDateTime(result.started_at)}</span>
                                     </div>

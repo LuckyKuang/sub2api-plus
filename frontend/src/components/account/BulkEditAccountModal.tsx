@@ -1116,7 +1116,7 @@ export default function BulkEditAccountModal(props: Props) {
                         modelValue={form.openAILongContextBillingEnabled}
                         onChange={(v: any) => update({ openAILongContextBillingEnabled: v })} />
                     </div>
-                    <p className="mt-3 rounded-lg bg-amber-50/[0.15] px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
+                    <p className="mt-3 surface-subcard bg-amber-50/[0.15] px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
                       data-testid="bulk-edit-openai-long-context-shadow-hint">{t('admin.accounts.bulkEdit.longContextShadowHint')}</p>
                   </div> : null}
                 {allOpenAIAPIKey ? <div className="modal-section border-t">
@@ -1216,7 +1216,7 @@ export default function BulkEditAccountModal(props: Props) {
                     id="bulk-edit-model-restriction-body"
                     role="group"
                     aria-labelledby="bulk-edit-model-restriction-label">
-                    {isOpenAIModelRestrictionDisabled ? <div className="rounded-lg bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
+                    {isOpenAIModelRestrictionDisabled ? <div className="surface-subcard bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
                         <p className="text-xs text-amber-700 dark:text-amber-400">{t('admin.accounts.openai.modelRestrictionDisabledByPassthrough')}</p>
                       </div> : <Fragment><div className="mb-4 flex gap-2">
                           <button className={cls([
@@ -1248,7 +1248,7 @@ export default function BulkEditAccountModal(props: Props) {
                             {t('admin.accounts.modelMapping')}
                           </button>
                         </div>{form.modelRestrictionMode === 'whitelist' ? <div>
-                            <div className="mb-3 rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
+                            <div className="mb-3 surface-subcard bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
                               <p className="text-xs text-blue-700 dark:text-blue-400">
                                 <svg className="mr-1 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                   <path strokeLinecap="round"
@@ -1270,7 +1270,7 @@ export default function BulkEditAccountModal(props: Props) {
                               {form.allowedModels.length === 0 ? <span>{t('admin.accounts.supportsAllModels')}</span> : null}
                             </p>
                           </div> : <div>
-                            <div className="mb-3 rounded-lg bg-purple-50/[0.15] p-3 dark:bg-purple-900/20">
+                            <div className="mb-3 surface-subcard bg-purple-50/[0.15] p-3 dark:bg-purple-900/20">
                               <p className="text-xs text-purple-700 dark:text-purple-400">
                                 <svg className="mr-1 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                   <path strokeLinecap="round"
@@ -1341,7 +1341,7 @@ export default function BulkEditAccountModal(props: Props) {
                       onChange={($event: any) => update({ enableCustomErrorCodes: $event.target.checked })} />
                   </div>
                   {form.enableCustomErrorCodes ? <div className="space-y-3" id="bulk-edit-custom-error-codes-body">
-                      <div className="rounded-lg bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
+                      <div className="surface-subcard bg-amber-50/[0.15] p-3 dark:bg-amber-900/20">
                         <p className="text-xs text-amber-700 dark:text-amber-400">
                           <Icon className="mr-1 inline" name="exclamationTriangle" size="sm" strokeWidth={2} />
                           {" "}
@@ -1422,7 +1422,7 @@ export default function BulkEditAccountModal(props: Props) {
                     {form.enableHeaderOverride ? <div className="mt-3 space-y-3" id="bulk-edit-header-override-body">
                         <Toggle modelValue={form.headerOverrideEnabled} onChange={(v: any) => update({ headerOverrideEnabled: v })} />
                         {form.headerOverrideEnabled ? <div className="space-y-3">
-                            <div className="rounded-lg bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
+                            <div className="surface-subcard bg-blue-50/[0.15] p-3 dark:bg-blue-900/20">
                               <p className="text-xs text-blue-700 dark:text-blue-400">
                                 <Icon className="mr-1 inline" name="exclamationCircle" size="sm" strokeWidth={2} />
                                 {" "}
@@ -1641,7 +1641,7 @@ export default function BulkEditAccountModal(props: Props) {
                       role="group"
                       aria-labelledby="bulk-edit-openai-endpoint-capabilities-label">
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        {openAIEndpointCapabilityOptions.map((option) => (<label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--surface-edge)] px-3 py-2 text-sm"
+                        {openAIEndpointCapabilityOptions.map((option) => (<label className="flex cursor-pointer items-center gap-2 surface-subcard-interactive border border-[var(--surface-edge)] px-3 py-2 text-sm"
                             key={option.value}>
                             <input className="rounded border-[var(--surface-edge)] text-primary-600 focus:ring-primary-500"
                               type="checkbox"
@@ -1679,7 +1679,7 @@ export default function BulkEditAccountModal(props: Props) {
                         aria-labelledby="bulk-edit-openai-responses-mode-label"
                         value={form.openAIResponsesMode}
                         onChange={(v: any) => update({ openAIResponsesMode: v })} />
-                      {form.enableOpenAIEndpointCapabilities && !openAITextGenerationCapabilityEnabled ? <p className="mt-2 rounded-lg bg-amber-50/[0.15] px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
+                      {form.enableOpenAIEndpointCapabilities && !openAITextGenerationCapabilityEnabled ? <p className="mt-2 surface-subcard bg-amber-50/[0.15] px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
                           data-testid="bulk-edit-openai-responses-mode-not-applicable">{t('admin.accounts.openai.responsesModeTextDisabledHint')}</p> : null}
                     </div>
                   </div> : null}

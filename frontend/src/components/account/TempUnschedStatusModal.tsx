@@ -167,7 +167,7 @@ export default function TempUnschedStatusModal(props: Props) {
                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
             </svg>
           </div> : !isActive ? <div className="surface-subcard p-4 text-sm surface-muted">{t('admin.accounts.tempUnschedulable.notActive')}</div> : <div className="space-y-4">
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50/[0.15] p-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">{t('admin.accounts.recoverStateHint')}</div>
+            <div className="surface-subcard border-emerald-200 bg-emerald-50/[0.15] p-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">{t('admin.accounts.recoverStateHint')}</div>
             <div className="surface-subcard p-4">
               <p className="text-xs surface-muted">{t('admin.accounts.tempUnschedulable.accountName')}</p>
               <p className="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">{props.account?.name || '-'}</p>
@@ -202,7 +202,7 @@ export default function TempUnschedStatusModal(props: Props) {
               <p className="text-xs surface-muted">{t('admin.accounts.tempUnschedulable.errorMessage')}</p>
               <div className="mt-2 rounded surface-inset p-2 text-xs surface-muted">{state?.error_message || '-'}</div>
             </div>
-            {hasThresholdEvidence ? <div className="rounded-lg border border-blue-200 bg-blue-50/[0.15] p-3 text-sm text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300"
+            {hasThresholdEvidence ? <div className="surface-subcard border-blue-200 bg-blue-50/[0.15] p-3 text-sm text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300"
               data-testid="temp-unsched-trigger-evidence">{triggerEvidenceText}</div> : null}
           </div>}
         </div>

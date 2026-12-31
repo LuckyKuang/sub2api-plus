@@ -816,7 +816,7 @@ export default function AccountTestModal(props: Props) {
               <div className="space-y-4">
                 {props.account ? <div className="surface-subcard flex items-center justify-between p-3">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-linear-to-br from-primary-500 to-primary-600"><Icon className="text-white" name="play" size="md" strokeWidth={2} /></div>
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-primary"><Icon className="text-white" name="play" size="md" strokeWidth={2} /></div>
                       <div>
                         <div className="font-semibold text-gray-900 dark:text-gray-100">{props.account.name}</div>
                         <div className="flex items-center gap-1.5 text-xs surface-muted">
@@ -884,7 +884,7 @@ export default function AccountTestModal(props: Props) {
                         ref={imageFileInput} />
                     </div>
                     <p className="text-xs surface-muted">{imageUploadHint}</p>
-                    {uploadImagePreview ? <div className="overflow-hidden rounded-lg border border-[var(--surface-edge)]">
+                    {uploadImagePreview ? <div className="overflow-hidden surface-subcard">
                         <img className="max-h-40 w-full surface-inset object-contain"
                           src={uploadImagePreview}
                           alt={t('admin.accounts.grok.uploadPreviewAlt')} />
@@ -912,7 +912,7 @@ export default function AccountTestModal(props: Props) {
                     <p className="text-xs surface-muted">{t('admin.accounts.grok.audioUploadHint')}</p>
                   </div> : null}
                 <div className="group relative">
-                  <div className="max-h-[240px] min-h-[120px] overflow-y-auto rounded-lg border border-gray-700 surface-inset p-4 font-mono text-sm dark:border-gray-800 dark:bg-black"
+                  <div className="max-h-[240px] min-h-[120px] overflow-y-auto surface-subcard border-gray-700 p-4 font-mono text-sm dark:border-gray-800 dark:bg-black"
                     ref={terminalRef}>
                     {status === 'idle' ? <div className="flex items-center gap-2 surface-muted">
                         <Icon name="play" size="sm" strokeWidth={2} />
@@ -932,8 +932,8 @@ export default function AccountTestModal(props: Props) {
                       onClick={copyOutput}
                       title={t('admin.accounts.copyOutput')}><Icon name="link" size="sm" strokeWidth={2} /></button> : null}
                 </div>
-                {generatedImages.length > 0 ? <div className="space-y-2">
-                    <div className="text-xs font-medium surface-muted">{t('admin.accounts.imagePreview')}</div>
+                {generatedImages.length > 0 ? <div className="modal-section">
+                    <h3 className="modal-section-title">{t('admin.accounts.imagePreview')}</h3>
                     <div className="flex flex-wrap justify-center gap-3">
                       {generatedImages.map((image, index) => (<div className="group/img surface-subcard relative cursor-pointer overflow-hidden shadow-sm transition hover:border-primary-300 hover:shadow-md"
                           onClick={() => setPreviewImageUrl(image.url)}
@@ -951,15 +951,15 @@ export default function AccountTestModal(props: Props) {
                         </div>))}
                     </div>
                   </div> : null}
-                {generatedAudios.length > 0 ? <div className="space-y-2">
-                    <div className="text-xs font-medium surface-muted">{t('admin.accounts.audioPreview')}</div>
+                {generatedAudios.length > 0 ? <div className="modal-section">
+                    <h3 className="modal-section-title">{t('admin.accounts.audioPreview')}</h3>
                     {generatedAudios.map((audio, index) => (<div className="surface-subcard p-3" key={`audio-${index}`}>
                         <audio className="w-full" src={audio.url} controls></audio>
                         <div className="mt-1 text-xs surface-muted">{audio.mimeType || 'audio/*'}</div>
                       </div>))}
                   </div> : null}
-                {generatedVideos.length > 0 ? <div className="space-y-2">
-                    <div className="text-xs font-medium surface-muted">{t('admin.accounts.videoPreview')}</div>
+                {generatedVideos.length > 0 ? <div className="modal-section">
+                    <h3 className="modal-section-title">{t('admin.accounts.videoPreview')}</h3>
                     {generatedVideos.map((video, index) => (<div className="surface-subcard overflow-hidden bg-black" key={`video-${index}`}>
                         <video className="max-h-[360px] w-full" src={video.url} controls></video>
                         <div className="border-t border-[var(--surface-edge)] surface-inset px-3 py-1.5 text-xs surface-muted">{video.mimeType || 'video/*'}</div>
@@ -969,7 +969,7 @@ export default function AccountTestModal(props: Props) {
                         onClick={($event: any) => { if ($event.target !== $event.currentTarget) return; setPreviewImageUrl('') }}>
                         <button className="absolute right-4 top-4 rounded-full bg-black/50 p-2 text-white transition-colors hover:bg-black/70 surface-control"
                           onClick={() => setPreviewImageUrl('')}><Icon name="x" size="lg" strokeWidth={2} /></button>
-                        <img className="max-h-[90vh] max-w-[90vw] rounded-lg object-contain shadow-2xl"
+                        <img className="max-h-[90vh] max-w-[90vw] rounded-xl object-contain shadow-2xl"
                           src={previewImageUrl}
                           alt={t('admin.accounts.imageLightboxAlt')} />
                       </div> : null}</Fragment></Portal>

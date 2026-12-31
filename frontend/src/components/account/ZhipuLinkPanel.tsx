@@ -110,7 +110,7 @@ export default function ZhipuLinkPanel(props: Props) {
       <div className={cls("modal-section", props.className)}>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-sm font-medium text-gray-900 dark:text-white">{t('admin.accounts.oauth.zhipu.title')}</p>
+                  <p className="modal-section-title">{t('admin.accounts.oauth.zhipu.title')}</p>
                   <p className="mt-1 text-xs surface-muted">{t('admin.accounts.oauth.zhipu.desc')}</p>
                 </div>
                 {polling ? <span className="shrink-0 rounded bg-amber-50/[0.15] px-2 py-0.5 text-xs text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"

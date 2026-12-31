@@ -17,7 +17,7 @@ interface TocItem { id: string; text: string; level: number }
 
 function Workspace({ children }: { children: ReactNode }) {
   return <div className="custom-page-layout flex h-[calc(100vh-64px-4rem)] flex-col">
-    <div className="card workspace-shell min-h-0 flex-1 overflow-hidden">{children}</div>
+    <div className="card workspace-shell card-enter min-h-0 flex-1 overflow-hidden">{children}</div>
   </div>
 }
 
@@ -193,8 +193,8 @@ export default function CustomPagePage() {
   if (!item || (!slug && !validUrl)) return <Workspace>
     <div className="flex h-full items-center justify-center p-10 text-center">
       <div className="state-card max-w-md">
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full surface-inset">
-          <Icon name="link" size="lg" className="text-gray-400" />
+        <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-lg bg-linear-to-br from-indigo-500 to-cyan-500 text-white shadow-sm">
+          <Icon name="link" size="lg" />
         </div>
         <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{item ? t('customPage.notConfiguredTitle') : t('customPage.notFoundTitle')}</h3>
         <p className="mt-2 text-sm surface-muted">{item ? t('customPage.notConfiguredDesc') : t('customPage.notFoundDesc')}</p>

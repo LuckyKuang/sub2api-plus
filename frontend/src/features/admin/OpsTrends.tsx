@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/common/primitives'
 import { useDocumentDarkMode } from '@/hooks/useDocumentDarkMode'
 import { chartTooltipStyle } from '@/utils/chartTooltip'
 import { formatNumber } from '@/utils/format'
+import { chartGradient } from '@/components/charts/chartFormat'
 
 Chart.register(CategoryScale, Filler, Legend, LinearScale, LineElement, PointElement, Tooltip)
 
@@ -23,7 +24,8 @@ function historyLabel(start: string, range: string) {
 }
 
 function options(dark: boolean, dual = false): ChartOptions<'line'> {
-  const color = dark ? '#e5e5e5' : '#525252'
+  const color = dark ? '#8b91b8' : '#7a7f9a'
+  const grid = dark ? '#272d52' : '#e6e8f4'
   const ticks = { color, font: { size: 10 } }
   return {
     responsive: true, maintainAspectRatio: false, animation: false,
@@ -37,14 +39,14 @@ function options(dark: boolean, dual = false): ChartOptions<'line'> {
     },
     scales: {
       x: { grid: { display: false }, ticks: { ...ticks, maxTicksLimit: 8, autoSkip: true, autoSkipPadding: 10 } },
-      y: { position: 'left', grid: { color: dark ? '#404040' : '#e5e5e5' }, ticks: dual ? ticks : { ...ticks, precision: 0 } },
+      y: { position: 'left', grid: { color: grid }, ticks: dual ? ticks : { ...ticks, precision: 0 } },
       ...(dual && { y1: { type: 'linear', position: 'right', grid: { display: false }, ticks: { ...ticks, color: '#10b981' } } }),
     },
   }
 }
 
 function series(label: string, data: number[], borderColor: string, tension = 0.35) {
-  return { label, data, borderColor, backgroundColor: borderColor + '20', fill: true, tension, pointRadius: 0, pointHitRadius: 10 }
+  return { label, data, borderColor, backgroundColor: chartGradient(borderColor, 0.22), fill: true, tension, pointRadius: 0, pointHitRadius: 10 }
 }
 
 function Placeholder({ loading, description }: { loading: boolean; description: string }) {
@@ -107,7 +109,7 @@ export function OpsThroughputTrendChart({ points, loading, timeRange, topGroups,
       {ready ? <Line key={timeRange} ref={chart} options={options(dark, true)} data={{
         labels: points.map(p => historyLabel(p.bucket_start, timeRange)),
         datasets: [
-          series('QPS', points.map(p => p.qps ?? 0), '#3b82f6', 0.4),
+          series('QPS', points.map(p => p.qps ?? 0), '#4f46e5', 0.4),
           { ...series(t('admin.ops.tpsK'), points.map(p => (p.tps ?? 0) / 1000), '#10b981', 0.4), yAxisID: 'y1' },
         ],
       }} /> : <Placeholder loading={loading} description={t('admin.ops.charts.emptyRequest')} />}
@@ -141,9 +143,9 @@ export function OpsErrorTrendChart({ points, loading, timeRange, onDetails }: Tr
       {ready ? <Line options={options(dark)} data={{
         labels: points.map(p => historyLabel(p.bucket_start, timeRange)),
         datasets: [
-          series(t('admin.ops.errorsSla'), points.map(p => p.error_count_sla ?? 0), '#ef4444'),
+          series(t('admin.ops.errorsSla'), points.map(p => p.error_count_sla ?? 0), '#f43f5e'),
           series(t('admin.ops.upstreamExcl429529'), points.map(p => p.upstream_error_count_excl_429_529 ?? 0), '#8b5cf6'),
-          { ...series(t('admin.ops.businessLimited'), points.map(p => p.business_limited_count ?? 0), '#9ca3af'), fill: false, backgroundColor: 'transparent', borderDash: [6, 6] },
+          { ...series(t('admin.ops.businessLimited'), points.map(p => p.business_limited_count ?? 0), '#94a3b8'), fill: false, backgroundColor: 'transparent', borderDash: [6, 6] },
         ],
       }} /> : <Placeholder loading={loading} description={t('admin.ops.charts.emptyError')} />}
     </div>
@@ -168,10 +170,10 @@ export function OpsSwitchRateTrendChart({ points, loading }: { points: OpsThroug
       {points.some(p => p.request_count > 0) ? <Line options={{
         ...settings,
         plugins: { ...settings.plugins, tooltip: { ...chartTooltipStyle(dark), callbacks: { label: item => label + ': ' + (item.parsed.y ?? 0).toFixed(3) } } },
-        scales: { ...settings.scales, y: { type: 'linear', ticks: { callback: n => Number(n).toFixed(3), color: dark ? '#e5e5e5' : '#525252', font: { size: 10 } } } },
+        scales: { ...settings.scales, y: { type: 'linear', ticks: { callback: n => Number(n).toFixed(3), color: dark ? '#8b91b8' : '#7a7f9a', font: { size: 10 } } } },
       }} data={{
         labels: points.map(p => historyLabel(p.bucket_start, '5h')),
-        datasets: [series(label, points.map(p => p.request_count > 0 ? (p.switch_count ?? 0) / p.request_count : 0), '#14b8a6')],
+        datasets: [series(label, points.map(p => p.request_count > 0 ? (p.switch_count ?? 0) / p.request_count : 0), '#06b6d4')],
       }} /> : <Placeholder loading={loading} description={t('admin.ops.charts.emptyRequest')} />}
     </div>
     </div>

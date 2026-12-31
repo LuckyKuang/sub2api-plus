@@ -543,7 +543,7 @@ export default function EmailTemplateEditor(props: any) {
               </div>
               <div className="section-body space-y-6">
                 {loadingList ? <div className="flex items-center gap-2 text-sm surface-muted">
-                    <span className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></span>
+                    <span className="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-500"></span>
                     {" "}
                     {t("common.loading")}
                   </div> : <Fragment><div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -565,19 +565,17 @@ export default function EmailTemplateEditor(props: any) {
                           value={selectedLocale}
                           onChange={(v: any) => { setSelectedLocale(v) }} />
                       </div>
-                    </div>{selectedEventMeta ? <div className="rounded-lg border border-primary-100 bg-primary-50/70 p-4 dark:border-primary-900/50 dark:bg-primary-950/20">
+                    </div>{selectedEventMeta ? <div className="surface-subcard p-4">
                         <div className="flex flex-wrap items-center gap-2">
-                          <div className="text-sm font-semibold text-gray-900 dark:text-white">{selectedEventMeta.label}</div>
-                          <span className="rounded-md surface-inset px-2.5 py-1 text-xs font-medium shadow-sm ring-1 ring-gray-200 dark:ring-dark-600 surface-muted">{selectedEventMeta.categoryLabel}</span>
-                          <span className={cls("rounded-md px-2.5 py-1 text-xs font-medium", selectedEventMeta.optional
-                        ? 'bg-amber-100/[0.15] text-amber-800 dark:bg-amber-900/30 dark:text-amber-300'
-                        : 'bg-emerald-100/[0.15] text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300')}>
+                          <div className="card-title">{selectedEventMeta.label}</div>
+                          <span className="badge badge-gray">{selectedEventMeta.categoryLabel}</span>
+                          <span className={cls("badge", selectedEventMeta.optional ? 'badge-warning' : 'badge-success')}>
                             {selectedEventMeta.optional ? localText("可退订通知", "Optional") : localText("事务邮件", "Transactional")}
                           </span>
                         </div>
                         <p className="mt-2 text-sm leading-6 surface-muted">{selectedEventMeta.timing}</p>
                         {selectedEventDescription ? <p className="mt-1 text-xs surface-muted">{selectedEventDescription}</p> : null}
-                      </div> : null}{!eventOptions.length || !localeOptions.length ? <div className="rounded-lg border border-amber-200 bg-amber-50/[0.15] p-4 text-sm text-amber-700 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">{t("admin.settings.emailTemplates.empty")}</div> : <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                      </div> : null}{!eventOptions.length || !localeOptions.length ? <div className="surface-subcard border-amber-300 p-4 text-sm text-amber-700 dark:text-amber-300">{t("admin.settings.emailTemplates.empty")}</div> : <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
                         <div className="space-y-4">
                           <div>
                             <label className="input-label" htmlFor="email-template-subject">{t("admin.settings.emailTemplates.subject")}</label>
@@ -617,7 +615,7 @@ export default function EmailTemplateEditor(props: any) {
                                 <div className="text-sm font-medium text-gray-900 dark:text-white">{t("admin.settings.emailTemplates.livePreview")}</div>
                                 <div className="mt-0.5 text-xs surface-muted">{previewSubject || t("admin.settings.emailTemplates.noPreview")}</div>
                               </div>
-                              {isCustomTemplate ? <span className="rounded-md bg-primary-50/[0.15] px-2.5 py-1 text-xs font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">{t("admin.settings.emailTemplates.customized")}</span> : null}
+                              {isCustomTemplate ? <span className="badge badge-primary">{t("admin.settings.emailTemplates.customized")}</span> : null}
                             </div>
                             <div className="surface-inset p-3">
                               <iframe className="h-[36rem] w-full rounded-md border border-[var(--surface-edge)] bg-white"

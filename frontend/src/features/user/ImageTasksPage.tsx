@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { Icon } from '@/components/common/Icon'
+import { PageHead } from '@/components/layout/PageHead'
 import { getImageTaskModes, type ImageTaskModes } from '@/api/imageTasks'
 import { useAuthStore } from '@/stores/auth'
 import { adminSupportContext } from '@/utils/adminSupportContext'
@@ -67,6 +68,7 @@ function ImageTasksShell() {
   }
 
   return <div className="image-tasks-shell">
+    <PageHead title={t('imageTasks.title')} description={t('imageTasks.description')} />
     {loading
       ? <p role="status" className="card state-card text-sm surface-muted" data-testid="image-tasks-loading">{t('common.loading')}</p>
       : requestedUnavailable
@@ -74,7 +76,7 @@ function ImageTasksShell() {
           {t('imageTasks.requestedUnavailable', { mode: t('imageTasks.modes.' + requestedMode + '.title'), reason: reasonLabel(requestedReason) })}
         </p>
         : null}
-    {!loading && anyAvailable && <div className="card flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-3.5 py-2.5" data-testid="image-tasks-header">
+    {!loading && anyAvailable && <div className="card card-enter flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-3.5 py-2.5" data-testid="image-tasks-header">
       <div className="flex flex-wrap items-center gap-3">
         {showSwitcher ? <div className="mode-switcher" data-testid="image-task-mode-switcher">
           <div className="mode-switcher-track">
@@ -94,12 +96,12 @@ function ImageTasksShell() {
       </div>
       <div className="flex flex-wrap items-center gap-2.5">
         <p className="text-xs surface-muted">{t('imageTasks.ownership.' + mode)}</p>
-        {!canSubmit && <span role="status" className="inline-flex items-center rounded-md bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-600 dark:text-amber-400" data-testid="image-tasks-readonly">
+        {!canSubmit && <span role="status" className="badge badge-warning" data-testid="image-tasks-readonly">
           {t('imageTasks.readOnly', { reason: reasonLabel(modes?.[mode]?.reason) })}
         </span>}
       </div>
     </div>}
-    {!loading && !anyAvailable && <div className="card workspace-shell state-card" data-testid="image-tasks-unavailable">
+    {!loading && !anyAvailable && <div className="card workspace-shell state-card card-enter" data-testid="image-tasks-unavailable">
       <div className="mx-auto max-w-lg text-center">
         <Icon name="sparkles" size="xl" className="mx-auto mb-4 h-12 w-12 surface-muted" />
         <p className="text-lg font-medium text-gray-900 dark:text-gray-100">{t('imageTasks.unavailable.title')}</p>

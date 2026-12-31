@@ -1147,6 +1147,10 @@ export default function KeysView() {
   return (
     <>
       <TablePageLayout filters={<Fragment><div className="flex flex-col gap-3">
+                  <div className="keys-page-head">
+                    <h1 className="page-head-title">{t('keys.title')}</h1>
+                    <p className="page-head-desc">{t('keys.description')}</p>
+                  </div>
                   <div className="filter-bar">
                     <div className="filter-field filter-field--search keys-search-field">
                       <SearchInput placeholder={t('keys.searchPlaceholder')}
@@ -1396,7 +1400,7 @@ export default function KeysView() {
                   </button>
                 </div></Fragment>}>
               <form className="space-y-5" id="key-form" onSubmit={event => { event.preventDefault(); handleSubmit() }}>
-                <div className="modal-section">
+                <div className="modal-section tone-indigo bg-linear-to-br from-indigo-500/[0.06] to-transparent">
                   <label className="input-label">{t('keys.nameLabel')}</label>
                   <input className="input"
                     type="text"

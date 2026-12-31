@@ -172,6 +172,7 @@ export default function AdminAccessKeysSettings(props: any) {
   }
   async function copySecret() { try { await navigator.clipboard.writeText(secret); setNotice(t('adminAccessKeys.copied')) } catch { setError(t('adminAccessKeys.copyFailed')) } }
   function status(item: AdminKey) { return item.revoked_at ? t('adminAccessKeys.statusRevoked') : !item.enabled ? t('adminAccessKeys.statusDisabled') : item.expires_at && new Date(item.expires_at).getTime() <= Date.now() ? t('adminAccessKeys.statusExpired') : t('adminAccessKeys.statusEnabled') }
+  function statusClass(item: AdminKey) { return item.revoked_at ? 'badge-danger' : !item.enabled ? 'badge-gray' : item.expires_at && new Date(item.expires_at).getTime() <= Date.now() ? 'badge-warning' : 'badge-success' }
 
   function patchRule(index: number, patch: Partial<AccessRule>) {
     setDraft(d => d ? { ...d, policy: { ...d.policy, rules: d.policy.rules.map((rule, i) => i === index ? { ...rule, ...patch } : rule) } } : d)
@@ -193,7 +194,7 @@ export default function AdminAccessKeysSettings(props: any) {
     <section className={cls("card workspace-shell", props.className)} aria-label={t('adminAccessKeys.title')}>
       <div className="section-head"><div className="card-header-stack">
       <h2 className="text-lg font-semibold">{t('adminAccessKeys.title')}</h2>
-      <p className="text-sm text-gray-500">{t('adminAccessKeys.authorizationHint')}</p>
+      <p className="text-sm surface-muted">{t('adminAccessKeys.authorizationHint')}</p>
       </div></div>
       <div className="section-body space-y-4">
       <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">{t('adminAccessKeys.sharedAccountWarning')}</p>
@@ -219,18 +220,18 @@ export default function AdminAccessKeysSettings(props: any) {
       {loading ? <p>{t('adminAccessKeys.loading')}</p> : null}
       {items.map(item => (
         <div className="surface-subcard space-y-2 p-4" key={item.id}>
-          <p className="font-medium">{item.name}{" "}<code>{item.key_prefix}…</code>{" · "}{status(item)}</p>
-          <p className="text-sm text-gray-500">
+          <p className="flex flex-wrap items-center gap-2 font-medium">{item.name}<code className="rounded surface-inset px-1.5 py-0.5 text-xs">{item.key_prefix}…</code><span className={`badge ${statusClass(item)}`}>{status(item)}</span></p>
+          <p className="text-sm surface-muted">
             {item.description || t('adminAccessKeys.noDescription')}
             {" · "}
             {t('adminAccessKeys.expires', { value: item.expires_at || t('adminAccessKeys.never') })}
           </p>
-          <p className="text-sm text-gray-500">
+          <p className="text-sm surface-muted">
             {t('adminAccessKeys.lastUsed', { value: item.last_used_at || t('adminAccessKeys.neverUsed') })}
             {" "}
             {item.last_used_ip}
           </p>
-          <div className="space-y-1 text-sm text-gray-500" aria-label={t('adminAccessKeys.summaryLabel')}>
+          <div className="space-y-1 text-sm surface-muted" aria-label={t('adminAccessKeys.summaryLabel')}>
             {item.policy.full_access ? <p className="font-semibold text-red-600">{t('adminAccessKeys.fullAccessLabel')}</p> : null}
             <p>
               {t('adminAccessKeys.summary', { globals: item.policy.global_permissions.length, rules: item.policy.rules.length })}
@@ -359,7 +360,7 @@ export default function AdminAccessKeysSettings(props: any) {
                         onChange={($event: any) => { patchRule(index, { permissions: toggleArrayValue(rule.permissions, permission.id, $event.target.checked) }) }} />
                       {permissionLabel(permission)}
                       {" "}
-                      <span className="text-xs text-gray-500">{permission.id}</span>
+                      <span className="text-xs surface-muted">{permission.id}</span>
                     </label>
                   ))}
                 </div>
@@ -376,7 +377,7 @@ export default function AdminAccessKeysSettings(props: any) {
                         onChange={($event: any) => { patchRule(index, { permissions: toggleArrayValue(rule.permissions, permission.id, $event.target.checked) }) }} />
                       {permissionLabel(permission)}
                       {" "}
-                      <span className="text-xs text-gray-500">{permission.id}</span>
+                      <span className="text-xs surface-muted">{permission.id}</span>
                     </label>
                   ))}
                 </div>
@@ -401,7 +402,7 @@ export default function AdminAccessKeysSettings(props: any) {
                       onChange={($event: any) => { toggleGlobalPermission(permission.id, $event.target.checked) }} />
                     {permissionLabel(permission)}
                     {" "}
-                    <span className="text-xs text-gray-500">{permission.id}</span>
+                    <span className="text-xs surface-muted">{permission.id}</span>
                   </label>
                 ))}
               </fieldset>

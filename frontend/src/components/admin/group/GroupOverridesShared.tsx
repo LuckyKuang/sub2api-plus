@@ -30,9 +30,7 @@ export function GroupOverridesSummary({ group, labelKey, value }: { group: Admin
 }
 
 export function UserStatusBadge({ status }: { status: string }) {
-  return <span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-medium ${status === 'active'
-    ? 'bg-green-100/[0.15] text-green-700 dark:bg-green-900/30 dark:text-green-400'
-    : 'surface-inset text-gray-600 dark:text-gray-400'}`}>{status}</span>
+  return <span className={`badge ${status === 'active' ? 'badge-success' : 'badge-gray'}`}>{status}</span>
 }
 
 export function Spinner() {

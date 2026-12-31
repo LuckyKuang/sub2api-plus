@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/common'
+import { Icon } from '@/components/common/Icon'
 import { useAppStore } from '@/stores/app'
 
 export default function WechatPaymentCallbackPage() {
@@ -24,7 +25,8 @@ export default function WechatPaymentCallbackPage() {
     void navigate(`${url.pathname}?${new URLSearchParams(query)}`, { replace: true })
   }, [params, t, navigate, showError])
   return <main className="auth-layout flex min-h-screen items-center justify-center px-4 py-10">
-    <section className="card centered-card p-6 text-center">
+    <section className="card centered-card state-card p-6 text-center">
+      <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-linear-to-br from-emerald-400 to-emerald-600 text-white shadow-lg shadow-emerald-500/25"><Icon name="creditCard" size="lg" /></span>
       <h1 className="text-lg font-semibold text-gray-900 dark:text-white">{t('auth.wechatPayment.callbackTitle')}</h1>
       <p className="mt-2 text-sm surface-muted" role={error ? 'alert' : 'status'}>{error || t('auth.wechatPayment.callbackProcessing')}</p>
       {error ? <div className="modal-section mt-6 p-4 text-left">

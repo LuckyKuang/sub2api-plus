@@ -244,10 +244,10 @@ export default function AccountImportDataModal(props: Props) {
           id="import-data-form"
           onSubmit={($event: any) => { $event.preventDefault(); handleImport() }}>
           <div className="text-sm surface-muted">{t('admin.accounts.dataImportHint')}</div>
-          <div className="rounded-lg border border-amber-200 bg-amber-50/[0.15] p-3 text-xs text-amber-600 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-400">{t('admin.accounts.dataImportWarning')}</div>
+          <div className="surface-subcard border-amber-200 bg-amber-50/[0.15] p-3 text-xs text-amber-600 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-400">{t('admin.accounts.dataImportWarning')}</div>
           <div>
             <label className="input-label">{t('admin.accounts.dataImportFile')}</label>
-            <div className={cls("flex items-center justify-between gap-3 rounded-lg border border-dashed px-4 py-3 transition-colors", dragActive
+            <div className={cls("flex items-center justify-between gap-3 surface-subcard border border-dashed px-4 py-3 transition-colors", dragActive
               ? 'border-primary-400 bg-primary-50/70 dark:border-primary-500 dark:bg-primary-900/20'
               : 'border-[var(--surface-edge)] surface-inset')}
               onDragEnter={($event: any) => { $event.preventDefault(); handleDragEnter() }}
@@ -266,11 +266,11 @@ export default function AccountImportDataModal(props: Props) {
             <input className="hidden" type="file" accept="application/json,.json" multiple onChange={handleFileChange} ref={fileInput} />
           </div>
           {result ? <div className="modal-section">
-            <div className="text-sm font-medium text-gray-900 dark:text-white">{t('admin.accounts.dataImportResult')}</div>
+            <div className="modal-section-title">{t('admin.accounts.dataImportResult')}</div>
             <div className="text-sm surface-muted">{t('admin.accounts.dataImportResultSummary', result as unknown as Record<string, unknown>)}</div>
             {warningItems.length ? <div className="mt-2">
               <div className="text-sm font-medium text-amber-600 dark:text-amber-400">{t('admin.accounts.dataImportWarnings')}</div>
-              <div className="mt-2 max-h-48 overflow-auto rounded-lg bg-amber-50/[0.15] p-3 font-mono text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300">
+              <div className="mt-2 max-h-48 overflow-auto surface-subcard bg-amber-50/[0.15] p-3 font-mono text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300">
                 {warningItems.map((item, idx) => (<div className="whitespace-pre-wrap" key={idx}>{item.kind}{" "}{item.name || item.proxy_key || '-'}{" — "}{item.message}</div>))}
               </div>
             </div> : null}

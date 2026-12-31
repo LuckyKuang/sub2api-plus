@@ -10,10 +10,10 @@ import { BackupConfiguration } from './settings/BackupConfiguration'
 
 const MAX_POLL_COUNT = 900
 const statusColors = {
-  completed: 'bg-green-100/[0.15] text-green-700 dark:bg-green-900/30 dark:text-green-300',
-  running: 'bg-blue-100/[0.15] text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
-  failed: 'bg-red-100/[0.15] text-red-700 dark:text-red-300 dark:bg-red-900/30',
-  pending: 'surface-inset surface-muted',
+  completed: 'badge-success',
+  running: 'badge-primary',
+  failed: 'badge-danger',
+  pending: 'badge-gray',
 }
 
 export default function BackupPage() {
@@ -132,8 +132,8 @@ export default function BackupPage() {
     <section className="card workspace-shell">
       <div className="section-head">
         <div className="card-header-stack">
-          <h3 className="text-base font-semibold text-gray-900 dark:text-white">{t('admin.backup.operations.title')}</h3>
-          <p className="mt-1 text-sm surface-muted">{t('admin.backup.operations.description')}</p>
+          <h3 className="card-title">{t('admin.backup.operations.title')}</h3>
+          <p className="card-desc">{t('admin.backup.operations.description')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-1">
@@ -160,7 +160,7 @@ export default function BackupPage() {
             {records.map(record => <tr key={record.id} className="border-b border-[var(--surface-edge)] align-top">
               <td className="px-4 py-3 font-mono text-xs tabular-nums">{record.id}</td>
               <td className="py-3 pr-4">
-                <span className={`rounded-md px-2 py-0.5 text-xs ${statusColors[record.status]}`}>
+                <span className={`badge ${statusColors[record.status]}`}>
                   {record.status === 'running' && record.progress ? t(`admin.backup.progress.${record.progress}`) : t(`admin.backup.status.${record.status}`)}
                 </span>
               </td>

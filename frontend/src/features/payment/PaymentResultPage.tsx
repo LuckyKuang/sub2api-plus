@@ -8,8 +8,9 @@ import type { OrderStatus, PaymentOrder } from '@/types/payment'
 import { useAuthStore } from '@/stores/auth'
 import { useSubscriptionStore } from '@/stores/subscriptions'
 import { Button, LoadingSpinner } from '@/components/common/primitives'
+import { NumberFlowValue } from '@/components/common/NumberFlowValue'
 import { clearPaymentRecoverySnapshot, readPaymentRecoverySnapshot, PAYMENT_RECOVERY_STORAGE_KEY, type PaymentRecoverySnapshot } from './paymentFlow'
-import { formatPaymentAmount, normalizePaymentCurrency } from './paymentUtils'
+import { formatPaymentAmount, normalizePaymentCurrency, paymentAmountFormat } from './paymentUtils'
 import { OrderStatusBadge } from '@/components/payment/OrderStatusBadge'
 
 type ResolvedOrder = PaymentOrder | PublicOrderResult | PublicOrderVerifyResult
@@ -135,8 +136,8 @@ export default function PaymentResultPage() {
   return <main className="flex min-h-screen items-center justify-center bg-canvas p-4 md:p-6 lg:p-8">
     <section className="card centered-card w-full min-w-0 max-w-md space-y-6 p-5 sm:p-8">
     <div className="text-center">
-      <div className={`mx-auto flex h-20 w-20 items-center justify-center rounded-xl ${success ? 'bg-green-100/[0.15] text-green-500 dark:bg-green-900/30' : pending ? 'bg-yellow-100/[0.15] dark:bg-yellow-900/30' : 'bg-red-100/[0.15] text-red-500 dark:bg-red-900/30'}`}>
-        {pending ? <div className="h-10 w-10 animate-spin rounded-full border-4 border-yellow-500 border-t-transparent" />
+      <div className={`mx-auto flex h-20 w-20 items-center justify-center rounded-xl shadow-lg ${success ? 'bg-linear-to-br from-emerald-400 to-emerald-600 text-white shadow-emerald-500/25' : pending ? 'bg-linear-to-br from-amber-400 to-amber-600 text-white shadow-amber-500/25' : 'bg-linear-to-br from-rose-400 to-rose-600 text-white shadow-rose-500/25'}`}>
+        {pending ? <div className="h-10 w-10 animate-spin rounded-full border-4 border-white border-t-transparent" />
           : <svg aria-hidden="true" className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d={success ? 'M5 13l4 4L19 7' : 'M6 18L18 6M6 6l12 12'} />
           </svg>}
@@ -147,11 +148,11 @@ export default function PaymentResultPage() {
     {order && <div className="surface-subcard space-y-3 p-4 text-sm tabular-nums">
       {'id' in order && <Row label={t('payment.orders.orderId')} value={`#${order.id}`} />}
       {order.out_trade_no && <Row label={t('payment.orders.orderNo')} value={order.out_trade_no} />}
-      {'pay_amount' in order && <><Row label={t('payment.orders.baseAmount')} value={formatPaymentAmount(base, currency, i18n.language)} />{fee > 0 && <Row label={`${t('payment.orders.fee')} (${order.fee_rate}%)`} value={formatPaymentAmount(fee, currency, i18n.language)} />}<Row label={t('payment.orders.payAmount')} value={formatPaymentAmount(order.pay_amount, currency, i18n.language)} />{bonus > 0 && <Row label={t('payment.orders.bonusAmount')} value={`+$${bonus.toFixed(2)}`} />}{(order.amount !== order.pay_amount || bonus > 0) && <Row label={t('payment.orders.creditedAmount')} value={order.order_type === 'balance' ? `$${order.amount.toFixed(2)}` : formatPaymentAmount(order.amount, currency, i18n.language)} />}</>}
+      {'pay_amount' in order && <><Row label={t('payment.orders.baseAmount')} value={<NumberFlowValue value={base} format={paymentAmountFormat(currency)} locales={i18n.language} />} />{fee > 0 && <Row label={`${t('payment.orders.fee')} (${order.fee_rate}%)`} value={<NumberFlowValue value={fee} format={paymentAmountFormat(currency)} locales={i18n.language} />} />}<Row label={t('payment.orders.payAmount')} value={<NumberFlowValue value={order.pay_amount} format={paymentAmountFormat(currency)} locales={i18n.language} />} />{bonus > 0 && <Row label={t('payment.orders.bonusAmount')} value={`+$${bonus.toFixed(2)}`} />}{(order.amount !== order.pay_amount || bonus > 0) && <Row label={t('payment.orders.creditedAmount')} value={order.order_type === 'balance' ? `$${order.amount.toFixed(2)}` : formatPaymentAmount(order.amount, currency, i18n.language)} />}</>}
       {'payment_type' in order && order.payment_type && <Row label={t('payment.orders.paymentMethod')} value={t(paymentMethodI18nKey(order.payment_type), { defaultValue: order.payment_type })} />}
       <Row label={t('payment.orders.status')} value={<OrderStatusBadge status={order.status.toUpperCase() as OrderStatus} />} />
     </div>}
-    {!order && returnInfo && <div className="surface-subcard space-y-3 p-4 text-sm">{returnInfo.outTradeNo && <Row label={t('payment.orders.orderId')} value={returnInfo.outTradeNo} />}{returnInfo.money && <Row label={t('payment.orders.payAmount')} value={formatPaymentAmount(Number(returnInfo.money) || 0, currency, i18n.language)} />}{returnInfo.type && <Row label={t('payment.orders.paymentMethod')} value={t(paymentMethodI18nKey(returnInfo.type), { defaultValue: returnInfo.type })} />}</div>}
+    {!order && returnInfo && <div className="surface-subcard space-y-3 p-4 text-sm">{returnInfo.outTradeNo && <Row label={t('payment.orders.orderId')} value={returnInfo.outTradeNo} />}{returnInfo.money && <Row label={t('payment.orders.payAmount')} value={<NumberFlowValue value={Number(returnInfo.money) || 0} format={paymentAmountFormat(currency)} locales={i18n.language} />} />}{returnInfo.type && <Row label={t('payment.orders.paymentMethod')} value={t(paymentMethodI18nKey(returnInfo.type), { defaultValue: returnInfo.type })} />}</div>}
     <div className="flex flex-col gap-3 sm:flex-row"><Button variant="secondary" className="flex-1" onClick={() => navigate('/purchase')}>{t('payment.result.backToRecharge')}</Button><Button className="flex-1" onClick={() => navigate('/orders')}>{t('payment.result.viewOrders')}</Button></div>
   </section></main>
 }

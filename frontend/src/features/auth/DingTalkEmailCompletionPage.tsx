@@ -88,7 +88,7 @@ export default function DingTalkEmailCompletionPage() {
       {invite && <input name="invitation_code" className="input w-full" disabled={busy} aria-label={t('auth.invitationCodeLabel')}
         placeholder={t('auth.invitationCodePlaceholder')} value={invitation} onChange={e => setInvitation(e.target.value)} required />}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      <Button type="submit" className="w-full" disabled={unavailable || password.length < 6 || (invite && !invitation.trim())}>
+      <Button type="submit" size="lg" className="w-full" disabled={unavailable || password.length < 6 || (invite && !invitation.trim())}>
         {t(busy ? 'common.processing' : 'auth.createAccount')}
       </Button>
       <Button variant="secondary" className="w-full" disabled={busy} onClick={() => void navigate(`/auth/dingtalk/callback?${new URLSearchParams({ bind: '1', email, redirect })}`, { replace: true })}>{t('auth.alreadyHaveAccount')}</Button>

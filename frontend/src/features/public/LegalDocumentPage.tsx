@@ -10,6 +10,7 @@ import enAdminCompliance from '../../../../docs/legal/admin-compliance.en.md?raw
 import zhAdminCompliance from '../../../../docs/legal/admin-compliance.zh.md?raw'
 import { SafeMarkdown } from './components/SafeMarkdown'
 import { LocaleButton } from './components/LocaleButton'
+import './home.css'
 
 export interface LegalHeading { id: string; text: string; level: 2 | 3 }
 // shortcut: ATX h2/h3 headings only; extend when legal documents use setext or HTML headings.
@@ -43,10 +44,10 @@ export default function LegalDocumentPage() {
   const headings = useMemo(() => extractLegalHeadings(doc?.content_md || ''), [doc?.content_md])
   const article = doc ? <article className="card min-w-0 p-5 sm:p-8">
     <header className="mb-8 flex items-start gap-4 border-b border-[var(--surface-edge)] pb-6">
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-500/10 text-primary-700 dark:text-primary-300"><Icon name={icon} size="md" /></span>
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary-500 to-primary-700 text-white shadow-lg shadow-primary-500/25"><Icon name={icon} size="md" /></span>
       <div className="min-w-0">
         <p className="text-xs font-semibold uppercase tracking-wider text-primary-700 dark:text-primary-300">{t(admin ? 'legal.adminCompliance' : 'legal.loginAgreement')}</p>
-        <h1 className="mt-1.5 break-words text-2xl font-bold tracking-tight text-gray-950 dark:text-white sm:text-3xl">{title}</h1>
+        <h1 className="text-gradient mt-1.5 break-words text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
         {updatedAt && <p className="mt-2.5 text-sm surface-muted">{t('legal.updatedAt', { date: updatedAt })}</p>}
       </div>
     </header>
@@ -56,7 +57,7 @@ export default function LegalDocumentPage() {
     <header className="card sticky top-[var(--shell-inset-top)] z-20">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
         <Link to="/home" className="flex min-w-0 items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-inset p-1">
+          <span className="home-nav-logo flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border p-1">
             {settings && <img src={logo || '/logo.svg'} alt="Logo" className="h-full w-full object-contain" />}
           </span>
           <span className="truncate text-base font-semibold text-gray-950 dark:text-white">{settings && (settings.site_name || 'Sub2API Plus')}</span>
@@ -75,7 +76,7 @@ export default function LegalDocumentPage() {
         : failed ? <section className="card state-card border-red-200 text-red-700 dark:border-red-500/30 dark:text-red-200"><h1 className="text-lg font-semibold">{t('legal.loadFailed')}</h1><p className="mt-2 text-sm">{t('legal.retryLater')}</p></section>
         : !doc ? <section className="card state-card">
           <div className="flex items-start gap-3 text-left">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--surface-edge)] surface-inset surface-muted"><Icon name="document" /></span>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary-500 to-primary-700 text-white shadow-lg shadow-primary-500/25"><Icon name="document" /></span>
             <div>
               <h1 className="text-lg font-semibold text-gray-900 dark:text-white">{t('legal.notFound')}</h1>
               <p className="mt-2 text-sm leading-6 surface-muted">{t('legal.notFoundDescription')}</p>
@@ -87,7 +88,7 @@ export default function LegalDocumentPage() {
               <p className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider surface-muted">{t('customPage.tableOfContents')}</p>
               <ul className="space-y-1">
                 {headings.map(heading => <li key={heading.id} className={heading.level === 3 ? 'pl-3' : ''}>
-                  <a href={`#${heading.id}`} className="block rounded-lg px-2 py-1 text-[13px] leading-snug surface-muted transition-colors hover:surface-hover hover:text-gray-900 dark:hover:text-white [overflow-wrap:anywhere]">{heading.text}</a>
+                  <a href={`#${heading.id}`} className="block rounded-lg px-2 py-1 text-[13px] leading-snug surface-muted transition-colors hover:bg-primary-500/10 hover:text-primary-700 dark:hover:text-primary-300 [overflow-wrap:anywhere]">{heading.text}</a>
                 </li>)}
               </ul>
             </nav>

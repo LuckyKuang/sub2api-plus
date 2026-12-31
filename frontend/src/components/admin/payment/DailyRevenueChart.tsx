@@ -7,15 +7,16 @@ import { Line } from 'react-chartjs-2'
 import { LoadingSpinner } from '@/components/common/primitives'
 import { useDocumentDarkMode } from '@/hooks/useDocumentDarkMode'
 import { useChartTooltipStyle } from '@/utils/chartTooltip'
+import { chartGradient } from '@/components/charts/chartFormat'
 import type { DailyPaymentStats } from '@/types/payment'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend, Filler)
 
 const colors = [
-  ['rgb(59, 130, 246)', 'rgba(59, 130, 246, 0.1)'],
-  ['rgb(168, 85, 247)', 'rgba(168, 85, 247, 0.1)'],
-  ['rgb(245, 158, 11)', 'rgba(245, 158, 11, 0.1)'],
-  ['rgb(239, 68, 68)', 'rgba(239, 68, 68, 0.1)'],
+  { line: '#4f46e5', fill: chartGradient('#4f46e5', 0.24) },
+  { line: '#06b6d4', fill: chartGradient('#06b6d4', 0.24) },
+  { line: '#f59e0b', fill: chartGradient('#f59e0b', 0.2) },
+  { line: '#ec4899', fill: chartGradient('#ec4899', 0.2) },
 ]
 
 export function DailyRevenueChart({ data, loading = false }: { data: DailyPaymentStats[]; loading?: boolean }) {
@@ -29,12 +30,12 @@ export function DailyRevenueChart({ data, loading = false }: { data: DailyPaymen
       labels: data.map(d => d.date),
       datasets: [
         ...currencies.map((currency, index) => {
-          const [borderColor, backgroundColor] = colors[index % colors.length]
+          const { line, fill } = colors[index % colors.length]
           return {
             label: `${currency} ${t('payment.admin.revenue')}`,
             data: data.map(day => day.amount[currency] || 0),
-            borderColor,
-            backgroundColor,
+            borderColor: line,
+            backgroundColor: fill,
             fill: true,
             tension: 0.3,
             pointRadius: 3,
@@ -44,8 +45,8 @@ export function DailyRevenueChart({ data, loading = false }: { data: DailyPaymen
         {
           label: t('payment.admin.orderCount'),
           data: data.map(d => d.count),
-          borderColor: 'rgb(16, 185, 129)',
-          backgroundColor: 'rgba(16, 185, 129, 0.1)',
+          borderColor: '#10b981',
+          backgroundColor: chartGradient('#10b981', 0.16),
           fill: false,
           tension: 0.3,
           pointRadius: 3,

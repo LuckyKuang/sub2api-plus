@@ -7,6 +7,7 @@ import type { AdminGroup, Announcement, AnnouncementTargeting } from '@/types'
 import type { DataColumn } from '@/components/common/DataTable'
 import { DataTable } from '@/components/common/DataTable'
 import { TablePageLayout } from '@/components/layout/TablePageLayout'
+import { PageHead } from '@/components/layout/PageHead'
 import { Pagination } from '@/components/common/Pagination'
 import { ConfirmDialog, Dialog } from '@/components/common/overlay'
 import { Select, type SelectOption } from '@/components/common/Select'
@@ -366,6 +367,7 @@ export default function AnnouncementsPage() {
 
   return <>
     <TablePageLayout
+      actions={<PageHead title={t('admin.announcements.title')} description={t('admin.announcements.description')} />}
       filters={<div className="filter-bar">
         <div className="filter-field filter-field--search">
           <input

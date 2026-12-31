@@ -379,17 +379,17 @@ export default function OpsAlertEventsCard(props: Props) {
 
   function severityBadgeClass(severity: string | undefined): string {
     const s = String(severity || '').trim().toLowerCase()
-    if (s === 'p0' || s === 'critical') return 'bg-red-100/[0.15] text-red-700 dark:bg-red-900/30 dark:text-red-300'
+    if (s === 'p0' || s === 'critical') return 'bg-rose-100/[0.15] text-rose-700 dark:bg-rose-900/30 dark:text-rose-300'
     if (s === 'p1' || s === 'warning') return 'bg-amber-100/[0.15] text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
-    if (s === 'p2' || s === 'info') return 'bg-blue-100/[0.15] text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
+    if (s === 'p2' || s === 'info') return 'bg-indigo-100/[0.15] text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300'
     if (s === 'p3') return 'border border-[var(--surface-edge)] surface-muted'
     return 'border border-[var(--surface-edge)] surface-muted'
   }
 
   function statusBadgeClass(status: string | undefined): string {
     const s = String(status || '').trim().toLowerCase()
-    if (s === 'firing') return 'bg-red-50/[0.15] text-red-700 ring-red-600/20 dark:bg-red-900/30 dark:text-red-300 dark:ring-red-500/30'
-    if (s === 'resolved') return 'bg-green-50/[0.15] text-green-700 ring-green-600/20 dark:bg-green-900/30 dark:text-green-300 dark:ring-green-500/30'
+    if (s === 'firing') return 'bg-rose-50/[0.15] text-rose-700 ring-rose-600/20 dark:bg-rose-900/30 dark:text-rose-300 dark:ring-rose-500/30'
+    if (s === 'resolved') return 'bg-emerald-50/[0.15] text-emerald-700 ring-emerald-600/20 dark:bg-emerald-900/30 dark:text-emerald-300 dark:ring-emerald-500/30'
     if (s === 'manual_resolved') return 'border border-[var(--surface-edge)] text-slate-700 ring-slate-600/20 dark:text-slate-300 dark:ring-slate-500/30'
     return 'border border-[var(--surface-edge)] surface-muted ring-gray-600/20 dark:ring-gray-500/30'
   }
@@ -469,7 +469,7 @@ export default function OpsAlertEventsCard(props: Props) {
                             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] surface-muted">
                               <span><span className="font-mono">#{row.rule_id}</span>{" · "}{formatDurationLabel(row)}</span>
                               <span className="inline-flex items-center gap-1">
-                                {row.email_sent ? <Icon className="text-green-600 dark:text-green-400" name="checkCircle" size="xs" /> : <Icon className="surface-muted" name="ban" size="xs" />}
+                                {row.email_sent ? <Icon className="text-emerald-600 dark:text-emerald-400" name="checkCircle" size="xs" /> : <Icon className="surface-muted" name="ban" size="xs" />}
                                 {row.email_sent ? t('admin.ops.alertEvents.table.emailSent') : t('admin.ops.alertEvents.table.emailIgnored')}
                               </span>
                             </div>
@@ -511,7 +511,7 @@ export default function OpsAlertEventsCard(props: Props) {
                               <td className="whitespace-nowrap px-4 py-3 text-right text-xs">
                                 <span className="inline-flex items-center justify-end gap-1.5"
                                   title={row.email_sent ? t('admin.ops.alertEvents.table.emailSent') : t('admin.ops.alertEvents.table.emailIgnored')}>
-                                  {row.email_sent ? <Icon className="text-green-600 dark:text-green-400" name="checkCircle" size="sm" /> : <Icon className="surface-muted" name="ban" size="sm" />}
+                                  {row.email_sent ? <Icon className="text-emerald-600 dark:text-emerald-400" name="checkCircle" size="sm" /> : <Icon className="surface-muted" name="ban" size="sm" />}
                                   <span className="text-[11px] font-bold surface-muted">
                                     {row.email_sent ? t('admin.ops.alertEvents.table.emailSent') : t('admin.ops.alertEvents.table.emailIgnored')}
                                   </span>

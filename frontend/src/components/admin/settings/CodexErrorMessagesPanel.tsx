@@ -265,7 +265,7 @@ export default function CodexErrorMessagesPanel(props: any) {
             <h3 className="text-sm font-semibold">{t('admin.settings.gatewayForwarding.codexErrorMessages.title')}</h3>
             <p className="mt-1 max-w-3xl text-xs surface-muted">{t('admin.settings.gatewayForwarding.codexErrorMessages.description')}</p>
             <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs surface-muted">
-              <span className="badge" data-testid="codex-error-messages-mode">
+              <span className={'badge ' + (customEnabled ? 'badge-success' : 'badge-gray')} data-testid="codex-error-messages-mode">
                 {customEnabled ? t('admin.settings.gatewayForwarding.codexErrorMessages.customOn') : t('admin.settings.gatewayForwarding.codexErrorMessages.customOff')}
               </span>
               <span>
@@ -368,7 +368,7 @@ export default function CodexErrorMessagesPanel(props: any) {
                       <div>{effectiveMessage(item)}</div>
                       {draftOverrides[item.key] ? <div className="mt-1 text-[11px] surface-muted">{t('admin.settings.gatewayForwarding.codexErrorMessages.customDraft')}</div> : null}
                     </td>
-                    <td className="px-2 py-2"><span className="badge">{sourceLabel(item)}</span></td>
+                    <td className="px-2 py-2"><span className="badge badge-gray">{sourceLabel(item)}</span></td>
                     <td className="px-2 py-2">
                       {item.auto_switch_allowed ? <span className={cls({ 'text-emerald-600 dark:text-emerald-400': draftSwitches[item.key] })}>
                         {draftSwitches[item.key] ? t('admin.settings.gatewayForwarding.codexErrorMessages.switchOn') : t('admin.settings.gatewayForwarding.codexErrorMessages.switchOff')}

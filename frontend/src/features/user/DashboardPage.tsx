@@ -15,6 +15,7 @@ import { LoadingSpinner } from '@/components/common/primitives'
 import { DateRangePicker } from '@/components/common/DateRangePicker'
 import { Select } from '@/components/common/Select'
 import { RefreshControl } from '@/components/common/RefreshControl'
+import { PageHead } from '@/components/layout/PageHead'
 import { UserCardScroll } from '@/components/user/UserCardScroll'
 import { UserDashboardStats } from '@/components/user/dashboard/UserDashboardStats'
 import { UserDashboardCharts } from '@/components/user/dashboard/UserDashboardCharts'
@@ -128,33 +129,34 @@ export default function DashboardPage() {
 
   return <div className="workspace-page user-dashboard">
     <UserCardScroll className="dashboard-activity" data-testid="dashboard-activity">
-      <section className="card workspace-shell user-dashboard-overview p-3.5 sm:p-4" data-testid="user-dashboard-overview">
-        <div className="dashboard-toolbar flex flex-wrap items-center gap-2.5 border-b border-[var(--surface-edge)] pb-3">
-          <DateRangePicker startDate={startDate} endDate={endDate} onChange={next => { setStartDate(next.startDate); setEndDate(next.endDate) }} />
-          <div className="flex items-center gap-2">
-            <span className="text-xs sm:text-[13px] surface-muted">{t('dashboard.granularity')}</span>
-            <Select className="w-24" value={granularity} options={granularityOptions} onChange={value => setGranularity(String(value))} />
-          </div>
-          <div className="dashboard-refresh flex flex-wrap items-center gap-2.5 text-xs surface-muted">
-            {stats && <span>{t('inspection.timezone', { zone: stats.timezone || 'UTC' })}</span>}
-            <RefreshControl state={overviewRefresh} />
-            {!stats && !!overviewRefresh.error && <><p role="alert" className="text-xs text-red-600 dark:text-red-400">{overviewRefresh.error instanceof Error ? overviewRefresh.error.message : String(overviewRefresh.error)}</p><button className="btn btn-secondary" onClick={() => void refreshAll()}>{t('inspection.retry')}</button></>}
-          </div>
-        </div>
+      <section className="user-dashboard-overview flex flex-col gap-3.5" data-testid="user-dashboard-overview">
+        <PageHead title={t('dashboard.title')} description={t('dashboard.welcomeMessage')}
+          actions={<div className="dashboard-toolbar flex flex-wrap items-center gap-2.5">
+            <DateRangePicker startDate={startDate} endDate={endDate} onChange={next => { setStartDate(next.startDate); setEndDate(next.endDate) }} />
+            <div className="flex items-center gap-2">
+              <span className="text-xs sm:text-[13px] surface-muted">{t('dashboard.granularity')}</span>
+              <Select className="w-24" value={granularity} options={granularityOptions} onChange={value => setGranularity(String(value))} />
+            </div>
+            <div className="dashboard-refresh flex flex-wrap items-center gap-2.5 text-xs surface-muted">
+              {stats && <span>{t('inspection.timezone', { zone: stats.timezone || 'UTC' })}</span>}
+              <RefreshControl state={overviewRefresh} />
+              {!stats && !!overviewRefresh.error && <><p role="alert" className="text-xs text-red-600 dark:text-red-400">{overviewRefresh.error instanceof Error ? overviewRefresh.error.message : String(overviewRefresh.error)}</p><button className="btn btn-secondary" onClick={() => void refreshAll()}>{t('inspection.retry')}</button></>}
+            </div>
+          </div>} />
         {loading && !stats ? <div className="flex items-center justify-center py-10"><LoadingSpinner /></div>
           : stats ? <UserDashboardStats workspace section="overview" stats={stats} balance={user?.balance || 0} frozenBalance={user?.frozen_balance}
             isSimple={simple} platformQuotas={platformQuotas} groupBalances={groupBalances} /> : null}
       </section>
       {stats && <>
-        <section className="dashboard-section" data-testid="dashboard-charts-panel">
+        <section className="dashboard-section card-enter" data-testid="dashboard-charts-panel">
           <UserDashboardCharts workspace showToolbar={false} startDate={startDate} endDate={endDate} granularity={granularity} loading={loadingCharts}
             trend={trendData} models={modelStats}
             onDateRangeChange={next => { setStartDate(next.startDate); setEndDate(next.endDate) }} onGranularityChange={setGranularity} onRefresh={() => void refreshAll()} />
         </section>
-        <section className="dashboard-section user-dashboard-details" data-testid="dashboard-quotas-panel">
+        <section className="dashboard-section user-dashboard-details card-enter" data-testid="dashboard-quotas-panel">
           <UserDashboardStats section="platforms" stats={stats} balance={user?.balance || 0} frozenBalance={user?.frozen_balance} isSimple={simple} platformQuotas={platformQuotas} />
         </section>
-        <section className="dashboard-section" data-testid="dashboard-recent-panel">
+        <section className="dashboard-section card-enter" data-testid="dashboard-recent-panel">
           <UserDashboardRecentUsage className="workspace-shell" data={recentUsage} loading={loadingUsage} startDate={startDate} endDate={endDate} />
         </section>
       </>}

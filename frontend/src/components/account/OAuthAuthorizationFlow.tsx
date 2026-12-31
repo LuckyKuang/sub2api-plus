@@ -407,7 +407,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
     <>
       <div className={cls("modal-section border-blue-200 bg-blue-50/[0.15] dark:border-blue-700 dark:bg-blue-900/30", rawProps.className)}>
               <div className="flex items-start gap-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-500"><Icon className="text-white" name="link" size="md" /></div>
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-linear-to-br from-blue-500 to-indigo-600"><Icon className="text-white" name="link" size="md" /></div>
                 <div className="flex-1">
                   <h4 className="mb-3 font-semibold text-blue-900 dark:text-blue-200">{oauthTitle}</h4>
                   {showMethodSelection ? <div className="mb-4">
@@ -527,7 +527,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                             onInput={($event: any) => { update({ refreshTokenInput: $event.target.value }) }}></textarea>
                           {parsedRefreshTokenCount > 1 ? <p className="mt-1 text-xs text-blue-600 dark:text-blue-400">{t('admin.accounts.oauth.batchCreateAccounts', { count: parsedRefreshTokenCount })}</p> : null}
                         </div>
-                        {error ? <div className="mb-4 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
+                        {error ? <div className="mb-4 surface-subcard border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
                             <p className="whitespace-pre-line text-sm text-red-600 dark:text-red-400">{error}</p>
                           </div> : null}
                         <button className="btn btn-primary w-full"
@@ -565,7 +565,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                             onInput={($event: any) => { update({ ssoCookieInput: $event.target.value }) }}></textarea>
                           <p className="mt-1 text-xs text-blue-600 dark:text-blue-400">{t(getOAuthKey('ssoCookieHint'))}</p>
                         </div>
-                        {error ? <div className="mb-4 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
+                        {error ? <div className="mb-4 surface-subcard border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
                             <p className="whitespace-pre-line text-sm text-red-600 dark:text-red-400">{error}</p>
                           </div> : null}
                         <button className="btn btn-primary w-full"
@@ -602,7 +602,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                             onChange={($event: any) => { update({ emailPasswordInput: $event.target.value }) }}></textarea>
                           <p className="mt-1 text-xs text-blue-600 dark:text-blue-400">{t(getOAuthKey('emailPasswordHint'))}</p>
                         </div>
-                        {error ? <div className="mb-4 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
+                        {error ? <div className="mb-4 surface-subcard border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
                             <p className="whitespace-pre-line text-sm text-red-600 dark:text-red-400">{error}</p>
                           </div> : null}
                         <button className="btn btn-primary w-full"
@@ -642,7 +642,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                             {t(isAgentIdentityInput ? 'admin.accounts.oauth.openai.agentIdentityHint' : 'admin.accounts.oauth.openai.codexSessionHint')}
                           </p>
                         </div>
-                        {error ? <div className="mb-4 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
+                        {error ? <div className="mb-4 surface-subcard border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
                             <p className="whitespace-pre-line text-sm text-red-600 dark:text-red-400">{error}</p>
                           </div> : null}
                         <button className="btn btn-primary w-full"
@@ -678,7 +678,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                             onChange={($event: any) => { update({ codexPATInput: $event.target.value }) }}></textarea>
                           <p className="mt-1 text-xs text-blue-600 dark:text-blue-400">{t('admin.accounts.oauth.openai.codexPatHint')}</p>
                         </div>
-                        {error ? <div className="mb-4 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
+                        {error ? <div className="mb-4 surface-subcard border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
                             <p className="whitespace-pre-line text-sm text-red-600 dark:text-red-400">{error}</p>
                           </div> : null}
                         <button className="btn btn-primary w-full"
@@ -726,7 +726,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                             onChange={($event: any) => { update({ sessionKeyInput: $event.target.value }) }}></textarea>
                           {parsedKeyCount > 1 && allowMultiple ? <p className="mt-1 text-xs text-blue-600 dark:text-blue-400">{t('admin.accounts.oauth.batchCreateAccounts', { count: parsedKeyCount })}</p> : null}
                         </div>
-                        {state.showHelpDialog && showHelp ? <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50/[0.15] p-3 dark:border-amber-700 dark:bg-amber-900/30">
+                        {state.showHelpDialog && showHelp ? <div className="mb-4 surface-subcard border-amber-200 bg-amber-50/[0.15] p-3 dark:border-amber-700 dark:bg-amber-900/30">
                             <h5 className="mb-2 font-semibold text-amber-800 dark:text-amber-200">{t('admin.accounts.oauth.howToGetSessionKey')}</h5>
                             <ol className="list-inside list-decimal space-y-1 text-xs text-amber-700 dark:text-amber-300">
                               <li>{t('admin.accounts.oauth.step1')}</li>
@@ -738,7 +738,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                             </ol>
                             <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">{t('admin.accounts.oauth.sessionKeyFormat')}</p>
                           </div> : null}
-                        {error ? <div className="mb-4 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
+                        {error ? <div className="mb-4 surface-subcard border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
                             <p className="whitespace-pre-line text-sm text-red-600 dark:text-red-400">{error}</p>
                           </div> : null}
                         <button className="btn btn-primary w-full"
@@ -858,7 +858,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                           <div className="flex-1">
                             <p className="mb-2 font-medium text-blue-900 dark:text-blue-200">{oauthStep2OpenUrl}</p>
                             <p className="text-sm text-blue-700 dark:text-blue-300">{oauthOpenUrlDesc}</p>
-                            {showLocalCallbackNotice ? <div className="mt-2 rounded border border-amber-300 bg-amber-50/[0.15] p-3 dark:border-amber-700 dark:bg-amber-900/30"><p className="text-xs text-amber-800 dark:text-amber-300">{oauthImportantNotice}</p></div> : showProxyWarning ? <div className="mt-2 rounded border border-yellow-300 bg-yellow-50/[0.15] p-3 dark:border-yellow-700 dark:bg-yellow-900/30">
+                            {showLocalCallbackNotice ? <div className="mt-2 surface-subcard border-amber-300 bg-amber-50/[0.15] p-3 dark:border-amber-700 dark:bg-amber-900/30"><p className="text-xs text-amber-800 dark:text-amber-300">{oauthImportantNotice}</p></div> : showProxyWarning ? <div className="mt-2 surface-subcard border-yellow-300 bg-yellow-50/[0.15] p-3 dark:border-yellow-700 dark:bg-yellow-900/30">
                                 <p className="text-xs text-yellow-800 dark:text-yellow-300">{t('admin.accounts.oauth.proxyWarning')}</p>
                               </div> : null}
                           </div>
@@ -882,7 +882,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                                 value={state.authCodeInput ?? ''}
                                 onChange={($event: any) => { update({ authCodeInput: $event.target.value }) }}></textarea>
                               <p className="mt-2 text-xs surface-muted"><Icon className="mr-1 inline" name="infoCircle" size="xs" />{" "}{oauthAuthCodeHint}</p>
-                              {platform === 'gemini' ? <div className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50/[0.15] p-3 dark:border-amber-600 dark:bg-amber-900/30">
+                              {platform === 'gemini' ? <div className="mt-3 surface-subcard border-2 border-amber-400 bg-amber-50/[0.15] p-3 dark:border-amber-600 dark:bg-amber-900/30">
                                   <div className="flex items-start gap-2">
                                     <Icon className="shrink-0 text-amber-600 dark:text-amber-400" name="exclamationTriangle" size="md" strokeWidth={2} />
                                     <div className="text-sm text-amber-800 dark:text-amber-300">
@@ -892,7 +892,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
                                   </div>
                                 </div> : null}
                             </div>
-                            {error ? <div className="mt-3 rounded-lg border border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
+                            {error ? <div className="mt-3 surface-subcard border-red-200 bg-red-50/[0.15] p-3 dark:border-red-700 dark:bg-red-900/30">
                                 <p className="whitespace-pre-line text-sm text-red-600 dark:text-red-400">{error}</p>
                               </div> : null}
                           </div>

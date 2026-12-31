@@ -20,6 +20,7 @@ import { configuredQuotaWindows, getRemainingDurationParts, getRemainingExpiryDu
 import { useAdminQuery, usePageState } from './hooks'
 import { DateTimePicker } from '@/components/common/DateTimePicker'
 import BulkSubscriptionActionDialog from '@/components/admin/subscription/BulkSubscriptionActionDialog'
+import { PageHead } from '@/components/layout/PageHead'
 import './subscriptionsPage.css'
 
 type QuotaWindows = Record<SubscriptionQuotaWindow, boolean>
@@ -580,6 +581,7 @@ export default function SubscriptionsPage() {
   const activeFilterCount = filterUserKeyword.trim() ? 1 : 0
   return <div className={'table-page-layout workspace-page' + (isMobileLayout ? ' mobile-mode' : '')}>
     <div className="layout-section-fixed workspace-fixed">
+      <PageHead title={t('admin.subscriptions.title')} description={t('admin.subscriptions.description')} />
       {shouldCollapseFilters ? <button type="button" className="mobile-filters-toggle" aria-expanded={mobileFiltersExpanded} onClick={() => setMobileFiltersExpanded(value => !value)}>
         <span className="flex items-center gap-2 font-medium">
           <Icon name="filter" size="sm" />

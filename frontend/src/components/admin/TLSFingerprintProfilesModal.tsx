@@ -350,8 +350,8 @@ export default function TLSFingerprintProfilesModal(props: Props) {
                     {t('admin.tlsFingerprintProfiles.createProfile')}
                   </button>
                 </div>
-                {loading ? <div className="flex items-center justify-center py-8"><Icon className="animate-spin text-gray-400" name="refresh" size="lg" /></div> : profiles.length === 0 ? <div className="py-8 text-center">
-                    <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full surface-inset"><Icon className="text-gray-400" name="shield" size="lg" /></div>
+                {loading ? <div className="flex items-center justify-center py-8"><Icon className="animate-spin text-gray-400" name="refresh" size="lg" /></div> : profiles.length === 0 ? <div className="state-card">
+                    <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full surface-inset"><Icon className="text-gray-400" name="shield" size="lg" /></div>
                     <h4 className="mb-1 text-sm font-medium text-gray-900 dark:text-white">{t('admin.tlsFingerprintProfiles.noProfiles')}</h4>
                     <p className="text-sm surface-muted">{t('admin.tlsFingerprintProfiles.createFirstProfile')}</p>
                   </div> : <div className="record-table-scroll max-h-96 overflow-auto surface-subcard">

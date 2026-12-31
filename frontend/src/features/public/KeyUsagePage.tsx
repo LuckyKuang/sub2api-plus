@@ -10,6 +10,8 @@ import { buildGatewayUrl } from '@/api/url'
 import { sanitizeUrl } from '@/utils/url'
 import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 import { formatTokenShare, sumTokenBuckets } from '@/utils/tokenShare'
+import { NumberFlowValue } from '@/components/common/NumberFlowValue'
+import './home.css'
 
 type Range = 'today' | '7d' | '30d' | 'custom'
 interface UsageTotals { requests?: number; input_tokens?: number; output_tokens?: number; cache_creation_tokens?: number; cache_read_tokens?: number; total_tokens?: number; actual_cost?: number }
@@ -331,7 +333,7 @@ export default function KeyUsagePage() {
     <header className="card sticky top-[var(--shell-inset-top)] z-20 px-4 py-3.5 sm:px-6">
       <nav className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
         <Link to="/home" className="flex min-w-0 items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-inset p-1">
+          <div className="home-nav-logo flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border p-1">
             <img src={siteLogo || '/logo.svg'} alt="Logo" className="h-full w-full object-contain" />
           </div>
           <span className="truncate text-base font-semibold tracking-tight text-gray-950 dark:text-white">{siteName}</span>
@@ -349,9 +351,9 @@ export default function KeyUsagePage() {
     </header>
 
     <main className="mx-auto flex w-full min-w-0 max-w-5xl flex-1 flex-col gap-[var(--shell-gap)]">
-      <section className="card centered-card overflow-hidden">
+      <section className="card centered-card overflow-hidden bg-linear-to-br from-primary-500/[0.07] via-transparent to-cyan-500/[0.06]">
         <div className="section-head flex-col items-center justify-center gap-2 text-center">
-          <h1 className="text-2xl font-bold tracking-tight text-gray-950 dark:text-white sm:text-3xl">{t('keyUsage.title')}</h1>
+          <h1 className="text-gradient text-2xl font-bold tracking-tight sm:text-3xl">{t('keyUsage.title')}</h1>
           <p className="max-w-md text-sm leading-relaxed surface-muted sm:text-base">{t('keyUsage.subtitle')}</p>
         </div>
         <div className="section-body">
@@ -378,7 +380,7 @@ export default function KeyUsagePage() {
           <div className="flex flex-wrap items-center justify-center gap-2">
             <span className="text-xs surface-muted">{t('keyUsage.dateRange')}</span>
             {dateRanges.map(range => <button key={range.key} type="button" onClick={() => setDateRange(range.key)}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${currentRange === range.key ? 'border-primary-500 bg-primary-500 text-white' : 'border-[var(--surface-edge)] surface-inset text-gray-700 hover:border-primary-400 dark:text-dark-200'}`}>
+              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${currentRange === range.key ? 'border-transparent bg-linear-to-r from-primary-500 to-primary-600 text-white shadow-sm' : 'border-[var(--surface-edge)] surface-inset text-gray-700 hover:border-primary-400 dark:text-dark-200'}`}>
               {range.label}
             </button>)}
             {currentRange === 'custom' && <div className="flex max-w-full flex-wrap items-center justify-center gap-2">
@@ -407,7 +409,7 @@ export default function KeyUsagePage() {
             </div>
           </div>}
           {rings.length > 0 && <div className={buildRingGridClass(rings)}>
-            {rings.map((ring, index) => <div key={index} className="card fade-up p-5 transition-all duration-300 hover:shadow-lg sm:p-8">
+            {rings.map((ring, index) => <div key={index} className={`card kpi-card fade-up tone-${['indigo', 'indigo', 'emerald', 'amber'][index % 4]} p-5 transition-all duration-300 sm:p-8`}>
               <div className="mb-6 flex items-center justify-between">
                 {!ring.isBalance && <h3 className="text-sm font-semibold uppercase tracking-wider surface-muted">{ring.title}</h3>}
               </div>
@@ -427,7 +429,7 @@ export default function KeyUsagePage() {
                   <div role="progressbar" aria-label={ring.title} aria-valuenow={ring.pct} aria-valuemin={0} aria-valuemax={100} style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }} />
                   <div className="absolute inset-0 flex flex-col items-center justify-center">
                     {ring.isBalance ? <span className="text-2xl font-bold tabular-nums" style={{ color: RING_GRADIENTS[index % 4]!.from }}>{ring.amount}</span>
-                      : <><span className="text-3xl font-bold tabular-nums text-gray-900 dark:text-white">{ring.pct}%</span>
+                      : <><span className="text-3xl font-bold tabular-nums text-gray-900 dark:text-white"><NumberFlowValue value={ring.pct} locales="en-US" suffix="%" /></span>
                         <span className="mt-0.5 text-xs surface-muted">{t('keyUsage.used')}</span>
                         <span className="mt-1 text-sm font-semibold tabular-nums" style={{ color: RING_GRADIENTS[index % 4]!.from }}>{ring.amount}</span>
                         {ring.resetAt && formatResetTime(ring.resetAt, now, t) && <p className="mt-0.5 text-xs tabular-nums surface-muted">⟳ {formatResetTime(ring.resetAt, now, t)}</p>}</>}

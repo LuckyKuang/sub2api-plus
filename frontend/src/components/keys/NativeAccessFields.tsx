@@ -121,8 +121,8 @@ export default function NativeAccessFields(props: Props) {
 
   return (
     <>
-      <section className={cls("modal-section", props.className)} data-testid="native-access">
-        <p className="text-sm font-medium">{t('nativeAccess.title')}</p>
+      <section className={cls("modal-section tone-indigo bg-linear-to-br from-indigo-500/[0.06] to-transparent", props.className)} data-testid="native-access">
+        <p className="modal-section-title">{t('nativeAccess.title')}</p>
         <p className="input-hint">{t('nativeAccess.hint')}</p>
         {editable ? <label className="flex items-center gap-2 text-sm">
           <input className="checkbox"

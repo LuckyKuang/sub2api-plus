@@ -188,8 +188,8 @@ export default function IPAccessControlPage() {
     return t('admin.ipAccessControl.rules.statusExpired')
   }
   const kindLabel = (value: IPAccessRuleKind) => value === 'allow' ? t('admin.ipAccessControl.rules.allow') : value === 'auto_block' ? t('admin.ipAccessControl.rules.autoBlock') : t('admin.ipAccessControl.rules.manualBlock')
-  const statusClass = (value: IPAccessRuleStatus) => value === 'active' ? 'rounded-md bg-emerald-100/[0.15] px-2 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' : 'rounded-md border border-[var(--surface-edge)] px-2 py-1 text-xs font-medium surface-muted'
-  const kindClass = (value: IPAccessRuleKind) => value === 'allow' ? 'rounded-md bg-sky-100/[0.15] px-2 py-1 text-xs font-medium text-sky-700 dark:bg-sky-950/50 dark:text-sky-300' : value === 'auto_block' ? 'rounded-md bg-amber-100/[0.15] px-2 py-1 text-xs font-medium text-amber-700 dark:bg-amber-950/50 dark:text-amber-300' : 'rounded-md bg-rose-100/[0.15] px-2 py-1 text-xs font-medium text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
+  const statusClass = (value: IPAccessRuleStatus) => value === 'active' ? 'badge badge-success' : 'badge badge-gray'
+  const kindClass = (value: IPAccessRuleKind) => value === 'allow' ? 'badge badge-primary' : value === 'auto_block' ? 'badge badge-warning' : 'badge badge-danger'
 
   const failureBlockStatusLabel = (state: IPLoginFailureState) => {
     if (state.effectively_blocked) return t('admin.ipAccessControl.failureStates.blocked')
@@ -200,11 +200,11 @@ export default function IPAccessControlPage() {
     return t('admin.ipAccessControl.failureStates.observing', { count: state.failure_count, threshold: state.failure_threshold })
   }
   const failureBlockStatusClass = (state: IPLoginFailureState) => {
-    if (state.effectively_blocked) return 'rounded-md bg-rose-100/[0.15] px-2 py-1 text-xs font-medium text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
-    if (state.emergency_allowlisted) return 'rounded-md bg-violet-100/[0.15] px-2 py-1 text-xs font-medium text-violet-700 dark:bg-violet-950/50 dark:text-violet-300'
-    if (state.suppressed_by_allow_rule) return 'rounded-md bg-sky-100/[0.15] px-2 py-1 text-xs font-medium text-sky-700 dark:bg-sky-950/50 dark:text-sky-300'
-    if (state.active_block_rule) return 'rounded-md bg-amber-100/[0.15] px-2 py-1 text-xs font-medium text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
-    return 'rounded-md border border-[var(--surface-edge)] px-2 py-1 text-xs font-medium surface-muted'
+    if (state.effectively_blocked) return 'badge badge-danger'
+    if (state.emergency_allowlisted) return 'badge badge-purple'
+    if (state.suppressed_by_allow_rule) return 'badge badge-primary'
+    if (state.active_block_rule) return 'badge badge-warning'
+    return 'badge badge-gray'
   }
   const manualBlockDisabledReason = (state: IPLoginFailureState): string => {
     if (failureStatesUnavailable) return t('admin.ipAccessControl.failureStates.manualBlockDisabledStale')
@@ -378,9 +378,9 @@ export default function IPAccessControlPage() {
   const proxyStateLabel = t(`admin.ipAccessControl.trustedProxy.states.${proxyStatus?.configuration_state || 'not_configured'}`)
   const proxyStateClass = (() => {
     const state = proxyStatus?.configuration_state
-    if (state === 'configured') return 'rounded-md bg-emerald-100/[0.15] px-2 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-    if (state === 'invalid') return 'rounded-md bg-rose-100/[0.15] px-2 py-1 text-xs font-medium text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
-    return 'rounded-md bg-amber-100/[0.15] px-2 py-1 text-xs font-medium text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
+    if (state === 'configured') return 'badge badge-success'
+    if (state === 'invalid') return 'badge badge-danger'
+    return 'badge badge-warning'
   })()
   const proxyStatusMessage = (() => {
     const status = proxyStatus
@@ -398,9 +398,12 @@ export default function IPAccessControlPage() {
       : 'border-amber-200 bg-amber-50/[0.15] text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200'
 
   return <div className="workspace-page ip-access-workspace">
-    <header className="workspace-fixed card ip-page-heading page-head-card">
+    <header className="workspace-fixed card ip-page-heading page-head-card tone-indigo">
       <div className="page-head-copy min-w-0 flex-1">
-        <h1 className="page-head-title">{t('admin.ipAccessControl.title')}</h1>
+        <h1 className="page-head-title flex items-center gap-2.5">
+          <span className="kpi-icon shrink-0"><Icon name="shield" size="sm" /></span>
+          <span>{t('admin.ipAccessControl.title')}</span>
+        </h1>
         <p className="page-head-desc max-w-3xl">{t('admin.ipAccessControl.description')}</p>
       </div>
       <div className="page-head-actions">
@@ -415,7 +418,7 @@ export default function IPAccessControlPage() {
       <div className="workspace-fixed ip-table-heading border-b border-[var(--surface-edge)] px-5 py-4">
         <h2 className="font-semibold text-gray-900 dark:text-white">{t('admin.ipAccessControl.failureStates.title')}</h2>
         <div className="ip-failure-meta flex flex-wrap items-center gap-3">
-          {failureStatesUnavailable ? <span className="rounded-md bg-rose-100/[0.15] px-2 py-1 text-xs font-medium text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">{t('admin.ipAccessControl.failureStates.unavailable')}</span> : null}
+          {failureStatesUnavailable ? <span className="badge badge-danger">{t('admin.ipAccessControl.failureStates.unavailable')}</span> : null}
           {failureStatesUpdatedAt ? <span className="text-xs tabular-nums surface-muted">{t('admin.ipAccessControl.failureStates.lastUpdated', { time: failureStatesUpdatedAt.toLocaleString() })}</span> : null}
           <button type="button" className="btn btn-secondary btn-sm" disabled={failureStatesLoading} onClick={refreshFailureStates}>{t('admin.ipAccessControl.failureStates.refresh')}</button>
         </div>

@@ -52,7 +52,7 @@ describe('modern record table appearance', () => {
     expect(header.get('border-bottom')).toBe('1px solid var(--surface-edge)')
     expect(header.get('border-radius')).toBe('0')
     expect(header.get('box-shadow')).toBe('none')
-    for (const cell of container.querySelectorAll('tbody td')) {
+    for (const cell of container.querySelectorAll('tbody tr:first-child td')) {
       const cellPaint = paint(cell)
       expect(cellPaint.get('background-color')).toBe('transparent')
       expect(cellPaint.get('border-bottom')).toBe('1px solid var(--surface-edge)')

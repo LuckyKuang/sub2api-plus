@@ -8,6 +8,8 @@ import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatCurrency, formatDateTime } from '@/utils/format'
 import { Icon } from '@/components/common/Icon'
 import { ErrorState } from '@/components/common/primitives'
+import { NumberFlowValue } from '@/components/common/NumberFlowValue'
+import { PageHead } from '@/components/layout/PageHead'
 import { Pagination } from '@/components/common/Pagination'
 import { useClipboard } from '@/hooks/useClipboard'
 import { useSupportReadonly } from '@/hooks/useSupportReadonly'
@@ -16,13 +18,11 @@ import './affiliate.css'
 
 const inviteePageSize = 10
 const affiliateTips = [
-  { title: 'affiliate.tips.shareTitle', body: 'affiliate.tips.line1', icon: 'link' },
-  { title: 'affiliate.tips.earnTitle', body: 'affiliate.tips.line2', icon: 'dollar' },
-  { title: 'affiliate.tips.transferTitle', body: 'affiliate.tips.line3', icon: 'arrowRight' },
-  { title: 'affiliate.tips.frozenTitle', body: 'affiliate.tips.line4', icon: 'lock' },
+  { title: 'affiliate.tips.shareTitle', body: 'affiliate.tips.line1', icon: 'link', tone: 'tone-indigo' },
+  { title: 'affiliate.tips.earnTitle', body: 'affiliate.tips.line2', icon: 'dollar', tone: 'tone-emerald' },
+  { title: 'affiliate.tips.transferTitle', body: 'affiliate.tips.line3', icon: 'arrowRight', tone: 'tone-amber' },
+  { title: 'affiliate.tips.frozenTitle', body: 'affiliate.tips.line4', icon: 'lock', tone: 'tone-pink' },
 ] as const
-
-const formatCount = (value: number) => value.toLocaleString()
 
 export default function AffiliateViewPage() {
   const { t } = useTranslation()
@@ -70,43 +70,48 @@ export default function AffiliateViewPage() {
   const paged = (detail?.invitees || []).slice((page - 1) * inviteePageSize, page * inviteePageSize)
 
   return <div className="workspace-page affiliate-workspace">
+    <PageHead title={t('affiliate.title')} description={t('affiliate.description')} />
     {loading ? <div className="flex justify-center py-12">
       <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" />
     </div> : detail ? <>
       <div className="affiliate-stats workspace-fixed grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="card kpi-card">
+        <div className="card kpi-card tone-indigo card-enter">
           <div className="kpi-top">
             <span>{t('affiliate.stats.rebateRate')}</span>
             <span className="kpi-icon"><Icon name="dollar" size="sm" /></span>
           </div>
           <p className="kpi-value text-primary-600 dark:text-primary-400">
-            {formattedRebateRate}<span className="ml-0.5 text-base font-medium">%</span>
+            <NumberFlowValue value={rounded} format={{ maximumFractionDigits: 2 }} suffix="%" locales="en-US" />
           </p>
           <p className="kpi-meta">{t('affiliate.stats.rebateRateHint')}</p>
         </div>
-        <div className="card affiliate-counts flex flex-wrap content-start gap-3 p-5">
+        <div className="card kpi-card affiliate-counts tone-cyan card-enter flex flex-wrap content-start gap-3 p-5">
           <div className="flex flex-1 flex-col justify-between">
             <p className="text-sm surface-muted">{t('affiliate.stats.invitedUsers')}</p>
-            <p className="mt-2 text-2xl font-semibold tabular-nums">{formatCount(detail.aff_count)}</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums"><NumberFlowValue value={detail.aff_count} format={{ maximumFractionDigits: 0 }} locales="en-US" /></p>
           </div>
           {detail.order_required && <div className="flex flex-1 flex-col justify-between">
             <p className="text-sm surface-muted">{t('affiliate.stats.successfulInvites')}</p>
-            <p className="mt-2 text-2xl font-semibold tabular-nums">{formatCount(detail.successful_invitee_count ?? 0)}</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums"><NumberFlowValue value={detail.successful_invitee_count ?? 0} format={{ maximumFractionDigits: 0 }} locales="en-US" /></p>
           </div>}
         </div>
-        <div className="card kpi-card">
+        <div className="card kpi-card tone-emerald card-enter">
           <div className="kpi-top">
             <span>{t('affiliate.stats.availableQuota')}</span>
             <span className="kpi-icon"><Icon name="creditCard" size="sm" /></span>
           </div>
-          <p className="kpi-value text-emerald-600 dark:text-emerald-400">{formatCurrency(detail.aff_quota)}</p>
+          <p className="kpi-value text-emerald-600 dark:text-emerald-400">
+            <NumberFlowValue value={detail.aff_quota} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} prefix="$" locales="en-US" />
+          </p>
         </div>
-        <div className="card kpi-card">
+        <div className="card kpi-card tone-amber card-enter">
           <div className="kpi-top">
             <span>{t('affiliate.stats.totalQuota')}</span>
             <span className="kpi-icon"><Icon name="chart" size="sm" /></span>
           </div>
-          <p className="kpi-value">{formatCurrency(detail.aff_history_quota)}</p>
+          <p className="kpi-value">
+            <NumberFlowValue value={detail.aff_history_quota} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} prefix="$" locales="en-US" />
+          </p>
           {detail.aff_frozen_quota > 0 && <p className="kpi-meta text-amber-600 dark:text-amber-400">
             {t('affiliate.stats.frozenQuota')}: {formatCurrency(detail.aff_frozen_quota)}
           </p>}
@@ -114,10 +119,8 @@ export default function AffiliateViewPage() {
       </div>
 
       <div className="affiliate-top-row workspace-fixed">
-        <section className="card affiliate-invitation">
-          <h3 className="text-base font-semibold">{t('affiliate.title')}</h3>
-          <p className="mt-1 text-sm surface-muted">{t('affiliate.description')}</p>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <section className="card affiliate-invitation card-enter">
+          <div className="grid gap-4 md:grid-cols-2">
             <div className="min-w-0 space-y-2">
               <p className="text-sm font-medium surface-muted">{t('affiliate.yourCode')}</p>
               <div className="surface-subcard flex flex-col items-stretch gap-2 px-3 py-2 sm:flex-row sm:items-center">
@@ -139,7 +142,7 @@ export default function AffiliateViewPage() {
           </div>
         </section>
 
-        <section className="card affiliate-transfer">
+        <section className="card affiliate-transfer card-enter">
           <div className="flex flex-wrap items-center justify-between gap-5">
             <div className="min-w-0 flex-1">
               <h3 className="text-base font-semibold">{t('affiliate.transfer.title')}</h3>
@@ -162,7 +165,7 @@ export default function AffiliateViewPage() {
       <section className="workspace-fixed affiliate-guide" aria-label={t('affiliate.tips.title')}>
         <h3 className="mb-3 text-sm font-semibold">{t('affiliate.tips.title')}</h3>
         <ul className="affiliate-guide-grid">
-          {affiliateTips.map((tip, index) => <li key={tip.body} className="card affiliate-guide-card">
+          {affiliateTips.map((tip, index) => <li key={tip.body} className={`card affiliate-guide-card card-enter ${tip.tone}`}>
             <div className="affiliate-guide-top">
               <span className="affiliate-guide-icon"><Icon name={tip.icon} size="md" /></span>
               <span className="affiliate-guide-step">{String(index + 1).padStart(2, '0')}</span>

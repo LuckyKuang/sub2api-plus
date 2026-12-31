@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import affiliatesAPI, { type AffiliateInviteRecord, type AffiliateRebateRecord, type AffiliateTransferRecord, type AffiliateUserOverview, type ListAffiliateRecordsParams } from '@/api/admin/affiliates'
 import type { PaginatedResponse } from '@/types'
@@ -9,16 +9,18 @@ import { DataTable, type DataColumn } from '@/components/common/DataTable'
 import { DateTimePicker } from '@/components/common/DateTimePicker'
 import { Dialog } from '@/components/common/overlay'
 import { Icon } from '@/components/common/Icon'
+import { NumberFlowValue } from '@/components/common/NumberFlowValue'
 import { Pagination } from '@/components/common/Pagination'
 import { OrderStatusBadge } from '@/components/payment/OrderStatusBadge'
 import { TablePageLayout } from '@/components/layout/TablePageLayout'
+import { PageHead } from '@/components/layout/PageHead'
 
 type RecordType = 'invites' | 'rebates' | 'transfers'
 type AffiliateRecord = AffiliateInviteRecord | AffiliateRebateRecord | AffiliateTransferRecord
 type SortOrder = 'asc' | 'desc'
+type OverviewTone = 'indigo' | 'emerald' | 'amber' | 'pink' | 'cyan' | 'rose'
 
 const formatAmount = (value: number | null | undefined) => Number(value || 0).toFixed(2)
-const formatPercent = (value: number | null | undefined) => `${Math.round(Number(value || 0) * 100) / 100}%`
 const formatDateTime = (value: string | null | undefined) => value ? formatDisplayDateTime(value) : '-'
 const userTimezone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone } catch { return 'UTC' } }
 
@@ -37,10 +39,10 @@ function AmountText({ value = 0, strong = false }: { value?: number; strong?: bo
 function NullableAmountText({ value }: { value?: number | null }) {
   return value === null || value === undefined ? <span className="text-sm surface-muted">-</span> : <AmountText value={value} />
 }
-function OverviewStat({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
-  return <div className="surface-subcard p-3">
-    <div className="text-sm surface-muted">{label}</div>
-    <div className={mono ? 'mt-1 font-mono text-base font-semibold text-gray-900 dark:text-white' : 'mt-1 text-base font-semibold text-gray-900 dark:text-white'}>{value}</div>
+function OverviewStat({ label, value, tone = 'indigo', icon, mono = false }: { label: string; value: ReactNode; tone?: OverviewTone; icon?: ReactNode; mono?: boolean }) {
+  return <div className={`card kpi-card tone-${tone}`}>
+    <div className="kpi-top"><span>{label}</span>{icon && <span className="kpi-icon">{icon}</span>}</div>
+    <div className={mono ? 'kpi-value font-mono text-base' : 'kpi-value'}>{value}</div>
   </div>
 }
 
@@ -66,7 +68,7 @@ export default function AffiliateRecordsPage({ type }: { type: RecordType }) {
       { key: 'inviter', label: t('admin.affiliates.records.inviter'), sortable: true, render: inviter },
       { key: 'invitee', label: t('admin.affiliates.records.invitee'), sortable: true, render: invitee },
       { key: 'aff_code', label: t('admin.affiliates.records.affCode'), sortable: true, render: cell<AffiliateInviteRecord>(row => <span className="font-mono text-sm surface-muted">{row.aff_code || '-'}</span>) },
-      { key: 'successful', label: t('common.status'), render: cell<AffiliateInviteRecord>(row => t(row.successful ? 'affiliate.invitees.successful' : 'affiliate.invitees.pendingOrder')) },
+      { key: 'successful', label: t('common.status'), render: cell<AffiliateInviteRecord>(row => <span className={'badge ' + (row.successful ? 'badge-success' : 'badge-warning')}>{t(row.successful ? 'affiliate.invitees.successful' : 'affiliate.invitees.pendingOrder')}</span>) },
       { key: 'total_rebate', label: t('admin.affiliates.records.totalRebate'), sortable: true, render: cell<AffiliateInviteRecord>(row => <AmountText value={row.total_rebate} />) },
       created('created_at', 'admin.affiliates.records.invitedAt'),
     ]
@@ -167,8 +169,14 @@ export default function AffiliateRecordsPage({ type }: { type: RecordType }) {
   const closeOverview = () => { overviewSeq.current++; setOverviewDialog(false); setOverviewLoading(false); setSelectedOverview(null) }
 
   const initialSort = useMemo(() => state.current.sort, [])
+  const pageHead = type === 'invites'
+    ? { title: t('nav.affiliateInviteRecords'), description: t('admin.affiliates.invitesDescription') }
+    : type === 'rebates'
+      ? { title: t('nav.affiliateRebateRecords'), description: t('admin.affiliates.rebatesDescription') }
+      : { title: t('nav.affiliateTransferRecords'), description: t('admin.affiliates.transfersDescription') }
   return <>
     <TablePageLayout
+      actions={<PageHead title={pageHead.title} description={pageHead.description} />}
       filters={<div className="filter-bar">
         <div className="filter-field filter-field--search relative">
           <Icon name="search" size="md" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -196,14 +204,20 @@ export default function AffiliateRecordsPage({ type }: { type: RecordType }) {
             <div className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{selectedOverview.email || '-'}</div>
             <div className="mt-0.5 text-sm surface-muted">{selectedOverview.username || '-'}</div>
           </div>
-          <div className="modal-section grid gap-3 sm:grid-cols-2">
-            <OverviewStat label={t('admin.affiliates.overview.affCode')} value={selectedOverview.aff_code || '-'} mono />
-            <OverviewStat label={t('admin.affiliates.overview.rebateRate')} value={formatPercent(selectedOverview.rebate_rate_percent)} />
-            <OverviewStat label={t('admin.affiliates.overview.invitedCount')} value={String(selectedOverview.invited_count)} />
-            <OverviewStat label={t('affiliate.stats.successfulInvites')} value={String(selectedOverview.successful_invitee_count)} />
-            <OverviewStat label={t('admin.affiliates.overview.rebatedInviteeCount')} value={String(selectedOverview.rebated_invitee_count)} />
-            <OverviewStat label={t('admin.affiliates.overview.availableQuota')} value={'$' + formatAmount(selectedOverview.available_quota)} />
-            <OverviewStat label={t('admin.affiliates.overview.historyQuota')} value={'$' + formatAmount(selectedOverview.history_quota)} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <OverviewStat label={t('admin.affiliates.overview.affCode')} value={selectedOverview.aff_code || '-'} mono icon={<Icon name="link" size="sm" />} />
+            <OverviewStat label={t('admin.affiliates.overview.rebateRate')} tone="pink" icon={<Icon name="chart" size="sm" />}
+              value={<NumberFlowValue value={Number(selectedOverview.rebate_rate_percent ?? 0)} format={{ maximumFractionDigits: 2 }} suffix="%" locales="en-US" />} />
+            <OverviewStat label={t('admin.affiliates.overview.invitedCount')} tone="cyan" icon={<Icon name="users" size="sm" />}
+              value={<NumberFlowValue value={selectedOverview.invited_count} locales="en-US" />} />
+            <OverviewStat label={t('affiliate.stats.successfulInvites')} tone="emerald" icon={<Icon name="checkCircle" size="sm" />}
+              value={<NumberFlowValue value={selectedOverview.successful_invitee_count} locales="en-US" />} />
+            <OverviewStat label={t('admin.affiliates.overview.rebatedInviteeCount')} tone="amber" icon={<Icon name="dollar" size="sm" />}
+              value={<NumberFlowValue value={selectedOverview.rebated_invitee_count} locales="en-US" />} />
+            <OverviewStat label={t('admin.affiliates.overview.availableQuota')} tone="emerald" icon={<Icon name="creditCard" size="sm" />}
+              value={<NumberFlowValue value={Number(selectedOverview.available_quota ?? 0)} prefix="$" format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} locales="en-US" />} />
+            <OverviewStat label={t('admin.affiliates.overview.historyQuota')} icon={<Icon name="chart" size="sm" />}
+              value={<NumberFlowValue value={Number(selectedOverview.history_quota ?? 0)} prefix="$" format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} locales="en-US" />} />
           </div>
         </div>}
     </Dialog>

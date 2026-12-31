@@ -7,6 +7,7 @@ import { Button, Checkbox, Input, Select } from '@/components/common'
 import { getSetupStatus, install, testDatabase, testRedis, type InstallRequest } from '@/api/setup'
 import { buildGatewayUrl } from '@/api/url'
 import { requestMessage } from '../auth/auth-utils'
+import './home.css'
 
 export default function SetupWizardPage() {
   const { t } = useTranslation()
@@ -56,13 +57,13 @@ export default function SetupWizardPage() {
           <p className="page-head-desc">{t('setup.description')}</p>
         </div>
       </header>
-      <ol className="card flex items-center justify-center gap-2 px-3 py-5 sm:px-6">
+      <ol className="card flex items-center justify-center gap-2 bg-linear-to-r from-primary-500/[0.06] via-transparent to-cyan-500/[0.06] px-3 py-5 sm:px-6">
         {stepLabels.map((label, index) => <li key={label} aria-current={index === step ? 'step' : undefined} className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center text-xs">
-          <span className={'flex h-8 w-8 items-center justify-center rounded-lg font-semibold ' + (index <= step ? 'bg-primary-600 text-white' : 'surface-subcard surface-muted')}>{index + 1}</span>
+          <span className={'flex h-8 w-8 items-center justify-center rounded-lg font-semibold transition-all ' + (index < step ? 'bg-linear-to-br from-emerald-400 to-emerald-600 text-white shadow-sm' : index === step ? 'bg-linear-to-br from-primary-400 to-primary-600 text-white shadow-md shadow-primary-500/30' : 'surface-subcard surface-muted')}>{index + 1}</span>
           <span className="hidden sm:block">{label}</span>
         </li>)}
       </ol>
-      <section className="card overflow-hidden">
+      <section className="card overflow-hidden bg-linear-to-br from-primary-500/[0.04] via-transparent to-transparent">
         <div className="section-head">
           <div className="card-header-stack">
             <h2 className="card-title">{stepLabels[step]}</h2>
@@ -100,7 +101,7 @@ export default function SetupWizardPage() {
     </div>}
         </div>
       </section>
-      <div className="card flex flex-col gap-3 p-3 sm:p-4">
+      <div className="card flex flex-col gap-3 bg-linear-to-r from-primary-500/[0.05] via-transparent to-transparent p-3 sm:p-4">
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         {installed && <p role="status" className="text-green-600">{serviceReady ? t('setup.status.redirecting') : t('setup.status.restarting')}</p>}
         <div className="flex justify-between">{step > 0 && !installed ? <Button variant="secondary" disabled={installing || checking} onClick={() => { setStep(value => value - 1); setError('') }}>{t('common.back')}</Button> : <span />}

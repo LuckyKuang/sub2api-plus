@@ -19,6 +19,7 @@ import { formatBalanceRechargeMultiplier, formatRechargeBonusNumber, normalizeRe
 import type { CheckoutInfoResponse, CreateOrderResult, OrderType, SubscriptionPlan } from '@/types/payment'
 import { cx } from '@/components/common/primitives'
 import { Icon } from '@/components/common/Icon'
+import { NumberFlowValue } from '@/components/common/NumberFlowValue'
 import { WorkspaceTabs } from '@/components/common/WorkspaceTabs'
 import { AmountInput } from '@/components/payment/AmountInput'
 import { PaymentMethodSelector } from '@/components/payment/PaymentMethodSelector'
@@ -31,12 +32,13 @@ import { isBuiltInAlipayMethod, isBuiltInWxpayMethod } from './paymentUtils'
 import './purchase.css'
 import { PaymentStatusPanel } from './components/PaymentStatusPanel'
 import { buildCreateOrderPayload, decidePaymentLaunch, emptyPaymentState, getVisibleMethods, normalizeVisibleMethod, PAYMENT_RECOVERY_STORAGE_KEY, readPaymentRecoverySnapshot, writePaymentRecoverySnapshot, type PaymentRecoverySnapshot } from './paymentFlow'
-import { currencyFractionDigits, DEFAULT_PAYMENT_CURRENCY, formatPaymentAmount, normalizePaymentCurrency, openPaymentPopup, planValiditySuffix, sortMethods } from './paymentUtils'
+import { currencyFractionDigits, DEFAULT_PAYMENT_CURRENCY, formatPaymentAmount, normalizePaymentCurrency, openPaymentPopup, paymentAmountFormat, planValiditySuffix, sortMethods } from './paymentUtils'
 import { buildPaymentErrorToastMessage, describePaymentScenarioError, shouldFallbackToDesktopQr } from './paymentUx'
 import { hasWechatResumeQuery, parseWechatResumeRoute, stripWechatResumeQuery } from './paymentWechatResume'
 import '@/styles/announcement-markdown.css'
 
 const AMOUNTS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
+const USD_AMOUNT_FORMAT = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
 const EMPTY_CHECKOUT: CheckoutInfoResponse = { methods: {}, global_min: 0, global_max: 0, plans: [], balance_disabled: false, balance_recharge_multiplier: 1, subscription_usd_to_cny_rate: 0, recharge_fee_rate: 0, help_text: '', help_image_url: '', stripe_publishable_key: '' }
 
 type Tab = 'recharge' | 'subscription'
@@ -367,7 +369,6 @@ export default function PurchasePage() {
   const selectedPlatform = selectedPlan?.group_platform || ''
   const planBadgeClass = platformBadgeClass(selectedPlatform)
   const planTextClass = platformTextClass(selectedPlatform)
-  const subscriptionPrice = (value: number) => format(subPayment(value))
   const renderedHelpText = checkout.help_text ? DOMPurify.sanitize(marked.parse(checkout.help_text || '', { async: false, gfm: true, breaks: false }) as string) : ''
   const renderedBonusNotice = (() => {
     const raw = (checkout.recharge_bonus_notice || '').trim()
@@ -403,10 +404,15 @@ export default function PurchasePage() {
             : tab === 'recharge' ? <div className={validAmount > 0 && enabledMethods.length > 0 ? 'payment-layout' : 'payment-main'}>
               <div className="payment-main">
                 {/* Recharge Account Card */}
-                <div className="card workspace-shell p-3.5 sm:p-4">
-                  <p className="text-xs font-medium surface-muted">{t('payment.rechargeAccount')}</p>
-                  <p className="mt-1 text-base font-semibold text-gray-900 dark:text-white">{user?.username || ''}</p>
-                  <p className="mt-0.5 text-sm font-medium tabular-nums text-green-600 dark:text-green-400">{t('payment.currentBalance')}: {user?.balance?.toFixed(2) || '0.00'}</p>
+                <div className="card workspace-shell bg-linear-to-br from-primary-500/[0.07] via-transparent to-cyan-500/[0.05] p-3.5 sm:p-4">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary-500 to-primary-700 text-white shadow-lg shadow-primary-500/25"><Icon name="user" /></span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium surface-muted">{t('payment.rechargeAccount')}</p>
+                      <p className="mt-0.5 text-base font-semibold text-gray-900 dark:text-white">{user?.username || ''}</p>
+                      <p className="mt-0.5 text-sm font-medium tabular-nums text-green-600 dark:text-green-400">{t('payment.currentBalance')}: {user?.balance?.toFixed(2) || '0.00'}</p>
+                    </div>
+                  </div>
                 </div>
                 {enabledMethods.length === 0 ? <div className="card workspace-shell state-card">
                   <p className="surface-muted">{t('payment.notAvailable')}</p>
@@ -428,27 +434,27 @@ export default function PurchasePage() {
                   <div className="space-y-2 text-sm tabular-nums">
                     <div className="flex justify-between">
                       <span className="surface-muted">{t('payment.paymentAmount')}</span>
-                      <span className={discount > 0 ? 'text-gray-400 line-through dark:text-gray-500' : 'text-gray-900 dark:text-white'}>{format(validAmount)}</span>
+                      <span className={discount > 0 ? 'text-gray-400 line-through dark:text-gray-500' : 'text-gray-900 dark:text-white'}><NumberFlowValue value={validAmount} format={paymentAmountFormat(selectedCurrency)} locales={i18n.language} /></span>
                     </div>
                     {discount > 0 && <div className="flex justify-between" data-testid="recharge-discount-row">
                       <span className="surface-muted">{t('payment.rechargeBonus.discountLabelWithPercent', { percent: formatRechargeBonusNumber(quote.percent) })}</span>
-                      <span className="font-medium text-red-600 dark:text-red-400">-{format(discount)}</span>
+                      <span className="font-medium text-red-600 dark:text-red-400">-<NumberFlowValue value={discount} format={paymentAmountFormat(selectedCurrency)} locales={i18n.language} /></span>
                     </div>}
                     {feeRate > 0 && <div className="flex justify-between">
                       <span className="surface-muted">{t('payment.fee')} ({feeRate}%)</span>
-                      <span className="text-gray-900 dark:text-white">{format(feeAmount)}</span>
+                      <span className="text-gray-900 dark:text-white"><NumberFlowValue value={feeAmount} format={paymentAmountFormat(selectedCurrency)} locales={i18n.language} /></span>
                     </div>}
                     {showActualPay && <div className="flex justify-between border-t border-[var(--surface-edge)] pt-2">
                       <span className="font-medium surface-muted">{t('payment.actualPay')}</span>
-                      <span className="text-lg font-bold text-primary-600 dark:text-primary-400">{format(totalAmount)}</span>
+                      <span className="text-lg font-bold text-primary-600 dark:text-primary-400"><NumberFlowValue value={totalAmount} format={paymentAmountFormat(selectedCurrency)} locales={i18n.language} /></span>
                     </div>}
                     {showBonusRow && <div className={cx('flex justify-between', !showActualPay && 'border-t border-[var(--surface-edge)] pt-2')} data-testid="recharge-bonus-row">
                       <span className="surface-muted">{t('payment.rechargeBonus.amountLabelWithPercent', { percent: formatRechargeBonusNumber(quote.percent) })}</span>
-                      <span className="font-medium text-red-600 dark:text-red-400">+${quote.bonus.toFixed(2)}</span>
+                      <span className="font-medium text-red-600 dark:text-red-400"><NumberFlowValue value={quote.bonus} format={USD_AMOUNT_FORMAT} locales="en-US" prefix="+$" /></span>
                     </div>}
                     {showCreditedBalance && <div className={cx('flex justify-between', !showActualPay && !showBonusRow && 'border-t border-[var(--surface-edge)] pt-2')} data-testid="recharge-credited-row">
                       <span className="surface-muted">{t('payment.creditedBalance')}</span>
-                      <span className={quote.percent > 0 ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-900 dark:text-white'}>${quote.credited.toFixed(2)}</span>
+                      <span className={quote.percent > 0 ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-900 dark:text-white'}><NumberFlowValue value={quote.credited} format={USD_AMOUNT_FORMAT} locales="en-US" prefix="$" /></span>
                     </div>}
                     {multiplier !== 1 && <p className="border-t border-[var(--surface-edge)] pt-2 text-xs surface-muted">
                       {t('payment.rechargeRatePreview', { currency: selectedCurrency, usd: formatBalanceRechargeMultiplier(multiplier) })}
@@ -469,8 +475,8 @@ export default function PurchasePage() {
                       </div>
                       {/* Price */}
                       <div className="flex items-baseline gap-2">
-                        {selectedPlan.original_price ? <span className="text-sm line-through surface-muted">{subscriptionPrice(selectedPlan.original_price)}</span> : null}
-                        <span className={cx('text-2xl font-bold', planTextClass)}>{subscriptionPrice(selectedPlan.price)}</span>
+                        {selectedPlan.original_price ? <span className="text-sm line-through surface-muted"><NumberFlowValue value={subPayment(selectedPlan.original_price)} format={paymentAmountFormat(selectedCurrency)} locales={i18n.language} /></span> : null}
+                        <span className={cx('text-2xl font-bold', planTextClass)}><NumberFlowValue value={subPaymentAmount} format={paymentAmountFormat(selectedCurrency)} locales={i18n.language} /></span>
                         <span className="text-sm surface-muted">/ {planValiditySuffix(selectedPlan, t)}</span>
                       </div>
                       {/* Description */}
@@ -519,15 +525,15 @@ export default function PurchasePage() {
                       <div className="space-y-1.5 text-sm tabular-nums">
                         <div className="flex justify-between">
                           <span className="surface-muted">{t('payment.amountLabel')}</span>
-                          <span className="text-gray-900 dark:text-white">{format(subPaymentAmount)}</span>
+                          <span className="text-gray-900 dark:text-white"><NumberFlowValue value={subPaymentAmount} format={paymentAmountFormat(selectedCurrency)} locales={i18n.language} /></span>
                         </div>
                         {feeRate > 0 && selectedPlan.price > 0 && <div className="flex justify-between">
                           <span className="surface-muted">{t('payment.fee')} ({feeRate}%)</span>
-                          <span className="text-gray-900 dark:text-white">{format(subFeeAmount)}</span>
+                          <span className="text-gray-900 dark:text-white"><NumberFlowValue value={subFeeAmount} format={paymentAmountFormat(selectedCurrency)} locales={i18n.language} /></span>
                         </div>}
                         <div className="flex justify-between border-t border-[var(--surface-edge)] pt-2">
                           <span className="font-medium surface-muted">{t('payment.actualPay')}</span>
-                          <span className="text-lg font-bold text-primary-600 dark:text-primary-400">{format(subTotalAmount)}</span>
+                          <span className="text-lg font-bold text-primary-600 dark:text-primary-400"><NumberFlowValue value={subTotalAmount} format={paymentAmountFormat(selectedCurrency)} locales={i18n.language} /></span>
                         </div>
                       </div>
                     </div>
@@ -539,7 +545,7 @@ export default function PurchasePage() {
                   <Icon name="gift" size="xl" className="mx-auto mb-2.5 text-gray-300 dark:text-dark-600" />
                   <p className="surface-muted">{t('payment.noPlans')}</p>
                 </div> : <div className="payment-plan-grid grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
-                  {checkout.plans.map(plan => <SubscriptionPlanCard key={plan.id} catalog plan={plan} activeSubscriptions={activeSubs} onSelect={choosePlan} />)}
+                  {checkout.plans.map((plan, index) => <SubscriptionPlanCard key={plan.id} catalog recommended={index === 0} plan={plan} activeSubscriptions={activeSubs} onSelect={choosePlan} />)}
                 </div>}
                 {/* Active subscriptions (compact, below plan list) */}
                 {activeSubs.length > 0 && <div className="card workspace-shell p-3.5">
@@ -586,7 +592,7 @@ export default function PurchasePage() {
         {submitting ? <span className="flex items-center justify-center gap-2">
           <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
           {t('common.processing')}
-        </span> : <span>{t('payment.createOrder')} {format(totalAmount)}</span>}
+        </span> : <span>{t('payment.createOrder')} <NumberFlowValue value={totalAmount} format={paymentAmountFormat(selectedCurrency)} locales={i18n.language} /></span>}
       </button>
     </div> : selecting && tab === 'subscription' && selectedPlan ? <div className="card workspace-shell workspace-fixed payment-checkout-action flex flex-col gap-2 p-3" data-testid="subscription-checkout-action-card">
       <button ref={subscriptionActionRef} type="button" data-testid="subscription-checkout-action" className={cx('btn btn-lg w-full text-sm font-medium', paymentButtonClass)} disabled={!canSubscribe || submitting}
@@ -594,17 +600,17 @@ export default function PurchasePage() {
         {submitting ? <span className="flex items-center justify-center gap-2">
           <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
           {t('common.processing')}
-        </span> : <span>{t('payment.createOrder')} {format(subTotalAmount)}</span>}
+        </span> : <span>{t('payment.createOrder')} <NumberFlowValue value={subTotalAmount} format={paymentAmountFormat(selectedCurrency)} locales={i18n.language} /></span>}
       </button>
       <button type="button" className="btn btn-secondary w-full" onClick={() => choosePlan(null)}>{t('common.cancel')}</button>
     </div> : null}
     {/* Renewal Plan Selection Modal */}
     {renewGroup != null && <div className="fixed inset-0 z-50 flex items-center justify-center p-3 surface-overlay" onClick={event => { if (event.target === event.currentTarget) setRenewGroup(null) }}>
-      <div className="glass-surface relative flex max-h-full w-full max-w-lg flex-col border border-[var(--surface-edge)] p-4 sm:p-5">
+      <div className="glass-surface relative flex max-h-full w-full max-w-lg flex-col border border-[var(--surface-edge)] bg-linear-to-br from-primary-500/[0.05] via-transparent to-transparent p-4 sm:p-5">
         <button type="button" className="absolute right-3 top-3 rounded-xl p-1 transition-colors hover:surface-hover hover:text-gray-600 dark:hover:text-gray-200 surface-muted" onClick={() => setRenewGroup(null)}>
           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
         </button>
-        <h3 className="mb-3 shrink-0 text-base font-semibold text-gray-900 dark:text-white">{t('payment.selectPlan')}</h3>
+        <h3 className="text-gradient mb-3 shrink-0 text-base font-semibold">{t('payment.selectPlan')}</h3>
         <div className="min-h-0 space-y-3 overflow-y-auto">
           {renewalPlans.map(plan => <SubscriptionPlanCard key={plan.id} plan={plan} activeSubscriptions={activeSubs} onSelect={next => { setRenewGroup(null); choosePlan(next) }} />)}
         </div>

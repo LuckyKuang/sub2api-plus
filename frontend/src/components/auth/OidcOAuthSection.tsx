@@ -19,7 +19,7 @@ export function OidcOAuthSection({ disabled, affCode, providerName = 'OIDC', sho
   return (
     <div className="space-y-4">
       <button type="button" disabled={disabled} className="btn btn-secondary w-full" onClick={startLogin}>
-        <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-lg bg-primary-100/[0.15] text-xs font-semibold text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
+        <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-lg bg-linear-to-br from-primary-400 to-primary-600 text-xs font-semibold text-white">
           {providerInitial}
         </span>
         {t('auth.oidc.signIn', { providerName: normalizedProviderName })}

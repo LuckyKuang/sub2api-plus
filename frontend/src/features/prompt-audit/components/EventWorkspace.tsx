@@ -103,7 +103,7 @@ export default function EventWorkspace(props: Props) {
     return label === key ? mode : label
   }
   function decisionClass(decision: string): string {
-    if (decision === 'critical') return 'bg-red-100/[0.15] text-red-700 dark:bg-red-950/50 dark:text-red-300'
+    if (decision === 'critical') return 'bg-rose-100/[0.15] text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
     if (decision === 'flag') return 'bg-amber-100/[0.15] text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
     return 'bg-emerald-100/[0.15] text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
   }

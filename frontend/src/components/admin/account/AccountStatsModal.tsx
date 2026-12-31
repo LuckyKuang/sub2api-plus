@@ -23,6 +23,8 @@ import { Icon } from '@/components/common/Icon'
 import LoadingSpinner from '@/components/common/LoadingSpinner'
 import { ModelDistributionChart } from '@/components/charts/ModelDistributionChart'
 import { EndpointDistributionChart } from '@/components/charts/EndpointDistributionChart'
+import { NumberFlowValue } from '@/components/common/NumberFlowValue'
+import type { Format } from '@number-flow/react'
 
 ChartJS.register(
   CategoryScale,
@@ -99,6 +101,22 @@ export default function AccountStatsModal(props: Props) {
       return `${(ms / 1000).toFixed(2)}s`
     }
     return `${Math.round(ms)}ms`
+  }
+
+  // Formats mirror formatCost/formatNumber/formatTokens so the animated value
+  // and the plain fallback render the same text.
+  function costFormat(value: number): Format {
+    const abs = Math.abs(value)
+    if (abs >= 1000) return { notation: 'compact', minimumFractionDigits: 2, maximumFractionDigits: 2 }
+    if (abs >= 1) return { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+    if (abs >= 0.01) return { minimumFractionDigits: 3, maximumFractionDigits: 3 }
+    return { minimumFractionDigits: 4, maximumFractionDigits: 4 }
+  }
+
+  function numberFormat(value: number): Format {
+    return Math.abs(value) >= 1000
+      ? { notation: 'compact', minimumFractionDigits: 2, maximumFractionDigits: 2 }
+      : { maximumFractionDigits: 0 }
   }
 
   // Line chart data
@@ -284,7 +302,7 @@ export default function AccountStatsModal(props: Props) {
           {props.account ? <div className="modal-section">
             <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-linear-to-br from-primary-500 to-primary-600"><Icon className="text-white" name="chartBar" size="md" /></div>
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-primary"><Icon className="text-white" name="chartBar" size="md" /></div>
               <div>
                 <div className="font-semibold text-gray-900 dark:text-gray-100">{props.account.name}</div>
                 <div className="text-xs surface-muted">{t('admin.accounts.last30DaysUsage')}</div>
@@ -299,16 +317,16 @@ export default function AccountStatsModal(props: Props) {
             </div>
           </div> : null}
           {loading ? <div className="flex items-center justify-center py-12"><LoadingSpinner /></div> : stats ? <Fragment><div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <div className="card border-emerald-200 bg-linear-to-br from-emerald-50 to-white p-4 dark:border-emerald-800/30 dark:from-emerald-900/10 dark:to-dark-700">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-medium surface-muted">{t('admin.accounts.stats.totalCost')}</span>
-                <div className="rounded-lg bg-emerald-100/[0.15] p-1.5 dark:bg-emerald-900/30"><Icon className="text-emerald-600 dark:text-emerald-400" name="dollar" size="sm" /></div>
+            <div className="card kpi-card tone-emerald">
+              <div className="kpi-top">
+                <span>{t('admin.accounts.stats.totalCost')}</span>
+                <div className="kpi-icon"><Icon name="dollar" size="sm" /></div>
               </div>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{" $"}{formatCost(stats.summary.total_cost)}</p>
-              <p className="mt-1 text-xs surface-muted">
+              <p className="kpi-value"><NumberFlowValue value={stats.summary.total_cost} format={costFormat(stats.summary.total_cost)} prefix="$" locales="en-US" /></p>
+              <p className="kpi-meta">
                 {t('admin.accounts.stats.accumulatedCost')}
                 {" "}
-                <span className="surface-muted">
+                <span>
                   {" ("}
                   {t('usage.userBilled')}
                   : $
@@ -321,26 +339,26 @@ export default function AccountStatsModal(props: Props) {
                 </span>
               </p>
             </div>
-            <div className="card border-blue-200 bg-linear-to-br from-blue-50 to-white p-4 dark:border-blue-800/30 dark:from-blue-900/10 dark:to-dark-700">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-medium surface-muted">{t('admin.accounts.stats.totalRequests')}</span>
-                <div className="rounded-lg bg-blue-100/[0.15] p-1.5 dark:bg-blue-900/30"><Icon className="text-blue-600 dark:text-blue-400" name="bolt" size="sm" /></div>
+            <div className="card kpi-card tone-cyan">
+              <div className="kpi-top">
+                <span>{t('admin.accounts.stats.totalRequests')}</span>
+                <div className="kpi-icon"><Icon name="bolt" size="sm" /></div>
               </div>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{formatNumber(stats.summary.total_requests)}</p>
-              <p className="mt-1 text-xs surface-muted">{t('admin.accounts.stats.totalCalls')}</p>
+              <p className="kpi-value"><NumberFlowValue value={stats.summary.total_requests} format={numberFormat(stats.summary.total_requests)} locales="en-US" /></p>
+              <p className="kpi-meta">{t('admin.accounts.stats.totalCalls')}</p>
             </div>
-            <div className="card border-amber-200 bg-linear-to-br from-amber-50 to-white p-4 dark:border-amber-800/30 dark:from-amber-900/10 dark:to-dark-700">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-medium surface-muted">{t('admin.accounts.stats.avgDailyCost')}</span>
-                <div className="rounded-lg bg-amber-100/[0.15] p-1.5 dark:bg-amber-900/30"><Icon className="text-amber-600 dark:text-amber-400" name="calculator" size="sm" /></div>
+            <div className="card kpi-card tone-amber">
+              <div className="kpi-top">
+                <span>{t('admin.accounts.stats.avgDailyCost')}</span>
+                <div className="kpi-icon"><Icon name="calculator" size="sm" /></div>
               </div>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{" $"}{formatCost(stats.summary.avg_daily_cost)}</p>
-              <p className="mt-1 text-xs surface-muted">
+              <p className="kpi-value"><NumberFlowValue value={stats.summary.avg_daily_cost} format={costFormat(stats.summary.avg_daily_cost)} prefix="$" locales="en-US" /></p>
+              <p className="kpi-meta">
                 {t('admin.accounts.stats.basedOnActualDays', {
                   days: stats.summary.actual_days_used
                 })}
                 {" "}
-                <span className="surface-muted">
+                <span>
                   {" ("}
                   {t('usage.userBilled')}
                   : $
@@ -349,11 +367,11 @@ export default function AccountStatsModal(props: Props) {
                 </span>
               </p>
             </div>
-            <div className="card border-purple-200 bg-linear-to-br from-purple-50 to-white p-4 dark:border-purple-800/30 dark:from-purple-900/10 dark:to-dark-700">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-medium surface-muted">{t('admin.accounts.stats.avgDailyRequests')}</span>
-                <div className="rounded-lg bg-purple-100/[0.15] p-1.5 dark:bg-purple-900/30">
-                  <svg className="h-4 w-4 text-purple-600 dark:text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <div className="card kpi-card tone-pink">
+              <div className="kpi-top">
+                <span>{t('admin.accounts.stats.avgDailyRequests')}</span>
+                <div className="kpi-icon">
+                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round"
                       strokeLinejoin="round"
                       strokeWidth="2"
@@ -361,14 +379,14 @@ export default function AccountStatsModal(props: Props) {
                   </svg>
                 </div>
               </div>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{formatNumber(Math.round(stats.summary.avg_daily_requests))}</p>
-              <p className="mt-1 text-xs surface-muted">{t('admin.accounts.stats.avgDailyUsage')}</p>
+              <p className="kpi-value"><NumberFlowValue value={Math.round(stats.summary.avg_daily_requests)} format={numberFormat(Math.round(stats.summary.avg_daily_requests))} locales="en-US" /></p>
+              <p className="kpi-meta">{t('admin.accounts.stats.avgDailyUsage')}</p>
             </div>
           </div><div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <div className="surface-subcard p-4">
               <div className="mb-3 flex items-center gap-2">
                 <div className="rounded-lg bg-cyan-100/[0.15] p-1.5 dark:bg-cyan-900/30"><Icon className="text-cyan-600 dark:text-cyan-400" name="clock" size="sm" /></div>
-                <span className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.accounts.stats.todayOverview')}</span>
+                <span className="modal-section-title">{t('admin.accounts.stats.todayOverview')}</span>
               </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -392,7 +410,7 @@ export default function AccountStatsModal(props: Props) {
             <div className="surface-subcard p-4">
               <div className="mb-3 flex items-center gap-2">
                 <div className="rounded-lg bg-orange-100/[0.15] p-1.5 dark:bg-orange-900/30"><Icon className="text-orange-600 dark:text-orange-400" name="fire" size="sm" /></div>
-                <span className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.accounts.stats.highestCostDay')}</span>
+                <span className="modal-section-title">{t('admin.accounts.stats.highestCostDay')}</span>
               </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -416,7 +434,7 @@ export default function AccountStatsModal(props: Props) {
             <div className="surface-subcard p-4">
               <div className="mb-3 flex items-center gap-2">
                 <div className="rounded-lg bg-indigo-100/[0.15] p-1.5 dark:bg-indigo-900/30"><Icon className="text-indigo-600 dark:text-indigo-400" name="trendingUp" size="sm" /></div>
-                <span className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.accounts.stats.highestRequestDay')}</span>
+                <span className="modal-section-title">{t('admin.accounts.stats.highestRequestDay')}</span>
               </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -441,7 +459,7 @@ export default function AccountStatsModal(props: Props) {
             <div className="surface-subcard p-4">
               <div className="mb-3 flex items-center gap-2">
                 <div className="rounded-lg bg-teal-100/[0.15] p-1.5 dark:bg-teal-900/30"><Icon className="text-teal-600 dark:text-teal-400" name="cube" size="sm" /></div>
-                <span className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.accounts.stats.accumulatedTokens')}</span>
+                <span className="modal-section-title">{t('admin.accounts.stats.accumulatedTokens')}</span>
               </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -457,7 +475,7 @@ export default function AccountStatsModal(props: Props) {
             <div className="surface-subcard p-4">
               <div className="mb-3 flex items-center gap-2">
                 <div className="rounded-lg bg-rose-100/[0.15] p-1.5 dark:bg-rose-900/30"><Icon className="text-rose-600 dark:text-rose-400" name="bolt" size="sm" /></div>
-                <span className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.accounts.stats.performance')}</span>
+                <span className="modal-section-title">{t('admin.accounts.stats.performance')}</span>
               </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -473,7 +491,7 @@ export default function AccountStatsModal(props: Props) {
             <div className="surface-subcard p-4">
               <div className="mb-3 flex items-center gap-2">
                 <div className="rounded-lg bg-lime-100/[0.15] p-1.5 dark:bg-lime-900/30"><Icon className="text-lime-600 dark:text-lime-400" name="clipboard" size="sm" /></div>
-                <span className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.accounts.stats.recentActivity')}</span>
+                <span className="modal-section-title">{t('admin.accounts.stats.recentActivity')}</span>
               </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -491,7 +509,7 @@ export default function AccountStatsModal(props: Props) {
               </div>
             </div>
           </div><div className="surface-subcard p-4">
-            <h3 className="mb-4 text-sm font-semibold text-gray-900 dark:text-white">{t('admin.accounts.stats.usageTrend')}</h3>
+            <h3 className="modal-section-title mb-4">{t('admin.accounts.stats.usageTrend')}</h3>
             <div className="h-64">
               {trendChartData ? <Line data={trendChartData} options={lineChartOptions} /> : <div className="flex h-full items-center justify-center text-sm surface-muted">{t('admin.dashboard.noDataAvailable')}</div>}
             </div>

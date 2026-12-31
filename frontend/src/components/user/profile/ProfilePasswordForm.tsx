@@ -48,7 +48,7 @@ export default function ProfilePasswordForm(rawProps: Props) {
   }
 
   return (
-    <div data-support-readonly="" className={cls(embedded ? 'space-y-4' : 'card', rawProps.className)}>
+    <div data-support-readonly="" className={cls(embedded ? 'space-y-4' : 'card card-enter', rawProps.className)}>
       {!embedded ? <div className="section-head">
         <h2 className="card-title">{t('profile.changePassword')}</h2>
       </div> : null}

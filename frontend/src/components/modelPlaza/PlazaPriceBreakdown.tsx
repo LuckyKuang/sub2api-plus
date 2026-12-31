@@ -56,7 +56,7 @@ export default function PlazaPriceBreakdown(props: Props) {
   })()
 
   return (
-    <section className={cls("price-section", props.className)}>
+    <section className={cls("price-section modal-section", props.className)}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h4 className="text-sm font-semibold">{props.title}</h4>
         {bands.length ? <span className="text-xs surface-muted">{t(unit)}</span> : null}

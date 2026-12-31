@@ -22,7 +22,16 @@
 .dark .status-unknown, .dark .status-insufficient { --status-color: var(--surface-muted); }
 .overview { background: linear-gradient(var(--status-tint), var(--status-tint)), var(--surface-fill); border-color: color-mix(in srgb, var(--status-color) 28%, var(--surface-edge)); box-shadow: var(--surface-shadow); }
 .status-ink { color: var(--status-color); }
-.status-badge { display: inline-flex; align-items: center; white-space: nowrap; border-radius: var(--surface-radius-tag); padding: 3px 7px; font-size: 10px; color: var(--status-color); background: var(--status-tint); }
+.overview > .status-ink {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--surface-radius-control);
+  background: color-mix(in srgb, var(--status-color) 14%, transparent);
+}
+.status-badge { display: inline-flex; align-items: center; white-space: nowrap; border-radius: var(--surface-radius-pill); padding: 3px 9px; font-size: 10px; font-weight: 600; color: var(--status-color); background: var(--status-tint); }
 .history-bar { display: block; border-radius: var(--surface-radius-xs); background: var(--status-color); height: 18px; }
 .history-bar.status-degraded, .history-bar.status-recovering { height: 14px; }
 .history-bar.status-partial { height: 10px; }

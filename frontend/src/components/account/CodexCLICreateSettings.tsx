@@ -62,7 +62,7 @@ export default function CodexCLICreateSettings(props: Props) {
     props.active && runtime?.bridge_enabled ? <section className="modal-section border-t" data-testid="codex-cli-create-settings">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h3 className="input-label mb-0">{t('codexCli.account.title')}</h3>
+          <h3 className="modal-section-title">{t('codexCli.account.title')}</h3>
           <p className="input-hint">{t('codexCli.account.taskModeHint')}</p>
         </div>
         <Toggle modelValue={props.enabled}

@@ -8,15 +8,19 @@
   padding: 12px;
   border-radius: var(--surface-radius-card);
   background-color: var(--surface-fill);
-  background-image: linear-gradient(135deg, var(--surface-glint), transparent 65%);
+  background-image: linear-gradient(140deg, rgb(var(--console-accent-500, 79 70 229) / calc(.06 * var(--console-card-alpha, 1))), transparent 55%), linear-gradient(135deg, var(--surface-glint), transparent 65%);
   border: 1px solid var(--surface-edge);
   box-shadow: var(--surface-shadow);
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 200ms ease;
 }
 
 .catalog-model-card:hover{
   border-color: rgb(var(--console-accent-500, 79 70 229) / 60%);
-  box-shadow: 0 6px 20px -8px rgb(0 0 0 / 28%), inset 0 1px 0 var(--surface-glint);
+  box-shadow: 0 14px 32px -18px rgb(var(--console-accent-500, 79 70 229) / 55%), inset 0 1px 0 var(--surface-glint);
+  transform: translateY(-2px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .catalog-model-card:hover { transform: none; }
 }
 
 .catalog-model-card .catalog-card-head{

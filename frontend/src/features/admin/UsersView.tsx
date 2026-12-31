@@ -13,6 +13,7 @@ import type { PlatformQuotaItem } from '@/api/admin/users'
 import type { SelectOption } from '@/components/common/Select'
 import { buildApiKeyGroupFilterOptions } from './apiKeyGroupFilterOptions'
 import { TablePageLayout } from '@/components/layout/TablePageLayout'
+import { PageHead } from '@/components/layout/PageHead'
 import { Icon } from '@/components/common/Icon'
 import { Select } from '@/components/common/Select'
 import { DataTable, type DataColumn as Column } from '@/components/common/DataTable'
@@ -1116,7 +1117,7 @@ export default function UsersView() {
 
   return (
     <>
-      <TablePageLayout filters={<Fragment><div className="flex flex-wrap items-center gap-3">
+      <TablePageLayout actions={<PageHead title={t('admin.users.title')} description={t('admin.users.description')} />} filters={<Fragment><div className="flex flex-wrap items-center gap-3">
                   <div className="filter-bar flex-1">
                     <div className="filter-field filter-field--search relative">
                       <Icon className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" name="search" size="md" />
@@ -1323,7 +1324,7 @@ export default function UsersView() {
                             daysRemaining={sub.expires_at ? getDaysRemaining(sub.expires_at) : null}
                             title={sub.expires_at ? formatDateTime(sub.expires_at) : ''}
                             key={sub.id} />))}
-                      </div> : <span className="inline-flex items-center gap-1.5 rounded-md surface-inset px-2 py-1 text-xs surface-muted">
+                      </div> : <span className="badge badge-gray gap-1.5">
                         <Icon className="h-3.5 w-3.5" name="ban" size="xs" />
                         <span>{t('admin.users.noSubscription')}</span>
                       </span>}</Fragment>), "cell-balance": ({ value, row }: any) => (<Fragment><div className="flex items-center gap-2">
@@ -1379,13 +1380,10 @@ export default function UsersView() {
                       </div>
                     </div></Fragment>)])), "cell-usage": ({ row }: any) => (<Fragment><PlatformUsageBreakdown today={state.usageStats[row.id]?.today_actual_cost ?? 0}
                       total={state.usageStats[row.id]?.total_actual_cost ?? 0}
-                      byPlatform={state.usageStats[row.id]?.by_platform} /></Fragment>), "cell-usage_anthropic": ({ row }: any) => (<Fragment><PlatformCostCell usage={getPlatformUsage(row.id, 'anthropic')} /></Fragment>), "cell-usage_openai": ({ row }: any) => (<Fragment><PlatformCostCell usage={getPlatformUsage(row.id, 'openai')} /></Fragment>), "cell-usage_gemini": ({ row }: any) => (<Fragment><PlatformCostCell usage={getPlatformUsage(row.id, 'gemini')} /></Fragment>), "cell-usage_antigravity": ({ row }: any) => (<Fragment><PlatformCostCell usage={getPlatformUsage(row.id, 'antigravity')} /></Fragment>), "cell-concurrency": ({ row }: any) => (<Fragment><UserConcurrencyCell current={row.current_concurrency ?? 0} max={row.concurrency} /></Fragment>), "cell-status": ({ value }: any) => (<Fragment><div className="flex items-center gap-1.5">
-                      <span className={cls([
-                        'console-data-mark inline-block h-2 w-2 rounded-full',
-                        value === 'active' ? 'bg-green-500' : 'bg-red-500'
-                      ])}></span>
-                      <span className="text-sm surface-muted">{value === 'active' ? t('common.active') : t('admin.users.disabled')}</span>
-                    </div></Fragment>), "cell-created_at": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{formatDateTime(value)}</span></Fragment>), "cell-last_used_at": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{value ? formatDateTime(value) : '-'}</span></Fragment>), "cell-last_active_at": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{value ? formatDateTime(value) : '-'}</span></Fragment>), "cell-actions": ({ row }: any) => (<Fragment><div className="table-actions">
+                      byPlatform={state.usageStats[row.id]?.by_platform} /></Fragment>), "cell-usage_anthropic": ({ row }: any) => (<Fragment><PlatformCostCell usage={getPlatformUsage(row.id, 'anthropic')} /></Fragment>), "cell-usage_openai": ({ row }: any) => (<Fragment><PlatformCostCell usage={getPlatformUsage(row.id, 'openai')} /></Fragment>), "cell-usage_gemini": ({ row }: any) => (<Fragment><PlatformCostCell usage={getPlatformUsage(row.id, 'gemini')} /></Fragment>), "cell-usage_antigravity": ({ row }: any) => (<Fragment><PlatformCostCell usage={getPlatformUsage(row.id, 'antigravity')} /></Fragment>), "cell-concurrency": ({ row }: any) => (<Fragment><UserConcurrencyCell current={row.current_concurrency ?? 0} max={row.concurrency} /></Fragment>), "cell-status": ({ value }: any) => (<Fragment><span className={cls(['badge', value === 'active' ? 'badge-success' : 'badge-danger'])}>
+                      <span className={cls(['console-data-mark h-1.5 w-1.5 rounded-full', value === 'active' ? 'bg-green-500' : 'bg-red-500'])}></span>
+                      <span>{value === 'active' ? t('common.active') : t('admin.users.disabled')}</span>
+                    </span></Fragment>), "cell-created_at": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{formatDateTime(value)}</span></Fragment>), "cell-last_used_at": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{value ? formatDateTime(value) : '-'}</span></Fragment>), "cell-last_active_at": ({ value }: any) => (<Fragment><span className="text-sm surface-muted">{value ? formatDateTime(value) : '-'}</span></Fragment>), "cell-actions": ({ row }: any) => (<Fragment><div className="table-actions">
                       <button className="table-action" onClick={() => handleEdit(row)}><Icon name="edit" size="sm" /><span className="text-xs">{t('common.edit')}</span></button>
                       {row.role !== 'admin' ? <button className={cls([
                         'table-action',

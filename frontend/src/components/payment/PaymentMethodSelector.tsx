@@ -31,11 +31,11 @@ function methodIcon(type: string): string {
 }
 
 function methodSelectedClass(type: string): string {
-  if (isBuiltInAlipayMethod(type)) return 'border-[#02A9F1] bg-blue-50/[0.15] text-gray-900 shadow-sm dark:bg-blue-950 dark:text-gray-100'
-  if (isBuiltInWxpayMethod(type)) return 'border-[#09BB07] bg-green-50/[0.15] text-gray-900 shadow-sm dark:bg-green-950 dark:text-gray-100'
-  if (type === 'stripe') return 'border-[#676BE5] bg-indigo-50/[0.15] text-gray-900 shadow-sm dark:bg-indigo-950 dark:text-gray-100'
-  if (type === 'airwallex') return 'border-[#FF6B3D] bg-orange-50/[0.15] text-gray-900 shadow-sm dark:border-[#FF8E3C] dark:bg-orange-950 dark:text-gray-100'
-  return 'border-primary-500 bg-primary-50/[0.15] text-gray-900 shadow-sm dark:bg-primary-950 dark:text-gray-100'
+  if (isBuiltInAlipayMethod(type)) return 'border-[#02A9F1] bg-linear-to-br from-blue-50 to-cyan-50/[0.4] text-gray-900 shadow-md shadow-blue-500/15 dark:from-blue-950 dark:to-blue-900/40 dark:text-gray-100'
+  if (isBuiltInWxpayMethod(type)) return 'border-[#09BB07] bg-linear-to-br from-green-50 to-emerald-50/[0.4] text-gray-900 shadow-md shadow-emerald-500/15 dark:from-green-950 dark:to-emerald-900/40 dark:text-gray-100'
+  if (type === 'stripe') return 'border-[#676BE5] bg-linear-to-br from-indigo-50 to-violet-50/[0.4] text-gray-900 shadow-md shadow-indigo-500/15 dark:from-indigo-950 dark:to-violet-900/40 dark:text-gray-100'
+  if (type === 'airwallex') return 'border-[#FF6B3D] bg-linear-to-br from-orange-50 to-amber-50/[0.4] text-gray-900 shadow-md shadow-orange-500/15 dark:border-[#FF8E3C] dark:from-orange-950 dark:to-amber-900/40 dark:text-gray-100'
+  return 'border-primary-500 bg-linear-to-br from-primary-50 to-primary-100/40 text-gray-900 shadow-md shadow-primary-500/15 dark:from-primary-950 dark:to-primary-900/40 dark:text-gray-100'
 }
 
 export function PaymentMethodSelector({ methods, selected, onSelect }: { methods: PaymentMethodOption[]; selected: string; onSelect: (type: string) => void }) {
@@ -53,16 +53,16 @@ export function PaymentMethodSelector({ methods, selected, onSelect }: { methods
     <label className="mb-2 block text-sm font-medium surface-muted">{t('payment.paymentMethod')}</label>
     <div data-testid="payment-method-grid" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
       {sortedMethods.map(method => <button key={method.type} type="button" title={methodLabel(method)} disabled={!method.available} aria-pressed={selected === method.type}
-        className={cx('relative flex h-[60px] min-w-0 flex-col items-center justify-center rounded-xl border px-3 transition-all',
+        className={cx('relative flex h-[60px] min-w-0 flex-col items-center justify-center rounded-lg border px-3 transition-all',
           !method.available ? 'cursor-not-allowed border-[var(--surface-edge)] surface-inset opacity-50'
             : selected === method.type ? methodSelectedClass(method.type)
-              : 'border-[var(--surface-edge)] surface-inset text-gray-700 hover:border-gray-400 dark:text-gray-200 dark:hover:border-dark-500')}
+              : 'border-[var(--surface-edge)] surface-inset text-gray-700 hover:border-primary-400 hover:shadow-sm dark:text-gray-200 dark:hover:border-dark-500')}
         onClick={() => { if (method.available) onSelect(method.type) }}>
         <span className="flex w-full min-w-0 items-center justify-center gap-2">
           <img src={methodIcon(method.type)} alt={methodLabel(method)} className="h-7 w-7 shrink-0 object-contain" />
           <span className="flex min-w-0 flex-col items-start leading-none">
             <span data-testid="payment-method-label" className="block w-full truncate text-base font-semibold">{methodLabel(method)}</span>
-            {method.fee_rate > 0 && <span className="text-[10px] tracking-wide surface-muted">{t('payment.fee')} {method.fee_rate}%</span>}
+            {method.fee_rate > 0 && <span className="rounded-md bg-amber-500/10 px-1.5 text-[10px] tracking-wide text-amber-700 dark:text-amber-300">{t('payment.fee')} {method.fee_rate}%</span>}
           </span>
         </span>
       </button>)}

@@ -6,6 +6,7 @@ import { Icon } from '@/components/common/Icon'
 import { PlatformIcon } from '@/components/common/PlatformIcon'
 import { Pagination } from '@/components/common/Pagination'
 import { EmptyState } from '@/components/common/primitives'
+import { NumberFlowValue } from '@/components/common/NumberFlowValue'
 
 interface Props {
   plans: QualityPlan[]
@@ -24,10 +25,10 @@ interface Props {
 
 export function QualityHeader({ loading, enabled, onRefresh, onEdit, readOnly }: Props) {
   const { t } = useTranslation()
-  return <header className="workspace-fixed card page-head-card">
+  return <header className="workspace-fixed card page-head-card tone-indigo">
     <div className="page-head-copy min-w-0 flex-1">
       <h1 className="page-head-title flex items-center gap-2.5">
-        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-500/15 text-primary-600 dark:text-primary-400"><Icon name="shield" /></span>
+        <span className="kpi-icon shrink-0"><Icon name="shield" /></span>
         <span className="truncate">{t('admin.qualityInspection.title')}</span>
       </h1>
       <p className="page-head-desc">{t('admin.qualityInspection.subtitle')}</p>
@@ -103,7 +104,7 @@ export function QualityPlans({ plans, selectedId, loading, enabled, busy, readOn
                   <span className={'badge ' + (plan.enabled ? 'badge-success' : 'badge-gray')}>{t(plan.enabled ? 'admin.qualityInspection.enabled' : 'admin.qualityInspection.paused')}</span>
                   {plan.schedule_enabled && <span className="badge badge-primary text-[11px]">{t('admin.qualityInspection.schedule')}</span>}
                 </div></td>
-                <td><div className="font-medium tabular-nums text-gray-900 dark:text-white">{plan.estimated_requests}
+                <td><div className="font-medium tabular-nums text-gray-900 dark:text-white"><NumberFlowValue value={plan.estimated_requests ?? 0} locales="en-US" />{' '}
                   <span className="ml-0.5 text-xs font-normal surface-muted">{t('admin.qualityInspection.requests')}</span></div>
                   <div className="mt-0.5 text-xs tabular-nums surface-muted">{t('admin.qualityInspection.accountsUnit', { count: plan.max_accounts })}</div>
                 </td>

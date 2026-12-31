@@ -150,7 +150,7 @@ export default function LoginPage() {
       {settings && <CaptchaWidget ref={captcha} settings={settings} onVerify={() => { setVerified(true); setErrors(prev => ({ ...prev, captcha: '' })) }}
         onError={() => { setVerified(false); setErrors(prev => ({ ...prev, captcha: t('auth.turnstileFailed') })) }}
         onExpire={() => { setVerified(false); setErrors(prev => ({ ...prev, captcha: t('auth.turnstileExpired') })) }} />}
-      <Button type="submit" icon={<Icon name="login" size="md" className="mr-2" />} loading={busy} disabled={actionDisabled || (turnstile && !verified)} className="w-full">{busy ? t('auth.signingIn') : t('auth.signIn')}</Button>
+      <Button type="submit" size="lg" icon={<Icon name="login" size="md" className="mr-2" />} loading={busy} disabled={actionDisabled || (turnstile && !verified)} className="w-full">{busy ? t('auth.signingIn') : t('auth.signIn')}</Button>
       {agreement.enabled && <LoginAgreementPrompt {...agreement.prompt} />}
       <OAuthOptions settings={settings} disabled={actionDisabled} onStart={oauth}
         passkey={showPasskey && <Button variant="secondary" className="w-full" disabled={actionDisabled} onClick={passkey}>

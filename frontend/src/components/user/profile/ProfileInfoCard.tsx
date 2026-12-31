@@ -209,10 +209,10 @@ export default function ProfileInfoCard2(props: Props) {
   return (
     <>
       <div className={cls("space-y-6", props.className)}>
-        <section className="card workspace-shell overflow-hidden" data-testid="profile-overview-hero">
+        <section className="card workspace-shell card-enter overflow-hidden" data-testid="profile-overview-hero">
           <div className="section-body md:px-8">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-linear-to-br from-primary-500 to-primary-600 text-2xl font-bold text-white shadow-sm">
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-linear-to-br from-indigo-500 via-violet-500 to-pink-500 text-2xl font-bold text-white shadow-sm">
                 {avatarUrl ? <img className="h-full w-full object-cover" src={avatarUrl} alt={displayName} /> : <span>{avatarInitial}</span>}
               </div>
               <div className="min-w-0 flex-1 space-y-5">
@@ -235,16 +235,25 @@ export default function ProfileInfoCard2(props: Props) {
                   </div>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="surface-subcard px-4 py-3" data-testid="profile-overview-metric-balance">
-                    <p className="text-xs font-medium uppercase tracking-[0.14em] surface-muted">{t('profile.accountBalance')}</p>
+                  <div className="surface-subcard tone-emerald px-4 py-3" data-testid="profile-overview-metric-balance">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-medium uppercase tracking-[0.14em] surface-muted">{t('profile.accountBalance')}</p>
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-linear-to-br from-emerald-400 to-emerald-600 text-white shadow-sm"><Icon name="creditCard" size="sm" /></span>
+                    </div>
                     <p className="mt-1 text-lg font-semibold tabular-nums text-gray-900 dark:text-white">{formatCurrency(props.user?.balance || 0)}</p>
                   </div>
-                  <div className="surface-subcard px-4 py-3" data-testid="profile-overview-metric-concurrency">
-                    <p className="text-xs font-medium uppercase tracking-[0.14em] surface-muted">{t('profile.concurrencyLimit')}</p>
+                  <div className="surface-subcard tone-indigo px-4 py-3" data-testid="profile-overview-metric-concurrency">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-medium uppercase tracking-[0.14em] surface-muted">{t('profile.concurrencyLimit')}</p>
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-linear-to-br from-indigo-400 to-indigo-600 text-white shadow-sm"><Icon name="bolt" size="sm" /></span>
+                    </div>
                     <p className="mt-1 text-lg font-semibold tabular-nums text-gray-900 dark:text-white">{props.user?.concurrency || 0}</p>
                   </div>
-                  <div className="surface-subcard px-4 py-3" data-testid="profile-overview-metric-member-since">
-                    <p className="text-xs font-medium uppercase tracking-[0.14em] surface-muted">{t('profile.memberSince')}</p>
+                  <div className="surface-subcard tone-cyan px-4 py-3" data-testid="profile-overview-metric-member-since">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-medium uppercase tracking-[0.14em] surface-muted">{t('profile.memberSince')}</p>
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-linear-to-br from-cyan-400 to-cyan-600 text-white shadow-sm"><Icon name="calendar" size="sm" /></span>
+                    </div>
                     <p className="mt-1 text-lg font-semibold tabular-nums text-gray-900 dark:text-white">{memberSinceLabel}</p>
                   </div>
                 </div>

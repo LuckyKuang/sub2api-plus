@@ -8,6 +8,7 @@ import type { AdminUser } from '@/types'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
 import { Select } from '@/components/common/Select'
 import { Icon } from '@/components/common/Icon'
+import { NumberFlowValue } from '@/components/common/NumberFlowValue'
 import { Pagination } from '@/components/common/Pagination'
 
 interface Props { show: boolean; user: AdminUser | null; hideActions?: boolean
@@ -185,14 +186,14 @@ export default function UserBalanceHistoryModal(props: Props) {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <p className="truncate font-medium text-gray-900 dark:text-white">{props.user.email}</p>
-                  {props.user.deleted_at ? <span className="shrink-0 inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-rose-100/[0.15] text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:ring-rose-500/30">{t('admin.usage.userDeletedBadge')}</span> : null}
-                  {props.user.username ? <span className="shrink-0 rounded bg-primary-50/[0.15] px-1.5 py-0.5 text-xs text-primary-600 dark:bg-primary-900/20 dark:text-primary-400">{props.user.username}</span> : null}
+                  {props.user.deleted_at ? <span className="badge badge-danger shrink-0">{t('admin.usage.userDeletedBadge')}</span> : null}
+                  {props.user.username ? <span className="badge badge-primary shrink-0">{props.user.username}</span> : null}
                 </div>
                 <p className="text-xs surface-muted">{t('admin.users.createdAt')}{": "}{formatDateTime(props.user.created_at)}</p>
               </div>
               <div className="shrink-0 text-right">
                 <p className="text-xs surface-muted">{t('admin.users.currentBalance')}</p>
-                <p className="text-xl font-bold text-gray-900 dark:text-white">{" $"}{props.user.balance?.toFixed(2) || '0.00'}</p>
+                <p className="text-xl font-bold text-gray-900 dark:text-white"><NumberFlowValue value={Number(props.user.balance ?? 0)} prefix="$" format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} locales="en-US" /></p>
               </div>
             </div>
             <div className="mt-2.5 flex items-center justify-between border-t border-[var(--surface-edge)] pt-2.5">
@@ -202,7 +203,7 @@ export default function UserBalanceHistoryModal(props: Props) {
               <p className="ml-4 shrink-0 text-xs surface-muted">
                 {t('admin.users.totalRecharged')}
                 {": "}
-                <span className="font-semibold text-emerald-600 dark:text-emerald-400">${totalRecharged.toFixed(2)}</span>
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400"><NumberFlowValue value={Number(totalRecharged ?? 0)} prefix="$" format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} locales="en-US" /></span>
               </p>
             </div>
           </div>
@@ -232,7 +233,7 @@ export default function UserBalanceHistoryModal(props: Props) {
                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
             </svg>
           </div> : history.length === 0 ? <div className="py-8 text-center"><p className="text-sm surface-muted">{t('admin.users.noBalanceHistory')}</p></div> : <div className="max-h-[28rem] space-y-3 overflow-y-auto">
-            {history.map((item) => (<div className="surface-subcard p-4" key={item.id}>
+            {history.map((item) => (<div className="modal-section" key={item.id}>
               <div className="flex items-start justify-between">
                 <div className="flex items-start gap-3">
                   <div className={cls([

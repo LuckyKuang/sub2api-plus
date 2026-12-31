@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cls } from '@/utils/classNames'
 import { getStatusSnapshot, type ServiceStatus, type StatusPlatform, type StatusRange, type StatusSnapshot } from '@/api/channelMonitorV3'
-import { platformLabel, platformTextClass } from '@/utils/platformColors'
+import { platformGradientClass, platformLabel, platformTextClass } from '@/utils/platformColors'
 import { useAutoRefresh } from '@/hooks/useAutoRefresh'
 import { Icon } from '@/components/common/Icon'
 import { Select } from '@/components/common/Select'
@@ -228,12 +228,12 @@ export default function ChannelStatusV3View() {
         </div>{tab === 'platforms' ? <section className="status-platform-panel" id="v3-platform-panel" role="tabpanel" aria-labelledby="v3-platform-tab">
           <div className="status-card-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" tabIndex={0}>
             {platforms.map(item => (
-              <button className="platform-card glass-surface p-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 dark:hover:border-primary-500/40"
+              <button className="platform-card glass-surface card-enter p-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 dark:hover:border-primary-500/40"
                 onClick={() => openDetail(item.platform)}
                 key={item.platform}>
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-lg surface-inset surface-muted"><ProviderIcon provider={item.platform} size={18} /></span>
+                    <span className={cls("flex h-8 w-8 items-center justify-center rounded-lg bg-linear-to-br text-white shadow-sm", platformGradientClass(item.platform))}><ProviderIcon provider={item.platform} size={18} /></span>
                     <h3 className={cls("text-sm font-semibold", platformTextClass(item.platform))}>{platformLabel(item.platform)}</h3>
                   </div>
                   <span className={cls("status-badge", `status-${item.status}`)}>{statusLabel(item.status)}</span>
@@ -277,7 +277,7 @@ export default function ChannelStatusV3View() {
           </div>
           <div className="status-event-list workspace-scroll" tabIndex={0}>
             {incidents.map(event => (
-              <details className="glass-surface" open={!event.resolved_at} key={event.id}>
+              <details className="glass-surface card-enter" open={!event.resolved_at} key={event.id}>
                 <summary className="cursor-pointer p-3.5">
                   <span className="font-medium text-gray-900 dark:text-white">
                     {t(`channelMonitorV3.eventTitle.${event.severity}`, { platform: platformLabel(event.platform) })}
