@@ -7,6 +7,7 @@ import { useClipboard } from '@/hooks/useClipboard'
 import { buildCodexModelCatalogUrl, fetchCodexModelsManifest } from '@/api/codex'
 import type { GroupPlatform } from '@/types'
 import { buildCodexApiKeyAuthConfig } from '@/utils/codexAuthConfig'
+import { normalizeRootBaseUrl } from '@/utils/ccswitchImport'
 import {
   findCodexCatalogModel,
   formatCodexReasoningEffortTomlLine,
@@ -474,9 +475,9 @@ export default function UseKeyModal(props: Props) {
     // Syntax highlighting helpers
     // Generate file configs based on platform and active tab
     const currentFiles: FileConfig[] = (() => {
-      const baseUrl = props.baseUrl || window.location.origin
+      const baseUrl = normalizeRootBaseUrl(props.baseUrl)
       const apiKey = props.apiKey
-      const baseRoot = baseUrl.replace(/\/v1\/?$/, '').replace(/\/+$/, '')
+      const baseRoot = baseUrl
       const ensureV1 = (value: string) => {
         const trimmed = value.replace(/\/+$/, '')
         return trimmed.endsWith('/v1') ? trimmed : `${trimmed}/v1`

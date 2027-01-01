@@ -132,7 +132,7 @@ describe('UseKeyModal platform configuration surfaces', () => {
       'keys.useKeyModal.cliTabs.geminiCli', 'keys.useKeyModal.cliTabs.codexCli', 'keys.useKeyModal.cliTabs.opencode',
     ])
     expect(files()[0]!.path).toBe('Terminal')
-    expect(files()[0]!.content).toContain('export GOOGLE_GEMINI_BASE_URL="https://api.example.com/v1beta/"')
+    expect(files()[0]!.content).toContain('export GOOGLE_GEMINI_BASE_URL="https://api.example.com"')
     await click(tab('Windows CMD'))
     expect(files()[0]!.path).toBe('Command Prompt')
     expect(files()[0]!.content).toContain('set GEMINI_MODEL=gemini-2.0-flash')

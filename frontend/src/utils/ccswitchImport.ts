@@ -22,16 +22,33 @@ export interface CcSwitchImportDeeplinkInput {
 }
 
 /**
- * Balance query CC Switch runs against the imported provider. CC Switch fills
- * `{{baseUrl}}` with the provider's base URL as stored — Codex and Grok imports
- * carry a trailing `/v1` (see `withV1Endpoint`), Claude ones do not, and users
- * may edit it either way afterwards — then evaluates the script, so the URL
- * strips an existing `/v1` instead of blindly appending one (`/v1/v1/usage`
- * is a 404 and CC Switch shows "query failed").
+ * Normalize an admin-configured endpoint address to its site root origin
+ * (no trailing slashes and no trailing `/v1` or `/v1beta` suffix). Clients
+ * such as Claude Code and Gemini CLI append their own version prefix, so
+ * passing a URL that already ends in `/v1` or `/v1beta` would produce
+ * `/v1/v1/messages` or `/v1beta/v1beta/*`.
+ */
+export function normalizeRootBaseUrl(baseUrl: string): string {
+  const fallback = typeof window !== 'undefined' ? window.location.origin : ''
+  const raw = (baseUrl || '').trim() || fallback
+  const trimmed = raw.replace(/\/+$/, '')
+  const root = trimmed.replace(/(\/v1beta|\/v1)+$/i, '').replace(/\/+$/, '')
+  return root || trimmed
+}
+
+function withV1Endpoint(baseUrl: string): string {
+  return `${normalizeRootBaseUrl(baseUrl)}/v1`
+}
+
+/**
+ * Balance query CC Switch runs against the imported provider. `usageBaseUrl`
+ * is passed explicitly in the deeplink as the clean site root, and the script
+ * itself also strips trailing `/v1` segments defensively so editing the base
+ * URL inside CC Switch never produces `/v1/v1/usage` (HTTP 404).
  */
 export const CC_SWITCH_USAGE_SCRIPT = `({
     request: {
-      url: "{{baseUrl}}".replace(/\\/+$/, "").replace(/\\/v1$/, "") + "/v1/usage",
+      url: "{{baseUrl}}".replace(/\\/+$/, "").replace(/(\\/v1)+$/, "").replace(/\\/+$/, "") + "/v1/usage",
       method: "GET",
       headers: { "Authorization": "Bearer {{apiKey}}" }
     },
@@ -46,81 +63,75 @@ export const CC_SWITCH_USAGE_SCRIPT = `({
     }
   })`
 
-function withV1Endpoint(baseUrl: string): string {
-  const normalizedBaseUrl = baseUrl.replace(/\/+$/, '')
-  return normalizedBaseUrl.endsWith('/v1') ? normalizedBaseUrl : `${normalizedBaseUrl}/v1`
-}
-
-function withoutTrailingSlashes(baseUrl: string): string {
-  return baseUrl.replace(/\/+$/, '')
-}
-
 export function resolveCcSwitchImportConfig(
   platform: GroupPlatform | undefined | null,
   clientType: CcSwitchClientType,
   baseUrl: string
 ): CcSwitchImportConfig {
+  const root = normalizeRootBaseUrl(baseUrl)
+  const v1 = withV1Endpoint(baseUrl)
   switch (platform || 'anthropic') {
     case 'antigravity':
       return {
         app: clientType === 'gemini' ? 'gemini' : 'claude',
-        endpoint: `${baseUrl}/antigravity`
+        endpoint: `${root}/antigravity`
       }
     case 'openai':
       return {
         app: 'codex',
-        // 保留 Plus Codex 根端点约定（不追加 /v1）；仅去掉尾斜杠，
-        // CC Switch 的 Codex provider 会自行拼接 OpenAI 兼容路径。
-        endpoint: withoutTrailingSlashes(baseUrl),
+        // Codex appends `/responses` to base_url; align with UseKeyModal's `/v1` endpoint convention.
+        endpoint: v1,
         model: OPENAI_CC_SWITCH_CODEX_MODEL
       }
     case 'composite':
       // Composite serves Messages, Responses and Gemini routes; the selected
-      // client decides which CC Switch app receives the key.
+      // client decides which CC Switch app and base URL convention it receives.
       if (clientType === 'gemini') {
         return {
           app: 'gemini',
-          endpoint: baseUrl
+          endpoint: root
         }
       }
       if (clientType === 'codex-http' || clientType === 'codex-websocket') {
         return {
           app: 'codex',
-          endpoint: withoutTrailingSlashes(baseUrl),
+          endpoint: v1,
           model: OPENAI_CC_SWITCH_CODEX_MODEL
         }
       }
       return {
         app: 'claude',
-        endpoint: baseUrl
+        endpoint: root
       }
     case 'gemini':
       return {
         app: 'gemini',
-        endpoint: baseUrl
+        endpoint: root
       }
     case 'grok':
       return {
         app: 'grokbuild',
-        endpoint: withV1Endpoint(baseUrl),
+        endpoint: v1,
         model: GROK_CC_SWITCH_MODEL
       }
     default:
       return {
         app: 'claude',
-        endpoint: baseUrl
+        endpoint: root
       }
   }
 }
 
 export function buildCcSwitchImportDeeplink(input: CcSwitchImportDeeplinkInput): string {
   const config = resolveCcSwitchImportConfig(input.platform, input.clientType, input.baseUrl)
+  const usageBaseUrl = normalizeRootBaseUrl(input.baseUrl)
   const entries: [string, string][] = [
     ['resource', 'provider'],
     ['app', config.app],
     ['name', input.providerName],
-    ['homepage', input.baseUrl],
+    ['homepage', usageBaseUrl],
     ['endpoint', config.endpoint],
+    ['usageBaseUrl', usageBaseUrl],
     ['apiKey', input.apiKey],
     ['configFormat', 'json'],
     ['usageEnabled', 'true'],

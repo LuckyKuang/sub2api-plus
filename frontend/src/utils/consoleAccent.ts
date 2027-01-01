@@ -31,7 +31,7 @@ export function consolePrimaryColors(value: unknown, options: { alpha?: number; 
   const surface = options.dark ? [36, 36, 36] : [255, 255, 255]
   // WCAG relative luminance: select the higher-contrast black/white foreground
   // after compositing the accent over the theme surface, then move the other
-  // gradient stop away from that foreground at the same alpha.
+  // secondary accent shade away from that foreground at the same alpha.
   const [red, green, blue] = palette[500]!.split(' ').map((channel, index) => {
     const srgb = (Number(channel) * alpha + surface[index]! * (1 - alpha)) / 255
     return srgb <= .04045 ? srgb / 12.92 : ((srgb + .055) / 1.055) ** 2.4

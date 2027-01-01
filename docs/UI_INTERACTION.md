@@ -4,17 +4,17 @@ The console retains its typography, navigation and business permissions.
 Public, user and administrator pages share the modern colorful palette: a soft
 neutral indigo-tinted light canvas (`#f4f5fb`) and a WorkBuddy-style neutral
 dark theme (`#1f1f1f` canvas, `#242424` cards), configurable
-indigo accent (`#6366f1` default) with brand-gradient primary actions and
+indigo accent (`#6366f1` default) with flat solid primary actions and
 semantic tone colors (emerald, amber, rose, cyan, pink) and quiet shadows.
-Gradients are reserved for brand and functional roles: primary actions, active
-navigation and the current pager, progress bars, the logo, the recommended
-badge, chart fills, health color bands and platform accent bars. Cards, icon
-tiles, headings and page backgrounds stay flat solid fills. The shell is a
+No gradients are used: primary actions, active navigation and the current
+pager, progress bars, the recommended badge, chart fills, health bands and
+platform marks all render as single-tone solid colors. Cards, icon tiles,
+headings and page backgrounds stay flat solid fills. The shell is a
 centered container (1800px cap on both consoles) laid out as a two-row grid:
 the brand small card (logo, site name, version badge; 56px, 18px radius) and the
 top bar card (56px, 18px glass card; page title + description on the left, tools
 on the right) share the first row, while the 24px navigation card (240px, 64px
-collapsed, gradient active item) and the main column share the second. Page
+collapsed, solid accent active item) and the main column share the second. Page
 cards are rounded cards with a 1px edge and soft shadow: query and pagination
 bars use the 24px container radius, the table card and content cards use the
 18px card radius. The canvas stays a flat neutral color (custom background
@@ -22,7 +22,7 @@ images remain supported with a flat mask). Workspace controls, table bodies and
 pagination occupy separate rounded cards with `--shell-gap` vertical gaps
 (8px phone, 10px tablet, 14px desktop).
 Inactive navigation links and tabs remain transparent inside their containers.
-The active navigation item uses the brand gradient with a soft glow. Admin and
+The active navigation item uses the solid accent color with a soft glow. Admin and
 operations pages use fluid content
 columns. User and support-user
 content shares the centered width and responsive insets described below.
@@ -232,8 +232,8 @@ fullscreen and leaving the route preserve the normal presentation lifecycle.
 Cards, nested sections, inputs, buttons, Select triggers, menus and dialogs use
 solid theme fills with their existing edges, soft shadows, highlights and focus
 states. Console surfaces use no backdrop filters or filter-only pseudo-elements.
-The shared background image or gradient remains visible on the page canvas
-between surfaces. Dropdowns must paint above subsequent cards, and fixed dialogs
+The shared background image (with a flat single-tone mask) remains visible on
+the page canvas between surfaces. Dropdowns must paint above subsequent cards, and fixed dialogs
 must retain viewport positioning. Explicit scroll containers still own clipping;
 searchable selects and shared dialogs retain their body portals.
 Surface positioning is a low-specificity fallback and must preserve component
@@ -416,13 +416,13 @@ configuration; wrapped actions reserve their actual height so the last setting
 remains reachable when navigation collapses or the viewport changes.
 
 Sidebar links have no card frame or shadow. Hover has a subtle neutral tint;
-the active link wears the brand gradient with a soft glow. Keyboard focus keeps
+the active link wears the solid accent color with a soft glow. Keyboard focus keeps
 its visible outline. Links have a 34px minimum height, or 30px in submenus.
 
 Shared buttons use 14px corners, 13px text and a 36px minimum height. Small
 buttons use 10px corners, 12px text and a 30px minimum height. Compact
 table actions have a 24px minimum height on desktop.
-Primary actions use the configured accent gradient with a soft glow,
+Primary actions use the configured accent color with a soft glow,
 with fill alpha following appearance settings and an opaque black/white
 foreground chosen after compositing the configured accent over the active
 theme surface. Both theme choices update when transparency changes; switching
@@ -686,7 +686,7 @@ cleared uncached URL returns 404 with `no-store`; already cached images may
 remain in browser caches until expiry. Saving invalidates the HTML settings
 cache and immediately updates the administrator's public-settings cache. Other
 viewers get the published appearance on refresh. Failed image loads fall back
-to the built-in gradient, and stale load completions must not replace a newer
+to the built-in flat canvas, and stale load completions must not replace a newer
 image or a reset. Table bodies, sticky headers and fixed columns use the shared
 theme fills with no backdrop filters. When those fills become transparent,
 cell-level clipping preserves fixed-column and header readability, rounded
@@ -715,8 +715,7 @@ without relying on backdrop filters. Secondary text uses `#454a66` in light and
 holding fixed menus. Preserve opaque switch thumbs, status/progress marks and
 QR quiet zones (`surface-opaque`). Selected text uses the accent at 20% with
 `accent-900` text in light; in dark it uses a 40% accent fill with `#ffffff`
-text (including `-webkit-text-fill-color` so gradient-clipped text stays
-legible).
+text (including `-webkit-text-fill-color` so selected text stays legible).
 
 The date-range menu retains its trigger alignment when it fits, and otherwise
 stays at least 12px from the horizontal viewport edges. Opening, scrolling or

@@ -5,7 +5,7 @@
    body; inner sections use dividers, soft section fills or the modal-section
    panel. */
 
-/* T1/T2/T3 page head card: gradient title, gradient icon well and actions. */
+/* T1/T2/T3 page head card: title, icon and actions. */
 .page-head-card, .card.page-head-card {
   position: relative;
   display: flex;
@@ -57,7 +57,7 @@
 .section-head-plain { padding-bottom: 0; border-bottom: 0; }
 .section-body { padding: 16px 20px 20px; }
 
-/* T2 KPI card: tone variant with gradient icon well, tinted surface and lift. */
+/* T2 KPI card: tone variant with flat icon tile, tinted surface and lift. */
 .kpi-card, .card.kpi-card {
   position: relative;
   display: flex;
@@ -156,7 +156,7 @@
 /* T5/T6 centered public card. */
 .centered-card { width: 100%; max-width: 32rem; margin-inline: auto; }
 
-/* T5 split auth card: animated gradient brand panel + form panel. */
+/* T5 split auth card: brand panel + form panel. */
 .auth-stage {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

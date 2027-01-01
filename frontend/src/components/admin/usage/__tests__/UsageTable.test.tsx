@@ -541,11 +541,11 @@ describe('UsageTable latency boundaries', () => {
     expect(screen.getByTestId('latency-details-trigger')).toBeInTheDocument()
   })
 
-  it('colors fast first bytes independently from slow token output and retains timing details', () => {
+  it('colors the latency bar with the solid severity tone and retains timing details', () => {
     renderTable([row({ first_byte_ms: 1200, first_token_ms: 45000, last_token_ms: 50000, first_output_ms: 45000, first_output_kind: 'text', duration_ms: 55000 })], columns('latency'))
     expect(screen.getByTestId('first-latency-value')).toHaveClass('text-emerald-600')
-    expect(screen.getByTestId('latency-bar')).toHaveClass('from-emerald-500')
-    expect(screen.getByTestId('latency-bar')).not.toHaveClass('from-orange-500')
+    expect(screen.getByTestId('latency-bar')).toHaveClass('bg-emerald-500')
+    expect(screen.getByTestId('latency-bar')).not.toHaveClass('bg-orange-500')
     fireEvent.mouseEnter(screen.getByTestId('latency-details-trigger'))
     const detail = screen.getByTestId('latency-details-tooltip')
     expect(detail).toHaveTextContent('45.00s')

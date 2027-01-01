@@ -693,6 +693,55 @@ func GroupBalanceSummariesFromService(summaries []service.GroupBalanceSummary, a
 	return out
 }
 
+// AdminUserGroupBalancesFromService 转换管理端分组余额台账，并本地化分组显示名。
+func AdminUserGroupBalancesFromService(ledger *service.GroupBalanceAdminLedger, acceptLanguage string) AdminUserGroupBalancesResponse {
+	out := AdminUserGroupBalancesResponse{
+		Groups:  make([]AdminGroupBalanceGroupItem, 0),
+		Batches: make([]AdminGroupBalanceBatch, 0),
+	}
+	if ledger == nil {
+		return out
+	}
+	out.UserID = ledger.UserID
+	for _, g := range ledger.Groups {
+		out.Groups = append(out.Groups, AdminGroupBalanceGroupItem{
+			GroupID:          g.GroupID,
+			GroupName:        g.GroupI18n.LocalizeName(acceptLanguage, g.GroupName),
+			Platform:         g.Platform,
+			GroupAvailable:   g.GroupAvailable,
+			GroupBillingType: g.GroupBillingType,
+		})
+	}
+	for _, b := range ledger.Batches {
+		out.Batches = append(out.Batches, AdminGroupBalanceBatch{
+			ID:                 b.ID,
+			GroupID:            b.GroupID,
+			GroupName:          b.GroupI18n.LocalizeName(acceptLanguage, b.GroupName),
+			Platform:           b.Platform,
+			GroupAvailable:     b.GroupAvailable,
+			GroupBillingType:   b.GroupBillingType,
+			SourceRedeemCodeID: b.SourceRedeemCodeID,
+			SourceCode:         b.SourceCode,
+			Amount:             b.Amount,
+			Remaining:          b.Remaining,
+			Reserved:           b.Reserved,
+			Available:          b.Available,
+			ExpiresAt:          b.ExpiresAt,
+			CreatedAt:          b.CreatedAt,
+		})
+	}
+	return out
+}
+
+// AdminGroupBalancesAvailableFromService 按请求的 userIDs 顺序输出各用户当前可消费的分组余额汇总。
+func AdminGroupBalancesAvailableFromService(totals map[int64]float64, userIDs []int64) AdminGroupBalancesAvailableResponse {
+	out := AdminGroupBalancesAvailableResponse{Items: make([]AdminGroupBalanceAvailableItem, 0, len(userIDs))}
+	for _, id := range userIDs {
+		out.Items = append(out.Items, AdminGroupBalanceAvailableItem{UserID: id, AvailableBalance: totals[id]})
+	}
+	return out
+}
+
 // RedeemCodeFromServiceAdmin converts a service RedeemCode to DTO for admin users.
 // It includes notes - user-facing endpoints must not use this.
 func RedeemCodeFromServiceAdmin(rc *service.RedeemCode) *AdminRedeemCode {

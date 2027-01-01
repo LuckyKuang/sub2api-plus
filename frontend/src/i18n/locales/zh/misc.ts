@@ -617,6 +617,8 @@ export default {
       validityUnit: '有效期单位',
       sortOrder: '排序',
       forSale: '上架状态',
+      recommended: '推荐套餐',
+      recommendedHint: '开启后购买页套餐卡片顶部显示推荐标签',
       onSale: '上架',
       offSale: '下架',
       group: '分组',

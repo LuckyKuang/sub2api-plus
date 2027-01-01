@@ -8,7 +8,7 @@ import { Icon } from '@/components/common/Icon'
 import EmptyStateAdapter from '@/components/common/EmptyStateAdapter'
 import { useDocumentDarkMode } from '@/hooks/useDocumentDarkMode'
 import { chartTooltipStyle } from '@/utils/chartTooltip'
-import { chartGradient } from '@/components/charts/chartFormat'
+import { chartFill } from '@/components/charts/chartFormat'
 import type { MonitorCoverage, MonitorHealth, MonitorMetric } from '@/api/channelMonitorV2'
 import { formatMonitorMs, formatMonitorPercent } from './monitorFormat'
 import { applyWheelZoom, clientXRatio, isZoomed, resetZoom, sliceByZoom, type ZoomState } from './monitorZoom'
@@ -60,7 +60,7 @@ export default function MonitorTrendChart({ trend, coverage, loading = false, cl
       datasets: [
         {
           label: t('channelMonitorV2.chart.errorDataset'), data: errorRates,
-          borderColor: '#f43f5e', backgroundColor: chartGradient('#f43f5e', 0.22), yAxisID: 'yPct',
+          borderColor: '#f43f5e', backgroundColor: chartFill('#f43f5e', 0.22), yAxisID: 'yPct',
           tension: 0.4, cubicInterpolationMode: 'monotone' as const, fill: 'origin' as const,
           pointRadius: 0, pointHoverRadius: 4, pointHitRadius: 10, borderWidth: 2,
         },

@@ -131,26 +131,50 @@ const ACCENT: Record<Platform, string> = {
 }
 const ACCENT_DEFAULT = '#4f46e5' // primary-500 (indigo)
 
-// ── Accent bar (gradient) ───────────────────────────────────────────
+// ── Accent bar (flat single tone) ───────────────────────────────────
 const ACCENT_BAR: Record<Platform, string> = {
-  anthropic: 'bg-linear-to-r from-orange-400 to-orange-500',
-  openai: 'bg-linear-to-r from-emerald-400 to-emerald-500',
-  antigravity: 'bg-linear-to-r from-purple-400 to-purple-500',
-  gemini: 'bg-linear-to-r from-blue-400 to-blue-500',
-  grok: 'bg-linear-to-r from-zinc-700 to-zinc-900',
-  kimi: 'bg-linear-to-r from-pink-400 to-pink-500',
-  zhipu: 'bg-linear-to-r from-indigo-400 to-indigo-500',
-  deepseek: 'bg-linear-to-r from-teal-400 to-teal-500',
-  minimax: 'bg-linear-to-r from-rose-400 to-rose-500',
-  stepfun: 'bg-linear-to-r from-cyan-400 to-cyan-500',
-  opencode_go: 'bg-linear-to-r from-amber-400 to-amber-500',
-  typesafe: 'bg-linear-to-r from-sky-400 to-sky-500',
-  command_code: 'bg-linear-to-r from-neutral-400 to-neutral-500',
-  cline: 'bg-linear-to-r from-violet-400 to-violet-500',
-  ollama_cloud: 'bg-linear-to-r from-stone-400 to-stone-500',
-  composite: 'bg-linear-to-r from-slate-500 to-cyan-500',
+  anthropic: 'bg-orange-500',
+  openai: 'bg-emerald-500',
+  antigravity: 'bg-purple-500',
+  gemini: 'bg-blue-500',
+  grok: 'bg-zinc-800',
+  kimi: 'bg-pink-500',
+  zhipu: 'bg-indigo-500',
+  deepseek: 'bg-teal-500',
+  minimax: 'bg-rose-500',
+  stepfun: 'bg-cyan-500',
+  opencode_go: 'bg-amber-500',
+  typesafe: 'bg-sky-500',
+  command_code: 'bg-neutral-500',
+  cline: 'bg-violet-500',
+  ollama_cloud: 'bg-stone-500',
+  composite: 'bg-slate-500',
 }
-const ACCENT_BAR_DEFAULT = 'bg-linear-to-r from-primary-400 to-primary-500'
+const ACCENT_BAR_DEFAULT = 'bg-primary-500'
+
+// ── Plan accent (CTA button + quota limit bars) ─────────────────────
+// Base tone matches the platform's CTA color; strong tone is the hover shade.
+// Consumers expose them as CSS custom properties on the plan card so the
+// button and the stepped-opacity limit bars share one platform color.
+const PLAN_ACCENT: Record<Platform, readonly [string, string]> = {
+  anthropic: ['#f97316', '#ea580c'],
+  openai: ['#16a34a', '#15803d'],
+  antigravity: ['#a855f7', '#9333ea'],
+  gemini: ['#3b82f6', '#2563eb'],
+  grok: ['#71717a', '#52525b'],
+  kimi: ['#ec4899', '#db2777'],
+  zhipu: ['#6366f1', '#4f46e5'],
+  deepseek: ['#14b8a6', '#0d9488'],
+  minimax: ['#f43f5e', '#e11d48'],
+  stepfun: ['#06b6d4', '#0891b2'],
+  opencode_go: ['#f59e0b', '#d97706'],
+  typesafe: ['#0ea5e9', '#0284c7'],
+  command_code: ['#737373', '#525252'],
+  cline: ['#8b5cf6', '#7c3aed'],
+  ollama_cloud: ['#78716c', '#57534e'],
+  composite: ['#06b6d4', '#0891b2'],
+}
+const PLAN_ACCENT_DEFAULT: readonly [string, string] = ['#4f46e5', '#4338ca']
 
 // ── Text (price, icon) ─────────────────────────────────────────────
 const TEXT: Record<Platform, string> = {
@@ -302,6 +326,12 @@ export function platformAccentColor(p: string): string {
 
 export function platformAccentBarClass(p: string): string {
   return isPlatform(p) ? ACCENT_BAR[p] : ACCENT_BAR_DEFAULT
+}
+
+/** Plan card CTA + quota bar colors: `base` for fills, `hover` for hover state. */
+export function platformPlanAccent(p: string): { base: string; hover: string } {
+  const [base, hover] = isPlatform(p) ? PLAN_ACCENT[p] : PLAN_ACCENT_DEFAULT
+  return { base, hover }
 }
 
 export function platformTextClass(p: string): string {

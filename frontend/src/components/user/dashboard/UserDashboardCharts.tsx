@@ -19,13 +19,7 @@ ChartJS.register(ArcElement, Tooltip, Legend)
 const chartColors = ['#4f46e5', '#818cf8', '#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#6366f1', '#22d3ee', '#34d399', '#fbbf24', '#f472b6', '#a78bfa']
 
 function doughnutFill(context: ScriptableContext<'doughnut'>) {
-  const color = chartColors[context.dataIndex % chartColors.length]!
-  const area = context.chart.chartArea
-  if (!area) return color
-  const gradient = context.chart.ctx.createLinearGradient(area.left, area.top, area.right, area.bottom)
-  gradient.addColorStop(0, color)
-  gradient.addColorStop(1, `${color}80`)
-  return gradient
+  return chartColors[context.dataIndex % chartColors.length]!
 }
 
 export function UserDashboardCharts({ workspace, showToolbar, loading, startDate, endDate, granularity, trend, models, onDateRangeChange, onGranularityChange, onRefresh }: {

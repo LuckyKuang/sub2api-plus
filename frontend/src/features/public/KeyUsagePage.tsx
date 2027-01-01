@@ -30,12 +30,7 @@ export interface DetailRow { label: string; value: string; valueClass?: string }
 export interface StatCell { label: string; value: string; share?: string | null }
 
 const CIRCUMFERENCE = 2 * Math.PI * 68
-const RING_GRADIENTS = [
-  { from: '#6366f1', to: '#818cf8' },
-  { from: '#6366F1', to: '#A5B4FC' },
-  { from: '#10B981', to: '#6EE7B7' },
-  { from: '#F59E0B', to: '#FCD34D' },
-]
+const RING_COLORS = ['#6366f1', '#818cf8', '#10b981', '#f59e0b']
 
 export const usd = (value?: number | null): string => value == null || value < 0 ? '-' : `$${Number(value).toFixed(2)}`
 export const fmtNum = (value?: number | null): string => value == null ? '-' : value.toLocaleString()
@@ -417,21 +412,15 @@ export default function KeyUsagePage() {
                 <div className="relative">
                   <svg className="h-44 w-44" viewBox="0 0 160 160">
                     <circle cx="80" cy="80" r="68" fill="none" stroke={document.documentElement.classList.contains('dark') ? '#222222' : '#F0F0EE'} strokeWidth="10" />
-                    <circle className="progress-ring" cx="80" cy="80" r="68" fill="none" stroke={`url(#ring-grad-${index})`} strokeWidth="10" strokeLinecap="round"
+                    <circle className="progress-ring" cx="80" cy="80" r="68" fill="none" stroke={RING_COLORS[index % 4]} strokeWidth="10" strokeLinecap="round"
                       strokeDasharray={CIRCUMFERENCE.toFixed(2)} strokeDashoffset={getRingOffset(ring, ringAnimated)} />
-                    <defs>
-                      <linearGradient id={`ring-grad-${index}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor={RING_GRADIENTS[index % 4]!.from} />
-                        <stop offset="100%" stopColor={RING_GRADIENTS[index % 4]!.to} />
-                      </linearGradient>
-                    </defs>
                   </svg>
                   <div role="progressbar" aria-label={ring.title} aria-valuenow={ring.pct} aria-valuemin={0} aria-valuemax={100} style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }} />
                   <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    {ring.isBalance ? <span className="text-2xl font-bold tabular-nums" style={{ color: RING_GRADIENTS[index % 4]!.from }}>{ring.amount}</span>
+                    {ring.isBalance ? <span className="text-2xl font-bold tabular-nums" style={{ color: RING_COLORS[index % 4] }}>{ring.amount}</span>
                       : <><span className="text-3xl font-bold tabular-nums text-gray-900 dark:text-white"><NumberFlowValue value={ring.pct} locales="en-US" suffix="%" /></span>
                         <span className="mt-0.5 text-xs surface-muted">{t('keyUsage.used')}</span>
-                        <span className="mt-1 text-sm font-semibold tabular-nums" style={{ color: RING_GRADIENTS[index % 4]!.from }}>{ring.amount}</span>
+                        <span className="mt-1 text-sm font-semibold tabular-nums" style={{ color: RING_COLORS[index % 4] }}>{ring.amount}</span>
                         {ring.resetAt && formatResetTime(ring.resetAt, now, t) && <p className="mt-0.5 text-xs tabular-nums surface-muted">⟳ {formatResetTime(ring.resetAt, now, t)}</p>}</>}
                   </div>
                 </div>

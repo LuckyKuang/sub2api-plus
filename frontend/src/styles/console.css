@@ -76,7 +76,6 @@
   --surface-edge: rgb(230 232 244);
   --surface-shadow: 0 1px 2px rgb(20 22 43 / calc(.04 * var(--console-card-alpha, 1))), 0 14px 34px -22px rgb(20 22 43 / calc(.22 * var(--console-card-alpha, 1)));
   --surface-glow: 0 12px 30px -12px rgb(var(--console-accent-500, 79 70 229) / calc(.5 * var(--console-card-alpha, 1)));
-  --brand-gradient: linear-gradient(135deg, rgb(var(--console-accent-400, 129 140 248) / var(--console-card-alpha, 1)) 0%, rgb(var(--console-accent-500, 79 70 229) / var(--console-card-alpha, 1)) 55%, rgb(var(--console-accent-600, 67 56 202) / var(--console-card-alpha, 1)) 100%);
   --console-canvas: #f4f5fb;
   --console-glow: rgb(79 70 229 / 14%);
   --console-glow-secondary: rgb(6 182 212 / 10%);
@@ -143,10 +142,12 @@
 }
 
 :root[data-console-background] .app-layout::before {
-  background-image: linear-gradient(var(--console-background-mask), var(--console-background-mask)), var(--console-custom-background-image);
+  background-image: var(--console-custom-background-image);
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
+  /* Flat single-tone mask over the custom image (no gradient overlay). */
+  box-shadow: inset 0 0 0 9999px var(--console-background-mask);
 }
 
 /* ---- Top bar card ---------------------------------------------------------
@@ -393,10 +394,9 @@
   background-color: var(--surface-hover);
   color: var(--surface-text);
 }
-/* The current page wears the brand gradient with a soft glow. */
+/* The current page wears the solid accent with a soft glow. */
 .sidebar-nav .sidebar-link-active {
   background-color: rgb(var(--console-accent-500, 79 70 229) / var(--console-card-alpha, 1));
-  background-image: var(--brand-gradient);
   box-shadow: var(--surface-glow);
   color: var(--console-primary-foreground, #ffffff);
   font-weight: 700;

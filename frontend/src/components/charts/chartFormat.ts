@@ -1,15 +1,8 @@
 /** Formatting helpers shared by the dashboard distribution charts (identical in every legacy chart component). */
 export const chartColors = ['#4f46e5', '#818cf8', '#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#22d3ee', '#34d399', '#fbbf24', '#f472b6', '#a78bfa']
 
-/** Vertical fade for line/bar fills; falls back to a flat alpha before chart layout. */
-export const chartGradient = (color: string, alpha = 0.24) => (context: { chart: { ctx: CanvasRenderingContext2D; chartArea?: { top: number; bottom: number } } }) => {
-  const { ctx, chartArea } = context.chart
-  if (!chartArea) return `${color}${Math.round(alpha * 255).toString(16).padStart(2, '0')}`
-  const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom)
-  gradient.addColorStop(0, `${color}${Math.round(alpha * 255).toString(16).padStart(2, '0')}`)
-  gradient.addColorStop(1, `${color}00`)
-  return gradient
-}
+/** Flat translucent fill for line/area charts (single tone, no gradient). */
+export const chartFill = (color: string, alpha = 0.24) => `${color}${Math.round(alpha * 255).toString(16).padStart(2, '0')}`
 
 export const toFiniteNumber = (value: unknown): number => {
   const numberValue = Number(value)

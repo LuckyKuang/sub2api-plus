@@ -63,17 +63,7 @@
 .health-unknown  { background: #94a3b8; }
 
 .score-legend {
-  background: linear-gradient(
-    90deg,
-    #e11d48 0%,
-    #f43f5e 15%,
-    #f97316 30%,
-    #f59e0b 45%,
-    #facc15 55%,
-    #a3e635 70%,
-    #34d399 85%,
-    #10b981 100%
-  );
+  background-color: rgb(var(--console-accent-500, 79 70 229));
 }
 
 .pulse-cell {

@@ -152,7 +152,8 @@ describe('UserDashboardStats platform parity', () => {
     expect(block).toHaveTextContent('Expires:')
     expect(block).toHaveTextContent('Never expires')
     expect(block.querySelector('.group-balance-list')).toHaveClass('group-balance-list--framed')
-    expect(block.querySelectorAll('.group-balance-item.surface-subcard')).toHaveLength(0)
+    // Framed dashboard balances keep each group as its own small subcard inside the section card.
+    expect(block.querySelectorAll('.group-balance-item.surface-subcard')).toHaveLength(1)
     overview.unmount()
 
     const section = await renderUser(<UserDashboardStats stats={stats()} balance={0} isSimple={false} section="platforms" groupBalances={groupBalances} />)

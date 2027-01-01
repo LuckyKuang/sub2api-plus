@@ -251,15 +251,14 @@ The default modern colorful palette uses a soft neutral light canvas (`#f4f5fb`)
 a WorkBuddy-style neutral dark theme (`#1f1f1f` canvas, `#242424` cards,
 `#292929` inset, `#2e2e2e` hover, translucent white edges, `#ffffff`/`#a6a6a6`
 text, flat `#1f1f1f` canvas when no custom background image is set), the
-`#6366f1` indigo accent with brand-gradient primary actions and semantic tones
+`#6366f1` indigo accent with flat solid primary actions and semantic tones
 (emerald, amber, rose, cyan, pink); Inter Variable is self-hosted under
 `frontend/public/fonts`. Selected text stays readable: `accent-900` on 20%
-accent in light, white on 40% accent in dark. Gradients are limited to brand
-and functional roles:
-primary actions, active navigation/current pager, progress bars, the logo, the
-recommended badge, chart fills, health color bands and platform accent bars.
-Cards, icon tiles, headings and page backgrounds stay flat solid fills; no
-decorative background glows.
+accent in light, white on 40% accent in dark. No gradients are used anywhere:
+primary actions, active navigation/current pager, progress bars, the
+recommended badge, chart fills, health bands and platform marks all render as
+single-tone solid colors. Cards, icon tiles, headings and page backgrounds stay
+flat solid fills; no decorative background glows or gradient overlays.
 Tailwind `rounded-*` utilities resolve to these tokens (`sm`/default xs, `md`
 tag, `lg` control, `xl` card, `2xl` container) and pages use `rounded-md`,
 `rounded-lg` or `rounded-xl`; the container radius belongs to the shared

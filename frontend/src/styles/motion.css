@@ -115,4 +115,8 @@
 .modal-overlay, .dialog-overlay { animation: fadeIn 200ms ease both; }
 .modal-overlay > .modal-content, .dialog-overlay > .dialog-container, .modal-overlay > .dialog-container { animation: popIn 220ms cubic-bezier(.2, .8, .2, 1) both; }
 .toast-card { animation: popIn 240ms cubic-bezier(.2, .8, .2, 1) both; }
-.surface-panel { animation: fadeIn 150ms ease both; }
+/* Panels that manage their own visibility with opacity utilities (hover
+   tooltips using opacity-0 / group-hover:opacity-100, state-driven bubbles)
+   must not inherit the fade-in: fill-mode `both` pins the final opacity:1
+   keyframe and would override opacity-0, leaving them permanently visible. */
+.surface-panel:not(.opacity-0):not(.invisible) { animation: fadeIn 150ms ease both; }

@@ -780,7 +780,7 @@ export default function ChannelStatusV2View() {
                                 {row.ignored ? <span className="badge badge-gray shrink-0 px-1.5! py-0! text-[10px]">{t('channelMonitorV2.ignored')}</span> : null}
                               </span>
                               <span className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-dark-700">
-                                <i className={cls("console-data-mark block h-full rounded-full", row.ignored ? 'bg-gray-400 dark:bg-gray-500' : 'bg-linear-to-r from-red-400 to-red-500')}
+                                <i className={cls("console-data-mark block h-full rounded-full", row.ignored ? 'bg-gray-400 dark:bg-gray-500' : 'bg-red-500')}
                                   style={sty({ width: `${Math.max(2, row.rate * 100)}%` })}></i>
                               </span>
                               <small className={cls("w-14 text-right text-xs tabular-nums", row.ignored ? 'text-gray-400' : 'text-gray-500')}>{formatPercent(row.rate)}</small>

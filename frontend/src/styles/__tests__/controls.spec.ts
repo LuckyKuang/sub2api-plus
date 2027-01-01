@@ -75,7 +75,7 @@ describe('shared control sizes', () => {
     expect(badge.get('font-size')).toBe('11.5px')
   })
 
-  it('gives every pager control the small control height with only the current page wearing the gradient', () => {
+  it('gives every pager control the small control height with only the current page wearing the solid accent', () => {
     const button = declarations(sheets.tables, '.pagination-button')
     expect(button.get('height')).toBe('var(--control-height-sm)')
     expect(button.get('min-width')).toBe('var(--control-height-sm)')
@@ -83,7 +83,7 @@ describe('shared control sizes', () => {
     expect(button.get('background')).toBe('transparent')
     const current = declarations(sheets.tables, '.pagination-button--current')
     expect(current.get('background-color')).toContain('--console-accent-500')
-    expect(current.get('background-image')).toBe('var(--brand-gradient)')
+    expect(current.get('background-image')).toBeUndefined()
   })
 
   it('shapes row action menus like dropdowns', () => {

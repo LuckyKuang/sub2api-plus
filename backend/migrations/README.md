@@ -1,5 +1,11 @@
 # Database Migrations
 
+Migration `332_subscription_plan_recommended.sql` adds `subscription_plans.recommended`
+so administrators can mark one or more plans with the recommended ribbon on the
+purchase page. Existing plans default to `false`; the first for-sale plan
+(lowest `sort_order`) is backfilled to `true` to preserve the ribbon the purchase
+page previously placed on its first card.
+
 Migration `331_react_default_frontend.sql` switches the persisted legacy
 `frontend_default=vue` setting to React for existing deployments. Fresh
 installations default to React in application code.

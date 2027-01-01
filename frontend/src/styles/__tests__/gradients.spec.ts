@@ -18,68 +18,30 @@ function filesWithExtension(dir: string, extension: string): string[] {
 
 const rel = (file: string) => relative(srcRoot, file).replaceAll('\\', '/')
 
-// Gradient convergence policy: gradients are limited to brand and functional
-// roles — brand-gradient primary actions/active navigation/current pager,
-// progress bars, logo, recommended badge, chart fills, health bands and
-// platform accent bars. Cards, icon tiles, headings and page backgrounds stay
-// flat. Custom background image masking is a functional flat-color overlay.
-const CSS_GRADIENT_ALLOWLIST = new Set([
-  'styles/console.css',
-  'styles/product.css',
-  'styles/tailwind-utilities.css',
-  'components/payment/SubscriptionPlanCard.css',
-  'components/common/NavigationProgress.css',
-  'features/channel-monitor-v2/RelayPulseMatrix.css',
-])
-
-const BRAND_GRADIENT_ALLOWLIST = new Set([
-  'styles/console.css',
-  'styles/tables.css',
-  'styles/tailwind-components.css',
-  'components/payment/SubscriptionPlanCard.css',
-])
-
-const TS_GRADIENT_ALLOWLIST = new Set([
-  'utils/platformColors.ts',
-  'utils/latencyHealth.ts',
-  'components/admin/usage/UsageTable.tsx',
-  'features/user/channelStatus/ChannelStatusV2View.tsx',
-])
-
-describe('gradient convergence', () => {
-  it('keeps CSS gradients only in brand and functional owners', () => {
+// Solid-only palette: no gradients are allowed in CSS, Tailwind utilities,
+// Canvas chart fills or inline SVG. Primary actions, active navigation, the
+// current pager, progress bars, the recommended badge, charts, health bands
+// and platform marks all render as single-tone flat colors.
+describe('solid-only palette', () => {
+  it('ships no CSS gradients or gradient variables', () => {
     const offenders: string[] = []
     for (const file of filesWithExtension(srcRoot, '.css')) {
       const content = readFileSync(file, 'utf8')
-      if (!/gradient\(/.test(content)) continue
-      if (!CSS_GRADIENT_ALLOWLIST.has(rel(file))) offenders.push(rel(file))
-    }
-    expect(offenders).toEqual([])
-  })
-
-  it('keeps --brand-gradient for primary actions, active states and the recommended badge only', () => {
-    const offenders: string[] = []
-    for (const extension of ['.css', '.ts', '.tsx']) {
-      for (const file of filesWithExtension(srcRoot, extension)) {
-        const content = readFileSync(file, 'utf8')
-        if (!content.includes('var(--brand-gradient)')) continue
-        if (!BRAND_GRADIENT_ALLOWLIST.has(rel(file))) offenders.push(rel(file))
+      if (/gradient\(/.test(content) || /--brand-gradient/.test(content) || /--tw-gradient/.test(content)) {
+        offenders.push(rel(file))
       }
     }
     expect(offenders).toEqual([])
-    const home = readFileSync(resolve(srcRoot, 'features/public/home.css'), 'utf8')
-    const templates = readFileSync(resolve(srcRoot, 'styles/templates.css'), 'utf8')
-    expect(home).not.toMatch(/gradient\(/)
-    expect(templates).not.toMatch(/gradient\(/)
   })
 
-  it('keeps utility gradient classes only on platform bars and data bars', () => {
+  it('ships no gradient utility classes, canvas gradients or SVG gradient defs', () => {
     const offenders: string[] = []
     for (const extension of ['.ts', '.tsx']) {
       for (const file of filesWithExtension(srcRoot, extension)) {
         const content = readFileSync(file, 'utf8')
-        if (!/bg-(?:linear|gradient|radial|conic)-/.test(content)) continue
-        if (!TS_GRADIENT_ALLOWLIST.has(rel(file))) offenders.push(rel(file))
+        if (/bg-(?:linear|gradient|radial|conic)-|createLinearGradient|chartGradient|var\(--brand-gradient\)|linearGradient|radialGradient/.test(content)) {
+          offenders.push(rel(file))
+        }
       }
     }
     expect(offenders).toEqual([])

@@ -17,7 +17,7 @@ import { Line } from '@/lib/chartShim'
 import type { OpsErrorTrendPoint } from '@/api/admin/ops'
 import type { ChartState } from '../types'
 import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'
-import { chartGradient } from '@/components/charts/chartFormat'
+import { chartFill } from '@/components/charts/chartFormat'
 import { HelpTooltip } from '@/components/common/HelpTooltip'
 import { EmptyState } from '@/components/common/primitives'
 
@@ -39,9 +39,9 @@ export default function OpsErrorTrendChart(props: Props) {
   const isDarkMode = useDocumentDarkMode()
   const colors = {
     red: '#f43f5e',
-    redAlpha: chartGradient('#f43f5e', 0.24),
+    redAlpha: chartFill('#f43f5e', 0.24),
     purple: '#8b5cf6',
-    purpleAlpha: chartGradient('#8b5cf6', 0.2),
+    purpleAlpha: chartFill('#8b5cf6', 0.2),
     gray: '#94a3b8',
     grid: isDarkMode ? '#3a3a3a' : '#e6e8f4',
     text: isDarkMode ? '#a6a6a6' : '#7a7f9a'

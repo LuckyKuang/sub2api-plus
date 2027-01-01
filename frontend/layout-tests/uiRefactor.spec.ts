@@ -413,7 +413,7 @@ test('merged image-task query card, full-width redeem/profile and borderless pla
   await page.route(/\/api\/v1\/payment\/checkout-info(?:\?|$)/, route => route.fulfill({ json: { code: 0, data: {
     methods: {}, global_min: 1, global_max: 1000, balance_disabled: false, balance_recharge_multiplier: 1,
     subscription_usd_to_cny_rate: 0, recharge_fee_rate: 0, help_text: '', help_image_url: '', stripe_publishable_key: '',
-    plans: [{ id: 1, group_id: 1, group_platform: 'openai', name: 'Plan', description: '', price: 10, original_price: 20, validity_days: 30, validity_unit: 'day', features: [], for_sale: true, sort_order: 1 }],
+    plans: [{ id: 1, group_id: 1, group_platform: 'openai', name: 'Plan', description: '', price: 10, original_price: 20, validity_days: 30, validity_unit: 'day', features: [], for_sale: true, recommended: true, sort_order: 1 }],
   } } }))
   await page.goto('/purchase')
   const plan = page.locator('.subscription-plan-card').first()

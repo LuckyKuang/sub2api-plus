@@ -7,7 +7,7 @@ import { Chart as ChartJS, BarElement, CategoryScale, Legend, LinearScale, Toolt
 import { Bar } from '@/lib/chartShim'
 import type { OpsLatencyHistogramResponse } from '@/api/admin/ops'
 import type { ChartState } from '../types'
-import { chartGradient } from '@/components/charts/chartFormat'
+import { chartFill } from '@/components/charts/chartFormat'
 import { HelpTooltip } from '@/components/common/HelpTooltip'
 import { EmptyState } from '@/components/common/primitives'
 
@@ -42,7 +42,7 @@ export default function OpsLatencyChart(props: Props) {
       {
         label: t('admin.ops.requests'),
         data: props.latencyData.buckets.map((b) => b.count),
-        backgroundColor: chartGradient(colors.indigo, 0.75),
+        backgroundColor: chartFill(colors.indigo, 0.75),
         borderRadius: 4,
         barPercentage: 0.6
       }

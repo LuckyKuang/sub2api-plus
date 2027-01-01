@@ -108,7 +108,6 @@
 }
 .btn-primary {
   background-color: rgb(var(--console-accent-500, 79 70 229) / var(--console-card-alpha, 1));
-  background-image: var(--brand-gradient);
   border: 1px solid transparent;
   color: var(--console-primary-foreground, #ffffff);
   box-shadow: var(--surface-glow);
@@ -612,8 +611,8 @@ body.modal-open {
 }
 
 .progress-bar {
-  @apply h-full bg-linear-to-r from-primary-500 to-primary-400;
-  background-image: var(--brand-gradient);
+  @apply h-full;
+  background-color: rgb(var(--console-accent-500, 79 70 229) / var(--console-card-alpha, 1));
   @apply transition-all duration-300;
 }
 

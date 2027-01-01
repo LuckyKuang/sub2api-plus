@@ -7,7 +7,7 @@ import { useDocumentDarkMode } from '@/hooks/useDocumentDarkMode'
 import { useChartTooltipStyle } from '@/utils/chartTooltip'
 import { formatTokenShare, sumTokenBuckets } from '@/utils/tokenShare'
 import type { TrendDataPoint } from '@/types'
-import { chartGradient } from './chartFormat'
+import { chartFill } from './chartFormat'
 import './tokenUsageTrend.css'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler)
@@ -47,10 +47,10 @@ export function TokenUsageTrend({ workspace, fullWidth, trendData, loading }: {
   const data = hasData ? {
     labels: trendData.map(d => d.date),
     datasets: [
-      { label: 'Input', data: trendData.map(d => d.input_tokens), borderColor: colors.input, backgroundColor: chartGradient(colors.input), fill: true, tension: 0.3 },
-      { label: 'Output', data: trendData.map(d => d.output_tokens), borderColor: colors.output, backgroundColor: chartGradient(colors.output), fill: true, tension: 0.3 },
-      { label: 'Cache Creation', data: trendData.map(d => d.cache_creation_tokens), borderColor: colors.cacheCreation, backgroundColor: chartGradient(colors.cacheCreation), fill: true, tension: 0.3 },
-      { label: 'Cache Read', data: trendData.map(d => d.cache_read_tokens), borderColor: colors.cacheRead, backgroundColor: chartGradient(colors.cacheRead), fill: true, tension: 0.3 },
+      { label: 'Input', data: trendData.map(d => d.input_tokens), borderColor: colors.input, backgroundColor: chartFill(colors.input), fill: true, tension: 0.3 },
+      { label: 'Output', data: trendData.map(d => d.output_tokens), borderColor: colors.output, backgroundColor: chartFill(colors.output), fill: true, tension: 0.3 },
+      { label: 'Cache Creation', data: trendData.map(d => d.cache_creation_tokens), borderColor: colors.cacheCreation, backgroundColor: chartFill(colors.cacheCreation), fill: true, tension: 0.3 },
+      { label: 'Cache Read', data: trendData.map(d => d.cache_read_tokens), borderColor: colors.cacheRead, backgroundColor: chartFill(colors.cacheRead), fill: true, tension: 0.3 },
     ],
   } : null
   const options = {

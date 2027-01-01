@@ -249,7 +249,7 @@ table.record-table-compact.record-table-dense { --record-row-radius: var(--surfa
 
 /* Pagers: every list pages through Pagination.tsx with numbered pages.
    Each page control is one ghost button with the small control height and tag
-   radius; only the current page wears the brand gradient. */
+   radius; only the current page wears the solid accent. */
 .pagination-embedded { padding-top: 8px; }
 .pagination-pages {
   display: inline-flex;
@@ -285,7 +285,6 @@ table.record-table-compact.record-table-dense { --record-row-radius: var(--surfa
 .pagination-button--current:disabled {
   border-color: transparent;
   background-color: rgb(var(--console-accent-500, 79 70 229) / var(--console-card-alpha, 1));
-  background-image: var(--brand-gradient);
   color: #ffffff;
   font-weight: 700;
   opacity: 1;

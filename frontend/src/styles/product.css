@@ -69,9 +69,11 @@
 .app-layout-admin .sidebar-link { font-size: 13px; }
 .auth-layout, .home-page { background-color: var(--console-canvas); color: var(--surface-text); }
 :root[data-console-background] :is(.auth-layout, .home-page) {
-  background-image: linear-gradient(var(--console-background-mask), var(--console-background-mask)), var(--console-custom-background-image);
+  background-image: var(--console-custom-background-image);
   background-size: cover;
   background-position: center;
+  /* Flat single-tone mask over the custom image (no gradient overlay). */
+  box-shadow: inset 0 0 0 9999px var(--console-background-mask);
 }
 
 /* Mobile record cards (shared by both consoles). */

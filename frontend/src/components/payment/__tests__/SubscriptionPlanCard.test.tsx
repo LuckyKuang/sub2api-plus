@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
@@ -30,6 +33,8 @@ vi.mock('i18next', () => ({
   },
 }))
 vi.mock('@/utils/format', () => ({ formatDateTime: (value: string) => `fmt(${value})` }))
+
+const cardCss = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'SubscriptionPlanCard.css'), 'utf8')
 
 const basePlan: SubscriptionPlan = {
   id: 1, group_id: 10, group_platform: 'openai', name: 'Pro', description: '', price: 10,
@@ -109,7 +114,33 @@ describe('SubscriptionPlanCard limits and typography', () => {
       'width: 3%;', 'width: 6%;', 'width: 30%;', 'width: 100%;',
     ])
     expect(bars[3]!.textContent).toContain('$250')
-    expect(bars[3]!.querySelector('.console-data-mark')!.className).toContain('bg-violet-600')
+    bars.forEach(bar => expect(bar.querySelector('.console-data-mark')!.className).not.toMatch(/bg-(violet|blue|sky|slate)-/))
+  })
+
+  it('drives the CTA button and quota bars with the plan platform color', () => {
+    const { container } = mountPlanCard('anthropic', { monthly_limit_usd: 250, daily_limit_usd: 15 })
+    const card = container.querySelector('.subscription-plan-card') as HTMLElement
+    expect(card.style.getPropertyValue('--plan-platform')).toBe('#f97316')
+    expect(card.style.getPropertyValue('--plan-platform-strong')).toBe('#ea580c')
+    expect(container.querySelector('.plan-purchase-action')!.className).not.toContain('btn-primary')
+    expect(container.querySelectorAll('.plan-quota .console-data-mark')).toHaveLength(2)
+  })
+
+  it('maps platforms to distinct plan accent colors with a fallback', () => {
+    const accentOf = (platform: string) => (mountPlanCard(platform, { monthly_limit_usd: 250 })
+      .container.querySelector('.subscription-plan-card') as HTMLElement).style.getPropertyValue('--plan-platform')
+    expect(accentOf('openai')).toBe('#16a34a')
+    expect(accentOf('gemini')).toBe('#3b82f6')
+    expect(accentOf('anthropic')).toBe('#f97316')
+    expect(accentOf('unknown-platform')).toBe('#4f46e5')
+  })
+
+  it('styles the CTA and limit bars from the plan platform variables', () => {
+    expect(cardCss).toMatch(/\.plan-purchase-action\s*\{[^}]*background-color:\s*var\(--plan-platform/)
+    expect(cardCss).toMatch(/\.plan-purchase-action:hover:not\(:disabled\)\s*\{[^}]*background-color:\s*var\(--plan-platform-strong/)
+    for (const key of ['monthly', 'weekly', 'daily', 'fiveHour']) {
+      expect(cardCss).toContain(`div[data-limit="${key}"] .console-data-mark`)
+    }
   })
 
   it('keeps limit-proportional bars when the user already has an active subscription', () => {
@@ -131,66 +162,79 @@ describe('SubscriptionPlanCard limits and typography', () => {
   })
 
   it.each([
-    [2, 'hour', '/ 2days'],
-    [24, 'hours', '/ 24days'],
-    [1, 'year', '/ 1days'],
-    [365, 'unknown', '/ 365days'],
-    [30, '', '/ 30days'],
-  ])('uses the billing-compatible day fallback for %s %s', (validity_days, validity_unit, expected) => {
+    [2, 'hour', '2days'],
+    [24, 'hours', '24days'],
+    [1, 'year', '1days'],
+    [365, 'unknown', '365days'],
+    [30, '', '30days'],
+  ])('uses the billing-compatible day fallback for %s %s in the top strip', (validity_days, validity_unit, expected) => {
     const { container } = mountPlanCard('openai', { validity_days, validity_unit })
-    expect(container.querySelector('.plan-price .text-\\[11px\\].surface-muted')!.textContent).toBe(expected)
+    const validity = container.querySelector('.plan-top-strip .plan-validity')!
+    expect(validity.textContent).toBe(expected)
+    expect(validity.querySelector('.plan-validity-days')!.textContent).toBe(String(validity_days))
   })
 
   it.each([
     ['long Chinese', '企业全球加速专业订阅套餐（含高级模型与优先支持）'],
     ['long English', 'Enterprise Global Acceleration Subscription with Priority Support'],
     ['unbroken token', 'EnterpriseGlobalAccelerationSubscriptionWithPrioritySupport1234567890'],
-  ])('keeps the full %s plan title accessible in a bounded two-line area', (_label, name) => {
+  ])('keeps the full %s plan title accessible with a single-line ellipsis', (_label, name) => {
     const { container } = mountPlanCard('openai', { name })
     const title = container.querySelector('h3')!
     expect(title.textContent).toBe(name)
     expect(title.getAttribute('title')).toBe(name)
+    expect(title.className).toContain('plan-title')
     expect(title.className).toContain('min-w-0')
-    expect(title.className).toContain('h-10')
     expect(title.className).toContain('break-words')
-    expect(title.className).toContain('line-clamp-2')
+    expect(title.className).toContain('line-clamp-1')
     expect(title.className).toContain('[overflow-wrap:anywhere]')
     expect(title.className).not.toContain('truncate')
   })
 
-  it('keeps title, badge, price, description, and purchase action in separate bounded regions', () => {
+  it('puts platform and plan days in the top strip and keeps original price and discount on the right', () => {
     const { container } = mountPlanCard('openai', {
       name: 'Enterprise Global Acceleration Subscription with Priority Support',
-      price: 123.45, currency: 'USD', description: 'Includes advanced models and priority support.',
+      price: 123.45, original_price: 200, currency: 'USD', description: 'Includes advanced models and priority support.',
     })
+    const strip = container.querySelector('.plan-top-strip')!
+    const badge = strip.querySelector('.plan-platform-tag')!
+    const validity = strip.querySelector('.plan-validity')!
+    expect(badge.textContent).toBe('OpenAI')
+    expect(validity.textContent).toBe('30days')
+    expect(validity.querySelector('.plan-validity-days')!.textContent).toBe('30')
     const title = container.querySelector('h3')!
-    const badge = Array.from(container.querySelectorAll('span')).find(node => node.textContent === 'OpenAI')!
-    const price = Array.from(container.querySelectorAll('span')).find(node => node.textContent === '123.45')!
     expect(title.parentElement!.className).toContain('min-w-0')
     expect(title.parentElement!.className).toContain('flex-1')
-    expect(badge.className).toContain('shrink-0')
-    expect(badge.parentElement!.className).toContain('flex')
-    expect(badge.parentElement!.className).toContain('items-center')
-    expect(badge.parentElement!.className).toContain('justify-end')
-    expect(badge.parentElement!.textContent).toContain('/ 30days')
-    expect(badge.parentElement!.parentElement!.className).toContain('shrink-0')
-    expect(price.parentElement!.parentElement!.className).toContain('shrink-0')
-    expect(container.querySelector('p')!.textContent).toBe('Includes advanced models and priority support.')
+    const price = Array.from(container.querySelectorAll('span')).find(node => node.textContent === '123.45')!
+    expect(price.closest('.plan-price')).not.toBeNull()
+    const original = container.querySelector('.plan-price .plan-price-original')!
+    expect(original.textContent).toContain('$200USD')
+    expect(original.textContent).toContain('-38%')
+    expect(container.querySelector('.plan-price')!.textContent).not.toContain('OpenAI')
+    expect(container.querySelector('.plan-description')!.textContent).toBe('Includes advanced models and priority support.')
+    expect(container.querySelector('.plan-description')!.className).not.toContain('line-clamp')
     expect(container.querySelector('.plan-purchase-action')!.textContent).toBe('Subscribe now')
   })
 
   it('keeps short plan titles compact and aligned', () => {
     const { container } = mountPlanCard('openai', { name: 'Pro', description: '' })
     const title = container.querySelector('h3')!
-    const badge = Array.from(container.querySelectorAll('span')).find(node => node.textContent === 'OpenAI')!
+    const badge = container.querySelector('.plan-top-strip .plan-platform-tag')!
     expect(title.textContent).toBe('Pro')
     expect(title.getAttribute('title')).toBe('Pro')
-    expect(title.className).toContain('text-[15px]')
+    expect(title.className).toContain('plan-title')
     expect(title.className).toContain('font-bold')
-    expect(title.className).toContain('h-10')
-    expect(badge.parentElement!.className).toContain('flex')
-    expect(badge.parentElement!.className).toContain('items-center')
-    expect(badge.parentElement!.className).toContain('justify-end')
-    expect(badge.parentElement!.textContent).toContain('/ 30days')
+    expect(title.className).toContain('line-clamp-1')
+    expect(badge.textContent).toBe('OpenAI')
+    expect(container.querySelector('.plan-validity')!.textContent).toBe('30days')
+  })
+
+  it('marks only cards with the recommended prop as recommended', () => {
+    const { container, rerender } = render(<MemoryRouter><SubscriptionPlanCard plan={basePlan} onSelect={vi.fn()} /></MemoryRouter>)
+    expect(container.querySelector('.plan-recommended-badge')).toBeNull()
+    expect(container.querySelector('.subscription-plan-card')!.className).not.toContain('subscription-plan-recommended')
+    rerender(<MemoryRouter><SubscriptionPlanCard plan={basePlan} recommended onSelect={vi.fn()} /></MemoryRouter>)
+    expect(container.querySelector('.plan-recommended-badge')).not.toBeNull()
+    expect(container.querySelector('.subscription-plan-card')!.className).toContain('subscription-plan-recommended')
   })
 })

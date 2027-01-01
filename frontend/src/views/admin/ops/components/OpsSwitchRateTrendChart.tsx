@@ -17,7 +17,7 @@ import { Line } from '@/lib/chartShim'
 import type { OpsThroughputTrendPoint } from '@/api/admin/ops'
 import type { ChartState } from '../types'
 import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'
-import { chartGradient } from '@/components/charts/chartFormat'
+import { chartFill } from '@/components/charts/chartFormat'
 import { HelpTooltip } from '@/components/common/HelpTooltip'
 import { EmptyState } from '@/components/common/primitives'
 
@@ -39,7 +39,7 @@ export default function OpsSwitchRateTrendChart(props: Props) {
   const isDarkMode = useDocumentDarkMode()
   const colors = {
     teal: '#06b6d4',
-    tealAlpha: chartGradient('#06b6d4', 0.22),
+    tealAlpha: chartFill('#06b6d4', 0.22),
     grid: isDarkMode ? '#3a3a3a' : '#e6e8f4',
     text: isDarkMode ? '#a6a6a6' : '#7a7f9a'
   }

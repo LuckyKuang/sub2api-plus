@@ -545,7 +545,7 @@ export default function PurchasePage() {
                   <Icon name="gift" size="xl" className="mx-auto mb-2.5 text-gray-300 dark:text-dark-600" />
                   <p className="surface-muted">{t('payment.noPlans')}</p>
                 </div> : <div className="payment-plan-grid grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
-                  {checkout.plans.map((plan, index) => <SubscriptionPlanCard key={plan.id} catalog recommended={index === 0} plan={plan} activeSubscriptions={activeSubs} onSelect={choosePlan} />)}
+                  {checkout.plans.map(plan => <SubscriptionPlanCard key={plan.id} catalog recommended={!!plan.recommended} plan={plan} activeSubscriptions={activeSubs} onSelect={choosePlan} />)}
                 </div>}
                 {/* Active subscriptions (compact, below plan list) */}
                 {activeSubs.length > 0 && <div className="card workspace-shell p-3.5">
@@ -612,7 +612,7 @@ export default function PurchasePage() {
         </button>
         <h3 className="text-gradient mb-3 shrink-0 text-base font-semibold">{t('payment.selectPlan')}</h3>
         <div className="min-h-0 space-y-3 overflow-y-auto">
-          {renewalPlans.map(plan => <SubscriptionPlanCard key={plan.id} plan={plan} activeSubscriptions={activeSubs} onSelect={next => { setRenewGroup(null); choosePlan(next) }} />)}
+          {renewalPlans.map(plan => <SubscriptionPlanCard key={plan.id} recommended={!!plan.recommended} plan={plan} activeSubscriptions={activeSubs} onSelect={next => { setRenewGroup(null); choosePlan(next) }} />)}
         </div>
       </div>
     </div>}

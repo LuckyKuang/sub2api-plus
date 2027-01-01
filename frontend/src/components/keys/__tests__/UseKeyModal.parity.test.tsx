@@ -123,7 +123,7 @@ describe('UseKeyModal routed discovery and Claude setup', () => {
   })
 
   it('normalizes OpenAI Codex and Claude base URLs independently', async () => {
-    renderModal({ platform: 'openai', baseUrl: 'https://example.com', allowMessagesDispatch: true })
+    renderModal({ platform: 'openai', baseUrl: 'https://example.com/v1/', allowMessagesDispatch: true })
     const codexConfig = files().map(file => file.content).find(content => content.includes('model_provider = "OpenAI"'))
     expect(codexConfig).toContain('base_url = "https://example.com/v1"')
     const claudeTab = screen.getByRole('tab', { name: 'keys.useKeyModal.cliTabs.claudeCode' })

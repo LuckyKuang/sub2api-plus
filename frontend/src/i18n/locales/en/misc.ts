@@ -593,6 +593,8 @@ export default {
       validityUnit: 'Validity Unit',
       sortOrder: 'Sort Order',
       forSale: 'For Sale',
+      recommended: 'Recommended',
+      recommendedHint: 'Show the recommended ribbon on the plan card in the purchase page',
       onSale: 'On Sale',
       offSale: 'Off Sale',
       group: 'Group',

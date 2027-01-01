@@ -58,7 +58,7 @@ describe('RedeemPage coverage', () => {
     await renderUser(<RedeemPage />)
     expect(await screen.findByText('Team')).toBeInTheDocument()
     expect(screen.getByText('$12.50')).toBeInTheDocument()
-    expect(Array.from(document.querySelectorAll('.group-balance-batch')).some(el => el.textContent?.includes('$2.50 ·'))).toBe(true)
+    expect(Array.from(document.querySelectorAll('.group-balance-batch')).some(el => el.textContent?.includes('$2.50') && el.textContent?.includes('Expires:'))).toBe(true)
     expect(screen.getAllByText(/Never expires/).length).toBeGreaterThan(0)
     expect(screen.getByText('support@example.test')).toBeInTheDocument()
     expect((await screen.findAllByText('+$5.00')).length).toBeGreaterThan(0)

@@ -26,7 +26,7 @@ import { NumberFlowValue } from '@/components/common/NumberFlowValue'
 import { ModelDistributionChart } from '@/components/charts/ModelDistributionChart'
 import { GroupEndpointDistributionCard } from '@/components/charts/GroupEndpointDistributionCard'
 import { TokenUsageTrend } from '@/components/charts/TokenUsageTrend'
-import { chartColors, chartGradient, formatCost, formatDuration, formatNumber, formatTokens } from '@/components/charts/chartFormat'
+import { chartColors, chartFill, formatCost, formatDuration, formatNumber, formatTokens } from '@/components/charts/chartFormat'
 import './adminDashboard.css'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend, Filler)
@@ -299,7 +299,7 @@ export default function DashboardPage() {
           label: group.name,
           data: sortedDates.map(date => group.data.get(date) || 0),
           borderColor: color,
-          backgroundColor: chartGradient(color, 0.18),
+          backgroundColor: chartFill(color, 0.18),
           fill: true,
           tension: 0.3,
         }

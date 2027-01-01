@@ -136,9 +136,9 @@ describe('lightweight shared navigation', () => {
     expect(value('.sidebar-link', 'min-height')).toBe('36px')
     expect(value('.sidebar-nav .sidebar-subnav .sidebar-link', 'min-height')).toBe('30px')
     expect(value('.sidebar-nav .sidebar-subnav .sidebar-link', 'font-size')).toBe('13px')
-    // The current page wears the brand gradient with a soft glow.
+    // The current page wears the solid accent color with a soft glow.
     expect(value('.sidebar-nav .sidebar-link-active', 'background-color')).toBe('rgb(var(--console-accent-500, 79 70 229) / var(--console-card-alpha, 1))')
-    expect(value('.sidebar-nav .sidebar-link-active', 'background-image')).toBe('var(--brand-gradient)')
+    expect(value('.sidebar-nav .sidebar-link-active', 'background-image')).toBeUndefined()
     expect(value('.sidebar-nav .sidebar-link-active', 'color')).toBe('var(--console-primary-foreground, #ffffff)')
     expect(value('.sidebar-nav .sidebar-link-active', 'box-shadow')).toBe('var(--surface-glow)')
     expect(value('.sidebar-nav .sidebar-link-active', 'font-weight')).toBe('700')

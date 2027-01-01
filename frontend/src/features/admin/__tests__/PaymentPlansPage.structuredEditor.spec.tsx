@@ -22,7 +22,7 @@ beforeAll(async () => {
 function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>
 }
-const plan = { id: 1, group_id: 2, name: 'Pro', description: 'Pro description', price: 10, original_price: 20, currency: 'USD', validity_days: 30, validity_unit: 'days', features: ['Feature'], for_sale: true, sort_order: 0 }
+const plan = { id: 1, group_id: 2, name: 'Pro', description: 'Pro description', price: 10, original_price: 20, currency: 'USD', validity_days: 30, validity_unit: 'days', features: ['Feature'], for_sale: true, recommended: false, sort_order: 0 }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -61,7 +61,7 @@ describe('structured subscription plan editor', () => {
     expect(paymentAPI.createPlan).toHaveBeenCalledTimes(1)
     expect(paymentAPI.createPlan.mock.calls[0][0]).toEqual({
       group_id: 2, name: 'Typed plan', description: 'Typed description', price: 12.5, original_price: 0, currency: '',
-      features: 'First feature\nSecond feature', validity_days: 30, validity_unit: 'days', sort_order: 0, for_sale: true,
+      features: 'First feature\nSecond feature', validity_days: 30, validity_unit: 'days', sort_order: 0, for_sale: true, recommended: false,
     })
   })
 
@@ -76,8 +76,28 @@ describe('structured subscription plan editor', () => {
     await waitFor(() => expect(paymentAPI.updatePlan).toHaveBeenCalled())
     expect(paymentAPI.updatePlan).toHaveBeenCalledWith(1, {
       group_id: 2, name: 'Pro', description: 'Pro description', price: 10, original_price: 20, currency: 'USD',
-      features: 'Feature', validity_days: 30, validity_unit: 'days', sort_order: 0, for_sale: true,
+      features: 'Feature', validity_days: 30, validity_unit: 'days', sort_order: 0, for_sale: true, recommended: false,
     })
+  })
+
+  it('saves the recommended toggle from the plan editor', async () => {
+    const user = userEvent.setup()
+    render(<PaymentPlansPage />, { wrapper })
+    await screen.findByText('Pro')
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await screen.findByLabelText(/^Plan Name/)
+    await user.click(screen.getByRole('switch', { name: 'Recommended' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(paymentAPI.updatePlan).toHaveBeenCalled())
+    expect(paymentAPI.updatePlan.mock.calls[0][1]).toMatchObject({ recommended: true })
+  })
+
+  it('toggles the recommended flag from the plan list', async () => {
+    const user = userEvent.setup()
+    render(<PaymentPlansPage />, { wrapper })
+    await screen.findByText('Pro')
+    await user.click(screen.getByRole('switch', { name: 'Recommended Pro' }))
+    await waitFor(() => expect(paymentAPI.updatePlan).toHaveBeenCalledWith(1, { recommended: true }))
   })
 
   it('rolls back availability when the update fails', async () => {

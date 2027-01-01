@@ -13,7 +13,7 @@ import { formatTokenPricePerMillion } from '@/utils/usagePricing'
 import { formatRequestedServiceTier, formatResponseServiceTier, getUsageServiceTierLabel } from '@/utils/usageServiceTier'
 import { resolveUsageRequestType } from '@/utils/usageRequestType'
 import {
-  LATENCY_BAR_CLASSES, LATENCY_BAR_FROM_CLASSES, LATENCY_BAR_TO_CLASSES, LATENCY_TEXT_CLASSES,
+  LATENCY_BAR_CLASSES, LATENCY_TEXT_CLASSES,
   durationSeverity, firstByteSeverity,
 } from '@/utils/latencyHealth'
 import { BILLING_MODE_TOKEN, getBillingModeLabel, getBillingModeBadgeClass, isImageUsage, getDisplayBillingMode, imageUnitPrice } from '@/utils/billingMode'
@@ -190,10 +190,12 @@ export function UsageTable({
   }
   const latencyBarClasses = (row: AdminUsageLog): string => {
     if (row.duration_ms == null) return 'bg-gray-300 dark:bg-gray-600'
-    if (firstByteMs(row) != null) {
-      return ['bg-linear-to-b from-40% to-60%', LATENCY_BAR_FROM_CLASSES[firstByteSeverity(firstByteMs(row)!)], LATENCY_BAR_TO_CLASSES[durationSeverity(row.duration_ms)]].join(' ')
-    }
-    return LATENCY_BAR_CLASSES[durationSeverity(row.duration_ms)]
+    const duration = durationSeverity(row.duration_ms)
+    const first = firstByteMs(row)
+    if (first == null) return LATENCY_BAR_CLASSES[duration]
+    const firstSeverity = firstByteSeverity(first)
+    const rank: Record<typeof duration, number> = { good: 0, warn: 1, slow: 2, critical: 3 }
+    return LATENCY_BAR_CLASSES[rank[firstSeverity] > rank[duration] ? firstSeverity : duration]
   }
   const hasLatencyDetails = (row: AdminUsageLog): boolean =>
     row.first_byte_ms != null || row.first_token_ms != null || row.last_token_ms != null || row.duration_ms != null ||

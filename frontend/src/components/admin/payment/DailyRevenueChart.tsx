@@ -7,16 +7,16 @@ import { Line } from 'react-chartjs-2'
 import { LoadingSpinner } from '@/components/common/primitives'
 import { useDocumentDarkMode } from '@/hooks/useDocumentDarkMode'
 import { useChartTooltipStyle } from '@/utils/chartTooltip'
-import { chartGradient } from '@/components/charts/chartFormat'
+import { chartFill } from '@/components/charts/chartFormat'
 import type { DailyPaymentStats } from '@/types/payment'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend, Filler)
 
 const colors = [
-  { line: '#4f46e5', fill: chartGradient('#4f46e5', 0.24) },
-  { line: '#06b6d4', fill: chartGradient('#06b6d4', 0.24) },
-  { line: '#f59e0b', fill: chartGradient('#f59e0b', 0.2) },
-  { line: '#ec4899', fill: chartGradient('#ec4899', 0.2) },
+  { line: '#4f46e5', fill: chartFill('#4f46e5', 0.24) },
+  { line: '#06b6d4', fill: chartFill('#06b6d4', 0.24) },
+  { line: '#f59e0b', fill: chartFill('#f59e0b', 0.2) },
+  { line: '#ec4899', fill: chartFill('#ec4899', 0.2) },
 ]
 
 export function DailyRevenueChart({ data, loading = false }: { data: DailyPaymentStats[]; loading?: boolean }) {
@@ -46,7 +46,7 @@ export function DailyRevenueChart({ data, loading = false }: { data: DailyPaymen
           label: t('payment.admin.orderCount'),
           data: data.map(d => d.count),
           borderColor: '#10b981',
-          backgroundColor: chartGradient('#10b981', 0.16),
+          backgroundColor: chartFill('#10b981', 0.16),
           fill: false,
           tension: 0.3,
           pointRadius: 3,

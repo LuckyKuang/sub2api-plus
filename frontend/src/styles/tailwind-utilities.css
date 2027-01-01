@@ -1,6 +1,6 @@
 /* Shared surface utility defaults (moved from surfaces.css). */
 /* Background-only counterpart of .surface-inset, for rows that must not pick
-   up the inset gradient or edge (unread announcement rows, table stripes). */
+   up the inset fill or edge (unread announcement rows, table stripes). */
 .surface-soft { background-color: var(--surface-soft); }
 .surface-inset { background-color: var(--surface-soft); }
 .surface-field { background-color: var(--surface-field); }
@@ -42,7 +42,7 @@
   content: none;
 }
 
-/* 文字渐变 */
+/* Legacy heading hook: flat theme text, no gradient clip. */
 .text-gradient {
   color: var(--surface-text);
 }
@@ -63,17 +63,4 @@
 
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom);
-}
-
-/* Tailwind v4 interpolates linear gradients in oklab where supported; keep
-   the v3 sRGB interpolation for identical gradient rendering. */
-@supports (background-image: linear-gradient(in lab, red, red)) {
-  .bg-linear-to-t { --tw-gradient-position: to top; }
-  .bg-linear-to-tr { --tw-gradient-position: to top right; }
-  .bg-linear-to-r { --tw-gradient-position: to right; }
-  .bg-linear-to-br { --tw-gradient-position: to bottom right; }
-  .bg-linear-to-b { --tw-gradient-position: to bottom; }
-  .bg-linear-to-bl { --tw-gradient-position: to bottom left; }
-  .bg-linear-to-l { --tw-gradient-position: to left; }
-  .bg-linear-to-tl { --tw-gradient-position: to top left; }
 }

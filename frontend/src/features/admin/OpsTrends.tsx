@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/common/primitives'
 import { useDocumentDarkMode } from '@/hooks/useDocumentDarkMode'
 import { chartTooltipStyle } from '@/utils/chartTooltip'
 import { formatNumber } from '@/utils/format'
-import { chartGradient } from '@/components/charts/chartFormat'
+import { chartFill } from '@/components/charts/chartFormat'
 
 Chart.register(CategoryScale, Filler, Legend, LinearScale, LineElement, PointElement, Tooltip)
 
@@ -46,7 +46,7 @@ function options(dark: boolean, dual = false): ChartOptions<'line'> {
 }
 
 function series(label: string, data: number[], borderColor: string, tension = 0.35) {
-  return { label, data, borderColor, backgroundColor: chartGradient(borderColor, 0.22), fill: true, tension, pointRadius: 0, pointHitRadius: 10 }
+  return { label, data, borderColor, backgroundColor: chartFill(borderColor, 0.22), fill: true, tension, pointRadius: 0, pointHitRadius: 10 }
 }
 
 function Placeholder({ loading, description }: { loading: boolean; description: string }) {

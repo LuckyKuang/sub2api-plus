@@ -836,6 +836,58 @@ func (s *RedeemService) GetUserGroupBalances(ctx context.Context, userID int64) 
 	return s.groupBalanceRepo.Summaries(ctx, userID)
 }
 
+// GetAdminUserGroupBalances 返回管理端查看指定用户的分组余额完整批次台账与涉及分组列表。
+func (s *RedeemService) GetAdminUserGroupBalances(ctx context.Context, userID int64) (*GroupBalanceAdminLedger, error) {
+	if s.groupBalanceRepo == nil {
+		return nil, ErrGroupBalanceServiceUnavailable
+	}
+	if s.userRepo != nil {
+		user, err := s.userRepo.GetByID(ctx, userID)
+		if err != nil {
+			return nil, err
+		}
+		if user == nil {
+			return nil, ErrUserNotFound
+		}
+	}
+	batches, err := s.groupBalanceRepo.AdminLedger(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	ledger := &GroupBalanceAdminLedger{
+		UserID:  userID,
+		Groups:  make([]GroupBalanceAdminGroupItem, 0, 4),
+		Batches: batches,
+	}
+	if ledger.Batches == nil {
+		ledger.Batches = make([]GroupBalanceAdminBatch, 0)
+	}
+	seen := make(map[int64]struct{}, 4)
+	for _, b := range ledger.Batches {
+		if _, ok := seen[b.GroupID]; ok {
+			continue
+		}
+		seen[b.GroupID] = struct{}{}
+		ledger.Groups = append(ledger.Groups, GroupBalanceAdminGroupItem{
+			GroupID:          b.GroupID,
+			GroupName:        b.GroupName,
+			GroupI18n:        b.GroupI18n,
+			Platform:         b.Platform,
+			GroupAvailable:   b.GroupAvailable,
+			GroupBillingType: b.GroupBillingType,
+		})
+	}
+	return ledger, nil
+}
+
+// GetAdminGroupBalancesAvailable 批量汇总给定用户当前可消费的分组余额，供用户列表判断入口显隐。
+func (s *RedeemService) GetAdminGroupBalancesAvailable(ctx context.Context, userIDs []int64) (map[int64]float64, error) {
+	if s.groupBalanceRepo == nil {
+		return nil, ErrGroupBalanceServiceUnavailable
+	}
+	return s.groupBalanceRepo.AvailableTotalsByUserIDs(ctx, userIDs)
+}
+
 // EnrichGroupBalanceExpiry 为分组余额码补充发放批次的到期时间，供管理端列表、
 // 详情与导出复用同一份持久化事实。
 func (s *RedeemService) EnrichGroupBalanceExpiry(ctx context.Context, codes []RedeemCode) {

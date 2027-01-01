@@ -1,4 +1,4 @@
-/* Modern colorful public landing: indigo-tinted canvas, gradient hero, animated blobs. */
+/* Modern public landing: neutral canvas, flat hero and content cards. */
 .home-page {
   background-color: var(--console-canvas);
   color: var(--surface-text);

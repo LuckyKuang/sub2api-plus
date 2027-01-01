@@ -267,6 +267,8 @@ Sub2API Plus 内置支付系统，支持用户自助充值，无需部署独立�
 
 ## 支付流程
 
+管理员可在套餐配置中将套餐标记为推荐（`recommended`），购买页仅对标记为推荐的套餐显示推荐标签，不再默认高亮首个套餐。
+
 ```
 用户选择充值金额和支付方式
        │
@@ -421,3 +423,15 @@ HTTP 请求和单个 WebSocket 计费轮次在处理及结算期间续期 Postgr
 各批次到期时间，并排除已占用、已过期与不可用的分组。管理端列表、详情与 CSV 导出保留
 分组、余额期限与码状态，并分别展示余额到期时间与码截止时间；批量更新仍可改状态、备注
 与码截止时间，但不能改已发放码的分组与余额期限。
+
+管理端在用户管理中提供只读的分组余额台账查询，与普通管理员鉴权一致（自定义管理密钥
+需 `users.balance.read` 权限）：
+- `GET /api/v1/admin/users/:id/group-balances` 返回指定用户的全部发放批次（不按用户端
+  可用口径过滤，包含已用完、已过期、全额预留及分组停用/订阅计费/已删除的批次）。返回
+  `groups`（涉及分组概要及 `platform`）与 `batches`（含 `amount`、`remaining`、`reserved`、
+  `available` 和 `group_available`），其中 `available` 仅在未过期且分组为启用余额计费时
+  等于 `max(remaining - reserved, 0)`，其余情况为 `0`；用户不存在返回 404。该读取记录
+  审计日志动作 `admin.users.group_balances.read`。
+- `POST /api/v1/admin/users/group-balances/available` 接收 `{ "user_ids": [...] }`（1–500 个
+  正整数），按同一可用口径一次 SQL 聚合返回 `{ "items": [{ "user_id", "available_balance" }] }`，
+  供用户列表判断是否为有余额的用户展示“分组余额”入口。

@@ -11,6 +11,12 @@
   box-shadow: 0 18px 40px -24px rgb(var(--console-accent-500, 79 70 229) / 60%);
 }
 
+/* Compact plan card: a 26px top strip (platform, plan days, catalog trigger,
+   centered recommended ribbon) keeps every card aligned on the same rows. */
+.subscription-plan-card {
+  container-type: inline-size;
+}
+
 .plan-recommended-badge {
   position: absolute;
   top: 0;
@@ -19,14 +25,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  min-width: 64px;
+  gap: 3px;
+  min-width: 60px;
   height: 24px;
-  padding: 0 10px 0 8px;
+  padding: 0 8px 0 7px;
   transform: translateX(-50%);
   border-bottom-right-radius: var(--surface-radius-tag);
   border-bottom-left-radius: var(--surface-radius-tag);
-  background-image: var(--brand-gradient);
+  background-color: rgb(var(--console-accent-500, 79 70 229) / var(--console-card-alpha, 1));
   color: #ffffff;
   box-shadow: 0 10px 20px -12px rgb(var(--console-accent-500, 79 70 229) / 85%), inset 0 -1px 0 rgb(255 255 255 / 25%);
 }
@@ -41,44 +47,211 @@
   font-style: italic;
   letter-spacing: 0.08em;
   line-height: 1;
-  color: transparent;
-  background-image: linear-gradient(180deg, #ffffff 20%, #ffe6f3 75%, #ffd0e6 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 1px 1px rgb(120 20 80 / 45%));
+  color: #ffffff;
   transform: translateY(-0.5px);
 }
 
-.subscription-plan-recommended .plan-content {
-  padding-top: 30px;
+.plan-content {
+  padding: 0 12px 10px;
 }
 
-@media (min-width: 1024px) {
-  .subscription-plan-catalog .plan-header {
+/* Top strip ------------------------------------------------------------- */
+.plan-top-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 26px;
+}
+.plan-platform-tag {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 20px;
+}
+.plan-validity {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--console-accent-readable);
+}
+.plan-validity-days {
+  font-weight: 800;
+}
+.plan-catalog-trigger {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.plan-catalog-trigger .btn {
+  width: auto;
+  height: 20px;
+  min-height: 20px;
+  padding: 0 1px 0 6px;
+  gap: 0;
+  font-size: 10px;
+  line-height: 1;
+  border-radius: var(--surface-radius-tag);
+}
+.plan-catalog-trigger .btn > svg {
+  width: 11px;
+  height: 11px;
+}
+
+/* Header: title, description, price row ---------------------------------- */
+.plan-header {
+  gap: 6px;
+  margin-bottom: 5px;
+}
+.plan-title {
+  font-size: 13px;
+  line-height: 18px;
+}
+.plan-description {
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 15px;
+  overflow-wrap: anywhere;
+}
+.plan-price {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+.plan-price .text-xl {
+  /* Drop NumberFlow's 0.25em mask padding so the row keeps a 28px height. */
+  --number-flow-mask-height: 0px;
+  line-height: 28px;
+}
+.plan-price-original {
+  margin-left: auto;
+}
+
+/* Quota block: compact rate row + side-by-side limit columns -------------- */
+.plan-quota {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 5px 8px;
+  padding: 5px 8px;
+  margin-bottom: 5px;
+  font-size: 10px;
+  line-height: 13px;
+}
+.plan-quota > * {
+  margin-top: 0;
+  min-width: 0;
+}
+.plan-quota > div:not([data-limit]) {
+  grid-column: 1 / -1;
+}
+.plan-quota > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+}
+.plan-quota > div:first-child > span:last-child {
+  padding: 1px 5px;
+  font-size: 10px;
+  line-height: 14px;
+}
+.plan-quota > div[data-limit] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.plan-quota > div[data-limit] > div:first-child {
+  gap: 2px;
+  flex-wrap: nowrap;
+}
+.plan-quota > div[data-limit] > div:first-child > span:first-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.plan-quota > div[data-limit] > div:first-child > span:last-child {
+  font-size: 10px;
+}
+.plan-quota > div[data-limit] > div:last-child {
+  height: 3px;
+}
+
+/* Features: original stacked list (one feature per line) ------------------- */
+.plan-features {
+  margin-bottom: 5px;
+}
+
+/* Quota limit bars: same platform color, stepped opacity keeps the
+   monthly > weekly > daily > 5h hierarchy. */
+.plan-quota > div[data-limit="monthly"] .console-data-mark {
+  background-color: var(--plan-platform, #6366f1);
+}
+.plan-quota > div[data-limit="weekly"] .console-data-mark {
+  background-color: color-mix(in srgb, var(--plan-platform, #6366f1) 84%, transparent);
+}
+.plan-quota > div[data-limit="daily"] .console-data-mark {
+  background-color: color-mix(in srgb, var(--plan-platform, #6366f1) 68%, transparent);
+}
+.plan-quota > div[data-limit="fiveHour"] .console-data-mark {
+  background-color: color-mix(in srgb, var(--plan-platform, #6366f1) 54%, transparent);
+}
+
+/* Primary action ----------------------------------------------------------- */
+/* CTA and limit bars follow the plan platform color (--plan-platform /
+   --plan-platform-strong are set on the card root from platformColors). */
+.subscription-plan-card .plan-purchase-action {
+  height: 30px;
+  min-height: 30px;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 12px;
+  background-color: var(--plan-platform, rgb(var(--console-accent-500, 79 70 229)));
+  color: #ffffff;
+  box-shadow: 0 10px 22px -14px color-mix(in srgb, var(--plan-platform, #6366f1) 78%, transparent);
+}
+.subscription-plan-card .plan-purchase-action:hover:not(:disabled) {
+  background-color: var(--plan-platform-strong, rgb(var(--console-accent-600, 67 56 202)));
+  filter: brightness(1.04);
+}
+
+/* Narrow cards (1024-1279px grids): park the ribbon at the top-right corner,
+   move the catalog trigger to the title row and stack the price rows so the
+   layout stays aligned across the row. */
+@container (max-width: 270px) {
+  .plan-recommended-badge {
+    left: auto;
+    right: 0;
+    transform: none;
+    border-bottom-left-radius: var(--surface-radius-tag);
+    border-bottom-right-radius: 0;
+  }
+  .plan-catalog-trigger {
+    position: absolute;
+    top: 26px;
+    right: 12px;
+    margin-left: 0;
+  }
+  .plan-title {
+    padding-right: 98px;
+  }
+  .subscription-plan-card .plan-platform-tag {
+    padding: 0 4px;
+    font-size: 10px;
+  }
+  .plan-price {
     flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
+    align-items: flex-start;
+    gap: 2px;
   }
-
-  .subscription-plan-catalog .plan-price {
-    text-align: left;
-  }
-
-  .subscription-plan-catalog .plan-price > div {
-    flex-wrap: wrap;
-    justify-content: flex-start;
-  }
-
-  .subscription-plan-catalog .plan-content {
-    padding: 12px;
-  }
-
-  .subscription-plan-catalog.subscription-plan-recommended .plan-content {
-    padding-top: 30px;
-  }
-
-  .subscription-plan-catalog .plan-quota {
-    padding-inline: 8px;
+  .plan-price-original {
+    margin-left: 0;
   }
 }

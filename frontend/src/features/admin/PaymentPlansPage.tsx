@@ -69,6 +69,14 @@ export default function PaymentPlansPage() {
     } catch (err: unknown) { showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error'))) }
   }
 
+  /** Quick toggle recommended from the list */
+  const toggleRecommended = async (plan: SubscriptionPlan) => {
+    try {
+      await adminPaymentAPI.updatePlan(plan.id, { recommended: !plan.recommended })
+      setPlans(current => current.map(row => row.id === plan.id ? { ...row, recommended: !plan.recommended } : row))
+    } catch (err: unknown) { showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error'))) }
+  }
+
   const confirmDeletePlan = (plan: SubscriptionPlan) => { setDeletingPlanId(plan.id); setShowDeletePlanDialog(true) }
   const handleDeletePlan = async () => {
     if (!deletingPlanId) return
@@ -90,6 +98,7 @@ export default function PaymentPlansPage() {
     </div> },
     { key: 'validity_days', label: t('payment.admin.validity'), render: row => <span className="text-sm">{planValidityLabel(row, t)}</span> },
     { key: 'for_sale', label: t('payment.admin.forSale'), render: row => <Toggle aria-label={t('payment.admin.forSale') + ' ' + row.name} modelValue={!!row.for_sale} onChange={() => void toggleForSale(row)} /> },
+    { key: 'recommended', label: t('payment.admin.recommended'), render: row => <Toggle aria-label={t('payment.admin.recommended') + ' ' + row.name} modelValue={!!row.recommended} onChange={() => void toggleRecommended(row)} /> },
     { key: 'sort_order', label: t('payment.admin.sortOrder') },
     { key: 'actions', label: t('common.actions'), render: row => <div className="table-actions">
       <button onClick={() => openPlanEdit(row)} className="table-action"><Icon name="edit" size="sm" /><span className="text-xs">{t('common.edit')}</span></button>

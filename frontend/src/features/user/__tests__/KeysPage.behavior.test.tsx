@@ -513,7 +513,7 @@ describe('KeysPage group selector and CC-Switch import', () => {
     await waitFor(() => expect(open).toHaveBeenCalledTimes(2))
     const codexLink = String(open.mock.calls[1][0])
     expect(new URLSearchParams(codexLink.split('?')[1]).get('app')).toBe('codex')
-    expect(new URLSearchParams(codexLink.split('?')[1]).get('endpoint')).toBe('https://api.example.com')
+    expect(new URLSearchParams(codexLink.split('?')[1]).get('endpoint')).toBe('https://api.example.com/v1')
 
     await openRowAction('Import to CCS', 'Aggregate Key')
     expect(await screen.findByRole('dialog')).toHaveTextContent('Use API Key')
@@ -541,7 +541,7 @@ describe('KeysPage group selector and CC-Switch import', () => {
     await waitFor(() => expect(open).toHaveBeenCalledOnce())
     const params = new URLSearchParams(String(open.mock.calls[0][0]).split('?')[1])
     expect(params.get('app')).toBe('codex')
-    expect(params.get('endpoint')).toBe('https://api.example.com')
+    expect(params.get('endpoint')).toBe('https://api.example.com/v1')
     expect(params.get('apiKey')).toBe('sk-composite-secret')
     const { config } = JSON.parse(atob(params.get('config') || '')) as { config: string }
     expect(config).toContain('\nsupports_websockets = false\n')

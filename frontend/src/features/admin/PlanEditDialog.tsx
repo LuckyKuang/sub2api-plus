@@ -28,9 +28,9 @@ export function subscriptionCnyPreview(price: number, config?: Partial<AdminPaym
 type NumberInput = number | ''
 interface PlanForm {
   name: string; group_id: number | null; description: string; price: NumberInput; original_price: NumberInput; currency: string
-  validity_days: NumberInput; validity_unit: string; sort_order: NumberInput; for_sale: boolean
+  validity_days: NumberInput; validity_unit: string; sort_order: NumberInput; for_sale: boolean; recommended: boolean
 }
-const emptyForm = (): PlanForm => ({ name: '', group_id: null, description: '', price: 0, original_price: 0, currency: '', validity_days: 30, validity_unit: 'days', sort_order: 0, for_sale: true })
+const emptyForm = (): PlanForm => ({ name: '', group_id: null, description: '', price: 0, original_price: 0, currency: '', validity_days: 30, validity_unit: 'days', sort_order: 0, for_sale: true, recommended: false })
 const numberValue = (value: string): NumberInput => value === '' ? '' : Number(value)
 
 export function PlanEditDialog({ show, plan, groups, paymentConfig, onClose, onSaved }: {
@@ -49,7 +49,7 @@ export function PlanEditDialog({ show, plan, groups, paymentConfig, onClose, onS
   useEffect(() => {
     if (!show) return
     if (plan) {
-      setPlanForm({ name: plan.name, group_id: plan.group_id, description: plan.description, price: plan.price, original_price: plan.original_price || 0, currency: plan.currency || '', validity_days: plan.validity_days, validity_unit: plan.validity_unit || 'days', sort_order: plan.sort_order || 0, for_sale: plan.for_sale })
+      setPlanForm({ name: plan.name, group_id: plan.group_id, description: plan.description, price: plan.price, original_price: plan.original_price || 0, currency: plan.currency || '', validity_days: plan.validity_days, validity_unit: plan.validity_unit || 'days', sort_order: plan.sort_order || 0, for_sale: plan.for_sale, recommended: !!plan.recommended })
       setPlanFeaturesText((plan.features || []).join('\n'))
     } else {
       setPlanForm(emptyForm())
@@ -82,6 +82,7 @@ export function PlanEditDialog({ show, plan, groups, paymentConfig, onClose, onS
     validity_unit: planForm.validity_unit,
     sort_order: planForm.sort_order,
     for_sale: planForm.for_sale,
+    recommended: planForm.recommended,
     features: planFeaturesText.split('\n').map(line => line.trim()).filter(Boolean).join('\n'),
   })
 
@@ -181,10 +182,17 @@ export function PlanEditDialog({ show, plan, groups, paymentConfig, onClose, onS
         <textarea id="plan-features" value={planFeaturesText} onChange={event => setPlanFeaturesText(event.target.value)} rows={3} className="input" placeholder={t('payment.admin.featuresPlaceholder')} />
         <p className="mt-1 text-xs surface-muted">{t('payment.admin.featuresHint')}</p>
       </div>
-      <div className="flex items-center gap-3">
-        <label className="text-sm surface-muted">{t('payment.admin.forSale')}</label>
-        <Toggle aria-label={t('payment.admin.forSale')} modelValue={planForm.for_sale} onChange={value => patch({ for_sale: value })} />
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="flex items-center gap-3">
+          <label className="text-sm surface-muted">{t('payment.admin.forSale')}</label>
+          <Toggle aria-label={t('payment.admin.forSale')} modelValue={planForm.for_sale} onChange={value => patch({ for_sale: value })} />
+        </div>
+        <div className="flex items-center gap-3">
+          <label className="text-sm surface-muted">{t('payment.admin.recommended')}</label>
+          <Toggle aria-label={t('payment.admin.recommended')} modelValue={planForm.recommended} onChange={value => patch({ recommended: value })} />
+        </div>
       </div>
+      <p className="text-xs surface-muted">{t('payment.admin.recommendedHint')}</p>
       </div>
     </form>
   </Dialog>
