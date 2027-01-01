@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Fragment, useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cls } from '@/utils/classNames'
 import { keysAPI } from '@/api'
@@ -31,6 +31,7 @@ interface EditImageUpload {
 }
 
 interface Props { embedded?: boolean; canSubmit?: boolean
+  embeddedHeader?: ReactNode
   className?: string
   ref?: any
   [key: `on${string}`]: ((...args: any[]) => void) | undefined
@@ -719,10 +720,11 @@ export default function AsyncImageView(rawProps: Props) {
   return (
     <>
       <div className={cls("image-task-embedded", props.className)}>
-              <TablePageLayout filters={<Fragment><div className="flex flex-col gap-2.5">
+              <TablePageLayout header={props.embeddedHeader} filters={<Fragment><div className="flex flex-col gap-2.5">
                     <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
                       <div className="filter-bar w-full xl:w-auto">
                         <div className="filter-field">
+                          <span className="input-label">{t('common.platform')}</span>
                           <Select options={platformFilterOptions}
                             disabled={loadingTasks}
                             searchable={false}
@@ -732,6 +734,7 @@ export default function AsyncImageView(rawProps: Props) {
                             onChange={(v: any) => { updateFilters({ platform: v }); applyFilters() }} />
                         </div>
                         <div className="filter-field">
+                          <span className="input-label">{t('common.model')}</span>
                           <Select options={modelFilterOptions}
                             ariaLabel={t('asyncImage.filters.modelPlaceholder')}
                             data-testid="async-image-model-filter"
@@ -739,6 +742,7 @@ export default function AsyncImageView(rawProps: Props) {
                             onChange={(v: any) => { updateFilters({ model: v }); applyFilters() }} />
                         </div>
                         <div className="filter-field">
+                          <span className="input-label">{t('common.status')}</span>
                           <Select options={statusFilterOptions}
                             disabled={loadingTasks}
                             searchable={false}
@@ -748,6 +752,7 @@ export default function AsyncImageView(rawProps: Props) {
                             onChange={(v: any) => { updateFilters({ status: v }); applyFilters() }} />
                         </div>
                         <div className="filter-field filter-field--date">
+                          <span className="input-label">{t('asyncImage.filters.since')}</span>
                           <DateTimePicker max={filters.until || undefined}
                             aria-label={t('asyncImage.filters.since')}
                             placeholder={t('asyncImage.filters.since')}
@@ -756,6 +761,7 @@ export default function AsyncImageView(rawProps: Props) {
                             onChange={(v: any) => { updateFilters({ since: v }); applyFilters() }} />
                         </div>
                         <div className="filter-field filter-field--date">
+                          <span className="input-label">{t('asyncImage.filters.until')}</span>
                           <DateTimePicker min={filters.since || undefined}
                             aria-label={t('asyncImage.filters.until')}
                             placeholder={t('asyncImage.filters.until')}

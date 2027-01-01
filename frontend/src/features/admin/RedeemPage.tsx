@@ -720,6 +720,7 @@ export default function RedeemPage() {
       actions={<PageHead title={t('admin.redeem.title')} description={t('admin.redeem.description')} />}
       filters={<div className="filter-bar">
         <div className="filter-field filter-field--search">
+          <span className="input-label">{t('common.search')}</span>
           <input
             value={searchQuery}
             onChange={event => handleSearch(event.target.value)}
@@ -729,9 +730,11 @@ export default function RedeemPage() {
           />
         </div>
         <div className="filter-field">
+          <span className="input-label">{t('admin.redeem.filters.type')}</span>
           <Select value={filters.type} options={filterTypeOptions} onChange={value => changeFilter('type', String(value ?? ''))} />
         </div>
         <div className="filter-field">
+          <span className="input-label">{t('common.status')}</span>
           <Select value={filters.status} options={filterStatusOptions} onChange={value => changeFilter('status', String(value ?? ''))} />
         </div>
         <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
@@ -741,20 +744,33 @@ export default function RedeemPage() {
           <button onClick={() => void handleExportCodes()} className="btn btn-secondary">
             {t('admin.redeem.exportCsv')}
           </button>
-          <button
-            data-test="batch-update-open"
-            onClick={openBatchUpdateDialog}
-            disabled={selectedCount === 0 || batchUpdating}
-            className="btn btn-secondary"
-          >
-            <Icon name="edit" size="md" className="mr-2" />
-            {t('admin.redeem.batchUpdate')}
-          </button>
           <button onClick={() => setShowGenerateDialog(true)} className="btn btn-primary">
             {t('admin.redeem.generateCodes')}
           </button>
         </div>
       </div>}
+      bulkActions={selectedCount > 0 ? <div className="bulk-bar-card justify-between" data-test="redeem-bulk-actions">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-medium text-primary-900 dark:text-primary-100">
+            {t('admin.redeem.selectedCount', { count: selectedCount })}
+          </span>
+          <button type="button" className="bulk-bar-link" onClick={clearSelectedCodes}>
+            {t('admin.redeem.clearSelection')}
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-test="batch-update-open"
+            disabled={batchUpdating}
+            className="btn btn-primary btn-sm"
+            onClick={openBatchUpdateDialog}
+          >
+            <Icon name="edit" size="md" className="mr-2" />
+            {t('admin.redeem.batchUpdate')}
+          </button>
+        </div>
+      </div> : undefined}
       table={<DataTable
         columns={columns}
         data={codes}
@@ -765,23 +781,6 @@ export default function RedeemPage() {
         onSortChange={handleSort}
       />}
       pagination={<>
-        {selectedCount > 0 && <div className="bulk-bar-card mb-4 justify-between">
-          <span className="text-sm font-medium text-primary-900 dark:text-primary-100">
-            {t('admin.redeem.selectedCount', { count: selectedCount })}
-          </span>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              className="text-xs font-medium text-primary-700 hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200 surface-control"
-              onClick={clearSelectedCodes}
-            >
-              {t('admin.redeem.clearSelection')}
-            </button>
-            <button type="button" className="btn btn-primary btn-sm" onClick={openBatchUpdateDialog}>
-              {t('admin.redeem.batchUpdate')}
-            </button>
-          </div>
-        </div>}
         {pagination.total > 0 && <Pagination
           page={pagination.page}
           total={pagination.total}

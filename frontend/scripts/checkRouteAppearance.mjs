@@ -22,7 +22,7 @@ for (const line of inventory.split(/\r?\n/)) {
 if (new Set(routes.map(route => route.path)).size !== 87) throw new Error('Review the route inventory')
 
 const settings = {
-  site_name: 'Gateway', home_content: '', model_plaza_enabled: true, registration_enabled: true,
+  site_name: 'Gateway', home_content: '', model_plaza_enabled: true, model_plaza_require_auth: false, backend_mode_enabled: false, registration_enabled: true,
   password_reset_enabled: true, promo_code_enabled: true, channel_monitor_enabled: true, available_channels_enabled: true,
   subscription_enabled: true, affiliate_enabled: true, payment_enabled: true, plugin_management_enabled: true,
   global_ip_access_control_enabled: true, model_quality_inspection_enabled: true, risk_control_enabled: true,
@@ -44,7 +44,7 @@ async function check(browser, { path, guest, expected, theme, width, locale }) {
     const text = message.text().split('\n')[0]
     if (message.type() === 'error' && !text.includes('Fixture offline') && !text.includes('Support target changed')) errors.add(text)
   })
-  await page.route('**/*', route => {
+  await page.route('**/*', async route => {
     const url = new URL(route.request().url())
     if (url.origin !== origin) return route.abort()
     const p = url.pathname
@@ -54,6 +54,14 @@ async function check(browser, { path, guest, expected, theme, width, locale }) {
         : p.endsWith('/auth/me') ? user
         : p.endsWith('/user/profile') ? { ...user, id: 2 } : null
       return route.fulfill({ json: data ? { code: 0, data } : { code: 503, message: 'Fixture offline' } })
+    }
+    // The production server injects the database's live public settings as
+    // window.__APP_CONFIG__. Remove that snapshot so the fixture above is the
+    // only settings source, including for guest routes such as /model-plaza.
+    if (route.request().resourceType() === 'document' && route.request().method() === 'GET') {
+      const response = await route.fetch()
+      const body = (await response.text()).replace(/<script\b[^>]*>\s*window\.__APP_CONFIG__=[\s\S]*?<\/script>/, '')
+      return route.fulfill({ response, body })
     }
     return route.request().method() === 'GET' ? route.continue() : route.abort()
   })
@@ -84,7 +92,7 @@ async function check(browser, { path, guest, expected, theme, width, locale }) {
     const labels = view.text.match(/\b(?:auth|admin|adminConsole|common|nav|setup|user|payment|home|dashboard|imageTasks|mcp|affiliate|usage|keyUsage)\.[a-zA-Z][\w.]+/g)
     if (labels) errors.add('Untranslated: ' + [...new Set(labels)].join(', '))
     if (view.overflow > 0) errors.add('Horizontal overflow: ' + view.overflow)
-    const canvas = theme === 'light' ? 'rgb(244, 241, 237)' : 'rgb(28, 26, 24)'
+    const canvas = theme === 'light' ? 'rgb(244, 245, 251)' : 'rgb(11, 14, 28)'
     if (view.canvas !== canvas) errors.add('Unexpected palette ' + view.canvas)
   } catch (error) {
     errors.add(error.message)

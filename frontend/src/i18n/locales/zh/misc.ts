@@ -509,6 +509,7 @@ export default {
     selectPlan: '选择套餐',
     planFeatures: '功能特性',
     planCard: {
+      recommended: '推荐',
       rate: '倍率',
       peakRate: '高峰倍率',
       dailyLimit: '日限额',

@@ -20,23 +20,42 @@ vi.mock('@/hooks/useClipboard', () => ({ useClipboard: () => ({ copied: false, c
 beforeEach(() => { vi.clearAllMocks(); copyToClipboard.mockResolvedValue(true) })
 
 describe('EndpointPopover', () => {
-  it('renders the description hint above the URL rather than an old title icon', () => {
+  it('keeps the hint bubble hidden until the endpoint is clicked', () => {
     const { container } = render(<EndpointPopover apiBaseUrl="https://default.example.com/v1" customEndpoints={[
       { name: '备用线路', endpoint: 'https://backup.example.com/v1', description: '自定义说明' },
     ]} />)
     expect(container.textContent).toContain('自定义说明')
     expect(container.textContent).toContain('点击可复制此端点')
+    const tooltip = container.querySelector('[role="status"]')!
+    expect(tooltip).toHaveAttribute('aria-hidden', 'true')
+    expect(tooltip).toHaveClass('opacity-0')
+    expect(tooltip.className).not.toContain('group-hover/endpoint')
     expect(container.querySelector('[role="button"]')).not.toHaveAttribute('title')
     expect(container.querySelector('[title="自定义说明"]')).toBeNull()
   })
 
-  it('copies the URL on click and switches to the copied hint', async () => {
-    const { container } = render(<EndpointPopover apiBaseUrl="https://default.example.com/v1" customEndpoints={[]} />)
-    await act(async () => { await Promise.resolve() })
-    fireEvent.click(container.querySelector('[role="button"]')!)
-    await act(async () => { await Promise.resolve(); await Promise.resolve() })
-    expect(copyToClipboard).toHaveBeenCalledWith('https://default.example.com/v1', '已复制')
-    expect(container.textContent).toContain('已复制到剪贴板')
-    expect(screen.getByRole('button', { name: '已复制到剪贴板' })).toBeInTheDocument()
+  it('shows the copied hint only after clicking and hides it again', async () => {
+    vi.useFakeTimers()
+    try {
+      const { container } = render(<EndpointPopover apiBaseUrl="https://default.example.com/v1" customEndpoints={[]} />)
+      const tooltip = container.querySelector('[role="status"]')!
+      expect(tooltip).toHaveAttribute('aria-hidden', 'true')
+      expect(tooltip).toHaveClass('opacity-0')
+
+      await act(async () => { fireEvent.click(container.querySelector('[role="button"]')!) })
+      await act(async () => { await Promise.resolve(); await Promise.resolve() })
+      expect(copyToClipboard).toHaveBeenCalledWith('https://default.example.com/v1', '已复制')
+      expect(tooltip).toHaveAttribute('aria-hidden', 'false')
+      expect(tooltip).toHaveClass('opacity-100')
+      expect(tooltip).toHaveTextContent('已复制到剪贴板')
+      expect(screen.getByRole('button', { name: '已复制到剪贴板' })).toBeInTheDocument()
+
+      act(() => { vi.advanceTimersByTime(1800) })
+      expect(tooltip).toHaveAttribute('aria-hidden', 'true')
+      expect(tooltip).toHaveClass('opacity-0')
+      expect(tooltip).toHaveTextContent('点击可复制此端点')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

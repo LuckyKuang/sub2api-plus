@@ -182,7 +182,7 @@ export default function ChannelStatusV3View() {
                 onClick={() => showEvents()}>{t('channelMonitorV3.viewEvents')}<Icon name="chevronRight" size="xs" /></button>
             </div>
           </div>
-        </section><div className="card workspace-fixed status-toolbar flex flex-wrap items-center justify-between gap-2.5">
+        </section><div className="card card-compact workspace-fixed status-toolbar flex flex-wrap items-center justify-between gap-2.5">
           <div className="tabs" role="tablist" aria-label={t('channelMonitorV3.title')}>
             <button className={cls("tab", tab === 'platforms' ? 'tab-active' : '')}
               id="v3-platform-tab"
@@ -204,6 +204,7 @@ export default function ChannelStatusV3View() {
           </div>
           <div className="filter-bar">
             <div className="filter-field">
+              <span className="input-label">{t('common.platform')}</span>
               <Select triggerClass="text-xs"
                 aria-label={t('channelMonitorV3.filter')}
                 searchable={false}
@@ -211,14 +212,17 @@ export default function ChannelStatusV3View() {
                 value={platform}
                 onChange={v => { setPlatform(String(v)) }} />
             </div>
-            <div className="segmented-control" role="group" aria-label={t('channelMonitorV3.range')}>
-              {ranges.map(value => (
-                <button className="segmented-option"
-                  type="button"
-                  aria-pressed={range === value}
-                  onClick={() => setRange(value)}
-                  key={value}>{t(`channelMonitorV3.ranges.${value}`)}</button>
-              ))}
+            <div className="filter-field">
+              <span className="input-label">{t('channelMonitorV3.range')}</span>
+              <div className="filter-field-static segmented-control" role="group" aria-label={t('channelMonitorV3.range')}>
+                {ranges.map(value => (
+                  <button className="segmented-option"
+                    type="button"
+                    aria-pressed={range === value}
+                    onClick={() => setRange(value)}
+                    key={value}>{t(`channelMonitorV3.ranges.${value}`)}</button>
+                ))}
+              </div>
             </div>
           </div>
         </div>{tab === 'platforms' ? <section className="status-platform-panel" id="v3-platform-panel" role="tabpanel" aria-labelledby="v3-platform-tab">

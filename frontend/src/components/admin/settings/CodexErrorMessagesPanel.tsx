@@ -306,6 +306,7 @@ export default function CodexErrorMessagesPanel(props: any) {
             </div>
             <div className="filter-bar">
               <div className="filter-field">
+                <span className="input-label">{t('common.group')}</span>
                 <Select className="w-full"
                   options={groupOptions}
                   data-testid="codex-error-messages-group"
@@ -313,6 +314,7 @@ export default function CodexErrorMessagesPanel(props: any) {
                   onChange={(v: any) => setGroupFilter(v)} />
               </div>
               <div className="filter-field">
+                <span className="input-label">{t('common.search')}</span>
                 <input className="input w-full"
                   type="search"
                   placeholder={t('admin.settings.gatewayForwarding.codexErrorMessages.searchPlaceholder')}

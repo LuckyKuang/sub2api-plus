@@ -42,6 +42,21 @@ describe('TablePageLayout responsive table scrolling', () => {
     expect(container.querySelector('.workspace-fixed')).toBeNull()
     expect(screen.getByText('row')).toBeVisible()
   })
+  it('attaches bulk actions to the bottom of the query card above the table', () => {
+    const { container } = render(<TablePageLayout filters={<input aria-label="filters" />} bulkActions={<div className="bulk-bar-card">bulk</div>} table={table} />)
+    const layout = container.firstElementChild!
+    const children = Array.from(layout.children)
+    const query = layout.querySelector('.table-page-query')!
+    const bulk = query.querySelector('.table-page-bulk')!
+    const scroll = layout.querySelector('.layout-section-scrollable')!
+    expect(layout.querySelector(':scope > .table-page-bulk')).toBeNull()
+    expect(query.lastElementChild).toBe(bulk)
+    expect(bulk).not.toHaveClass('workspace-fixed')
+    expect(bulk.querySelector('.bulk-bar-card')).not.toBeNull()
+    expect(children.indexOf(query)).toBeLessThan(children.indexOf(scroll))
+    expect(css).toMatch(/\.table-page-bulk\s*\{[^}]*border-top:\s*1px solid var\(--surface-edge\)/)
+    expect(css).toMatch(/\.table-page-bulk\s*\{[^}]*margin:\s*12px -16px -12px/)
+  })
   it('counts filled filters on input, leaves actions reachable and preserves the draft at 1024px', async () => {
     vi.stubGlobal('innerWidth', 1023)
     const action = vi.fn()

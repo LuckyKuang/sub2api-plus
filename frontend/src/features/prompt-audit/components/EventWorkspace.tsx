@@ -167,8 +167,8 @@ export default function EventWorkspace(props: Props) {
           onSubmit={($event: any) => { $event.preventDefault(); applyFilters() }}>
           <div className="event-filters-primary filter-bar" data-testid="event-primary-filters">
             <label className="filter-field text-xs surface-muted">
-              <span>{t('admin.promptAudit.events.decision')}</span>
-              <Select className="mt-1 w-full"
+              <span className="input-label">{t('admin.promptAudit.events.decision')}</span>
+              <Select className="w-full"
                 options={[{ value: '', label: t('common.all') }, { value: 'pass', label: t('admin.promptAudit.decisions.pass') }, { value: 'flag', label: t('admin.promptAudit.decisions.flag') }, { value: 'critical', label: t('admin.promptAudit.decisions.critical') }]}
                 searchable={false}
                 aria-label={t('admin.promptAudit.events.decision')}
@@ -176,8 +176,8 @@ export default function EventWorkspace(props: Props) {
                 onChange={(v: any) => updateFilter({ decision: v })} />
             </label>
             <label className="filter-field text-xs surface-muted">
-              <span>{t('admin.promptAudit.events.risk')}</span>
-              <Select className="mt-1 w-full"
+              <span className="input-label">{t('admin.promptAudit.events.risk')}</span>
+              <Select className="w-full"
                 options={[{ value: '', label: t('common.all') }, { value: 'low', label: t('admin.promptAudit.riskLevels.low') }, { value: 'medium', label: t('admin.promptAudit.riskLevels.medium') }, { value: 'high', label: t('admin.promptAudit.riskLevels.high') }, { value: 'critical', label: t('admin.promptAudit.riskLevels.critical') }]}
                 searchable={false}
                 aria-label={t('admin.promptAudit.events.risk')}
@@ -202,10 +202,6 @@ export default function EventWorkspace(props: Props) {
             <div className="event-actions filter-actions">
               <button className="btn btn-primary btn-sm" type="submit" form={filterFormId} data-test="event-search">{t('common.search')}</button>
               <button className="btn btn-ghost btn-sm" type="button" data-test="event-reset" onClick={resetFilters}>{t('common.reset')}</button>
-              <button className="btn btn-secondary btn-sm"
-                type="button"
-                disabled={props.selectedIds.length === 0}
-                onClick={() => emit('batch-delete')}>{t('admin.promptAudit.events.deleteSelected', { count: props.selectedIds.length })}</button>
               <button className="btn btn-danger btn-sm"
                 type="button"
                 data-test="filter-delete"
@@ -237,16 +233,16 @@ export default function EventWorkspace(props: Props) {
               modelValue={localFilters.prompt_hash}
               onUpdateModelValue={(v: any) => updateFilter({ prompt_hash: v })} />
             <label className="filter-field filter-field--date event-date-field text-xs surface-muted">
-              <span>{t('admin.promptAudit.events.startAt')}</span>
-              <DateTimePicker className="input mt-1 w-full"
+              <span className="input-label">{t('admin.promptAudit.events.startAt')}</span>
+              <DateTimePicker className="input"
                 type="datetime-local"
                 aria-label={t('admin.promptAudit.events.startAt')}
                 value={localFilters.start_at}
                 onChange={(v: any) => updateFilter({ start_at: v })} />
             </label>
             <label className="filter-field filter-field--date event-date-field text-xs surface-muted">
-              <span>{t('admin.promptAudit.events.endAt')}</span>
-              <DateTimePicker className="input mt-1 w-full"
+              <span className="input-label">{t('admin.promptAudit.events.endAt')}</span>
+              <DateTimePicker className="input"
                 type="datetime-local"
                 aria-label={t('admin.promptAudit.events.endAt')}
                 value={localFilters.end_at}
@@ -256,6 +252,17 @@ export default function EventWorkspace(props: Props) {
         </form>
         {props.error ? <div className="workspace-fixed rounded-lg bg-red-50/[0.15] px-4 py-3 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-300"
           role="alert">{props.error}</div> : null}
+        {props.selectedIds.length > 0 && <div className="bulk-bar-card event-bulk-bar justify-between workspace-fixed" data-test="prompt-events-bulk-actions">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-medium text-primary-800 dark:text-primary-200">{t('admin.promptAudit.events.selectedCount', { count: props.selectedIds.length })}</span>
+            <button type="button" className="bulk-bar-link" onClick={() => emit('selection', [])}>{t('admin.promptAudit.events.clearSelection')}</button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button className="btn btn-danger btn-sm" type="button" onClick={() => emit('batch-delete')}>
+              {t('admin.promptAudit.events.deleteSelected', { count: props.selectedIds.length })}
+            </button>
+          </div>
+        </div>}
         {headerGeometry ? <div className="static-table-frame" style={headerGeometry.frame}>
           <div className="static-table-header-rail" ref={railRef} style={{ marginLeft: headerGeometry.left, width: headerGeometry.width }}>
             <table role="presentation" className="min-w-[1420px] w-full text-left text-sm static-table-header-table" style={{ width: headerGeometry.tableWidth }}>
@@ -401,9 +408,9 @@ function FilterInput({ label, modelValue, type = 'text', onUpdateModelValue }: {
   onUpdateModelValue?: (value: string) => void
 }) {
   return <label className="filter-field text-xs surface-muted">
-    <span>{label}</span>
+    <span className="input-label">{label}</span>
     <input
-      className="input mt-1 w-full"
+      className="input"
       value={modelValue ?? ''}
       type={type}
       aria-label={label}

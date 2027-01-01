@@ -161,7 +161,7 @@ export default function ModelPlazaContent(props: Props) {
             <p className="page-head-desc">{t('modelPlaza.description')}</p>
           </div>
         </header> : null}
-        {!isAuthenticated ? <p className={cls("card flex items-center gap-1.5 px-4 py-2.5 text-xs surface-muted", { 'workspace-shell': props.embedded })}>
+        {!isAuthenticated ? <p className={cls("card card-compact flex items-center gap-1.5 px-4 py-2.5 text-xs surface-muted", { 'workspace-shell': props.embedded })}>
           <Icon className="h-3.5 w-3.5" name="infoCircle" size="xs" />
           {" "}
           {t('modelPlaza.anonymousHint')}

@@ -6,7 +6,7 @@ export function AccountBulkActionsBar({ selectedIds, totalResults, selectingAll,
   onClear: () => void; onSelectPage: () => void; onSelectAllResults: () => void; onToggleSchedulable: (schedulable: boolean) => void
 }) {
   const { t } = useTranslation()
-  const link = 'text-xs font-medium text-primary-700 hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200 surface-control'
+  const link = 'bulk-bar-link'
   return <div data-testid="account-bulk-actions-card" className="bulk-bar-card justify-between">
     <div className="flex flex-wrap items-center gap-2">
       {allResultsSelected ? <span className="text-sm font-medium text-primary-900 dark:text-primary-100">{t('admin.accounts.bulkActions.selectedAll', { count: selectedIds.length })}</span>

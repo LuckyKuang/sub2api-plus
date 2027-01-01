@@ -330,10 +330,10 @@ export default function KeyUsagePage() {
   const showDatePickerArea = showDatePicker || Boolean(apiKey.trim()) || Boolean(resultData)
 
   return <div className="home-page relative flex min-h-screen flex-col gap-[var(--shell-gap)] p-[var(--shell-gutter)]">
-    <header className="card sticky top-[var(--shell-inset-top)] z-20 px-4 py-3.5 sm:px-6">
+    <header className="card card-compact sticky top-[var(--shell-inset-top)] z-20 px-4 py-3.5 sm:px-6">
       <nav className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
         <Link to="/home" className="flex min-w-0 items-center gap-3">
-          <div className="home-nav-logo flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border p-1">
+          <div className="home-nav-logo flex h-9 w-9 shrink-0 items-center justify-center">
             <img src={siteLogo || '/logo.svg'} alt="Logo" className="h-full w-full object-contain" />
           </div>
           <span className="truncate text-base font-semibold tracking-tight text-gray-950 dark:text-white">{siteName}</span>

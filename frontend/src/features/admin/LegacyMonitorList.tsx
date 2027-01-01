@@ -152,12 +152,15 @@ export default function LegacyMonitorList() {
     {!activeProbesEnabled && <p className="monitor-legacy-notice mb-3 surface-subcard border-amber-200/70 bg-amber-50/[0.15] p-3 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200" role="status">{t('admin.channelMonitor.probesDisabledHint')}</p>}
     <div className="monitor-filters-bar flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
       <div className="filter-bar flex-1">
-        <div className="filter-field filter-field--search relative">
-          <Icon name="search" size="md" className="absolute left-3 top-1/2 -translate-y-1/2 surface-muted" />
-          <input value={searchInput} type="text" placeholder={t('admin.channelMonitor.searchPlaceholder')} className="input pl-10" onChange={event => setSearchInput(event.target.value)} />
+        <div className="filter-field filter-field--search">
+          <span className="input-label">{t('common.search')}</span>
+          <div className="relative">
+            <Icon name="search" size="md" className="absolute left-3 top-1/2 -translate-y-1/2 surface-muted" />
+            <input value={searchInput} type="text" placeholder={t('admin.channelMonitor.searchPlaceholder')} className="input pl-10" onChange={event => setSearchInput(event.target.value)} />
+          </div>
         </div>
-        <div className="filter-field"><Select value={provider} placeholder={t('admin.channelMonitor.allProviders')} options={providerOptions} onChange={value => { setProvider(String(value)); pagination.setPagination(1, pagination.pageSize) }} /></div>
-        <div className="filter-field"><Select value={enabled} placeholder={t('admin.channelMonitor.enabledFilter')} options={enabledOptions} onChange={value => { setEnabled(String(value)); pagination.setPagination(1, pagination.pageSize) }} /></div>
+        <div className="filter-field"><span className="input-label">{t('common.provider')}</span><Select value={provider} placeholder={t('admin.channelMonitor.allProviders')} options={providerOptions} onChange={value => { setProvider(String(value)); pagination.setPagination(1, pagination.pageSize) }} /></div>
+        <div className="filter-field"><span className="input-label">{t('common.status')}</span><Select value={enabled} placeholder={t('admin.channelMonitor.enabledFilter')} options={enabledOptions} onChange={value => { setEnabled(String(value)); pagination.setPagination(1, pagination.pageSize) }} /></div>
       </div>
       <div className="monitor-filter-actions flex w-full shrink-0 flex-wrap items-center justify-end gap-3 lg:w-auto">
         <button onClick={reload} disabled={monitors.isFetching} className="btn btn-secondary" title={t('common.refresh')}><Icon name="refresh" size="md" className={monitors.isFetching ? 'animate-spin' : ''} /></button>

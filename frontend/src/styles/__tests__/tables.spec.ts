@@ -158,6 +158,52 @@ describe('modern record table appearance', () => {
     expect(menu.get('padding')).toBe('4px')
     expect(paint(fixtureWithClass('table-action')).get('border-radius')).toBe('var(--surface-radius-tag)')
   })
+
+  // Requirement: table content never hugs the card border — the first and last
+  // columns keep the 16px card gutter on every row, including the split header
+  // rail, while interior cells keep their own rhythm.
+  it('keeps the 16px card gutter on the first and last columns', () => {
+    const container = table()
+    const [headFirst, headLast] = container.querySelectorAll('thead th')
+    expect(paint(headFirst!).get('padding-left')).toBe('16px')
+    expect(paint(headLast!).get('padding-right')).toBe('16px')
+    const [bodyFirst, bodyLast] = container.querySelectorAll('tbody tr:first-child td')
+    expect(paint(bodyFirst!).get('padding-left')).toBe('16px')
+    expect(paint(bodyLast!).get('padding-right')).toBe('16px')
+    const middle = document.createElement('td')
+    const row = document.createElement('tr')
+    row.append(document.createElement('td'), middle, document.createElement('td'))
+    container.querySelector('tbody')!.append(row)
+    expect(paint(middle).get('padding-left')).toBeUndefined()
+    expect(paint(middle).get('padding-right')).toBeUndefined()
+    const header = document.createElement('table')
+    header.className = 'static-table-header-table'
+    header.innerHTML = '<thead><tr><th>Name</th><th>Account</th></tr></thead>'
+    document.body.append(header)
+    const [railFirst, railLast] = header.querySelectorAll('th')
+    expect(paint(railFirst!).get('padding-left')).toBe('16px')
+    expect(paint(railLast!).get('padding-right')).toBe('16px')
+  })
+
+  // Requirement: header and row checkboxes share the row text's vertical
+  // center. Inline-block baseline alignment lifted them above the text, so
+  // checkbox-only cells render the box as a block inside the middle-aligned
+  // cell; centered cells keep centering, top-aligned rows keep baseline flow.
+  it('centers checkbox-only cells as blocks and leaves top-aligned rows on the baseline', () => {
+    const container = table('<thead><tr><th class="text-center"><input type="checkbox"></th><th>Name</th></tr></thead><tbody><tr><td class="text-center"><input type="checkbox"></td><td>User</td></tr><tr><td><input type="checkbox"></td><td>User</td></tr><tr class="align-top"><td><input type="checkbox"></td><td>User</td></tr></tbody>')
+    const centered = paint(container.querySelector('tbody tr:first-child td input')!)
+    expect(centered.get('display')).toBe('block')
+    expect(centered.get('margin-block')).toBe('0')
+    expect(centered.get('margin-inline')).toBe('auto')
+    const headCheckbox = paint(container.querySelector('thead input')!)
+    expect(headCheckbox.get('display')).toBe('block')
+    expect(headCheckbox.get('margin-inline')).toBe('auto')
+    const leftAligned = paint(container.querySelector('tbody tr:nth-child(2) td input')!)
+    expect(leftAligned.get('display')).toBe('block')
+    expect(leftAligned.get('margin-inline')).toBeUndefined()
+    const topAligned = paint(container.querySelector('tbody tr.align-top td input')!)
+    expect(topAligned.get('display')).toBeUndefined()
+  })
 })
 
 function fixtureWithClass(className: string) {

@@ -16,6 +16,7 @@ import { NumberFlowValue } from '@/components/common/NumberFlowValue'
 import { HelpTooltip } from '@/components/common/HelpTooltip'
 import { Dialog as BaseDialog } from '@/components/common/overlay'
 import { DateTimePicker } from '@/components/common/DateTimePicker'
+import './OpsDashboardHeader.css'
 
 type RealtimeWindow = '1min' | '5min' | '30min' | '1h'
 
@@ -889,107 +890,144 @@ export default function OpsDashboardHeader(rawProps: Props) {
     emit('refresh')
   }
 
+  const statusSummary = !props.fullscreen ? <div className="flex flex-wrap items-center gap-2 text-xs surface-muted">
+      <span className="flex items-center gap-1.5" title={props.loading ? t('admin.ops.loadingText') : t('admin.ops.ready')}>
+        <span className="relative flex h-2 w-2">
+          <span className={cls("console-data-mark relative inline-flex h-2 w-2 rounded-full", props.loading ? 'bg-gray-400' : 'bg-emerald-500')}></span>
+        </span>
+        {" "}
+        {props.loading ? t('admin.ops.loadingText') : t('admin.ops.ready')}
+      </span>
+      <span>·</span>
+      <span>
+        {t('common.refresh')}
+        {": "}
+        {props.lastUpdated ? props.lastUpdated.toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).replace(/\//g, '-') : t('common.unknown')}
+      </span>
+      {props.autoRefreshEnabled && props.autoRefreshCountdown !== undefined ? <Fragment><span>·</span><span>{t('admin.ops.autoRefreshRemaining', { seconds: props.autoRefreshCountdown })}</span></Fragment> : null}
+    </div> : null
+
+  const refreshButton = !props.fullscreen ? <button className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:surface-hover surface-control surface-muted"
+      data-testid="ops-refresh"
+      type="button"
+      disabled={props.loading}
+      title={t('common.refresh')}
+      onClick={handleToolbarRefresh}>
+      <svg className={cls("h-4 w-4", { 'animate-spin': props.loading })} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth="2"
+          d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+      </svg>
+    </button> : null
+
+  const alertRulesButton = !props.fullscreen ? <button className="flex h-8 items-center gap-1.5 rounded-lg bg-primary-500/[0.12] px-3 text-xs font-bold text-primary-700 transition-colors hover:bg-primary-500/20 dark:bg-primary-900/30 dark:text-primary-300 dark:hover:bg-primary-900/50"
+      type="button"
+      title={t('admin.ops.alertRules.title')}
+      onClick={() => emit('openAlertRules')}>
+      <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth="2"
+          d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path>
+      </svg>
+      <span className="hidden sm:inline">{t('admin.ops.alertRules.manage')}</span>
+    </button> : null
+
+  const settingsButton = !props.fullscreen ? <button className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors hover:surface-hover surface-control surface-muted"
+      type="button"
+      title={t('admin.ops.settings.title')}
+      onClick={() => emit('openSettings')}>
+      <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth="2"
+          d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+      </svg>
+      <span className="hidden sm:inline">{t('common.settings')}</span>
+    </button> : null
+
+  const fullscreenButton = !props.fullscreen ? <button className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:surface-hover surface-control surface-muted"
+      type="button"
+      title={t('admin.ops.fullscreen.enter')}
+      onClick={() => emit('enterFullscreen')}>
+      <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth="2"
+          d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path>
+      </svg>
+    </button> : null
+
   return (
     <>
       <div className={cls(props.workspace ? 'workspace-body' : ['card flex flex-col gap-4', props.fullscreen ? 'p-8' : 'p-6'], props.className)}>
-              <div className={cls("flex flex-col gap-3", props.workspace ? 'ops-workspace-toolbar workspace-fixed card page-head-card items-stretch' : 'border-b border-[var(--surface-edge)] pb-4')}
-                data-testid="ops-toolbar">
-                <div className="ops-toolbar-summary flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  {/* In the console workspace the top bar owns the only h1; the full-screen view keeps its own title. */}
-                  {!props.workspace && <h1 className="page-head-title flex items-center gap-2 text-xl font-black text-gray-900 dark:text-white">
-                    <svg className="h-6 w-6 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
-                    </svg>
-                    {" "}
-                    {t('admin.ops.title')}
-                  </h1>}
-                  {!props.fullscreen ? <div className="flex flex-wrap items-center gap-2 text-xs surface-muted">
-                      <span className="flex items-center gap-1.5" title={props.loading ? t('admin.ops.loadingText') : t('admin.ops.ready')}>
-                        <span className="relative flex h-2 w-2">
-                          <span className={cls("console-data-mark relative inline-flex h-2 w-2 rounded-full", props.loading ? 'bg-gray-400' : 'bg-emerald-500')}></span>
-                        </span>
-                        {" "}
-                        {props.loading ? t('admin.ops.loadingText') : t('admin.ops.ready')}
-                      </span>
-                      <span>·</span>
-                      <span>
-                        {t('common.refresh')}
-                        {": "}
-                        {props.lastUpdated ? props.lastUpdated.toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).replace(/\//g, '-') : t('common.unknown')}
-                      </span>
-                      {props.autoRefreshEnabled && props.autoRefreshCountdown !== undefined ? <Fragment><span>·</span><span>{t('admin.ops.autoRefreshRemaining', { seconds: props.autoRefreshCountdown })}</span></Fragment> : null}
-                    </div> : null}
-                </div>
-                <div className="ops-toolbar-row2 flex flex-wrap items-center justify-between gap-3">
-                  {props.navigation}
-                  <div className="ops-toolbar-controls flex flex-wrap items-center gap-2.5 lg:ml-auto">
-                    {!props.fullscreen ? <Fragment><Select className="w-full sm:w-[140px]"
-                          value={props.platform}
-                          options={platformOptions}
-                          onChange={handlePlatformChange} /><Select className="w-full sm:w-[160px]"
-                          value={props.groupId}
-                          options={groupOptions}
-                          onChange={handleGroupChange} /><div className="ops-toolbar-separator mx-1 hidden h-4 w-[1px] bg-[var(--surface-edge)] sm:block"></div><Select className="relative w-full sm:w-[150px]"
-                          value={props.timeRange}
-                          options={timeRangeOptions}
-                          onChange={handleTimeRangeChange} /></Fragment> : null}
-
-                    {!props.fullscreen ? <button className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:surface-hover surface-control surface-muted"
-                        data-testid="ops-refresh"
-                        type="button"
-                        disabled={props.loading}
-                        title={t('common.refresh')}
-                        onClick={handleToolbarRefresh}>
-                        <svg className={cls("h-4 w-4", { 'animate-spin': props.loading })} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2"
-                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
-                        </svg>
-                      </button> : null}
-                    {!props.fullscreen ? <div className="ops-toolbar-separator mx-1 hidden h-4 w-[1px] bg-[var(--surface-edge)] sm:block"></div> : null}
-                    {!props.fullscreen ? <button className="flex h-8 items-center gap-1.5 rounded-lg bg-primary-500/[0.12] px-3 text-xs font-bold text-primary-700 transition-colors hover:bg-primary-500/20 dark:bg-primary-900/30 dark:text-primary-300 dark:hover:bg-primary-900/50"
-                        type="button"
-                        title={t('admin.ops.alertRules.title')}
-                        onClick={() => emit('openAlertRules')}>
-                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2"
-                            d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path>
-                        </svg>
-                        <span className="hidden sm:inline">{t('admin.ops.alertRules.manage')}</span>
-                      </button> : null}
-                    {!props.fullscreen ? <button className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors hover:surface-hover surface-control surface-muted"
-                        type="button"
-                        title={t('admin.ops.settings.title')}
-                        onClick={() => emit('openSettings')}>
-                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2"
-                            d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                        </svg>
-                        <span className="hidden sm:inline">{t('common.settings')}</span>
-                      </button> : null}
-                    {!props.fullscreen ? <button className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:surface-hover surface-control surface-muted"
-                        type="button"
-                        title={t('admin.ops.fullscreen.enter')}
-                        onClick={() => emit('enterFullscreen')}>
-                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2"
-                            d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path>
-                        </svg>
-                      </button> : null}
+              {props.workspace && !props.fullscreen ? (
+                <div className="ops-workspace-toolbar ops-workspace-header workspace-fixed card" data-testid="ops-toolbar">
+                  <div className="ops-toolbar-tabs">{props.navigation}</div>
+                  <div className="ops-toolbar-filters">
+                    <div className="ops-toolbar-field ops-toolbar-field-platform">
+                      <label className="ops-toolbar-field-label" htmlFor="ops-platform-filter">{t('admin.ops.toolbar.platform')}</label>
+                      <Select id="ops-platform-filter" className="w-full" value={props.platform} options={platformOptions} onChange={handlePlatformChange} />
+                    </div>
+                    <div className="ops-toolbar-field ops-toolbar-field-group">
+                      <label className="ops-toolbar-field-label" htmlFor="ops-group-filter">{t('admin.ops.toolbar.group')}</label>
+                      <Select id="ops-group-filter" className="w-full" value={props.groupId} options={groupOptions} onChange={handleGroupChange} />
+                    </div>
+                    <div className="ops-toolbar-field ops-toolbar-field-range">
+                      <span className="ops-toolbar-range-label">{t('admin.ops.toolbar.timeRange')}:</span>
+                      <Select id="ops-time-range-filter" className="w-full" value={props.timeRange} options={timeRangeOptions} onChange={handleTimeRangeChange} />
+                    </div>
+                  </div>
+                  <div className="ops-toolbar-status">{statusSummary}</div>
+                  <div className="ops-toolbar-actions">
+                    {refreshButton}
+                    {alertRulesButton}
+                    {settingsButton}
+                    {fullscreenButton}
                   </div>
                 </div>
-              </div>
+              ) : (
+                <div className={cls("flex flex-col gap-3", props.workspace ? 'ops-workspace-toolbar workspace-fixed card page-head-card items-stretch' : 'border-b border-[var(--surface-edge)] pb-4')}
+                  data-testid="ops-toolbar">
+                  <div className="ops-toolbar-summary flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    {/* In the console workspace the top bar owns the only h1; the full-screen view keeps its own title. */}
+                    {!props.workspace && <h1 className="page-head-title flex items-center gap-2 text-xl font-black text-gray-900 dark:text-white">
+                      <svg className="h-6 w-6 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2"
+                          d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                      </svg>
+                      {" "}
+                      {t('admin.ops.title')}
+                    </h1>}
+                    {statusSummary}
+                  </div>
+                  <div className="ops-toolbar-row2 flex flex-wrap items-center justify-between gap-3">
+                    {props.navigation}
+                    <div className="ops-toolbar-controls flex flex-wrap items-center gap-2.5 lg:ml-auto">
+                      {!props.fullscreen ? <Fragment><Select className="w-full sm:w-[140px]"
+                            value={props.platform}
+                            options={platformOptions}
+                            onChange={handlePlatformChange} /><Select className="w-full sm:w-[160px]"
+                            value={props.groupId}
+                            options={groupOptions}
+                            onChange={handleGroupChange} /><div className="ops-toolbar-separator mx-1 hidden h-4 w-[1px] bg-[var(--surface-edge)] sm:block"></div><Select className="relative w-full sm:w-[150px]"
+                            value={props.timeRange}
+                            options={timeRangeOptions}
+                            onChange={handleTimeRangeChange} /></Fragment> : null}
+
+                      {refreshButton}
+                      {!props.fullscreen ? <div className="ops-toolbar-separator mx-1 hidden h-4 w-[1px] bg-[var(--surface-edge)] sm:block"></div> : null}
+                      {alertRulesButton}
+                      {settingsButton}
+                      {fullscreenButton}
+                    </div>
+                  </div>
+                </div>
+              )}
               <div className={cls(props.workspace ? 'workspace-body' : 'contents')}>
                 <div className={cls(props.workspace ? 'workspace-shell workspace-body workspace-scroll' : 'contents')}
                   id="ops-panel-overview"

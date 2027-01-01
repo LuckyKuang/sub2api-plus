@@ -249,11 +249,11 @@ export default function PluginsPage() {
           <p className="mt-2.5 font-medium text-gray-800 dark:text-gray-200">{t('admin.plugins.empty')}</p>
           <p className="mt-1 max-w-lg text-[13px] surface-muted">{t('admin.plugins.emptyHint')}</p>
         </div>
-        : <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 2xl:grid-cols-3">
+        : <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
           {plugins.map(plugin => {
             const enabled = hasEnabledBinding(plugin)
             const rollout = rollouts[plugin.id] ?? currentRollout(plugin)
-            return <article key={plugin.id} className={`card overflow-hidden ${stateTone(plugin.state)}`}>
+            return <article key={plugin.id} className={`card flex h-full flex-col overflow-hidden ${stateTone(plugin.state)}`}>
               <div className="section-head">
                 <div className="flex min-w-0 items-start gap-3">
                   <span className="kpi-icon shrink-0"><Icon name="cube" size="sm" /></span>
@@ -303,7 +303,7 @@ export default function PluginsPage() {
                     onChange={event => setRollouts(previous => ({ ...previous, [plugin.id]: Math.min(100, Math.max(1, Number(event.target.value))) }))} />
                 </div>
               </div>
-              <div className="card-footer flex flex-wrap justify-end gap-1.5">
+              <div className="card-footer mt-auto flex flex-wrap justify-end gap-1.5">
                 <button type="button" className="btn btn-secondary btn-sm" disabled={busyID === plugin.id} onClick={() => void testPlugin(plugin)}>
                   <Icon name="beaker" size="sm" />{t('admin.plugins.test')}
                 </button>

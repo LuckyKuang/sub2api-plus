@@ -414,7 +414,9 @@ describe('subscription filters, guide, formatting and bulk controls', () => {
     await screen.findByText('user@example.com')
     const checks = () => screen.getAllByRole('checkbox', { name: 'admin.subscriptions.bulk.selectSubscription' })
     await user.click(checks()[0]!)
-    expect(document.querySelector('[data-test="subscription-bulk-actions"]')).toHaveTextContent('admin.subscriptions.bulk.selected')
+    const bulkBar = document.querySelector('[data-test="subscription-bulk-actions"]')!
+    expect(bulkBar).toHaveTextContent('admin.subscriptions.bulk.selected')
+    expect(bulkBar.closest('.table-page-query')?.lastElementChild).toHaveClass('table-page-bulk')
     const statusHeader = screen.getByRole('columnheader', { name: 'Status' })
     await user.click(statusHeader)
     await waitFor(() => expect(subscriptionsAPI.list.mock.calls.at(-1)?.[2]).toMatchObject({ sort_by: 'status' }))

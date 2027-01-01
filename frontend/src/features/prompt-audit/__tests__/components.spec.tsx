@@ -132,11 +132,12 @@ describe('Prompt Audit event workspace (port parity)', () => {
     }
   }
 
-  it('emits detached search/reset filters and disables destructive actions without a selection', async () => {
+  it('emits detached search/reset filters and hides destructive batch actions without a selection', async () => {
     const u = userEvent.setup()
     const callbacks = props()
     await renderUser(<EventWorkspace {...callbacks} />)
-    expect(screen.getByRole('button', { name: 'Delete selected (0)' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /Delete selected/ })).toBeNull()
+    expect(document.querySelector('[data-test="prompt-events-bulk-actions"]')).toBeNull()
     await u.type(screen.getByRole('textbox', { name: 'Keyword' }), 'invoice')
     expect(callbacks.onFiltersChange).toHaveBeenLastCalledWith(expect.objectContaining({ keyword: 'invoice' }))
     expect(callbacks.onSearch).not.toHaveBeenCalled()
@@ -146,6 +147,19 @@ describe('Prompt Audit event workspace (port parity)', () => {
     expect(submitted).not.toBe(callbacks.filters)
     await u.click(screen.getByRole('button', { name: 'Reset' }))
     expect(callbacks.onSearch).toHaveBeenLastCalledWith(emptyEventFilters())
+  })
+
+  it('shows the bulk selection bar above the table with clear and delete actions', async () => {
+    const u = userEvent.setup()
+    const callbacks = props({ selectedIds: [11, 12] })
+    await renderUser(<EventWorkspace {...callbacks} />)
+    const bar = document.querySelector<HTMLElement>('[data-test="prompt-events-bulk-actions"]')!
+    expect(bar).toHaveTextContent('2 events selected')
+    expect(bar).toHaveClass('event-bulk-bar')
+    await u.click(within(bar).getByRole('button', { name: 'Delete selected (2)' }))
+    expect(callbacks.onBatchDelete).toHaveBeenCalledTimes(1)
+    await u.click(within(bar).getByRole('button', { name: 'Clear selection' }))
+    expect(callbacks.onSelection).toHaveBeenLastCalledWith([])
   })
 
   it('selects only visible event IDs, filters by IP and emits row/pager actions without deleting', async () => {

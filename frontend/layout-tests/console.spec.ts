@@ -75,6 +75,34 @@ test('admin user records fit in cards with a single bulk selection control', asy
     await expect(page.locator('main input[type=checkbox]')).toHaveCount(3)
     await expect(page.locator('main input:checked')).toHaveCount(0)
     await expect(page.locator('main')).not.toContainText('admin.users.')
+    if (width >= 768) {
+      // Table content keeps the 16px card gutter on both outer edges and the
+      // checkbox-only cell centers its box with the row text.
+      const alignment = await page.evaluate(() => {
+        const table = document.querySelector('main table.record-table')!
+        const head = table.querySelector('thead tr')!
+        const row = table.querySelector('tbody tr.table-data-row')!
+        const first = row.children[0] as HTMLElement
+        const last = row.children[row.children.length - 1] as HTMLElement
+        const center = (element: Element) => { const rect = element.getBoundingClientRect(); return (rect.top + rect.bottom) / 2 }
+        const checkbox = row.querySelector('input[type="checkbox"]')!
+        const headerCheckbox = head.querySelector('input[type="checkbox"]')!
+        const textCell = row.children[1]!
+        const leaf = Array.from(textCell.querySelectorAll('*')).find(element => (element.textContent || '').trim().length > 0 && element.children.length === 0) ?? textCell
+        return {
+          firstPaddingLeft: getComputedStyle(first).paddingLeft,
+          lastPaddingRight: getComputedStyle(last).paddingRight,
+          checkboxDisplay: getComputedStyle(checkbox).display,
+          checkboxOffset: Math.abs(center(checkbox) - center(leaf)),
+          checkboxColumnDelta: Math.abs(checkbox.getBoundingClientRect().x - headerCheckbox.getBoundingClientRect().x),
+        }
+      })
+      expect(alignment.firstPaddingLeft).toBe('16px')
+      expect(alignment.lastPaddingRight).toBe('16px')
+      expect(alignment.checkboxDisplay).toBe('block')
+      expect(alignment.checkboxOffset).toBeLessThanOrEqual(1)
+      expect(alignment.checkboxColumnDelta).toBeLessThanOrEqual(1)
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
   }
 })

@@ -1272,16 +1272,20 @@ export default function ChannelsView() {
     <>
       <TablePageLayout actions={<PageHead title={t('admin.channels.title')} description={t('admin.channels.description')} />} filters={<Fragment><div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
                   <div className="filter-bar flex-1">
-                    <div className="filter-field filter-field--search relative">
-                      <Icon className="absolute left-3 top-1/2 -translate-y-1/2 surface-muted" name="search" size="md" />
-                      <input className="input pl-10"
-                        type="text"
-                        placeholder={t('admin.channels.searchChannels', 'Search channels...')}
-                        onInput={handleSearch}
-                        value={state.searchQuery ?? ''}
-                        onChange={($event: any) => { update({ searchQuery: $event.target.value }) }} />
+                    <div className="filter-field filter-field--search">
+                      <span className="input-label">{t('common.search')}</span>
+                      <div className="relative">
+                        <Icon className="absolute left-3 top-1/2 -translate-y-1/2 surface-muted" name="search" size="md" />
+                        <input className="input pl-10"
+                          type="text"
+                          placeholder={t('admin.channels.searchChannels', 'Search channels...')}
+                          onInput={handleSearch}
+                          value={state.searchQuery ?? ''}
+                          onChange={($event: any) => { update({ searchQuery: $event.target.value }) }} />
+                      </div>
                     </div>
                     <div className="filter-field">
+                      <span className="input-label">{t('common.status')}</span>
                       <Select options={statusFilterOptions}
                         placeholder={t('admin.channels.allStatus', 'All Status')}
                         value={state.filters.status}

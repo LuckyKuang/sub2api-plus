@@ -370,6 +370,7 @@ export default function AnnouncementsPage() {
       actions={<PageHead title={t('admin.announcements.title')} description={t('admin.announcements.description')} />}
       filters={<div className="filter-bar">
         <div className="filter-field filter-field--search">
+          <span className="input-label">{t('common.search')}</span>
           <input
             value={searchQuery}
             onChange={event => handleSearch(event.target.value)}
@@ -379,6 +380,7 @@ export default function AnnouncementsPage() {
           />
         </div>
         <div className="filter-field">
+          <span className="input-label">{t('common.status')}</span>
           <Select value={filters.status} options={statusFilterOptions} onChange={value => handleStatusChange(String(value ?? ''))} />
         </div>
         <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">

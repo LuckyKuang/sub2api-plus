@@ -36,7 +36,15 @@ async function setPickerValue(triggerLabel: string, value: string) {
   const panel = await screen.findByRole('dialog', { name: 'Select date and time' })
   const [date, time = '00:00'] = value.split('T')
   const [hour, minute] = time.split(':')
-  const day = within(panel).getByRole('gridcell', { name: new Intl.DateTimeFormat('en', { month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(`${date}T12:00:00`)) })
+  const target = new Date(`${date}T12:00:00`)
+  const label = new Intl.DateTimeFormat('en', { month: 'long', day: 'numeric', year: 'numeric' }).format(target)
+  for (let step = 0; step < 36 && !within(panel).queryByRole('gridcell', { name: label }); step += 1) {
+    const cells = Array.from(panel.querySelectorAll('[role="gridcell"]'))
+    const middle = cells[Math.floor(cells.length / 2)]?.getAttribute('data-date')
+    const shown = middle ? new Date(`${middle}T12:00:00`) : new Date()
+    fireEvent.click(within(panel).getByRole('button', { name: target.getTime() < shown.getTime() ? 'Previous month' : 'Next month' }))
+  }
+  const day = within(panel).getByRole('gridcell', { name: label })
   fireEvent.click(day)
   fireEvent.change(within(panel).getByRole('spinbutton', { name: 'Hours' }), { target: { value: hour } })
   fireEvent.change(within(panel).getByRole('spinbutton', { name: 'Minutes' }), { target: { value: minute } })

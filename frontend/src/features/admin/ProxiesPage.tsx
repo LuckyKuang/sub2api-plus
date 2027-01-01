@@ -98,6 +98,7 @@ interface ProxiesState {
   showBatchDeleteDialog: boolean
   batchDeleting: boolean
   showExportDataDialog: boolean
+  exportSelectedOnly: boolean
   showAccountsModal: boolean
   submitting: boolean
   exportingData: boolean
@@ -177,6 +178,7 @@ function createInitialState(): ProxiesState {
     showBatchDeleteDialog: false,
     batchDeleting: false,
     showExportDataDialog: false,
+    exportSelectedOnly: false,
     showAccountsModal: false,
     submitting: false,
     exportingData: false,
@@ -1172,7 +1174,7 @@ export default function ProxiesView() {
     update({ exportingData: true })
     try {
       const dataPayload = await adminAPI.proxies.exportData(
-        stateRef.current.selectedIds.size > 0
+        stateRef.current.exportSelectedOnly && stateRef.current.selectedIds.size > 0
           ? { ids: Array.from(stateRef.current.selectedIds) }
           : {
               filters: buildProxyQueryFilters()
@@ -1191,7 +1193,7 @@ export default function ProxiesView() {
     } catch (error: any) {
       useAppStore.getState().showError(error?.message || t('admin.proxies.dataExportFailed'))
     } finally {
-      update({ exportingData: false, showExportDataDialog: false })
+      update({ exportingData: false, showExportDataDialog: false, exportSelectedOnly: false })
     }
   }
 
@@ -1343,22 +1345,27 @@ export default function ProxiesView() {
   return (
     <>
       <TablePageLayout actions={<PageHead title={t('admin.proxies.title')} description={t('admin.proxies.description')} />} filters={<Fragment><div className="filter-bar">
-                  <div className="filter-field filter-field--search relative">
-                    <Icon className="absolute left-3 top-1/2 -translate-y-1/2 surface-muted" name="search" size="md" />
-                    <input className="input pl-10"
-                      type="text"
-                      placeholder={t('admin.proxies.searchProxies')}
-                      onInput={handleSearch}
-                      value={state.searchQuery ?? ''}
-                      onChange={($event: any) => { update({ searchQuery: $event.target.value }) }} />
+                  <div className="filter-field filter-field--search">
+                    <span className="input-label">{t('common.search')}</span>
+                    <div className="relative">
+                      <Icon className="absolute left-3 top-1/2 -translate-y-1/2 surface-muted" name="search" size="md" />
+                      <input className="input pl-10"
+                        type="text"
+                        placeholder={t('admin.proxies.searchProxies')}
+                        onInput={handleSearch}
+                        value={state.searchQuery ?? ''}
+                        onChange={($event: any) => { update({ searchQuery: $event.target.value }) }} />
+                    </div>
                   </div>
                   <div className="filter-field">
+                    <span className="input-label">{t('admin.proxies.filters.protocol')}</span>
                     <Select options={protocolOptions}
                       placeholder={t('admin.proxies.allProtocols')}
                       value={state.filters.protocol}
                       onChange={(v: any) => { updateFilters({ protocol: v }); handleFilterChange() }} />
                   </div>
                   <div className="filter-field">
+                    <span className="input-label">{t('common.status')}</span>
                     <Select options={statusOptions}
                       placeholder={t('admin.proxies.allStatus')}
                       value={state.filters.status}
@@ -1378,21 +1385,28 @@ export default function ProxiesView() {
                       {" "}
                       {t('admin.proxies.batchQualityCheck')}
                     </button>
-                    <button className="btn btn-danger"
-                      onClick={openBatchDelete}
-                      disabled={selectedCount === 0}
-                      title={t('admin.proxies.batchDeleteAction')}>
-                      <Icon className="mr-2" name="trash" size="md" />
-                      {" "}
-                      {t('admin.proxies.batchDeleteAction')}
-                    </button>
                     <button className="btn btn-secondary" onClick={() => update({ showImportData: true })}>{t('admin.proxies.dataImport')}</button>
-                    <button className="btn btn-secondary" onClick={() => update({ showExportDataDialog: true })}>
-                      {selectedCount > 0 ? t('admin.proxies.dataExportSelected') : t('admin.proxies.dataExport')}
+                    <button className="btn btn-secondary" onClick={() => update({ exportSelectedOnly: false, showExportDataDialog: true })}>
+                      {t('admin.proxies.dataExport')}
                     </button>
                     <button className="btn btn-primary" onClick={() => update({ showCreateModal: true })}><Icon className="mr-2" name="plus" size="md" />{" "}{t('admin.proxies.createProxy')}</button>
                   </div>
                 </div></Fragment>}
+              bulkActions={selectedCount > 0 ? <div className="bulk-bar-card justify-between" data-test="proxies-bulk-actions">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium text-primary-800 dark:text-primary-200">{t('admin.proxies.bulkSelected', { count: selectedCount })}</span>
+                  <button type="button" className="bulk-bar-link" onClick={() => update({ selectedIds: new Set() })}>{t('common.clearSelection')}</button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => update({ exportSelectedOnly: true, showExportDataDialog: true })}>
+                    {t('admin.proxies.dataExportSelected')}
+                  </button>
+                  <button type="button" className="btn btn-danger btn-sm" onClick={openBatchDelete}>
+                    <Icon className="mr-2" name="trash" size="md" />
+                    {t('admin.proxies.batchDeleteAction')}
+                  </button>
+                </div>
+              </div> : undefined}
               table={<Fragment><div className="flex min-h-0 flex-1 flex-col overflow-hidden" ref={proxyTableRef}>
                   <DataTable columns={columns}
                     data={state.proxies}
@@ -1837,7 +1851,7 @@ export default function ProxiesView() {
               confirmText={t('admin.proxies.dataExportConfirm')}
               cancelText={t('common.cancel')}
               onConfirm={handleExportData}
-              onClose={() => update({ showExportDataDialog: false })} />
+              onClose={() => update({ showExportDataDialog: false, exportSelectedOnly: false })} />
       <ImportDataModal show={state.showImportData} onClose={() => update({ showImportData: false })} onImported={handleDataImported} />
       <BaseDialog open={state.showQualityReportDialog}
               title={t('admin.proxies.qualityReportTitle')}

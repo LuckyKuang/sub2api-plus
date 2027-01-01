@@ -74,29 +74,33 @@ export default function PlazaFilterBar(props: Props) {
   }
 
   return (
-    <div className={cls("card plaza-filter-card p-3 sm:p-4", props.className)}>
+    <div className={cls("card card-compact plaza-filter-card p-3 sm:p-4", props.className)}>
       <div className="filter-bar">
-        <div className="filter-field filter-field--search relative">
-          <Icon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 surface-muted"
-            name="search"
-            size="sm"
-            aria-hidden="true" />
-          <input className={cls("input pl-9", { 'pr-8': props.search })}
-            value={props.search}
-            type="text"
-            role="searchbox"
-            enterKeyHint="search"
-            aria-label={t('modelPlaza.filters.searchPlaceholder')}
-            placeholder={t('modelPlaza.filters.searchPlaceholder')}
-            onInput={($event: any) => emit('update:search', ($event.target as HTMLInputElement).value)}
-            ref={searchInput} />
-          {props.search ? <button className="absolute inset-y-0 right-0 flex items-center justify-center px-2.5 surface-muted"
-            type="button"
-            aria-label={t('common.clear')}
-            onClick={clearSearch}><Icon name="x" size="xs" aria-hidden="true" /></button> : null}
+        <div className="filter-field filter-field--search">
+          <span className="input-label">{t('common.search')}</span>
+          <div className="relative">
+            <Icon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 surface-muted"
+              name="search"
+              size="sm"
+              aria-hidden="true" />
+            <input className={cls("input pl-9", { 'pr-8': props.search })}
+              value={props.search}
+              type="text"
+              role="searchbox"
+              enterKeyHint="search"
+              aria-label={t('modelPlaza.filters.searchPlaceholder')}
+              placeholder={t('modelPlaza.filters.searchPlaceholder')}
+              onInput={($event: any) => emit('update:search', ($event.target as HTMLInputElement).value)}
+              ref={searchInput} />
+            {props.search ? <button className="absolute inset-y-0 right-0 flex items-center justify-center px-2.5 surface-muted"
+              type="button"
+              aria-label={t('common.clear')}
+              onClick={clearSearch}><Icon name="x" size="xs" aria-hidden="true" /></button> : null}
+          </div>
         </div>
         <div className="filter-pair lg:flex-1">
           <div className="filter-field">
+            <span className="input-label">{t('modelPlaza.filters.groupLabel')}</span>
             <Select value={props.groupId}
               options={groupOptions}
               ariaLabel={t('modelPlaza.filters.groupLabel')}
@@ -130,7 +134,7 @@ export default function PlazaFilterBar(props: Props) {
         id={advancedFiltersId}
         style={{ display: expanded ? undefined : 'none' }}>
         <div className="filter-field">
-          <label className="mb-1 block text-xs font-medium surface-muted" htmlFor={platformId}>{t('modelPlaza.filters.platformLabel')}</label>
+          <label className="input-label" htmlFor={platformId}>{t('modelPlaza.filters.platformLabel')}</label>
           <Select id={platformId}
             value={props.platform}
             options={platformOptions}
@@ -138,7 +142,7 @@ export default function PlazaFilterBar(props: Props) {
             onChange={($event: any) => emit('update:platform', typeof $event === 'string' ? $event : 'all')} />
         </div>
         <div className="filter-field">
-          <label className="mb-1 block text-xs font-medium surface-muted" htmlFor={rateId}>{t('modelPlaza.filters.rateLabel')}</label>
+          <label className="input-label" htmlFor={rateId}>{t('modelPlaza.filters.rateLabel')}</label>
           <Select id={rateId}
             value={props.rate}
             options={rateOptions}

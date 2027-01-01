@@ -485,6 +485,7 @@ export default {
     selectPlan: 'Select Plan',
     planFeatures: 'Features',
     planCard: {
+      recommended: 'Recommended',
       rate: 'Rate',
       peakRate: 'Peak Rate',
       dailyLimit: 'Daily',

@@ -387,7 +387,12 @@ describe('ProxiesPage export, batch import, copy and probe branches', () => {
     await screen.findByText('Proxy A')
     const row = screen.getByText('Proxy A').closest('tr')!
     await click(row.querySelector('input[type="checkbox"]')!)
-    await click(screen.getAllByRole('button', { name: /admin\.proxies\.dataExport/ })[0]!)
+    const bulkBar = document.querySelector<HTMLElement>('[data-test="proxies-bulk-actions"]')!
+    expect(bulkBar).toHaveTextContent('admin.proxies.bulkSelected')
+    await click(within(bulkBar).getByRole('button', { name: 'common.clearSelection' }))
+    expect(document.querySelector('[data-test="proxies-bulk-actions"]')).toBeNull()
+    await click(row.querySelector('input[type="checkbox"]')!)
+    await click(screen.getByRole('button', { name: 'admin.proxies.dataExportSelected' }))
     const dialog = screen.getByRole('dialog', { name: 'admin.proxies.dataExport' })
     const confirm = within(dialog).getByRole('button', { name: 'admin.proxies.dataExportConfirm' })
     await click(confirm)

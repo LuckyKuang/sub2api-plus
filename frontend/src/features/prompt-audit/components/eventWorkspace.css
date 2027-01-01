@@ -21,6 +21,21 @@
   height: var(--filter-control-height, var(--control-height));
   min-height: var(--filter-control-height, var(--control-height));
 }
+/* Bulk selection strip: attached under the filter row inside the workspace card,
+   full-bleed to the card edges with 1px dividers above and below. */
+.event-workspace > .event-bulk-bar {
+  margin: calc(-1 * var(--shell-zone-gap)) calc(-24px - 1px) calc(-1 * var(--shell-zone-gap)) !important;
+  padding: 10px calc(24px + 1px);
+  border-top: 1px solid var(--surface-edge);
+  border-bottom: 1px solid var(--surface-edge);
+  border-radius: 0;
+}
+@media (max-width: 639px) {
+  .event-workspace > .event-bulk-bar {
+    margin-inline: calc(-16px - 1px) !important;
+    padding-inline: calc(16px + 1px);
+  }
+}
 @media (min-width: 1024px) {
   .event-workspace { padding-top: 12px; }
   .event-workspace .event-heading p { margin-top: 0; font-size: 12px; line-height: 18px; }
@@ -33,4 +48,5 @@
 }
 @media (min-width: 1024px) and (max-height: 900px) {
   .event-workspace { gap: 8px !important; }
+  .event-workspace > .event-bulk-bar { margin-block: -8px !important; }
 }

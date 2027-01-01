@@ -262,15 +262,17 @@ export default function AvailableChannelsPage({ className }: { className?: strin
               key={item}>{t(`availableChannels.catalog.${item}Platforms`)}</button>))}
           </div> : null}
           <div className="catalog-toolbar-row">
-            <label className="catalog-search-field">
-              <span className="sr-only">{t('availableChannels.catalog.searchPlaceholder')}</span>
-              <Icon className="catalog-search-icon" name="search" size="sm" aria-hidden="true" />
-              <input className="input catalog-search-input w-full"
-                type="search"
-                placeholder={t('availableChannels.catalog.searchPlaceholder')}
-                value={search ?? ''}
-                onChange={($event: any) => { const value = $event.target.value; searchRef.current = value; setSearch(value) }} />
-            </label>
+            <div className="catalog-search-field">
+              <span className="input-label">{t('common.search')}</span>
+              <div className="relative">
+                <Icon className="catalog-search-icon" name="search" size="sm" aria-hidden="true" />
+                <input className="input catalog-search-input w-full"
+                  type="search"
+                  placeholder={t('availableChannels.catalog.searchPlaceholder')}
+                  value={search ?? ''}
+                  onChange={($event: any) => { const value = $event.target.value; searchRef.current = value; setSearch(value) }} />
+              </div>
+            </div>
             <button className={cls("btn btn-secondary catalog-reset-btn", { 'is-idle': !hasActiveFilters })}
               type="button"
               onClick={reset}>{t('availableChannels.catalog.reset')}</button>

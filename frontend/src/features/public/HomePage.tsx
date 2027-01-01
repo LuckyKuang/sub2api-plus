@@ -53,10 +53,10 @@ export default function HomePage() {
 
   const compact = settings?.compact_home_enabled === true
   const header = <header className="home-nav sticky top-0 z-30">
-      <nav className={compact ? 'home-nav-inner mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-4' : 'home-nav-inner mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-6'}>
+      <nav className={(compact ? 'home-nav-inner mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-4' : 'home-nav-inner mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-6') + ' card-compact'}>
 
         <div className="flex min-w-0 items-center gap-2">
-          <div className="home-nav-logo flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-inset p-1">
+          <div className="home-nav-logo flex h-8 w-8 shrink-0 items-center justify-center">
             <img src={siteLogo || '/logo.svg'} alt="Logo" className="h-full w-full object-contain" />
           </div>
           <span className="max-w-[14rem] truncate text-[15px] font-semibold tracking-tight text-gray-950 dark:text-white">{siteName}</span>
@@ -122,7 +122,7 @@ export default function HomePage() {
 
     <main className="flex min-w-0 flex-1 items-center justify-center px-4 py-8">
       <div className="home-compact-card w-full min-w-0 max-w-2xl px-5 py-8 text-center sm:px-8 sm:py-10">
-        <div className="home-nav-logo mx-auto mb-4 flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl border p-2 shadow-sm">
+        <div className="home-nav-logo mx-auto mb-4 flex h-16 w-16 items-center justify-center">
           <img
             src={siteLogo || '/logo.svg'}
             alt="Logo"
@@ -375,7 +375,7 @@ export default function HomePage() {
         <div className="home-footer-grid">
           <div className="home-footer-brand">
             <div className="flex items-center gap-2">
-              <div className="home-nav-logo flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-inset p-1">
+              <div className="home-nav-logo flex h-8 w-8 shrink-0 items-center justify-center">
                 <img src={siteLogo || '/logo.svg'} alt="" className="h-full w-full object-contain" />
               </div>
               <span className="text-sm font-semibold text-gray-950 dark:text-white">{siteName}</span>

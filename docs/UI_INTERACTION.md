@@ -10,8 +10,9 @@ the brand small card (logo, site name, version badge; 56px, 18px radius) and the
 top bar card (56px, 18px glass card; page title + description on the left, tools
 on the right) share the first row, while the 24px navigation card (240px, 64px
 collapsed, gradient active item) and the main column share the second. Page
-cards (query, table, pagination) are 18px rounded cards with a 1px edge and soft
-shadow. Low-intensity animated color blobs drift behind the canvas (Magic
+cards are rounded cards with a 1px edge and soft shadow: query and pagination
+bars use the 24px container radius, the table card and content cards use the
+18px card radius. Low-intensity animated color blobs drift behind the canvas (Magic
 UI-style background glow). Workspace controls, table bodies and pagination
 occupy separate rounded cards with `--shell-gap` vertical gaps (8px phone, 10px
 tablet, 14px desktop).
@@ -136,6 +137,11 @@ the main branch. Both native tables and responsive record cards scroll inside
 the remaining space; pagination and filters remain visible. User usage keeps its
 server-side `page`/`page_size` interface and loads only the selected page.
 Image task mode buttons stack below 360px and share a row at wider sizes.
+The mode switch is shown only when both modes are available; with a single mode
+the whole mode header row is hidden and the query card starts with its filters.
+When shown it is a standard tab row (12px vertical padding around 36px tabs).
+Multi-option header rows on usage records and page-head cards that host tab
+switches use the same 60px row as the ops header.
 API-key create/edit failures use the shared API error extractor, preserving the
 response interceptor's normalized message. Count and creation-frequency limits
 show localized recovery guidance; other API/network failures retain their
@@ -240,7 +246,30 @@ page zones and dialogs, `--surface-radius-card` / `--surface-radius-panel` (18px
 for business cards and floating panels, `--surface-radius-control` /
 `--surface-radius-item` (14px) for controls, menu items and table rows,
 `--surface-radius-tag` (10px) for chips and compact buttons, and
-`--surface-radius-xs` (6px) for checkboxes and micro marks. Badges and status
+`--surface-radius-xs` (6px) for checkboxes and micro marks. Single-row bars
+(query, pagination, tab, toolbar and page-action cards) take the container
+radius (24px) so their corners match the rounded shell; content cards keep the
+card radius (18px). Transparent layout wrappers (page zones, workspace columns,
+the table page layout) paint no radius of their own, so they never clip the
+corners of the cards inside them. Pagination nested inside a card or pagination
+wrapper is flattened into its owner instead of painting a second
+square-cornered frame. Cards in the same grid row share one height and pin
+their footer actions to the card bottom. Selectable tables attach their bulk
+selection bar inside the bottom edge of the query card as a full-bleed row
+(same surface, 1px divider above, shared bottom corners, never a standalone
+card between the query and table cards); its single row keeps the selection
+summary and clear-selection link on the left and action buttons on the right.
+Filter panels without a separate query card (prompt audit) attach the same row
+as a full-bleed strip under the filter row with dividers above and below.
+A query card that carries an optional
+header row (for example the image-task mode switch) is one card at the 18px card
+radius with a divider between the header and the filters. Subscription plan
+cards are borderless surfaces (no outer border, top rail or recommended ring);
+the recommended card keeps its glow and a badge pairing the sparkles icon with
+a same-size `推荐`/`Recommended` wordmark. Brand logos render as bare
+icons without a frame, background, radius or shadow. Redeem and Profile fill
+the workspace width on desktop like the other workspace pages.
+Badges and status
 tags use pill radius (`--surface-radius-pill`, 9999px); avatars, dots, switches,
 progress tracks and spinners are the other full-radius shapes.
 Menus have inner padding so hover, focus and selection backgrounds remain
@@ -251,7 +280,9 @@ Pagination uses separate rounded buttons rather than connected square segments.
 Modal/card headers inherit the parent's top corners and footers inherit its
 bottom corners; changing the background must never repaint square outer corners.
 Do not add global overflow clipping: inline overlays must still escape cards,
-and explicit table/body scroll containers keep ownership of scrolling.
+and explicit table/body scroll containers keep ownership of scrolling. The API
+endpoint copy hint is click-only feedback: hidden until the endpoint is copied,
+then shown briefly and dismissed automatically.
 
 Right-side details are floating cards inset from every viewport edge, including
 safe areas. Their height excludes the top/bottom shell insets and their width
@@ -341,7 +372,13 @@ transparency setting, including grouped price tiers in Model Plaza.
 Frozen columns paint these states directly on their cells without a negative-z
 pseudo layer; horizontal clipping still keeps scrolling content out of their
 transparent cutouts.
-Headers use the inset surface and a hairline bottom edge. A static header rail
+Headers use the inset surface and a hairline bottom edge. Every record table
+keeps the 16px card content gutter on its outer edges: the first column's left
+inset and the last column's right inset match the query card padding, while
+interior cells keep their own rhythm. Checkbox-only cells render the box as a
+block so header and row checkboxes share the row text's vertical center;
+centered cells keep centering and top-aligned multi-line rows keep baseline
+alignment. A static header rail
 and a separate body scrollport prevent vertical overlap without a scroll-driven
 masking delay. Their geometry remains stable during reactive row updates and
 resize, including empty lists.

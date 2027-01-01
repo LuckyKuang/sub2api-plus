@@ -94,6 +94,14 @@ describe('SubscriptionPlanCard consumption quotes', () => {
 })
 
 describe('SubscriptionPlanCard limits and typography', () => {
+  it('renders the recommended badge with the sparkles icon and wordmark', () => {
+    const { container } = mountPlanCard('openai', {}, { recommended: true })
+    const badge = container.querySelector('.plan-recommended-badge')!
+    expect(badge.getAttribute('aria-hidden')).toBeNull()
+    expect(badge.querySelector('svg')).not.toBeNull()
+    expect(badge.querySelector('.plan-recommended-text')?.textContent).toBe('payment.planCard.recommended')
+  })
+
   it('renders one proportional bar per limit, monthly full and most saturated', () => {
     const { container } = mountPlanCard('openai', { five_hour_limit_usd: 5, daily_limit_usd: 15, weekly_limit_usd: 75, monthly_limit_usd: 250 })
     const bars = ['fiveHour', 'daily', 'weekly', 'monthly'].map(key => container.querySelector(`[data-limit="${key}"]`)!)

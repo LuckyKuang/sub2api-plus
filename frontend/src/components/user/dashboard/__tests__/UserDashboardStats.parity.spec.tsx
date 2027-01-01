@@ -77,6 +77,9 @@ describe('UserDashboardStats platform parity', () => {
     expect(section.container.querySelectorAll('[data-testid="kpi-card"]')).toHaveLength(0)
     expect(screen.queryByTestId('dashboard-performance')).not.toBeInTheDocument()
     expect(platforms(section.container)).toEqual(['openai', 'grok'])
+    const grid = section.container.querySelector('.dashboard-platform-grid')
+    expect(grid).not.toBeNull()
+    expect(grid?.querySelectorAll('[data-testid="platform-card"]')).toHaveLength(2)
   })
 
   it('omits platforms whose quota limits are all null even when usage exists elsewhere', async () => {
@@ -148,6 +151,8 @@ describe('UserDashboardStats platform parity', () => {
     expect(block).toHaveTextContent('$25.50')
     expect(block).toHaveTextContent('Expires:')
     expect(block).toHaveTextContent('Never expires')
+    expect(block.querySelector('.group-balance-list')).toHaveClass('group-balance-list--framed')
+    expect(block.querySelectorAll('.group-balance-item.surface-subcard')).toHaveLength(0)
     overview.unmount()
 
     const section = await renderUser(<UserDashboardStats stats={stats()} balance={0} isSimple={false} section="platforms" groupBalances={groupBalances} />)

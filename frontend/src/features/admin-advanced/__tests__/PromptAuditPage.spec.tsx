@@ -207,6 +207,14 @@ describe('PromptAuditPage deletion scope', () => {
 
     fireEvent.click(document.querySelector('[data-test="event-9"] input[type="checkbox"]') as HTMLElement)
     fireEvent.click(document.querySelector('[data-test="event-10"] input[type="checkbox"]') as HTMLElement)
+    const bulkBar = document.querySelector<HTMLElement>('[data-test="prompt-events-bulk-actions"]')!
+    expect(bulkBar).toHaveTextContent('admin.promptAudit.events.selectedCount:2')
+    expect(within(bulkBar).getByText('admin.promptAudit.events.deleteSelected:2')).toBeInTheDocument()
+    expect(document.querySelector('.event-actions')?.textContent).not.toContain('admin.promptAudit.events.deleteSelected')
+    fireEvent.click(within(bulkBar).getByText('admin.promptAudit.events.clearSelection'))
+    expect(document.querySelector('[data-test="prompt-events-bulk-actions"]')).toBeNull()
+    fireEvent.click(document.querySelector('[data-test="event-9"] input[type="checkbox"]') as HTMLElement)
+    fireEvent.click(document.querySelector('[data-test="event-10"] input[type="checkbox"]') as HTMLElement)
     fireEvent.click(screen.getByText('admin.promptAudit.events.deleteSelected:2'))
     expect(await screen.findByText('admin.promptAudit.events.deleteConfirmMessage:2')).toBeInTheDocument()
     fireEvent.click(screen.getAllByText('common.delete').at(-1)!)

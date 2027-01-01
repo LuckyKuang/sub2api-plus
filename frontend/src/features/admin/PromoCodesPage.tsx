@@ -392,6 +392,7 @@ export default function PromoCodesPage() {
       actions={<PageHead title={t('admin.promo.title')} description={t('admin.promo.description')} />}
       filters={<div className="filter-bar">
         <div className="filter-field filter-field--search">
+          <span className="input-label">{t('common.search')}</span>
           <input
             value={searchQuery}
             onChange={event => handleSearch(event.target.value)}
@@ -401,6 +402,7 @@ export default function PromoCodesPage() {
           />
         </div>
         <div className="filter-field">
+          <span className="input-label">{t('common.status')}</span>
           <Select value={filters.status} options={filterStatusOptions} onChange={value => handleStatusFilter(String(value ?? ''))} />
         </div>
         <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">

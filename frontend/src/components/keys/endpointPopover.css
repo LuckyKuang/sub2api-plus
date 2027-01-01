@@ -1,0 +1,6 @@
+/* Endpoint copy feedback bubble. Visibility is driven by the copied state, so
+   it must not inherit the surface-panel fade-in: fill-mode `both` pins the
+   opacity at 1 and would keep the bubble permanently visible. */
+.surface-panel.endpoint-tooltip {
+  animation: none;
+}

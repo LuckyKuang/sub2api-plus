@@ -217,12 +217,11 @@ describe('admin RedeemPage', () => {
     expect(screen.queryByRole('dialog', { name: 'admin.redeem.generatedSuccessfully' })).toBeNull()
   })
 
-  it('handles generation failure fallbacks and batch open with empty selection', async () => {
+  it('handles generation failure fallbacks and keeps batch actions hidden without a selection', async () => {
     render(<RedeemPage />)
     await screen.findByText('CODE-1')
-    const batchButton = document.querySelector<HTMLButtonElement>('[data-test="batch-update-open"]')!
-    expect(batchButton).toBeDisabled()
-    fireEvent.click(batchButton)
+    expect(document.querySelector('[data-test="batch-update-open"]')).toBeNull()
+    expect(document.querySelector('[data-test="redeem-bulk-actions"]')).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
 
     await openGenerate()

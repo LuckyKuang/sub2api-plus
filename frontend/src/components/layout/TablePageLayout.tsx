@@ -7,7 +7,8 @@ import './TablePageLayout.css'
 /**
  * T1 list page template: the page title/description live in the shell top bar,
  * and the body is three independent cards:
- *   1. query card  — filters/search/actions, with the bulk selection bar
+ *   1. query card  — optional header row (e.g. image-task mode bar) plus
+ *                    filters/search/actions, with the bulk selection bar
  *                    attached inside its bottom edge;
  *   2. table card  — fixed height on desktop (fills the remaining viewport),
  *                    scrolls internally with its own header rail and clips the
@@ -15,8 +16,8 @@ import './TablePageLayout.css'
  *   3. pagination  — separate card pinned at the bottom of the main column with
  *                    the normal card gap (document-scroll pages keep it sticky).
  */
-export function TablePageLayout({ actions, filters, bulkActions, table, pagination }: {
-  actions?: ReactNode; filters?: ReactNode; bulkActions?: ReactNode; table: ReactNode; pagination?: ReactNode
+export function TablePageLayout({ actions, header, filters, bulkActions, table, pagination }: {
+  actions?: ReactNode; header?: ReactNode; filters?: ReactNode; bulkActions?: ReactNode; table: ReactNode; pagination?: ReactNode
 }) {
   const { t } = useTranslation()
   const layoutRef = useRef<HTMLDivElement>(null)
@@ -59,7 +60,8 @@ export function TablePageLayout({ actions, filters, bulkActions, table, paginati
 
   return <div ref={layoutRef} className={cx('table-page-layout workspace-page', isMobile && 'mobile-mode')}>
     {actions && <div className="table-page-head workspace-fixed layout-section-fixed">{actions}</div>}
-    {(filters || bulkActions) && <section className="table-page-query workspace-fixed layout-section-fixed">
+    {(header || filters || bulkActions) && <section className={cx('table-page-query workspace-fixed layout-section-fixed', Boolean(header) && 'table-page-query--headed')}>
+      {header && <div className="table-page-query-head">{header}</div>}
       {shouldCollapse && <button type="button" className="mobile-filters-toggle" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
         <span className="flex items-center gap-2 font-medium">
           <Icon name="filter" size="sm" />

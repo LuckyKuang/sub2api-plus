@@ -1,6 +1,6 @@
 /* T2 dashboard bento: 12 columns >=1280px, 6 columns 768–1279px, 1 column
    below 768px. Hero KPI row spans the full grid; trend 8 + distribution 4;
-   recent records 8 + platforms / quotas 4. */
+   recent records 7 + platforms / quotas 5 so the platform grid stays readable. */
 .dashboard-bento {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -19,8 +19,19 @@
 @media (min-width: 1280px) {
   .dashboard-bento { grid-template-columns: repeat(12, minmax(0, 1fr)); }
   .dashboard-bento-charts { grid-column: span 12; }
-  .dashboard-bento-recent { grid-column: span 8; }
-  .dashboard-bento-platforms { grid-column: span 4; }
+  .dashboard-bento-recent { grid-column: span 7; }
+  .dashboard-bento-platforms { grid-column: span 5; }
+}
+
+/* Platform breakdown: the column count follows the bento column width rather
+   than the viewport, so cards never squeeze into overlapping columns. */
+.dashboard-platform-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+@media (min-width: 640px) {
+  .dashboard-platform-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 }
 
 /* KPI cards: four across on wide screens, two-up on tablets, single column on

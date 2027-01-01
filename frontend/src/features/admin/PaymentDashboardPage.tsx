@@ -65,21 +65,29 @@ export default function PaymentDashboardPage() {
   useEffect(() => { void loadDashboard(days, sourceFilter) }, [days, sourceFilter]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return <div className="space-y-6">
-    <div className="card px-4 py-3" data-testid="payment-dashboard-toolbar">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Select value={sourceFilter} options={sourceFilters} className="w-36" onChange={value => setSourceFilter(String(value ?? ''))} />
-        <div className="inline-flex h-[var(--control-height)] overflow-hidden rounded-[var(--surface-radius-control)] border border-[var(--surface-edge)]">
-          {DAYS_OPTIONS.map(d => <button key={d} type="button"
-            className={'inline-flex h-full items-center px-3 text-xs font-medium transition-colors surface-control ' + (days === d
-              ? 'bg-primary-600 text-white'
-              : 'text-gray-600 hover:surface-hover dark:text-gray-300 dark:hover:surface-hover')}
-            onClick={() => setDays(d)}>
-            {d}{t('payment.admin.daySuffix')}
-          </button>)}
+    <div className="card card-compact px-4 py-3" data-testid="payment-dashboard-toolbar">
+      <div className="filter-bar">
+        <div className="filter-field">
+          <span className="input-label">{t('featureExtensions.orderSource')}</span>
+          <Select value={sourceFilter} options={sourceFilters} className="w-full" onChange={value => setSourceFilter(String(value ?? ''))} />
         </div>
-        <button onClick={() => void loadDashboard()} disabled={loading} className="btn btn-secondary h-[var(--control-height)] px-2.5" title={t('common.refresh')}>
-          <Icon name="refresh" size="sm" className={loading ? 'animate-spin' : ''} />
-        </button>
+        <div className="filter-field">
+          <span className="input-label">{t('admin.dashboard.timeRange')}</span>
+          <div className="filter-field-static inline-flex h-[var(--control-height)] overflow-hidden rounded-[var(--surface-radius-control)] border border-[var(--surface-edge)]">
+            {DAYS_OPTIONS.map(d => <button key={d} type="button"
+              className={'inline-flex h-full items-center px-3 text-xs font-medium transition-colors surface-control ' + (days === d
+                ? 'bg-primary-600 text-white'
+                : 'text-gray-600 hover:surface-hover dark:text-gray-300 dark:hover:surface-hover')}
+              onClick={() => setDays(d)}>
+              {d}{t('payment.admin.daySuffix')}
+            </button>)}
+          </div>
+        </div>
+        <div className="filter-actions">
+          <button onClick={() => void loadDashboard()} disabled={loading} className="btn btn-secondary h-[var(--control-height)] px-2.5" title={t('common.refresh')}>
+            <Icon name="refresh" size="sm" className={loading ? 'animate-spin' : ''} />
+          </button>
+        </div>
       </div>
     </div>
     {loading

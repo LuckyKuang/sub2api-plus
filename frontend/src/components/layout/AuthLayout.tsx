@@ -17,7 +17,7 @@ export function AuthLayout({ title, subtitle, children, footer, spacious }: { sp
   return <main className="auth-layout relative flex min-h-screen flex-col">
     <header className="auth-topbar relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-4 sm:px-6">
       <Link to="/home" className="inline-flex items-center gap-2 rounded-lg px-1 py-1 text-sm font-semibold text-gray-950 transition-opacity hover:opacity-80 dark:text-white">
-        <span className="auth-logo flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--surface-edge)] surface-inset p-1">
+        <span className="auth-logo flex h-8 w-8 shrink-0 items-center justify-center">
           <img src={logo || '/logo.svg'} alt="" className="h-full w-full object-contain" />
         </span>
         <span className="max-w-[14rem] truncate">{siteName}</span>

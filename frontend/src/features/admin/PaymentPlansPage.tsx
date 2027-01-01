@@ -101,7 +101,7 @@ export default function PaymentPlansPage() {
   return <>
     <div className="workspace-page">
       <PageHead title={t('nav.paymentPlans')} />
-      <div className="card workspace-fixed flex flex-wrap items-center justify-end gap-2 px-4 py-3" data-test="plans-toolbar">
+      <div className="card card-compact workspace-fixed flex flex-wrap items-center justify-end gap-2 px-4 py-3" data-test="plans-toolbar">
         <button onClick={() => void loadPlans()} disabled={plansLoading} className="btn btn-secondary" title={t('common.refresh')} aria-label={t('common.refresh')}>
           <Icon name="refresh" size="md" className={plansLoading ? 'animate-spin' : ''} />
         </button>

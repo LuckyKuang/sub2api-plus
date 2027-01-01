@@ -222,7 +222,11 @@ field, align to the control bottoms, and use their natural widths with the group
 aligned right. A label displayed beside its control stays with it in
 `.filter-pair`. Embedded `WorkspaceTabs`
 use `.workspace-tabs--embedded` so the owning card supplies the only frame and
-padding.
+padding. Multi-option header rows share the ops header height: 12px vertical
+padding around 36px tabs/controls (a 60px row) on usage records, page-head cards
+that host `WorkspaceTabs`, and the image-task mode switch. The image-task mode
+switch only renders when both modes are available; with a single mode the whole
+mode header row stays hidden.
 
 Console shapes and control sizes come from one set of tokens in
 `frontend/src/styles/console.css`. Every rounded element takes exactly one step
@@ -231,6 +235,18 @@ page zones, dialogs, toasts) > card/panel (18px: business cards, floating menus,
 popovers) > control/item (14px: buttons, fields, select and date triggers, tabs,
 menu items, table rows) > tag (10px: chips, segmented options, compact
 buttons) > xs (6px: checkboxes, inline code). No breakpoint enlarges a step.
+Single-row card bars (query, pagination, tab, toolbar and page-action cards)
+use the container radius (24px) so their corners match the rounded shell;
+content cards keep the card radius (18px). Transparent layout wrappers paint no
+radius of their own so they never clip child card corners. A pagination card
+nested inside another card is flattened into its owner with no second border,
+fill, shadow or radius. Cards in one grid row share one height with footers
+pinned to the card bottom. A query card with an optional header row (image-task
+mode bar) is one 18px card with a divider between header and filters.
+Subscription plan cards carry no outer border, top rail or recommended ring
+(only the glow and badge); the recommended badge pairs the sparkles icon with a
+same-size `推荐` wordmark, brand logos render as bare icons with no frame or
+background, and Redeem/Profile fill the workspace width on desktop.
 The default modern colorful palette uses a soft neutral canvas (`#f4f5fb`),
 the `#6366f1` indigo accent with gradient brand surfaces and semantic tones
 (emerald, amber, rose, cyan, pink); Inter Variable is self-hosted under
@@ -266,9 +282,13 @@ adds a five-item bottom navigation (Dashboard, API Keys, Usage,
 purchase/subscription, Profile); the admin console uses the drawer only.
 
 List pages built from `TablePageLayout` (and the custom usage workspace or
-`workspace-page > workspace-table-card` pages) keep three 18px cards: the query
-card (filters plus the bulk bar attached to its bottom), the fixed-height table
-card and the pagination card. On desktop the main column has a definite height
+`workspace-page > workspace-table-card` pages) keep the query card, the
+fixed-height table card and the pagination card. Selectable tables show their
+bulk selection bar attached inside the bottom edge of the query card as a
+full-bleed row with a 1px top divider and shared bottom corners (never as a
+standalone card between the query and table cards); the single row keeps the
+selection summary and clear-selection link on the left and action buttons on
+the right. On desktop the main column has a definite height
 (`100dvh - sticky offset - bottom inset`): the page never scrolls, the table
 card fills the remaining height and scrolls internally with its own opaque
 header rail (rows are clipped inside the card), and the pagination card sits in
@@ -279,7 +299,12 @@ tablist; the catalog and content columns stack below 1024px.
 
 Every record table uses `.record-table` from `frontend/src/styles/tables.css`:
 modern rows with a hairline bottom edge, soft hover/selection fill, sticky
-header and frozen columns; narrow screens switch to 18px record cards. In
+header and frozen columns; narrow screens switch to 18px record cards. Keep the
+16px card content gutter on the outer edges — first column left inset and last
+column right inset — so table content never hugs the table card border; interior
+cells keep their own rhythm. Checkbox-only cells render the box as a block so
+header and row checkboxes share the row text's vertical center (top-aligned
+multi-line rows keep baseline alignment). In
 hierarchical tables mark summary rows `.record-row-parent` and their expanded
 rows `.record-row-leaf`. Keep `.record-group` for one business record that
 spans several rows through `rowspan`.

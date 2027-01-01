@@ -180,6 +180,7 @@ describe('AuditLogPage list and filters', () => {
     const { user } = await mountLoaded()
     const fields = screen.getByTestId('audit-filters-card')
     const q = within(fields).getByPlaceholderText('admin.audit.filters.qPlaceholder')
+    await user.click(screen.getByTestId('audit-more-filters'))
     const actor = within(within(fields).getByText('admin.audit.filters.actorEmail', { selector: 'label' }).parentElement!).getByRole('textbox')
     const action = within(within(fields).getByText('admin.audit.filters.action', { selector: 'label' }).parentElement!).getByRole('textbox')
     const ip = within(within(fields).getByText('admin.audit.filters.clientIp', { selector: 'label' }).parentElement!).getByRole('textbox')
@@ -198,6 +199,32 @@ describe('AuditLogPage list and filters', () => {
     fireEvent.change(q, { target: { value: '   ' } })
     await user.click(screen.getByRole('button', { name: 'common.search' }))
     expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ q: undefined, actor_email: 'admin@example.test' }))
+  })
+
+  it('collapses secondary conditions behind a more-filters toggle with an active count badge', async () => {
+    const { user } = await mountLoaded()
+    const advanced = screen.getByTestId('audit-advanced-filters')
+    const toggle = screen.getByTestId('audit-more-filters')
+    expect(advanced.style.display).toBe('none')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveTextContent('admin.audit.filters.moreFilters')
+    expect(screen.queryByTestId('audit-advanced-filter-count')).not.toBeInTheDocument()
+
+    await user.click(toggle)
+    expect(advanced.style.display).toBe('')
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle).toHaveTextContent('admin.audit.filters.fewerFilters')
+
+    const actor = within(within(advanced).getByText('admin.audit.filters.actorEmail', { selector: 'label' }).parentElement!).getByRole('textbox')
+    fireEvent.change(actor, { target: { value: 'admin@example.test' } })
+    await user.click(toggle)
+    expect(advanced.style.display).toBe('none')
+    expect(screen.getByTestId('audit-advanced-filter-count')).toHaveTextContent('1')
+
+    await user.click(toggle)
+    fireEvent.change(actor, { target: { value: '' } })
+    await user.click(toggle)
+    expect(screen.queryByTestId('audit-advanced-filter-count')).not.toBeInTheDocument()
   })
 
   it('searches immediately when method, auth method, or result changes and resets every filter', async () => {

@@ -48,7 +48,7 @@ describe('admin user preference requirements', () => {
     expect(usersAPI.list).toHaveBeenCalledWith(1, 20, expect.objectContaining({ sort_by: 'email', sort_order: 'asc', role: 'admin' }), expect.anything())
     expect(screen.getByRole('combobox', { name: 'admin.users.columns.role' })).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'admin.users.columns.status' })).not.toBeInTheDocument()
-    expect(screen.queryByText('admin.users.columns.role')).not.toBeInTheDocument()
+    expect(within(document.querySelector('thead')!).queryByText('admin.users.columns.role')).not.toBeInTheDocument()
   })
 
   it('persists column, sort and filter visibility changes without hiding forced columns', async () => {

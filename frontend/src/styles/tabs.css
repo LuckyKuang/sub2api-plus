@@ -67,6 +67,6 @@
 .card-tab:disabled { opacity: .5; cursor: not-allowed; }
 
 .usage-detail-tabs.card-tabs {
-  min-height: 38px;
-  padding: 3px;
+  min-height: 36px;
+  padding: 0;
 }

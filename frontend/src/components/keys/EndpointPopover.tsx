@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { cls } from '@/utils/classNames'
 import { useClipboard } from '@/hooks/useClipboard'
 import type { CustomEndpoint } from '@/types'
+import './endpointPopover.css'
 
 interface Props {
   apiBaseUrl: string
@@ -65,14 +66,20 @@ export default function EndpointPopover(props: Props) {
   }, [])
 
   return allEndpoints.length > 0 ? <div className="flex flex-wrap gap-2">
-    {allEndpoints.map((item, index) => (
-      <div className="surface-subcard flex max-w-full min-w-0 items-center gap-1.5 px-2.5 py-1.5 text-xs transition-colors hover:border-primary-300 dark:hover:border-primary-700"
+    {allEndpoints.map((item, index) => {
+      const copied = copiedEndpoint === item.endpoint
+      return <div className="surface-subcard flex max-w-full min-w-0 items-center gap-1.5 px-2.5 py-1.5 text-xs transition-colors hover:border-primary-300 dark:hover:border-primary-700"
         key={index}>
         <span className="shrink-0 whitespace-nowrap font-medium surface-muted">{item.name}</span>
         {item.isDefault ? <span className="shrink-0 whitespace-nowrap rounded bg-primary-50/[0.15] px-1 py-px text-[10px] font-medium leading-tight text-primary-600 dark:bg-primary-900/30 dark:text-primary-400">{t('keys.endpoints.default')}</span> : null}
         <span className="shrink-0 text-gray-300 dark:text-dark-500">|</span>
-        <div className="group/endpoint relative flex min-w-0 items-center gap-1.5">
-          <div className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 w-max max-w-[24rem] -translate-x-1/2 translate-y-1 rounded-lg border border-[var(--surface-edge)] px-3 py-2.5 text-left opacity-0 shadow-lg transition-all duration-150 group-hover/endpoint:translate-y-0 group-hover/endpoint:opacity-100 group-focus-within/endpoint:translate-y-0 group-focus-within/endpoint:opacity-100 surface-panel">
+        <div className="relative flex min-w-0 items-center gap-1.5">
+          <div className={cls(
+            'endpoint-tooltip pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 w-max max-w-[24rem] -translate-x-1/2 rounded-lg border border-[var(--surface-edge)] px-3 py-2.5 text-left shadow-lg transition-all duration-150 surface-panel',
+            copied ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0',
+          )}
+            role="status"
+            aria-hidden={!copied}>
             {item.description ? <p className="max-w-[24rem] break-words text-xs leading-5 text-slate-600 dark:text-slate-200">{item.description}</p> : null}
             <p className={cls("flex items-center gap-1.5 text-[11px] leading-4 text-primary-600 dark:text-primary-300", item.description ? 'mt-1.5' : '')}>
               <span className="h-1.5 w-1.5 rounded-full bg-primary-500 dark:bg-primary-300"></span>
@@ -85,13 +92,13 @@ export default function EndpointPopover(props: Props) {
             tabIndex={0}
             onClick={() => copy(item.endpoint)}
             onKeyDown={($event: any) => { if ($event.key !== "Enter" && $event.key !== " ") return; $event.preventDefault(); copy(item.endpoint) }}>{item.endpoint}</code>
-          <button className={cls("shrink-0 rounded p-0.5 transition-colors hover:surface-hover", copiedEndpoint === item.endpoint
+          <button className={cls("shrink-0 rounded p-0.5 transition-colors hover:surface-hover", copied
             ? 'text-emerald-500 dark:text-emerald-400'
             : 'surface-muted hover:text-primary-500 dark:hover:text-primary-400')}
             type="button"
             aria-label={tooltipHint(item.endpoint)}
             onClick={() => copy(item.endpoint)}>
-            {copiedEndpoint === item.endpoint ? <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7"></path></svg> : <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+            {copied ? <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7"></path></svg> : <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
               <path strokeLinecap="round"
                 strokeLinejoin="round"
                 d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
@@ -106,6 +113,6 @@ export default function EndpointPopover(props: Props) {
           </a>
         </div>
       </div>
-    ))}
+    })}
   </div> : null
 }

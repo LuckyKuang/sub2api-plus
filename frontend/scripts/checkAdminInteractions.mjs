@@ -29,9 +29,16 @@ const responses = {
   '/groups/available': [],
   '/auth/me': user,
   '/settings/public': settings,
+  '/subscriptions/active': [],
   '/admin/settings': settings,
   '/admin/settings/appearance': { background_url: '', light_mask: 30, dark_mask: 48, accent_color: '#14B8A6', card_transparency: 0 },
   '/admin/settings/email-templates': {},
+  '/image-tasks/modes': { ordinary: { enabled: true, can_submit: true, can_view: true }, batch: { enabled: false, can_submit: false, can_view: false } },
+  '/admin/image-tasks/settings': { ordinary_enabled: true, batch_enabled: false, storage_secret_configured: false, storage: { reuse_backup_s3: false, prefix: 'images/' } },
+  '/admin/payment/providers': [],
+  '/admin/backups/s3-config': { endpoint: '', region: 'auto', bucket: '', access_key_id: '', prefix: 'backups/', append_date_path: true, force_path_style: false },
+  '/admin/backups/schedule': { enabled: false, cron_expr: '0 2 * * *', retain_days: 14, retain_count: 10 },
+  '/admin/backups': { items: [] },
   '/admin/users': { ...empty, total:1, items:[{ ...user, role:'user', balance:10, concurrency:2, created_at:'2026-01-01' }] },
   '/admin/accounts': { ...empty, total:1, items:[{id:4,name:'Fixture account',platform:'openai',type:'apikey',group_ids:[7],status:'active',schedulable:true,concurrency:1,created_at:'2026-01-01'}] },
   '/admin/groups': { ...empty, total:1, items:[{id:7,name:'Example group',platform:'openai',status:'active',account_count:1,active_account_count:1,rate_multiplier:1}] },
@@ -63,7 +70,7 @@ async function check(browser, locale, colorScheme) {
     localStorage.setItem('user_guide_1_admin_v4_interactive', 'true')
   }, user)
   await page.routeWebSocket(/.*/, ws => ws.close())
-  await page.route('**/*', route => {
+  await page.route('**/*', async route => {
     const request = route.request()
     const url = new URL(request.url())
     if (url.origin !== origin) return route.abort()
@@ -81,6 +88,13 @@ async function check(browser, locale, colorScheme) {
       if (path === '/channels/available') reads.push(url.searchParams.get('model'))
       if (path === '/admin/settings/email-templates') return route.fulfill({ json: { code: 503, message: 'Fixture offline' } })
       return route.fulfill({ json: { code: 0, data: responses[path] ?? {} } })
+    }
+    // Ignore the server-injected live settings snapshot so the fixtures above
+    // stay authoritative and no real deployment setting affects the checks.
+    if (request.resourceType() === 'document') {
+      const response = await route.fetch()
+      const body = (await response.text()).replace(/<script\b[^>]*>\s*window\.__APP_CONFIG__=[\s\S]*?<\/script>/, '')
+      return route.fulfill({ response, body })
     }
     return route.continue()
   })

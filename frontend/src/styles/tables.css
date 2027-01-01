@@ -28,6 +28,28 @@ table.record-table {
   padding: 0 !important;
 }
 
+/* Outer edge gutter: the first column's left inset and the last column's right
+   inset match the 16px card content gutter so table content never hugs the
+   table card border; interior cells keep their own rhythm. */
+:root :is(table.record-table, table.static-table-header-table) > :is(thead, tbody, tfoot) > tr > :is(th, td):first-child {
+  padding-left: 16px !important;
+}
+:root :is(table.record-table, table.static-table-header-table) > :is(thead, tbody, tfoot) > tr > :is(th, td):last-child {
+  padding-right: 16px !important;
+}
+
+/* Checkbox-only cells: the box renders as a block so the cell's middle
+   alignment centers it exactly with the row text (inline-block baseline
+   alignment lifted it ~2px above the text). Centered cells keep centering;
+   top-aligned multi-line rows keep their baseline alignment. */
+:root :is(.record-table, .static-table-header-table) > :is(thead, tbody, tfoot) > tr:not(.align-top) > :is(th, td):not(.align-top) > input[type="checkbox"]:only-child {
+  display: block;
+  margin-block: 0;
+}
+:root :is(.record-table, .static-table-header-table) > :is(thead, tbody, tfoot) > tr:not(.align-top) > :is(th, td).text-center > input[type="checkbox"]:only-child {
+  margin-inline: auto;
+}
+
 :root table.record-table,
 :root table.record-table > :is(thead, tbody, tfoot),
 :root table.record-table > :is(thead, tbody, tfoot) > tr {

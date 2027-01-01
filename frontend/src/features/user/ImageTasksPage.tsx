@@ -67,6 +67,35 @@ function ImageTasksShell() {
     setParams({ mode: next }, { replace: true })
   }
 
+  // The mode header is the shared tab switch: it renders only when both modes
+  // are available. With a single mode the whole row stays hidden and the query
+  // card starts directly with the filters.
+  const modeHeader = !loading && anyAvailable && showSwitcher ? <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2.5" data-testid="image-tasks-header">
+    <div className="flex flex-wrap items-center gap-3">
+      <div className="mode-switcher" data-testid="image-task-mode-switcher">
+        <div className="mode-switcher-track">
+          {modeCards.map(card => <button
+            key={card.key}
+            type="button"
+            className={'mode-card' + (mode === card.key ? ' mode-card-active' : '')}
+            aria-pressed={mode === card.key}
+            data-testid={'image-task-mode-' + card.key}
+            onClick={() => selectMode(card.key)}
+          >
+            <span className="mode-card-icon"><Icon name={card.icon} size="sm" /></span>
+            <span className="mode-card-title">{card.title}</span>
+          </button>)}
+        </div>
+      </div>
+    </div>
+    <div className="flex flex-wrap items-center gap-2.5">
+      <p className="text-xs surface-muted">{t('imageTasks.ownership.' + mode)}</p>
+      {!canSubmit && <span role="status" className="badge badge-warning max-w-full whitespace-normal text-left" data-testid="image-tasks-readonly">
+        {t('imageTasks.readOnly', { reason: reasonLabel(modes?.[mode]?.reason) })}
+      </span>}
+    </div>
+  </div> : null
+
   return <div className="image-tasks-shell">
     <PageHead title={t('imageTasks.title')} description={t('imageTasks.description')} />
     {loading
@@ -76,31 +105,6 @@ function ImageTasksShell() {
           {t('imageTasks.requestedUnavailable', { mode: t('imageTasks.modes.' + requestedMode + '.title'), reason: reasonLabel(requestedReason) })}
         </p>
         : null}
-    {!loading && anyAvailable && <div className="card card-enter flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-3.5 py-2.5" data-testid="image-tasks-header">
-      <div className="flex flex-wrap items-center gap-3">
-        {showSwitcher ? <div className="mode-switcher" data-testid="image-task-mode-switcher">
-          <div className="mode-switcher-track">
-            {modeCards.map(card => <button
-              key={card.key}
-              type="button"
-              className={'mode-card' + (mode === card.key ? ' mode-card-active' : '')}
-              aria-pressed={mode === card.key}
-              data-testid={'image-task-mode-' + card.key}
-              onClick={() => selectMode(card.key)}
-            >
-              <span className="mode-card-icon"><Icon name={card.icon} size="sm" /></span>
-              <span className="mode-card-title">{card.title}</span>
-            </button>)}
-          </div>
-        </div> : <h2 className="text-sm font-semibold text-gray-900 dark:text-white">{t('imageTasks.modes.' + mode + '.title')}</h2>}
-      </div>
-      <div className="flex flex-wrap items-center gap-2.5">
-        <p className="text-xs surface-muted">{t('imageTasks.ownership.' + mode)}</p>
-        {!canSubmit && <span role="status" className="badge badge-warning max-w-full whitespace-normal text-left" data-testid="image-tasks-readonly">
-          {t('imageTasks.readOnly', { reason: reasonLabel(modes?.[mode]?.reason) })}
-        </span>}
-      </div>
-    </div>}
     {!loading && !anyAvailable && <div className="card workspace-shell state-card card-enter" data-testid="image-tasks-unavailable">
       <div className="mx-auto max-w-lg text-center">
         <Icon name="sparkles" size="xl" className="mx-auto mb-4 h-12 w-12 surface-muted" />
@@ -113,11 +117,11 @@ function ImageTasksShell() {
       </div>
     </div>}
     {!loading && anyAvailable && <>
-      {ordinaryAvailable && <div data-testid="image-task-panel" data-mode="ordinary" hidden={mode !== 'ordinary'}>
-        <AsyncImageView key="ordinary" embedded canSubmit={canSubmitOrdinary} />
+      {ordinaryAvailable && <div className="image-task-panel" data-testid="image-task-panel" data-mode="ordinary" hidden={mode !== 'ordinary'}>
+        <AsyncImageView key="ordinary" embedded canSubmit={canSubmitOrdinary} embeddedHeader={mode === 'ordinary' ? modeHeader : undefined} />
       </div>}
-      {batchAvailable && <div data-testid="image-task-panel" data-mode="batch" hidden={mode !== 'batch'}>
-        <BatchImageGuideView key="batch" embedded canSubmit={canSubmitBatch} />
+      {batchAvailable && <div className="image-task-panel" data-testid="image-task-panel" data-mode="batch" hidden={mode !== 'batch'}>
+        <BatchImageGuideView key="batch" embedded canSubmit={canSubmitBatch} embeddedHeader={mode === 'batch' ? modeHeader : undefined} />
       </div>}
     </>}
   </div>

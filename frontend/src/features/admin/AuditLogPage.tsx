@@ -71,6 +71,7 @@ export default function AuditLogPage() {
   const [pageSize, setPageSize] = useState(20)
 
   const [filters, setFiltersState] = useState<AuditFilters>(EMPTY_FILTERS)
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false)
   const [timeRange, setTimeRangeState] = useState('')
   const [customStartTime, setCustomStartTime] = useState('')
   const [customEndTime, setCustomEndTime] = useState('')
@@ -449,6 +450,9 @@ export default function AuditLogPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [t, formatTime, authMethodLabel, openDetail])
 
+  const activeAdvancedFilterCount = [filters.actor_email, filters.action, filters.client_ip, filters.method, filters.auth_method]
+    .filter(value => value !== '').length
+
   const filtersCard: ReactNode = (
     <div data-testid="audit-filters-card">
       <div className="filter-bar">
@@ -468,44 +472,6 @@ export default function AuditLogPage() {
             </div>
           </div>
           <div className="filter-field">
-            <label className="input-label">{t('admin.audit.filters.actorEmail')}</label>
-            <input
-              className="input"
-              type="text"
-              value={filters.actor_email}
-              onChange={e => updateFilters({ actor_email: e.target.value.trim() })}
-              onKeyUp={e => { if (e.key === 'Enter') search() }}
-            />
-          </div>
-          <div className="filter-field">
-            <label className="input-label">{t('admin.audit.filters.action')}</label>
-            <input
-              className="input"
-              type="text"
-              value={filters.action}
-              onChange={e => updateFilters({ action: e.target.value.trim() })}
-              onKeyUp={e => { if (e.key === 'Enter') search() }}
-            />
-          </div>
-          <div className="filter-field">
-            <label className="input-label">{t('admin.audit.filters.clientIp')}</label>
-            <input
-              className="input"
-              type="text"
-              value={filters.client_ip}
-              onChange={e => updateFilters({ client_ip: e.target.value.trim() })}
-              onKeyUp={e => { if (e.key === 'Enter') search() }}
-            />
-          </div>
-          <div className="filter-field">
-            <label className="input-label">{t('admin.audit.filters.method')}</label>
-            <Select options={methodOptions} value={filters.method} onChange={v => { updateFilters({ method: String(v ?? '') }); search() }} />
-          </div>
-          <div className="filter-field">
-            <label className="input-label">{t('admin.audit.filters.authMethod')}</label>
-            <Select options={authMethodOptions} value={filters.auth_method} onChange={v => { updateFilters({ auth_method: String(v ?? '') }); search() }} />
-          </div>
-          <div className="filter-field">
             <label className="input-label">{t('admin.audit.filters.result')}</label>
             <Select options={resultOptions} value={filters.success} onChange={v => { updateFilters({ success: String(v ?? '') }); search() }} />
           </div>
@@ -513,6 +479,19 @@ export default function AuditLogPage() {
             <label className="input-label">{t('admin.dashboard.timeRange')}</label>
             <Select options={timeRangeOptions} value={timeRange} onChange={handleTimeRangeChange} />
           </div>
+          <button
+            type="button"
+            className={'audit-filter-more' + (showAdvancedFilters ? ' is-active' : '')}
+            aria-expanded={showAdvancedFilters}
+            data-testid="audit-more-filters"
+            onClick={() => setShowAdvancedFilters(value => !value)}
+          >
+            <span>{showAdvancedFilters ? t('admin.audit.filters.fewerFilters') : t('admin.audit.filters.moreFilters')}</span>
+            {!showAdvancedFilters && activeAdvancedFilterCount > 0 ? (
+              <span className="audit-filter-more-badge" data-testid="audit-advanced-filter-count">{activeAdvancedFilterCount}</span>
+            ) : null}
+            <Icon name="chevronDown" size="sm" className={showAdvancedFilters ? 'rotate-180' : ''} />
+          </button>
         </div>
         <div className="filter-actions">
           <button className="btn btn-primary" type="button" disabled={loading} onClick={search}>{t('common.search')}</button>
@@ -522,6 +501,50 @@ export default function AuditLogPage() {
             {' '}
             {t('admin.audit.clearAll')}
           </button>
+        </div>
+      </div>
+      <div
+        className="audit-filter-advanced filter-bar mt-3 border-t border-[var(--surface-edge)] pt-3"
+        data-testid="audit-advanced-filters"
+        style={{ display: showAdvancedFilters ? undefined : 'none' }}
+      >
+        <div className="filter-field">
+          <label className="input-label">{t('admin.audit.filters.actorEmail')}</label>
+          <input
+            className="input"
+            type="text"
+            value={filters.actor_email}
+            onChange={e => updateFilters({ actor_email: e.target.value.trim() })}
+            onKeyUp={e => { if (e.key === 'Enter') search() }}
+          />
+        </div>
+        <div className="filter-field">
+          <label className="input-label">{t('admin.audit.filters.action')}</label>
+          <input
+            className="input"
+            type="text"
+            value={filters.action}
+            onChange={e => updateFilters({ action: e.target.value.trim() })}
+            onKeyUp={e => { if (e.key === 'Enter') search() }}
+          />
+        </div>
+        <div className="filter-field">
+          <label className="input-label">{t('admin.audit.filters.clientIp')}</label>
+          <input
+            className="input"
+            type="text"
+            value={filters.client_ip}
+            onChange={e => updateFilters({ client_ip: e.target.value.trim() })}
+            onKeyUp={e => { if (e.key === 'Enter') search() }}
+          />
+        </div>
+        <div className="filter-field">
+          <label className="input-label">{t('admin.audit.filters.method')}</label>
+          <Select options={methodOptions} value={filters.method} onChange={v => { updateFilters({ method: String(v ?? '') }); search() }} />
+        </div>
+        <div className="filter-field">
+          <label className="input-label">{t('admin.audit.filters.authMethod')}</label>
+          <Select options={authMethodOptions} value={filters.auth_method} onChange={v => { updateFilters({ auth_method: String(v ?? '') }); search() }} />
         </div>
       </div>
     </div>

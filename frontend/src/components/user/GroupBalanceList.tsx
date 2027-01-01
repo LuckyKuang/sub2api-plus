@@ -9,16 +9,17 @@ const usdFormatter = new Intl.NumberFormat('en-US', {
 })
 const formatAmount = (value: number) => usdFormatter.format(Number.isFinite(value) ? value : 0)
 
-export function GroupBalanceList({ balances, compact = false, className }: {
+export function GroupBalanceList({ balances, compact = false, framed = false, className }: {
   balances: GroupBalanceSummary[]
   compact?: boolean
+  framed?: boolean
   className?: string
 }) {
   const { t } = useTranslation()
-  return <section className={`group-balance-list${className ? ` ${className}` : ''}`} data-testid="group-balance-list" aria-label={t('redeem.groupBalances')}>
+  return <section className={['group-balance-list', framed ? 'group-balance-list--framed' : '', className].filter(Boolean).join(' ')} data-testid="group-balance-list" aria-label={t('redeem.groupBalances')}>
     <p className="text-sm font-medium surface-muted">{t('redeem.groupBalances')}</p>
     <div className={compact ? 'group-balance-grid group-balance-grid--compact' : 'group-balance-grid'}>
-      {balances.map(summary => <article key={summary.group_id} className="group-balance-item surface-subcard" data-testid="group-balance-item">
+      {balances.map(summary => <article key={summary.group_id} className={framed ? 'group-balance-item' : 'group-balance-item surface-subcard'} data-testid="group-balance-item">
         <div className="flex items-start justify-between gap-3">
           <p className="min-w-0 truncate text-sm font-medium" title={summary.group_name}>{summary.group_name}</p>
           <p className="shrink-0 text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">${formatAmount(summary.available_balance)}</p>

@@ -1149,15 +1149,18 @@ export default function KeysView() {
       <TablePageLayout filters={<Fragment><div className="flex flex-col gap-3">
                   <div className="filter-bar">
                     <div className="filter-field filter-field--search keys-search-field">
+                      <span className="input-label">{t('common.search')}</span>
                       <SearchInput placeholder={t('keys.searchPlaceholder')}
                         onSearch={onFilterChange}
                         modelValue={filterSearch}
                         onChange={(v: any) => update({ filterSearch: v })} />
                     </div>
                     <div className="filter-field">
+                      <span className="input-label">{t('keys.group')}</span>
                       <Select value={filterGroupId} options={groupFilterOptions} onChange={onGroupFilterChange} />
                     </div>
                     <div className="filter-field">
+                      <span className="input-label">{t('common.status')}</span>
                       <Select value={filterStatus} options={statusFilterOptions} onChange={onStatusFilterChange} />
                     </div>
                     <div className="filter-actions">
@@ -1191,13 +1194,15 @@ export default function KeysView() {
                     </div> : null}
                 </div></Fragment>}
               bulkActions={selectedIds.length ? <div className="bulk-bar-card justify-between text-sm">
-                  <span className="font-medium text-gray-900 dark:text-white">{t('keys.bulkEdit.selectedCount', { count: selectedIds.length })}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium text-gray-900 dark:text-white">{t('keys.bulkEdit.selectedCount', { count: selectedIds.length })}</span>
+                    <button type="button" className="bulk-bar-link" onClick={() => update({ selectedIds: [] })}>{t('keys.bulkEdit.clearSelection')}</button>
+                  </div>
                   <div className="flex items-center gap-2">
                     <button className="btn btn-primary btn-sm"
                       disabled={loading}
                       data-test="bulk-edit-keys"
                       onClick={() => update({ showBulkEditModal: true })}>{t('keys.bulkEdit.title')}</button>
-                    <button className="btn btn-secondary btn-sm" onClick={() => update({ selectedIds: [] })}>{t('keys.bulkEdit.clearSelection')}</button>
                   </div>
                 </div> : undefined}
               table={<Fragment><DataTable className="workspace-table-viewport"

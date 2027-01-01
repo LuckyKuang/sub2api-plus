@@ -196,16 +196,17 @@ export default function OrdersPage() {
   return <>
     <div className="workspace-page">
       <PageHead title={t('nav.orderManagement')} />
-      <div className="card workspace-fixed p-4" data-test="admin-orders-filters">
+      <div className="card card-compact workspace-fixed p-4" data-test="admin-orders-filters">
         <div className="filter-bar">
           <div className="filter-field filter-field--search">
+            <span className="input-label">{t('common.search')}</span>
             <input value={orderSearch} onChange={event => { setOrderSearch(event.target.value); query.current.search = event.target.value; debounceLoadOrders() }}
               type="text" placeholder={t('payment.admin.searchOrders')} className="input" />
           </div>
-          <div className="filter-field"><Select value={filters.order_source} options={sourceFilters} onChange={value => changeFilter('order_source', String(value ?? ''), true)} /></div>
-          <div className="filter-field"><Select value={filters.status} options={statusFilterOptions} onChange={value => changeFilter('status', String(value ?? ''))} /></div>
-          <div className="filter-field"><Select value={filters.payment_type} options={paymentTypeFilterOptions} onChange={value => changeFilter('payment_type', String(value ?? ''))} /></div>
-          <div className="filter-field"><Select value={filters.order_type} options={orderTypeFilterOptions} onChange={value => changeFilter('order_type', String(value ?? ''))} /></div>
+          <div className="filter-field"><span className="input-label">{t('featureExtensions.orderSource')}</span><Select value={filters.order_source} options={sourceFilters} onChange={value => changeFilter('order_source', String(value ?? ''), true)} /></div>
+          <div className="filter-field"><span className="input-label">{t('common.status')}</span><Select value={filters.status} options={statusFilterOptions} onChange={value => changeFilter('status', String(value ?? ''))} /></div>
+          <div className="filter-field"><span className="input-label">{t('payment.orders.paymentMethod')}</span><Select value={filters.payment_type} options={paymentTypeFilterOptions} onChange={value => changeFilter('payment_type', String(value ?? ''))} /></div>
+          <div className="filter-field"><span className="input-label">{t('payment.admin.orderType')}</span><Select value={filters.order_type} options={orderTypeFilterOptions} onChange={value => changeFilter('order_type', String(value ?? ''))} /></div>
           <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
             <button onClick={() => void loadOrders()} disabled={ordersLoading} className="btn btn-secondary" title={t('common.refresh')}>
               <Icon name="refresh" size="md" className={ordersLoading ? 'animate-spin' : ''} />

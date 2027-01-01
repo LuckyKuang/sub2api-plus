@@ -61,7 +61,7 @@ describe('ImageTasksPage (1:1 legacy view)', () => {
   it('falls back from an unavailable requested mode and reports the reason', async () => {
     await renderUser(<ImageTasksPage />, '/image-tasks?mode=batch')
     expect(await screen.findByTestId('image-tasks-requested-unavailable')).toHaveTextContent('switched off')
-    expect(screen.getByRole('heading', { name: 'Standard' })).toBeInTheDocument()
+    expect(screen.queryByTestId('image-tasks-header')).not.toBeInTheDocument()
     expect(screen.queryByTestId('image-task-mode-batch')).not.toBeInTheDocument()
   })
 
@@ -96,6 +96,28 @@ describe('ImageTasksPage (1:1 legacy view)', () => {
     view.unmount()
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
     vi.useRealTimers()
+  })
+
+  it('merges the mode switch header into the query card above the filters when both modes are available', async () => {
+    mocks.modes.mockResolvedValue({ ordinary: ordinaryState, batch: { enabled: true, can_view: true, can_submit: false, reason: 'worker_disabled' } })
+    await renderUser(<ImageTasksPage />)
+    const header = await screen.findByTestId('image-tasks-header')
+    const query = header.closest('.table-page-query')
+    expect(query).not.toBeNull()
+    expect(query).toHaveClass('table-page-query--headed')
+    expect(query?.querySelector('.table-page-query-head')).toContainElement(header)
+    expect(query?.querySelector('[data-testid="async-image-platform-filter"]')).not.toBeNull()
+    expect(screen.getByTestId('image-task-mode-switcher')).toBeVisible()
+    expect(screen.getAllByTestId('image-tasks-header')).toHaveLength(1)
+  })
+
+  it('hides the whole mode header row when only one mode is available', async () => {
+    await renderUser(<ImageTasksPage />)
+    expect(await screen.findByTestId('async-image-platform-filter')).toBeInTheDocument()
+    expect(screen.queryByTestId('image-tasks-header')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('image-task-mode-switcher')).not.toBeInTheDocument()
+    expect(document.querySelector('.table-page-query-head')).toBeNull()
+    expect(document.querySelector('.table-page-query--headed')).toBeNull()
   })
 
   it('switches between granted modes and loads batch jobs for an eligible key', async () => {
@@ -177,14 +199,13 @@ describe('ImageTasksPage (1:1 legacy view)', () => {
       mocks.jobs.mockResolvedValue({ data: [batchJob('job-a', historyLabel)], has_more: false })
     }
     await renderUser(<ImageTasksPage />)
-    const header = await screen.findByTestId('image-tasks-header')
-    expect(screen.queryByTestId('image-task-mode-switcher')).not.toBeInTheDocument()
-    expect(header.querySelector('h2')).toHaveTextContent(mode === 'ordinary' ? 'Standard' : 'Batch')
+    expect(await screen.findByText(historyLabel)).toBeVisible()
     const panel = document.querySelector<HTMLElement>(`[data-testid="image-task-panel"][data-mode="${mode}"]`)!
     expect(panel.hidden).toBe(false)
-    expect(await screen.findByText(historyLabel)).toBeVisible()
+    expect(screen.queryByTestId('image-tasks-header')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('image-task-mode-switcher')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('image-tasks-readonly')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: new RegExp(createLabel) })).toBeDisabled()
-    expect(screen.getByTestId('image-tasks-readonly')).toHaveTextContent('switched off')
   })
 })
 

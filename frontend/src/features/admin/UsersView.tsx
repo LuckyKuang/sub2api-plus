@@ -1119,18 +1119,22 @@ export default function UsersView() {
     <>
       <TablePageLayout actions={<PageHead title={t('admin.users.title')} description={t('admin.users.description')} />} filters={<Fragment><div className="flex flex-wrap items-center gap-3">
                   <div className="filter-bar flex-1">
-                    <div className="filter-field filter-field--search relative">
-                      <Icon className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" name="search" size="md" />
-                      <input className="input pl-10"
-                        type="text"
-                        placeholder={t('admin.users.searchUsersShort')}
-                        title={t('admin.users.searchUsers')}
-                        aria-label={t('admin.users.searchUsers')}
-                        onInput={handleSearch}
-                        value={state.searchQuery ?? ''}
-                        onChange={($event: any) => { update({ searchQuery: $event.target.value }) }} />
+                    <div className="filter-field filter-field--search">
+                      <span className="input-label">{t('common.search')}</span>
+                      <div className="relative">
+                        <Icon className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" name="search" size="md" />
+                        <input className="input pl-10"
+                          type="text"
+                          placeholder={t('admin.users.searchUsersShort')}
+                          title={t('admin.users.searchUsers')}
+                          aria-label={t('admin.users.searchUsers')}
+                          onInput={handleSearch}
+                          value={state.searchQuery ?? ''}
+                          onChange={($event: any) => { update({ searchQuery: $event.target.value }) }} />
+                      </div>
                     </div>
                     {state.visibleFilters.has('role') ? <div className="filter-field">
+                        <span className="input-label">{t('admin.users.columns.role')}</span>
                         <Select options={[
                         { value: '', label: t('admin.users.allRoles') },
                         { value: 'admin', label: t('admin.users.admin') },
@@ -1141,6 +1145,7 @@ export default function UsersView() {
                           onChange={(v: any) => { update({ filters: { ...stateRef.current.filters, role: v } }); applyFilter() }} />
                       </div> : null}
                     {state.visibleFilters.has('status') ? <div className="filter-field">
+                        <span className="input-label">{t('admin.users.columns.status')}</span>
                         <Select options={[
                         { value: '', label: t('admin.users.allStatus') },
                         { value: 'active', label: t('common.active') },
@@ -1151,6 +1156,7 @@ export default function UsersView() {
                           onChange={(v: any) => { update({ filters: { ...stateRef.current.filters, status: v } }); applyFilter() }} />
                       </div> : null}
                     {state.visibleFilters.has('group') ? <div className="filter-field">
+                        <span className="input-label">{t('admin.users.columns.groups')}</span>
                         <Select options={groupFilterOptions}
                           searchable
                           creatable
@@ -1160,6 +1166,7 @@ export default function UsersView() {
                           onChange={(v: any) => { update({ filters: { ...stateRef.current.filters, group: v } }); applyFilter() }} />
                       </div> : null}
                     {state.visibleFilters.has('apiKeyGroup') ? <div className="filter-field">
+                        <span className="input-label">{t('admin.users.apiKeyGroupFilter')}</span>
                         <Select options={apiKeyGroupFilterOptions}
                           searchable
                           searchPlaceholder={t('admin.users.searchApiKeyGroups')}
@@ -1167,6 +1174,7 @@ export default function UsersView() {
                           onChange={(v: any) => { update({ filters: { ...stateRef.current.filters, apiKeyGroup: v } }); applyFilter() }} />
                       </div> : null}
                     {Object.entries(state.activeAttributeFilters).map(([attrId, value]) => (<Fragment key={attrId}>{state.visibleFilters.has(`attr_${attrId}`) ? <div className="filter-field relative">
+                          <span className="input-label">{getAttributeDefinitionName(Number(attrId))}</span>
                           {['text', 'textarea', 'email', 'url', 'date'].includes(getAttributeDefinition(Number(attrId))?.type || 'text') ? <input className="input w-full"
                               value={value}
                               onInput={(e) => updateAttributeFilter(Number(attrId), (e.target as HTMLInputElement).value)}
@@ -1256,7 +1264,10 @@ export default function UsersView() {
                   </div>
                 </div></Fragment>}
               bulkActions={selectedCount > 0 ? <div className="bulk-bar-card justify-between" data-test="users-bulk-actions">
-                <span className="text-sm font-medium text-primary-800 dark:text-primary-200">{t('adminConsole.selectedCount', { count: selectedCount })}</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium text-primary-800 dark:text-primary-200">{t('adminConsole.selectedCount', { count: selectedCount })}</span>
+                  <button type="button" className="bulk-bar-link" onClick={clearSelection}>{t('common.clearSelection')}</button>
+                </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button className="btn btn-secondary btn-sm" data-test="bulk-edit-limits" onClick={() => update({ showBulkEditModal: true })}>
                     <Icon name="users" size="md" />

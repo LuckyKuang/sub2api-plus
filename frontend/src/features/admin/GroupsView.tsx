@@ -3140,28 +3140,34 @@ function GroupsViewContent({ search }: { search: string }) {
     <>
       <TablePageLayout actions={<PageHead title={t('admin.groups.title')} description={t('admin.groups.description')} />} filters={<Fragment><div className="filter-bar">
                   <div className="filter-bar filter-bar--inline">
-                    <div className="filter-field filter-field--search relative">
-                      <Icon className="absolute left-3 top-1/2 -translate-y-1/2 surface-muted" name="search" size="md" />
-                      <input className="input pl-10"
-                        type="text"
-                        placeholder={t('admin.groups.searchGroups')}
-                        onInput={handleSearch}
-                        value={searchQuery ?? ''}
-                        onChange={($event: any) => { update({ searchQuery: $event.target.value }) }} />
+                    <div className="filter-field filter-field--search">
+                      <span className="input-label">{t('common.search')}</span>
+                      <div className="relative">
+                        <Icon className="absolute left-3 top-1/2 -translate-y-1/2 surface-muted" name="search" size="md" />
+                        <input className="input pl-10"
+                          type="text"
+                          placeholder={t('admin.groups.searchGroups')}
+                          onInput={handleSearch}
+                          value={searchQuery ?? ''}
+                          onChange={($event: any) => { update({ searchQuery: $event.target.value }) }} />
+                      </div>
                     </div>
                     <div className="filter-field">
+                      <span className="input-label">{t('common.platform')}</span>
                       <Select options={platformFilterOptions}
                         placeholder={t('admin.groups.allPlatforms')}
                         value={filters.platform}
                         onChange={(v: any) => { updateFilters({ platform: v }); loadGroups() }} />
                     </div>
                     <div className="filter-field">
+                      <span className="input-label">{t('common.status')}</span>
                       <Select options={statusOptions}
                         placeholder={t('admin.groups.allStatus')}
                         value={filters.status}
                         onChange={(v: any) => { updateFilters({ status: v }); loadGroups() }} />
                     </div>
                     {!isSimpleMode ? <div className="filter-field">
+                        <span className="input-label">{t('admin.groups.exclusiveFilter')}</span>
                         <Select options={exclusiveOptions}
                           placeholder={t('admin.groups.allGroups')}
                           value={filters.is_exclusive}

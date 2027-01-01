@@ -51,6 +51,7 @@ export default {
     },
     list: {
       selectedJobs: '已选择 {count} 个任务',
+      clearSelection: '清除选择',
       expandChildren: '展开 {n} 个子任务',
       collapseChildren: '收起子任务',
       childCount: '{n} 子任务',

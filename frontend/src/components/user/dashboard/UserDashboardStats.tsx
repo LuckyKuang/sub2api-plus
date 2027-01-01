@@ -178,7 +178,7 @@ export function UserDashboardStats({ section = 'all', workspace = false, stats, 
       </div>
     </div>}
     {showSummary && groupBalances.length > 0 && <div className={section === 'overview' ? '' : 'mt-3'} data-testid="dashboard-group-balances">
-      <GroupBalanceList balances={groupBalances} compact />
+      <GroupBalanceList balances={groupBalances} compact framed />
     </div>}
     {showPerformance && <section className="card card-enter" data-testid="dashboard-performance" aria-label={t('dashboard.performance')}>
       <div className="section-head">
@@ -198,7 +198,7 @@ export function UserDashboardStats({ section = 'all', workspace = false, stats, 
         <h3 className="card-title">{t('dashboard.platformBreakdown')}</h3>
         <span className="badge badge-primary">{t('dashboard.platformCount', { count: platformCount })}</span>
       </div>
-      <div className="section-body grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
+      <div className="section-body dashboard-platform-grid">
         {platformCards.map(item => <div key={item.platform} data-testid="platform-card" data-platform={item.platform}
           className={'surface-subcard min-w-0 p-3' + (item.isOther ? ' border-dashed' : '')}>
           <div className="flex items-center justify-between gap-2">

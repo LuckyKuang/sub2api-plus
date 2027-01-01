@@ -99,7 +99,7 @@ export default {
       title: '批量编辑',
       selectedCount: '已选择 {count} 个密钥',
       selectKey: '选择密钥 {name}',
-      clearSelection: '取消选择',
+      clearSelection: '清除选择',
       hint: '勾选需要修改的字段，未勾选的字段保持原值。',
       limitHint: '输入 0 表示不限制；已用额度保持不变。',
       ipHint: '每行一个 IP 或 CIDR；留空将清空所选密钥的此项名单。',

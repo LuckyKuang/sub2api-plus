@@ -8,7 +8,7 @@ import { NumberFlowValue } from '@/components/common/NumberFlowValue'
 import { useAppStore } from '@/stores/app'
 import { hasPeakRate as groupHasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
 import { currencySymbol, planValiditySuffix } from '@/features/payment/paymentUtils'
-import { platformBadgeLightClass, platformBorderClass, platformTextClass, platformIconClass, platformDiscountClass, platformLabel } from '@/utils/platformColors'
+import { platformBadgeLightClass, platformTextClass, platformIconClass, platformDiscountClass, platformLabel } from '@/utils/platformColors'
 import { PlanModelCatalog } from './PlanModelCatalog'
 import './SubscriptionPlanCard.css'
 
@@ -79,8 +79,11 @@ export function SubscriptionPlanCard({ plan, activeSubscriptions, catalog, recom
   const peak = groupHasPeakRate(plan)
   const modelScopeLabels = platform === 'antigravity' && plan.supported_model_scopes?.length ? plan.supported_model_scopes.map(s => MODEL_SCOPE_LABELS[s] || s) : []
 
-  return <div className={cx('subscription-plan-card card group relative flex min-w-0 flex-col overflow-hidden transition-all', recommended && 'subscription-plan-recommended', catalog && 'subscription-plan-catalog', 'hover:shadow-xl hover:-translate-y-0.5', platformBorderClass(platform))}>
-    {recommended && <span className="plan-recommended-badge" aria-hidden="true"><Icon name="sparkles" size="xs" /></span>}
+  return <div className={cx('subscription-plan-card card group relative flex min-w-0 flex-col overflow-hidden transition-all', recommended && 'subscription-plan-recommended', catalog && 'subscription-plan-catalog', 'hover:shadow-xl hover:-translate-y-0.5')}>
+    {recommended && <span className="plan-recommended-badge">
+      <Icon name="sparkles" size="xs" />
+      <span className="plan-recommended-text">{t('payment.planCard.recommended')}</span>
+    </span>}
     <div className="plan-content flex min-w-0 flex-1 flex-col p-3.5">
       {/* Header: name + badge + price */}
       <div className="plan-header mb-2.5 flex items-start justify-between gap-2">

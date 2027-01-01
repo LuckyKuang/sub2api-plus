@@ -29,12 +29,6 @@
   -webkit-backdrop-filter: blur(14px);
 }
 
-.home-nav-logo {
-  background-color: var(--surface-soft);
-  border-color: rgb(var(--console-accent-500, 79 70 229) / 30%);
-  background-image: linear-gradient(135deg, rgb(var(--console-accent-500, 79 70 229) / calc(.14 * var(--console-card-alpha, 1))), transparent 70%);
-}
-
 .home-container {
   width: 100%;
   padding-inline: 16px;

@@ -54,10 +54,10 @@ export default function LegalDocumentPage() {
     {doc.content_md?.trim() ? <SafeMarkdown headingIds className="legal-document-content space-y-4 leading-7 [overflow-wrap:anywhere] [&_a]:text-primary-600 [&_a]:underline [&_h1]:mt-8 [&_h1]:mb-4 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:mt-7 [&_h2]:mb-3 [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:text-xl [&_h3]:font-semibold [&_li]:surface-muted [&_ol]:mb-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:surface-muted [&_pre]:my-5 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:surface-inset [&_pre]:p-4 [&_table]:my-5 [&_table]:block [&_table]:w-full [&_table]:overflow-x-auto [&_table]:border-collapse [&_td]:border [&_td]:border-[var(--surface-edge)] [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:border-[var(--surface-edge)] [&_th]:bg-[var(--surface-soft)] [&_th]:px-3 [&_th]:py-2 [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6" content={doc.content_md} /> : <p className="rounded-xl border border-dashed border-[var(--surface-edge)] surface-inset px-6 py-14 text-center text-sm surface-muted">{t('legal.empty')}</p>}
   </article> : null
   return <div className="home-page flex min-h-screen flex-col gap-[var(--shell-gap)] p-[var(--shell-gutter)] text-gray-900 dark:text-white">
-    <header className="card sticky top-[var(--shell-inset-top)] z-20">
+    <header className="card card-compact sticky top-[var(--shell-inset-top)] z-20">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
         <Link to="/home" className="flex min-w-0 items-center gap-3">
-          <span className="home-nav-logo flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border p-1">
+          <span className="home-nav-logo flex h-9 w-9 shrink-0 items-center justify-center">
             {settings && <img src={logo || '/logo.svg'} alt="Logo" className="h-full w-full object-contain" />}
           </span>
           <span className="truncate text-base font-semibold text-gray-950 dark:text-white">{settings && (settings.site_name || 'Sub2API Plus')}</span>

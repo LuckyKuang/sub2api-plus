@@ -178,17 +178,22 @@ export default function AffiliateRecordsPage({ type }: { type: RecordType }) {
     <TablePageLayout
       actions={<PageHead title={pageHead.title} description={pageHead.description} />}
       filters={<div className="filter-bar">
-        <div className="filter-field filter-field--search relative">
-          <Icon name="search" size="md" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input value={filters.search} onChange={event => { setFilter({ search: event.target.value }); debounceLoad() }} type="text" className="input pl-10" placeholder={t('admin.affiliates.records.searchPlaceholder')} />
+        <div className="filter-field filter-field--search">
+          <span className="input-label">{t('common.search')}</span>
+          <div className="relative">
+            <Icon name="search" size="md" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input value={filters.search} onChange={event => { setFilter({ search: event.target.value }); debounceLoad() }} type="text" className="input pl-10" placeholder={t('admin.affiliates.records.searchPlaceholder')} />
+          </div>
         </div>
         <div className="filter-field filter-field--date">
+          <span className="input-label">{t('admin.affiliates.records.startAt')}</span>
           <DateTimePicker aria-label={t('admin.affiliates.records.startAt')} value={filters.start_at} type="date" onChange={value => { setFilter({ start_at: value }); reloadFromFirstPage() }} />
         </div>
         <div className="filter-field filter-field--date">
+          <span className="input-label">{t('admin.affiliates.records.endAt')}</span>
           <DateTimePicker aria-label={t('admin.affiliates.records.endAt')} value={filters.end_at} type="date" onChange={value => { setFilter({ end_at: value }); reloadFromFirstPage() }} />
         </div>
-        <button className="btn btn-secondary px-2 md:px-3" disabled={loading} title={t('common.refresh')} onClick={() => void loadRecords()}>
+        <button className="btn btn-secondary px-2 md:px-3 ml-auto" disabled={loading} title={t('common.refresh')} onClick={() => void loadRecords()}>
           <Icon name="refresh" size="md" className={loading ? 'animate-spin' : ''} />
         </button>
       </div>}

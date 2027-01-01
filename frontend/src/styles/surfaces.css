@@ -22,15 +22,18 @@
 }
 /* Surface roles keep their shape even when older callers carry rounded utilities. */
 :root :is(.card, .glass, .glass-card, .card-glass, .glass-surface, .surface-card, .stat-card, .subscription-plan-card) { border-radius: var(--surface-radius-card); }
-/* Zone containers own the outermost curve; business cards keep the card
-   radius. The nav card and the settings catalog are container-level cards
-   (24px); the brand card, list cards (query / table / pagination) and usage
-   cards are 18px cards. */
+/* Transparent layout wrappers own geometry only and paint no radius of their
+   own, so they never clip the cards inside them into mismatched corners.
+   The nav card and the settings catalog are container-level cards (24px);
+   the brand card, table cards and content cards are 18px cards; single-row
+   bars (query, pagination, tabs, toolbars, page actions) use the container
+   radius (24px) so their corners match the rounded shell language. */
 :root :is(.workspace-page, .workspace-scroll, .workspace-stack, .workspace-clip,
-  .layout-section-scrollable, .table-page-layout, .app-main, .app-page) { border-radius: var(--surface-radius); }
+  .layout-section-scrollable, .table-page-layout, .app-main, .app-page):not(.card, .glass-surface, .surface-card, .shell-surface, .workspace-shell) { border-radius: 0; }
 :root :is(.sidebar-panel, .settings-tabs-shell) { border-radius: var(--surface-radius); }
-:root :is(.table-page-query, .table-scroll-container, .table-page-pagination, .pagination-card,
-  .workspace-table-card, .page-head-card, .sidebar-header) { border-radius: var(--surface-radius-card); }
+:root :is(.table-scroll-container, .workspace-table-card, .sidebar-header) { border-radius: var(--surface-radius-card); }
+:root :is(.table-page-query, .table-page-pagination, .pagination-card, .page-head-card,
+  .workspace-tabs:not(.workspace-tabs--embedded), .card-compact) { border-radius: var(--surface-radius); }
 :root .surface-panel { border-radius: var(--surface-radius-panel); }
 :root :is(.card, .glass, .glass-card, .card-glass, .glass-surface, .shell-surface,
   .surface-card, .surface-panel, .stat-card, .settings-tabs-shell,
@@ -45,6 +48,15 @@
   border: 1px solid var(--surface-edge);
   background-color: var(--surface-solid);
   box-shadow: var(--surface-shadow);
+}
+/* A pagination card nested inside a card or the T1 pagination wrapper is
+   flattened into its owner: the owner owns the only border, fill and radius. */
+:root :is(.app-main, .dialog-container, .modal-content) :is(.card, .surface-card, .glass-surface, .table-page-pagination) .pagination-card {
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
 }
 :root .app-main :is(.workspace-page, .workspace-body, .workspace-stack, .workspace-scroll):not(.card, .glass-surface, .surface-card, .shell-surface, .workspace-shell) {
   border: 0;

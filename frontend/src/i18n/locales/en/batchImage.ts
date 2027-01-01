@@ -51,6 +51,7 @@ export default {
     },
     list: {
       selectedJobs: 'Selected {count} job | Selected {count} jobs',
+      clearSelection: 'Clear selection',
       expandChildren: 'Expand {n} subtask | Expand {n} subtasks',
       collapseChildren: 'Collapse subtasks',
       childCount: '{n} subtask | {n} subtasks',

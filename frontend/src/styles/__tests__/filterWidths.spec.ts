@@ -70,11 +70,19 @@ describe('data-table filter widths', () => {
     expect(rootToken('--filter-gap')).toBe('8px')
   })
 
-  it('gives every filter control the same fixed width on desktop', () => {
-    expect(find(desktop, '.filter-field', 'width')?.value).toBe('var(--filter-control-width)')
-    expect(find(desktop, '.filter-field--search', 'width')?.value).toBe('var(--filter-search-width)')
+  it('keeps every filter control at its shared width beside an inline label', () => {
+    expect(find(all, '.filter-field > div:not(.absolute)', 'flex')?.value).toBe('1 1 var(--filter-control-width)')
+    expect(find(all, '.filter-field--search > div:not(.absolute)', 'flex-basis')?.value).toBe('var(--filter-search-width)')
     // Date ranges are the only wider sibling: they show two dates.
-    expect(find(desktop, '.filter-field--date', 'width')?.value).toBe('var(--filter-date-width)')
+    expect(find(all, '.filter-field--date > div:not(.absolute)', 'flex-basis')?.value).toBe('var(--filter-date-width)')
+  })
+
+  it('keeps the label and its colon on the same line as the control', () => {
+    expect(find(all, '.filter-field', 'flex-direction')?.value).toBe('row')
+    expect(find(all, '.filter-field', 'align-items')?.value).toBe('center')
+    expect(find(all, '.filter-field > .input-label', 'margin-bottom')?.value).toBe('0')
+    expect(find(all, '.filter-field > .input-label', 'white-space')?.value).toBe('nowrap')
+    expect(find(all, '.filter-field > .input-label::after', 'content')?.value).toBe("':'")
   })
 
   it('fills the field with the control instead of letting the field follow content', () => {
@@ -84,11 +92,11 @@ describe('data-table filter widths', () => {
     expect(find(desktop, selector, 'width')?.value).toBe('100%')
   })
 
-  it('lays the row out as one wrapping flex row with a shared gap', () => {
+  it('lays the row out as one non-wrapping flex row with a shared gap', () => {
     expect(find(all, '.filter-bar', 'display')?.value).toBe('flex')
-    expect(find(all, '.filter-bar', 'flex-wrap')?.value).toBe('wrap')
+    expect(find(all, '.filter-bar', 'flex-wrap')?.value).toBe('nowrap')
     expect(find(all, '.filter-bar', 'gap')?.value).toBe('var(--filter-gap)')
-    expect(find(all, '.filter-field', 'flex')?.value).toBe('0 0 auto')
+    expect(find(all, '.filter-field', 'display')?.value).toBe('flex')
     expect(find(all, '.filter-field', 'min-width')?.value).toBe('0')
   })
 
@@ -99,12 +107,12 @@ describe('data-table filter widths', () => {
 
   it('never applies the field width outside a filter field', () => {
     // Forms, dialogs and settings pages keep their own control sizing.
-    const sizedRules = all.filter(entry => entry.prop === 'width' && [
+    const sizedRules = all.filter(entry => ['flex', 'flex-basis', 'width'].includes(entry.prop) && [
       'var(--filter-control-width)', 'var(--filter-search-width)', 'var(--filter-date-width)',
-    ].includes(entry.value))
+    ].some(token => entry.value.includes(token)))
     expect(sizedRules.length).toBeGreaterThan(0)
     for (const entry of sizedRules) {
-      expect(entry.selector.split(',').every(selector => /^\.filter-field(?:--[\w-]+)?$/.test(selector.trim())), entry.selector).toBe(true)
+      expect(entry.selector.split(',').every(selector => selector.trim().startsWith('.filter-field')), entry.selector).toBe(true)
     }
   })
 

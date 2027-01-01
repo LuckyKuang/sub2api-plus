@@ -580,8 +580,10 @@ export default function SubscriptionsPage() {
   const shouldCollapseFilters = isMobileLayout && 4 >= 3
   const activeFilterCount = filterUserKeyword.trim() ? 1 : 0
   return <div className={'table-page-layout workspace-page' + (isMobileLayout ? ' mobile-mode' : '')}>
-    <div className="layout-section-fixed workspace-fixed">
+    <div className="table-page-head workspace-fixed layout-section-fixed">
       <PageHead title={t('admin.subscriptions.title')} description={t('admin.subscriptions.description')} />
+    </div>
+    <section className="table-page-query workspace-fixed layout-section-fixed">
       {shouldCollapseFilters ? <button type="button" className="mobile-filters-toggle" aria-expanded={mobileFiltersExpanded} onClick={() => setMobileFiltersExpanded(value => !value)}>
         <span className="flex items-center gap-2 font-medium">
           <Icon name="filter" size="sm" />
@@ -593,14 +595,17 @@ export default function SubscriptionsPage() {
           <Icon name="chevronDown" size="sm" className={'transition-transform duration-200' + (mobileFiltersExpanded ? ' rotate-180' : '')} />
         </span>
       </button> : null}
-      <div className={shouldCollapseFilters ? 'mt-3' + (mobileFiltersExpanded ? '' : ' mobile-filters-collapsed') : undefined}>
+      <div className={'table-page-filters' + (shouldCollapseFilters ? ' mt-3' : '') + (shouldCollapseFilters && !mobileFiltersExpanded ? ' mobile-filters-collapsed' : '')}>
       <div className="filter-bar">
         <div className="filter-bar filter-bar--inline">
-          <div className="filter-field filter-field--search relative" data-filter-user-search ref={filterSearchRef}>
-            <Icon name="search" size="md" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input value={filterUserKeyword} type="text" placeholder={t('admin.users.searchUsersShort')} title={t('admin.users.searchUsers')} aria-label={t('admin.users.searchUsers')}
-              className="input pl-10 pr-8" onChange={event => onFilterUserInput(event.target.value)} onFocus={() => setShowFilterUserDropdown(true)} />
-            {selectedFilterUser ? <button type="button" onClick={clearFilterUser} title={t('common.clear')} className="absolute right-2 top-1/2 -translate-y-1/2 hover:text-gray-600 dark:hover:text-gray-300 surface-control surface-muted"><Icon name="x" size="sm" strokeWidth={2} /></button> : null}
+          <div className="filter-field filter-field--search" data-filter-user-search ref={filterSearchRef}>
+            <span className="input-label">{t('common.search')}</span>
+            <div className="relative">
+              <Icon name="search" size="md" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input value={filterUserKeyword} type="text" placeholder={t('admin.users.searchUsersShort')} title={t('admin.users.searchUsers')} aria-label={t('admin.users.searchUsers')}
+                className="input pl-10 pr-8" onChange={event => onFilterUserInput(event.target.value)} onFocus={() => setShowFilterUserDropdown(true)} />
+              {selectedFilterUser ? <button type="button" onClick={clearFilterUser} title={t('common.clear')} className="absolute right-2 top-1/2 -translate-y-1/2 hover:text-gray-600 dark:hover:text-gray-300 surface-control surface-muted"><Icon name="x" size="sm" strokeWidth={2} /></button> : null}
+            </div>
             {showFilterUserDropdown && (filterUserResults.length > 0 || filterUserKeyword) ? <div className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-[var(--surface-edge)] shadow-lg surface-panel">
               {filterUserLoading ? <div className="px-4 py-3 text-sm surface-muted">{t('common.loading')}</div>
                 : filterUserResults.length === 0 && filterUserKeyword ? <div className="px-4 py-3 text-sm surface-muted">{t('common.noOptionsFound')}</div>
@@ -609,9 +614,9 @@ export default function SubscriptionsPage() {
                   </button>)}
             </div> : null}
           </div>
-          <div className="filter-field"><Select value={filters.status} options={statusOptions} placeholder={t('admin.subscriptions.allStatus')} onChange={value => applyFilters({ status: String(value ?? '') })} /></div>
-          <div className="filter-field"><Select value={filters.groupId} options={groupOptions} placeholder={t('admin.subscriptions.allGroups')} onChange={value => applyFilters({ groupId: String(value ?? '') })} /></div>
-          <div className="filter-field"><Select value={filters.platform} options={platformFilterOptions} placeholder={t('admin.subscriptions.allPlatforms')} onChange={value => applyFilters({ platform: String(value ?? '') })} /></div>
+          <div className="filter-field"><span className="input-label">{t('common.status')}</span><Select value={filters.status} options={statusOptions} placeholder={t('admin.subscriptions.allStatus')} onChange={value => applyFilters({ status: String(value ?? '') })} /></div>
+          <div className="filter-field"><span className="input-label">{t('common.group')}</span><Select value={filters.groupId} options={groupOptions} placeholder={t('admin.subscriptions.allGroups')} onChange={value => applyFilters({ groupId: String(value ?? '') })} /></div>
+          <div className="filter-field"><span className="input-label">{t('common.platform')}</span><Select value={filters.platform} options={platformFilterOptions} placeholder={t('admin.subscriptions.allPlatforms')} onChange={value => applyFilters({ platform: String(value ?? '') })} /></div>
         </div>
         <div className="filter-actions">
           <button onClick={() => void subscriptions.refetch()} disabled={loading} className="btn btn-secondary" title={t('common.refresh')}>
@@ -652,19 +657,20 @@ export default function SubscriptionsPage() {
         </div>
       </div>
       </div>
-    </div>
-    {selectedIds.length > 0 ? <div className="layout-section-fixed workspace-fixed">
-      <div className="bulk-bar-card flex-col items-stretch gap-2" data-test="subscription-bulk-actions">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-2 text-sm font-medium text-primary-800 dark:text-primary-200">{t('admin.subscriptions.bulk.selected', { count: selectedIds.length })}</span>
-          {bulkActions.map(action => <button key={action} type="button" className={action === 'revoke' ? 'btn btn-danger btn-sm' : 'btn btn-secondary btn-sm'} data-test={`bulk-${action}`} disabled={loading || bulkTargets[action].length === 0} onClick={() => openBulkAction(action)}>
-            {t(`admin.subscriptions.bulk.${action}`)} ({bulkTargets[action].length})
-          </button>)}
-          <button type="button" className="btn btn-secondary btn-sm" onClick={clearSelection}>{t('admin.subscriptions.bulk.clearSelection')}</button>
+      {selectedIds.length > 0 ? <div className="table-page-bulk">
+        <div className="bulk-bar-card justify-between" data-test="subscription-bulk-actions" title={t('admin.subscriptions.bulk.selectionHint')}>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-medium text-primary-800 dark:text-primary-200">{t('admin.subscriptions.bulk.selected', { count: selectedIds.length })}</span>
+            <button type="button" className="bulk-bar-link" onClick={clearSelection}>{t('admin.subscriptions.bulk.clearSelection')}</button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {bulkActions.map(action => <button key={action} type="button" className={action === 'revoke' ? 'btn btn-danger btn-sm' : 'btn btn-secondary btn-sm'} data-test={`bulk-${action}`} disabled={loading || bulkTargets[action].length === 0} onClick={() => openBulkAction(action)}>
+              {t(`admin.subscriptions.bulk.${action}`)} ({bulkTargets[action].length})
+            </button>)}
+          </div>
         </div>
-        <p className="text-xs surface-muted">{t('admin.subscriptions.bulk.selectionHint')}</p>
-      </div>
-    </div> : null}
+      </div> : null}
+    </section>
     <div className="layout-section-scrollable workspace-scroll">
       <div className="card table-scroll-container workspace-shell workspace-table-card">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden" aria-busy={loading}>

@@ -290,4 +290,26 @@ describe('OpsDashboardHeader controls and layout modes', () => {
     expect(overviewCard.parentElement).toBe(systemGrid.parentElement)
     expect(systemGrid.querySelectorAll('.surface-subcard')).toHaveLength(6)
   })
+
+  // Layout: workspace toolbar mirrors the admin Usage query card in two rows without
+  // reordering the platform, group and time-range controls for keyboard/assistive tech.
+  it('renders the workspace toolbar as a usage-style query card with stable filter order', async () => {
+    renderHeader({ workspace: true, navigation: <div data-testid="ops-nav-slot">nav-slot</div> })
+    const toolbar = screen.getByTestId('ops-toolbar')
+    expect(toolbar).toHaveClass('ops-workspace-header')
+    expect(within(toolbar).getByTestId('ops-nav-slot')).toBeInTheDocument()
+    expect(within(toolbar).getByText('admin.ops.toolbar.platform')).toBeInTheDocument()
+    expect(within(toolbar).getByText('admin.ops.toolbar.group')).toBeInTheDocument()
+    expect(within(toolbar).getByText('admin.ops.toolbar.timeRange:')).toBeInTheDocument()
+    expect(screen.getAllByRole('combobox').map(element => element.id)).toEqual([
+      'ops-platform-filter',
+      'ops-group-filter',
+      'ops-time-range-filter',
+    ])
+    expect(within(toolbar).getByTestId('ops-refresh')).toBeInTheDocument()
+    expect(within(toolbar).getByTitle('admin.ops.alertRules.title')).toBeInTheDocument()
+    expect(within(toolbar).getByTitle('admin.ops.settings.title')).toBeInTheDocument()
+    expect(within(toolbar).getByTitle('admin.ops.fullscreen.enter')).toBeInTheDocument()
+    await waitFor(() => expect(api.groups).toHaveBeenCalled())
+  })
 })

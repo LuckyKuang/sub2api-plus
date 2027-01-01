@@ -5,25 +5,13 @@
 .subscription-plan-card {
   background-image: linear-gradient(140deg, rgb(var(--console-accent-500, 79 70 229) / calc(.04 * var(--console-card-alpha, 1))), transparent 55%);
 }
-
-.subscription-plan-card::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 3px;
-  background-image: var(--brand-gradient);
-  opacity: .55;
-  pointer-events: none;
+/* Plan cards read as surfaces on the canvas: no outer border or top rail. */
+:root .subscription-plan-card.card {
+  border: 0;
 }
 
 .subscription-plan-card.subscription-plan-recommended {
-  border-color: rgb(var(--console-accent-500, 79 70 229) / 55%);
-  box-shadow: 0 0 0 1px rgb(var(--console-accent-500, 79 70 229) / 35%), 0 18px 40px -24px rgb(var(--console-accent-500, 79 70 229) / 60%);
-}
-
-.subscription-plan-recommended::before {
-  height: 4px;
-  opacity: 1;
+  box-shadow: 0 18px 40px -24px rgb(var(--console-accent-500, 79 70 229) / 60%);
 }
 
 .plan-recommended-badge {
@@ -34,18 +22,39 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 20px;
+  gap: 4px;
+  min-width: 64px;
+  height: 24px;
+  padding: 0 10px 0 8px;
   transform: translateX(-50%);
   border-bottom-right-radius: var(--surface-radius-tag);
   border-bottom-left-radius: var(--surface-radius-tag);
   background-image: var(--brand-gradient);
   color: #ffffff;
-  box-shadow: 0 8px 18px -10px rgb(var(--console-accent-500, 79 70 229) / 70%);
+  box-shadow: 0 10px 20px -12px rgb(var(--console-accent-500, 79 70 229) / 85%), inset 0 -1px 0 rgb(255 255 255 / 25%);
+}
+.plan-recommended-badge > svg {
+  width: 14px;
+  height: 14px;
+}
+.plan-recommended-text {
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  color: transparent;
+  background-image: linear-gradient(180deg, #ffffff 20%, #ffe6f3 75%, #ffd0e6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1px 1px rgb(120 20 80 / 45%));
+  transform: translateY(-0.5px);
 }
 
 .subscription-plan-recommended .plan-content {
-  padding-top: 26px;
+  padding-top: 30px;
 }
 
 @media (min-width: 1024px) {
@@ -69,7 +78,7 @@
   }
 
   .subscription-plan-catalog.subscription-plan-recommended .plan-content {
-    padding-top: 22px;
+    padding-top: 30px;
   }
 
   .subscription-plan-catalog .plan-quota {

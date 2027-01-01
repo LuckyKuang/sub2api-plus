@@ -19,7 +19,6 @@ import ProfileTotpCard from '@/components/user/profile/ProfileTotpCard'
 import ProfilePasskeyCard from '@/components/user/profile/ProfilePasskeyCard'
 import { PageHead } from '@/components/layout/PageHead'
 import { useSupportReadonlyDom } from '@/lib/supportReadonlyDom'
-import './profilePage.css'
 
 export default function ProfilePage({ className }: { className?: string } = {}) {
   useSupportReadonlyDom()

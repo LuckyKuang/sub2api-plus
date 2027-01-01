@@ -20,26 +20,44 @@
 .table-page-head:empty { display: none; }
 
 /* 2) Query card: filters/search/actions, with the bulk selection bar attached
-   inside its bottom edge (same card). */
+   inside its bottom edge (same card). Overflow stays visible so toolbar
+   dropdown menus can escape the card instead of being clipped. */
 .table-page-query {
   display: flex;
   flex: none;
   flex-direction: column;
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
   padding: 12px 16px;
   border: 1px solid var(--surface-edge);
-  border-radius: var(--surface-radius-card);
+  border-radius: var(--surface-radius);
   background-color: var(--surface-solid);
   box-shadow: var(--surface-shadow);
 }
 .table-page-filters { min-width: 0; }
 
+/* Optional header row (e.g. image-task mode bar) shares the query card: the
+   header sits on top with a divider, filters keep their own inset below. */
+.table-page-layout .table-page-query.table-page-query--headed {
+  padding: 0;
+  border-radius: var(--surface-radius-card);
+}
+.table-page-query-head {
+  display: flex;
+  align-items: center;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--surface-edge);
+}
+.table-page-query--headed > .table-page-filters { padding: 12px 16px; }
+
+/* Bulk selection bar: attached bottom row of the query card — same surface,
+   full-bleed width, 1px divider above and bottom corners shared with the card. */
 .table-page-bulk {
-  margin: 10px -16px -12px;
+  margin: 12px -16px -12px;
   padding: 10px 16px;
   border-top: 1px solid var(--surface-edge);
 }
+.table-page-query--headed > .table-page-bulk { margin: 0; }
 .table-page-bulk > .bulk-bar-card {
   padding: 0;
   border: 0;
@@ -109,7 +127,7 @@
   flex: none;
   padding: 8px 16px;
   border: 1px solid var(--surface-edge);
-  border-radius: var(--surface-radius-card);
+  border-radius: var(--surface-radius);
   background-color: var(--surface-solid);
   box-shadow: var(--surface-shadow);
   container-name: table-page-pagination;
@@ -130,7 +148,12 @@
    same card and the filters fold behind the toggle. */
 .table-page-layout.mobile-mode { flex: none; }
 .table-page-layout.mobile-mode .table-page-query { padding: 10px 12px; }
+.table-page-layout.mobile-mode .table-page-query.table-page-query--headed { padding: 0; }
+.table-page-layout.mobile-mode .table-page-query-head { padding: 12px 16px; }
+.table-page-layout.mobile-mode .table-page-query--headed > .table-page-filters { padding: 10px 12px; }
+.table-page-layout.mobile-mode .table-page-query--headed > .mobile-filters-toggle { width: auto; margin: 10px 12px 0; }
 .table-page-layout.mobile-mode .table-page-bulk { margin: 10px -12px -10px; padding: 10px 12px; }
+.table-page-layout.mobile-mode .table-page-query--headed > .table-page-bulk { margin: 0; }
 .table-page-layout.mobile-mode .layout-section-scrollable { flex: none; }
 .table-page-layout.mobile-mode .table-scroll-container { flex: none; }
 .table-page-layout.mobile-mode .table-wrapper { flex: none; overflow-x: auto; }

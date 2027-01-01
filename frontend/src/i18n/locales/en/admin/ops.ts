@@ -2,6 +2,11 @@ export default {
     ops: {
       title: 'Ops Monitoring',
       description: 'Operational monitoring and troubleshooting',
+      toolbar: {
+        platform: 'Platform',
+        group: 'Group',
+        timeRange: 'Time Range'
+      },
       // Dashboard
       systemHealth: 'System Health',
       outputTps: 'Per-request output TPS',

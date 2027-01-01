@@ -212,21 +212,23 @@ describe('shared transparent surface rendering', () => {
     container.remove()
   })
 
-  // The radius ladder is concentric: every inner curve sits strictly inside its
-  // clipping ancestor, so no scrollport can cut a corner mid-arc.
-  it('keeps every zone container curve outside the curves of the cards nested in it', () => {
-    const container = fixture('<main class="app-main"><div class="workspace-page"><div class="workspace-scroll"><section class="card"><article class="card"></article></section></div></div><div class="table-page-layout"><div class="layout-section-fixed"><div class="card"></div></div><div class="layout-section-scrollable"><div class="card table-scroll-container"><div class="card"></div></div></div></div><footer class="pagination-card"></footer></main>')
+  // Transparent layout wrappers paint no radius of their own, so they never
+  // clip the corners of the cards inside them; single-row bars take the 24px
+  // container radius while table and content cards keep the 18px card radius.
+  it('keeps transparent layout wrappers radius-free so nested cards keep their own corners', () => {
+    const container = fixture('<main class="app-main"><div class="workspace-page"><div class="workspace-scroll"><section class="card"><article class="card"></article></section></div></div><div class="table-page-layout"><div class="layout-section-fixed"><div class="table-page-query"></div></div><div class="layout-section-scrollable"><div class="card table-scroll-container"><div class="card"></div></div></div><div class="table-page-pagination"><div class="pagination-card"></div></div></div></main>')
     document.body.append(container)
-    const containers = container.querySelectorAll<HTMLElement>('.workspace-page, .workspace-scroll, .table-page-layout, .layout-section-scrollable, .pagination-card, .app-main')
-    expect(containers.length).toBeGreaterThan(0)
-    for (const element of containers) {
-      const outer = resolveRadius(lastValue(declarationsFor(element), 'border-radius'))
-      expect(Number.isFinite(outer), `${element.className} has a zone radius`).toBe(true)
-      for (const card of element.querySelectorAll<HTMLElement>(':scope .card')) {
-        const inner = resolveRadius(lastValue(declarationsFor(card), 'border-radius'))
-        expect(inner, `${element.className} >= ${card.className}`).toBeLessThanOrEqual(outer)
-      }
+    const wrappers = container.querySelectorAll<HTMLElement>('.app-main, .workspace-page, .workspace-scroll, .table-page-layout, .layout-section-scrollable')
+    expect(wrappers.length).toBeGreaterThan(0)
+    for (const element of wrappers) {
+      const radius = resolveRadius(lastValue(declarationsFor(element), 'border-radius'))
+      expect(radius, `${element.className} paints no radius`).toBe(0)
     }
+    expect(resolveRadius(lastValue(declarationsFor(container.querySelector('.table-page-query')!), 'border-radius'))).toBe(24)
+    expect(resolveRadius(lastValue(declarationsFor(container.querySelector('.table-page-pagination')!), 'border-radius'))).toBe(24)
+    expect(resolveRadius(lastValue(declarationsFor(container.querySelector('.table-scroll-container')!), 'border-radius'))).toBe(18)
+    // The pager inside the pagination bar is flattened into its owner.
+    expect(resolveRadius(lastValue(declarationsFor(container.querySelector('.table-page-pagination .pagination-card')!), 'border-radius'))).toBe(0)
     container.remove()
   })
 })

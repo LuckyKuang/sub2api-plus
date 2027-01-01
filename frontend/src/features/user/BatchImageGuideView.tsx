@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Fragment, useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cls, sty } from '@/utils/classNames'
 import { Portal } from '@/components/common/overlay'
@@ -135,6 +135,7 @@ type BatchImageTextKey =
   | 'errorReference'
 
 interface Props { embedded?: boolean; canSubmit?: boolean
+  embeddedHeader?: ReactNode
   className?: string
   ref?: any
   [key: `on${string}`]: ((...args: any[]) => void) | undefined
@@ -2011,26 +2012,30 @@ API 调用规范：
   return (
     <>
       <div className={cls("image-task-embedded", props.className)}>
-              <TablePageLayout filters={<Fragment><div className="flex flex-col gap-2.5">
+              <TablePageLayout header={props.embeddedHeader} filters={<Fragment><div className="flex flex-col gap-2.5">
                     <div className="flex flex-col gap-2.5 2xl:flex-row 2xl:items-center 2xl:justify-between">
                       <div className="filter-bar w-full 2xl:w-auto">
                         <div className="filter-field filter-field--search">
+                          <span className="input-label">{t('common.search')}</span>
                           <SearchInput placeholder={t('batchImage.filters.searchTaskName')}
                             onSearch={applyFilters}
                             modelValue={filters.taskName}
                             onChange={(v: any) => updateFilters({ taskName: v })} />
                         </div>
                         <div className="filter-field">
+                          <span className="input-label">{t('batchImage.columns.apiKey')}</span>
                           <Select options={apiKeyFilterOptions}
                                                         value={filters.apiKeyId}
                             onChange={v => { updateFilters({ apiKeyId: String(v) }); applyFilters() }} />
                         </div>
                         <div className="filter-field">
+                          <span className="input-label">{t('common.status')}</span>
                           <Select options={statusFilterOptions}
                                                         value={filters.status}
                             onChange={v => { updateFilters({ status: String(v) }); applyFilters() }} />
                         </div>
                         <div className="filter-field">
+                          <span className="input-label">{t('common.downloadStatus')}</span>
                           <Select options={downloadFilterOptions}
                                                         value={filters.downloaded}
                             onChange={v => { updateFilters({ downloaded: String(v) }); applyFilters() }} />
@@ -2051,12 +2056,15 @@ API 调用规范：
                     </div>
                   </div></Fragment>}
                 bulkActions={selectedJobIds.size ? <div className="bulk-bar-card justify-between">
-                    <I18nT className="text-sm surface-muted"
-                      keypath="batchImage.list.selectedJobs"
-                      tag="span"
-                      scope="global"
-                      plural={selectedJobIds.size}
-                      count={<Fragment><span className="font-medium text-gray-900 dark:text-white">{selectedJobIds.size}</span></Fragment>} />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <I18nT className="text-sm surface-muted"
+                        keypath="batchImage.list.selectedJobs"
+                        tag="span"
+                        scope="global"
+                        plural={selectedJobIds.size}
+                        count={<Fragment><span className="font-medium text-gray-900 dark:text-white">{selectedJobIds.size}</span></Fragment>} />
+                      <button type="button" className="bulk-bar-link" onClick={() => update({ selectedJobIds: new Set() })}>{t('batchImage.list.clearSelection')}</button>
+                    </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <button className="btn btn-secondary btn-sm"
                         type="button"
