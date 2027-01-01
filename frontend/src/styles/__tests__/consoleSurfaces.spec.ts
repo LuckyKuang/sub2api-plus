@@ -101,6 +101,12 @@ describe('build-time surface transparency', () => {
     expect(value(root, '.console-data-mark', 'background')).toBe('white')
   })
 
+  it('keeps text selection highlights opaque at every card transparency', async () => {
+    const root = await transform('.dark ::selection { background-color: rgb(236 72 153 / 40%); color: #fff } .selection\\:bg-primary-100::selection { background-color: #e0e7ff }')
+    expect(value(root, '.dark ::selection', 'background-color')).toBe('rgb(236 72 153 / 40%)')
+    expect(value(root, '.selection\\:bg-primary-100::selection', 'background-color')).toBe('#e0e7ff')
+  })
+
   it('gives inline localized tour help shared transparent fills and a complete thin rounded outline', async () => {
     const root = await transform(onboardingStyles)
     const selector = '.theme-tour-popover .driver-popover-description :is(div, p)[style*="background"]'

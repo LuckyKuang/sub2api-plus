@@ -154,15 +154,19 @@ describe('shared transparent surface rendering', () => {
     expect(lastValue(root, '--surface-soft')).toBe('rgb(248 249 254 / var(--console-card-alpha, 1))')
     expect(lastValue(root, '--surface-edge')).toBe('rgb(230 232 244)')
     const dark = declarationsFor(fixture('<div class="dark"></div>'))
-    expect(lastValue(dark, '--surface-solid')).toBe('rgb(19 23 49 / var(--console-card-alpha, 1))')
-    expect(lastValue(dark, '--surface-soft')).toBe('rgb(26 31 61 / var(--console-card-alpha, 1))')
-    expect(lastValue(dark, '--surface-edge')).toBe('rgb(39 45 82)')
+    expect(lastValue(dark, '--surface-solid')).toBe('rgb(36 36 36 / var(--console-card-alpha, 1))')
+    expect(lastValue(dark, '--surface-soft')).toBe('rgb(41 41 41 / var(--console-card-alpha, 1))')
+    expect(lastValue(dark, '--surface-hover')).toBe('rgb(46 46 46 / var(--console-card-alpha, 1))')
+    expect(lastValue(dark, '--surface-edge')).toBe('rgb(255 255 255 / 14%)')
+    expect(lastValue(dark, '--surface-text')).toBe('#ffffff')
+    expect(lastValue(dark, '--surface-muted')).toBe('#a6a6a6')
+    expect(lastValue(dark, '--console-canvas')).toBe('#1f1f1f')
     // Floating layers and the dialog scrim sit over content: they stay readable
     // and dim by a fixed amount whatever card transparency the user picks.
     expect(lastValue(root, '--surface-panel')).toBe('rgb(255 255 255 / 97%)')
-    expect(lastValue(dark, '--surface-panel')).toBe('rgb(19 23 49 / 97%)')
+    expect(lastValue(dark, '--surface-panel')).toBe('rgb(36 36 36 / 97%)')
     expect(lastValue(root, '--surface-overlay')).toBe('rgb(10 12 30 / 48%)')
-    expect(lastValue(dark, '--surface-overlay')).toBe('rgb(3 5 14 / 62%)')
+    expect(lastValue(dark, '--surface-overlay')).toBe('rgb(0 0 0 / 62%)')
 
     // Check every override, including media queries and custom appearance rules,
     // so a page-specific preference cannot restore an opaque surface or fade

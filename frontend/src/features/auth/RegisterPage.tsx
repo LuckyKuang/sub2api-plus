@@ -127,7 +127,7 @@ export default function RegisterPage() {
   return <AuthLayout title={t('auth.createAccount')} subtitle={t('auth.signUpToStart', { siteName: settings?.site_name || 'Sub2API Plus' })} footer={<>{t('auth.alreadyHaveAccount')} <Link className="font-medium text-primary-600 transition-colors hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300" to="/login">{t('auth.signIn')}</Link></>}>
     {settings && !settings.registration_enabled ? <div role="alert" className="modal-section border-amber-200 bg-amber-50/[0.15] dark:border-amber-800/50 dark:bg-amber-900/20">
       <div className="flex items-start gap-2.5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-amber-400 to-amber-600 text-white shadow-lg shadow-amber-500/25"><Icon name="exclamationCircle" /></span>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-lg shadow-amber-500/25"><Icon name="exclamationCircle" /></span>
         <p className="text-[13px] text-amber-700 dark:text-amber-400">{t('auth.registrationDisabled')}</p>
       </div>
     </div> : <form onSubmit={submit} className="space-y-4" noValidate>

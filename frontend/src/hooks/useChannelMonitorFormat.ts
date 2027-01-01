@@ -259,33 +259,33 @@ export function hslForPct(pct: number | null | undefined): string | undefined {
 }
 
 /**
- * Tailwind gradient class for the provider icon tile background.
+ * Flat tint class for the provider icon tile background.
  */
-export function providerGradient(provider: string): string {
+export function providerTileClass(provider: string): string {
   switch (provider) {
     case PROVIDER_OPENAI:
-      return 'bg-linear-to-br from-emerald-50 to-emerald-100 dark:from-emerald-500/10 dark:to-emerald-500/20'
+      return 'bg-emerald-50 dark:bg-emerald-500/10'
     case PROVIDER_ANTHROPIC:
-      return 'bg-linear-to-br from-orange-50 to-amber-100 dark:from-orange-500/10 dark:to-amber-500/20'
+      return 'bg-orange-50 dark:bg-orange-500/10'
     case PROVIDER_GEMINI:
-      return 'bg-linear-to-br from-sky-50 to-indigo-100 dark:from-sky-500/10 dark:to-indigo-500/20'
+      return 'bg-sky-50 dark:bg-sky-500/10'
     case PROVIDER_GROK:
-      return 'bg-linear-to-br from-zinc-50 to-neutral-200 dark:from-zinc-500/10 dark:to-neutral-500/20'
+      return 'bg-zinc-50 dark:bg-zinc-500/10'
     case PROVIDER_ANTIGRAVITY:
-      return 'bg-linear-to-br from-purple-50 to-purple-100 dark:from-purple-500/10 dark:to-purple-500/20'
+      return 'bg-purple-50 dark:bg-purple-500/10'
     case PROVIDER_KIMI:
-      return 'bg-linear-to-br from-pink-50 to-pink-100 dark:from-pink-500/10 dark:to-pink-500/20'
+      return 'bg-pink-50 dark:bg-pink-500/10'
     case PROVIDER_ZHIPU:
-      return 'bg-linear-to-br from-indigo-50 to-indigo-100 dark:from-indigo-500/10 dark:to-indigo-500/20'
+      return 'bg-indigo-50 dark:bg-indigo-500/10'
     case PROVIDER_DEEPSEEK:
-      return 'bg-linear-to-br from-teal-50 to-teal-100 dark:from-teal-500/10 dark:to-teal-500/20'
+      return 'bg-teal-50 dark:bg-teal-500/10'
     case PROVIDER_MINIMAX:
-      return 'bg-linear-to-br from-rose-50 to-rose-100 dark:from-rose-500/10 dark:to-rose-500/20'
+      return 'bg-rose-50 dark:bg-rose-500/10'
     case PROVIDER_OPENCODE_GO:
-      return 'bg-linear-to-br from-amber-50 to-amber-100 dark:from-amber-500/10 dark:to-amber-500/20'
+      return 'bg-amber-50 dark:bg-amber-500/10'
     case PROVIDER_OLLAMA_CLOUD:
-      return 'bg-linear-to-br from-stone-50 to-stone-200 dark:from-stone-500/10 dark:to-stone-500/20'
+      return 'bg-stone-50 dark:bg-stone-500/10'
     default:
-      return 'bg-linear-to-br from-gray-100 to-gray-200 dark:from-dark-700 dark:to-dark-600'
+      return 'bg-gray-100 dark:bg-dark-700'
   }
 }

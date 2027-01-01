@@ -1401,7 +1401,7 @@ export default function KeysView() {
                   </button>
                 </div></Fragment>}>
               <form className="space-y-5" id="key-form" onSubmit={event => { event.preventDefault(); handleSubmit() }}>
-                <div className="modal-section tone-indigo bg-linear-to-br from-indigo-500/[0.06] to-transparent">
+                <div className="modal-section tone-indigo">
                   <label className="input-label">{t('keys.nameLabel')}</label>
                   <input className="input"
                     type="text"

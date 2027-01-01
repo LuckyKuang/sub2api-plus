@@ -41,7 +41,7 @@ export default function ProviderCard(props: Props) {
   return (
     <div className={cls([
       'group relative rounded-xl border transition-all',
-      props.enabled ? 'border-[var(--surface-edge)] bg-linear-to-r from-emerald-500/[0.05] to-transparent' : 'border-[var(--surface-edge)] surface-inset opacity-50',
+      props.enabled ? 'border-[var(--surface-edge)]' : 'border-[var(--surface-edge)] surface-inset opacity-50',
     ], props.className)}
       title={!props.enabled ? t('admin.settings.payment.typeDisabled') + ' — ' + t('admin.settings.payment.enableTypesFirst') : undefined}>
       <div className={cls([
@@ -51,7 +51,7 @@ export default function ProviderCard(props: Props) {
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <div className={cls([
             'rounded-lg p-1.5',
-            props.provider.enabled && props.enabled ? 'bg-linear-to-br from-emerald-400 to-emerald-600 text-white shadow-md shadow-emerald-500/20' : 'surface-inset',
+            props.provider.enabled && props.enabled ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/20' : 'surface-inset',
           ])}>
             <Icon className={cls(props.provider.enabled && props.enabled ? '' : 'text-gray-400')}
               name="server"

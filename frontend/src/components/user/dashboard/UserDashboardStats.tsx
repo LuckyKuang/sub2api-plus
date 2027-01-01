@@ -9,7 +9,7 @@ import { GroupBalanceList } from '@/components/user/GroupBalanceList'
 import { Icon } from '@/components/common/Icon'
 import { NumberFlowValue } from '@/components/common/NumberFlowValue'
 import { PlatformIcon } from '@/components/common/PlatformIcon'
-import { platformGradientClass } from '@/utils/platformColors'
+import { platformTileClass } from '@/utils/platformColors'
 import './userDashboard.css'
 
 interface FusedPlatformCard {
@@ -204,7 +204,7 @@ export function UserDashboardStats({ section = 'all', workspace = false, stats, 
           <div className="flex items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
               {item.isOther ? <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md surface-inset surface-muted"><Icon name="cube" size="xs" /></span>
-                : <span className={cls('grid h-7 w-7 shrink-0 place-items-center rounded-md bg-linear-to-br text-white shadow-sm', platformGradientClass(item.platform))}><PlatformIcon platform={item.platform} size="sm" /></span>}
+                : <span className={cls('grid h-7 w-7 shrink-0 place-items-center rounded-md text-white shadow-sm', platformTileClass(item.platform))}><PlatformIcon platform={item.platform} size="sm" /></span>}
               <span className="truncate">{item.isOther ? t('dashboard.platformOther') : platformLabel(item.platform)}</span>
             </span>
             <span className="shrink-0 font-mono text-sm text-primary-600 dark:text-primary-400" title={t('dashboard.actual')}>${formatCost(item.total_actual_cost)}</span>

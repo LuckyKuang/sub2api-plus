@@ -13,7 +13,7 @@ html {
   color-scheme: dark;
   /* Focus rings keep a dark offset color so .btn and pagination rings do
      not render a white halo on dark surfaces (Tailwind defaults to #fff). */
-  --tw-ring-offset-color: #0b0e1c;
+  --tw-ring-offset-color: #1f1f1f;
 }
 
 body {
@@ -82,7 +82,15 @@ textarea::placeholder {
   @apply bg-gray-400 dark:bg-dark-500;
 }
 
-/* 选中文本样式 */
+/* 选中文本样式：浅色沿用强调色浅底深字；暗色使用 40% 强调底色与纯白文字，
+   保证在 #242424 卡片上清晰可读，并覆盖 text-fill-color 以兼容渐变裁切文字。 */
 ::selection {
-  @apply bg-primary-500/20 text-primary-900 dark:text-primary-100;
+  @apply bg-primary-500/20 text-primary-900;
+}
+
+:root.dark ::selection,
+:root.dark::selection {
+  background-color: rgb(var(--console-accent-500, 79 70 229) / 40%);
+  color: #ffffff;
+  -webkit-text-fill-color: #ffffff;
 }

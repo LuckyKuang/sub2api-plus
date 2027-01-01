@@ -35,7 +35,7 @@ export default function OpsErrorDistributionChart(props: Props) {
     rose: '#f43f5e',
     amber: '#f59e0b',
     gray: '#94a3b8',
-    text: isDarkMode ? '#8b91b8' : '#7a7f9a'
+    text: isDarkMode ? '#a6a6a6' : '#7a7f9a'
   }
 
   const totalSlaErrors = (props.data?.items ?? []).reduce((total, item) => total + Number(item.sla || 0), 0)

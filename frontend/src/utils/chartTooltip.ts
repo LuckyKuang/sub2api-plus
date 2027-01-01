@@ -19,11 +19,11 @@ function tooltipStyle(isDark: boolean, alpha: number) {
     padding: 12,
     // Reading the shared ref also invalidates each chart's computed options
     // when the saved or previewed appearance changes while it stays mounted.
-    backgroundColor: isDark ? `rgba(19, 23, 49, ${alpha})` : `rgba(255, 255, 255, ${alpha})`,
-    titleColor: isDark ? '#e6e6e1' : '#272723',
-    bodyColor: isDark ? '#a1a19b' : '#54544e',
-    footerColor: isDark ? '#e6e6e1' : '#272723',
-    borderColor: isDark ? 'rgba(39, 39, 35, 0.9)' : 'rgba(230, 230, 225, 0.9)',
+    backgroundColor: isDark ? `rgba(36, 36, 36, ${alpha})` : `rgba(255, 255, 255, ${alpha})`,
+    titleColor: isDark ? '#ffffff' : '#272723',
+    bodyColor: isDark ? '#a6a6a6' : '#54544e',
+    footerColor: isDark ? '#ffffff' : '#272723',
+    borderColor: isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(230, 230, 225, 0.9)',
     borderWidth: 1,
   }
 }

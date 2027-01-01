@@ -37,9 +37,9 @@ export default function AirwallexPaymentPage() {
     {loading ? <div className="flex items-center justify-center py-20">
       <div className="h-8 w-8 animate-spin rounded-full border-4 border-emerald-500 border-t-transparent" role="status" />
     </div> : error ? <PaymentLoadError title={t('payment.airwallexLoadFailed')} message={error} workspace /> :
-      <div className="card workspace-shell state-card bg-linear-to-br from-emerald-500/[0.06] via-transparent to-cyan-500/[0.05]">
+      <div className="card workspace-shell state-card">
         <div className="flex flex-col items-center space-y-4 py-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-linear-to-br from-emerald-400 to-emerald-600 shadow-lg shadow-emerald-500/25">
+          <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-emerald-500 shadow-lg shadow-emerald-500/25">
             <div className="h-8 w-8 animate-spin rounded-full border-4 border-white border-t-transparent" role="status" />
           </div>
           <p className="text-sm surface-muted">{t('payment.qr.payInNewWindowHint')}</p>

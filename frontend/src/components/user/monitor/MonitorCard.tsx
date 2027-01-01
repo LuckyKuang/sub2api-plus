@@ -3,7 +3,7 @@ import { cls } from '@/utils/classNames'
 import type { UserMonitorView } from '@/api/channelMonitor'
 import {
   useChannelMonitorFormat,
-  providerGradient,
+  providerTileClass,
 } from '@/hooks/useChannelMonitorFormat'
 import { isChannelMonitorQuotaVisible } from '@/utils/featureFlags'
 import ProviderIcon from './ProviderIcon'
@@ -63,7 +63,7 @@ export default function MonitorCard(props: Props) {
       type="button"
       onClick={() => emit('click')}>
       <div className="flex items-start gap-3">
-        <span className={cls("w-9 h-9 rounded-lg ring-1 ring-black/5 dark:ring-white/10 grid place-items-center shrink-0", [providerGradient(props.item.provider), providerTintClass])}><ProviderIcon provider={props.item.provider} size={20} /></span>
+        <span className={cls("w-9 h-9 rounded-lg ring-1 ring-black/5 dark:ring-white/10 grid place-items-center shrink-0", [providerTileClass(props.item.provider), providerTintClass])}><ProviderIcon provider={props.item.provider} size={20} /></span>
         <div className="flex-1 min-w-0">
           <div className="text-base font-semibold truncate text-gray-900 dark:text-gray-100">{props.item.name}</div>
           <div className="mt-0.5 flex items-center gap-1.5 min-w-0">

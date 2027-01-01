@@ -28,7 +28,7 @@ export function consolePrimaryColors(value: unknown, options: { alpha?: number; 
   // Match the theme's --surface-solid channels. The text itself stays opaque;
   // interpolating black/white text with the surface text can erase contrast at
   // intermediate alpha, even when both fully opaque endpoints are readable.
-  const surface = options.dark ? [19, 23, 49] : [255, 255, 255]
+  const surface = options.dark ? [36, 36, 36] : [255, 255, 255]
   // WCAG relative luminance: select the higher-contrast black/white foreground
   // after compositing the accent over the theme surface, then move the other
   // gradient stop away from that foreground at the same alpha.

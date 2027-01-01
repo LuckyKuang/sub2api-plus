@@ -95,7 +95,6 @@
   border-color: var(--surface-edge);
 }
 .modal-header, .dialog-header {
-  background-image: linear-gradient(120deg, rgb(var(--console-accent-500, 79 70 229) / calc(.1 * var(--console-card-alpha, 1))), transparent 60%);
 }
 .modal-header, .dialog-header, .card-header {
   border-top-left-radius: inherit;

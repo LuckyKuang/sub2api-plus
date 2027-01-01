@@ -24,8 +24,8 @@ function historyLabel(start: string, range: string) {
 }
 
 function options(dark: boolean, dual = false): ChartOptions<'line'> {
-  const color = dark ? '#8b91b8' : '#7a7f9a'
-  const grid = dark ? '#272d52' : '#e6e8f4'
+  const color = dark ? '#a6a6a6' : '#7a7f9a'
+  const grid = dark ? '#3a3a3a' : '#e6e8f4'
   const ticks = { color, font: { size: 10 } }
   return {
     responsive: true, maintainAspectRatio: false, animation: false,
@@ -170,7 +170,7 @@ export function OpsSwitchRateTrendChart({ points, loading }: { points: OpsThroug
       {points.some(p => p.request_count > 0) ? <Line options={{
         ...settings,
         plugins: { ...settings.plugins, tooltip: { ...chartTooltipStyle(dark), callbacks: { label: item => label + ': ' + (item.parsed.y ?? 0).toFixed(3) } } },
-        scales: { ...settings.scales, y: { type: 'linear', ticks: { callback: n => Number(n).toFixed(3), color: dark ? '#8b91b8' : '#7a7f9a', font: { size: 10 } } } },
+        scales: { ...settings.scales, y: { type: 'linear', ticks: { callback: n => Number(n).toFixed(3), color: dark ? '#a6a6a6' : '#7a7f9a', font: { size: 10 } } } },
       }} data={{
         labels: points.map(p => historyLabel(p.bucket_start, '5h')),
         datasets: [series(label, points.map(p => p.request_count > 0 ? (p.switch_count ?? 0) / p.request_count : 0), '#06b6d4')],

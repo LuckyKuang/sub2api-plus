@@ -20,7 +20,7 @@
 .dark .status-partial { --status-color: #fb923c; }
 .dark .status-outage { --status-color: #f87171; }
 .dark .status-unknown, .dark .status-insufficient { --status-color: var(--surface-muted); }
-.overview { background: linear-gradient(var(--status-tint), var(--status-tint)), var(--surface-fill); border-color: color-mix(in srgb, var(--status-color) 28%, var(--surface-edge)); box-shadow: var(--surface-shadow); }
+.overview { background: color-mix(in srgb, var(--status-tint), var(--surface-fill)); border-color: color-mix(in srgb, var(--status-color) 28%, var(--surface-edge)); box-shadow: var(--surface-shadow); }
 .status-ink { color: var(--status-color); }
 .overview > .status-ink {
   display: grid;

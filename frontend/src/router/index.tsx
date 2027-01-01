@@ -93,7 +93,7 @@ function NotFoundPage(): ReactNode {
         <div className="relative inline-flex items-center justify-center">
           <span className="select-none text-[7.5rem] font-bold leading-none tracking-tight text-gray-200/80 dark:text-dark-700/70 sm:text-[9.5rem]">404</span>
           <div className="absolute inset-0 flex items-center justify-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-linear-to-br from-primary-500 to-primary-600 shadow-lg shadow-primary-500/25">
+            <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-primary-500 shadow-lg shadow-primary-500/25">
               <Icon name="exclamationTriangle" size="xl" className="text-white" />
             </div>
           </div>

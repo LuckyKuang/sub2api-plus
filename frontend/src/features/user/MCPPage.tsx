@@ -76,7 +76,7 @@ export default function MCPPage() {
     <section className="card card-enter overflow-hidden" aria-labelledby="mcp-connection-title" aria-busy={connection.isFetching}>
       <div className="section-head">
         <div className="flex items-start gap-3">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-linear-to-br from-indigo-500 to-cyan-500 text-white shadow-sm"><Icon name="mcp" size="lg" /></div>
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-indigo-500 text-white shadow-sm"><Icon name="mcp" size="lg" /></div>
           <div className="card-header-stack">
             <h2 id="mcp-connection-title" className={headingClass}>{t('mcp.connectionTitle')}</h2>
             <p className={descriptionClass}>{t('mcp.connectionDescription')}</p>

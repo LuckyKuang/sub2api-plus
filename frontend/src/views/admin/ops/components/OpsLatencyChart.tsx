@@ -31,8 +31,8 @@ export default function OpsLatencyChart(props: Props) {
 
   const colors = {
     indigo: '#4f46e5',
-    grid: isDarkMode ? '#272d52' : '#e6e8f4',
-    text: isDarkMode ? '#8b91b8' : '#7a7f9a'
+    grid: isDarkMode ? '#3a3a3a' : '#e6e8f4',
+    text: isDarkMode ? '#a6a6a6' : '#7a7f9a'
   }
   const hasData = (props.latencyData?.total_requests ?? 0) > 0
   const state: ChartState = hasData ? 'ready' : props.loading ? 'loading' : 'empty'

@@ -44,7 +44,7 @@ export default function LegalDocumentPage() {
   const headings = useMemo(() => extractLegalHeadings(doc?.content_md || ''), [doc?.content_md])
   const article = doc ? <article className="card min-w-0 p-5 sm:p-8">
     <header className="mb-8 flex items-start gap-4 border-b border-[var(--surface-edge)] pb-6">
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary-500 to-primary-700 text-white shadow-lg shadow-primary-500/25"><Icon name={icon} size="md" /></span>
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-500 text-white shadow-lg shadow-primary-500/25"><Icon name={icon} size="md" /></span>
       <div className="min-w-0">
         <p className="text-xs font-semibold uppercase tracking-wider text-primary-700 dark:text-primary-300">{t(admin ? 'legal.adminCompliance' : 'legal.loginAgreement')}</p>
         <h1 className="text-gradient mt-1.5 break-words text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
@@ -76,7 +76,7 @@ export default function LegalDocumentPage() {
         : failed ? <section className="card state-card border-red-200 text-red-700 dark:border-red-500/30 dark:text-red-200"><h1 className="text-lg font-semibold">{t('legal.loadFailed')}</h1><p className="mt-2 text-sm">{t('legal.retryLater')}</p></section>
         : !doc ? <section className="card state-card">
           <div className="flex items-start gap-3 text-left">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary-500 to-primary-700 text-white shadow-lg shadow-primary-500/25"><Icon name="document" /></span>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-500 text-white shadow-lg shadow-primary-500/25"><Icon name="document" /></span>
             <div>
               <h1 className="text-lg font-semibold text-gray-900 dark:text-white">{t('legal.notFound')}</h1>
               <p className="mt-2 text-sm leading-6 surface-muted">{t('legal.notFoundDescription')}</p>

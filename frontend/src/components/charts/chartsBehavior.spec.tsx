@@ -242,12 +242,12 @@ describe.each(tooltipCases)('$name mounted chart hover card', ({ render: renderC
   it('follows published transparency and both themes live', async () => {
     renderChart()
     const light = { cornerRadius: 16, caretSize: 0, padding: 12, titleColor: '#272723', bodyColor: '#54544e', footerColor: '#272723', borderColor: 'rgba(230, 230, 225, 0.9)', borderWidth: 1 }
-    const dark = { cornerRadius: 16, caretSize: 0, padding: 12, titleColor: '#e6e6e1', bodyColor: '#a1a19b', footerColor: '#e6e6e1', borderColor: 'rgba(39, 39, 35, 0.9)', borderWidth: 1 }
+    const dark = { cornerRadius: 16, caretSize: 0, padding: 12, titleColor: '#ffffff', bodyColor: '#a6a6a6', footerColor: '#ffffff', borderColor: 'rgba(255, 255, 255, 0.14)', borderWidth: 1 }
     expect(tooltip()).toMatchObject({ ...light, backgroundColor: 'rgba(255, 255, 255, 1)' })
     act(() => { consoleCardAlpha.value = 0.55 })
     await waitFor(() => expect(tooltip()).toMatchObject({ ...light, backgroundColor: 'rgba(255, 255, 255, 0.55)' }))
     act(() => { consoleCardAlpha.value = 0 }); document.documentElement.classList.add('dark')
-    await waitFor(() => expect(tooltip()).toMatchObject({ ...dark, backgroundColor: 'rgba(19, 23, 49, 0)' }))
+    await waitFor(() => expect(tooltip()).toMatchObject({ ...dark, backgroundColor: 'rgba(36, 36, 36, 0)' }))
     act(() => { consoleCardAlpha.value = 1 }); document.documentElement.classList.remove('dark')
     await waitFor(() => expect(tooltip()).toMatchObject({ ...light, backgroundColor: 'rgba(255, 255, 255, 1)' }))
   })

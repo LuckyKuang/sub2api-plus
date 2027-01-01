@@ -404,9 +404,9 @@ export default function PurchasePage() {
             : tab === 'recharge' ? <div className={validAmount > 0 && enabledMethods.length > 0 ? 'payment-layout' : 'payment-main'}>
               <div className="payment-main">
                 {/* Recharge Account Card */}
-                <div className="card workspace-shell bg-linear-to-br from-primary-500/[0.07] via-transparent to-cyan-500/[0.05] p-3.5 sm:p-4">
+                <div className="card workspace-shell p-3.5 sm:p-4">
                   <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary-500 to-primary-700 text-white shadow-lg shadow-primary-500/25"><Icon name="user" /></span>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-500 text-white shadow-lg shadow-primary-500/25"><Icon name="user" /></span>
                     <div className="min-w-0">
                       <p className="text-xs font-medium surface-muted">{t('payment.rechargeAccount')}</p>
                       <p className="mt-0.5 text-base font-semibold text-gray-900 dark:text-white">{user?.username || ''}</p>
@@ -606,7 +606,7 @@ export default function PurchasePage() {
     </div> : null}
     {/* Renewal Plan Selection Modal */}
     {renewGroup != null && <div className="fixed inset-0 z-50 flex items-center justify-center p-3 surface-overlay" onClick={event => { if (event.target === event.currentTarget) setRenewGroup(null) }}>
-      <div className="glass-surface relative flex max-h-full w-full max-w-lg flex-col border border-[var(--surface-edge)] bg-linear-to-br from-primary-500/[0.05] via-transparent to-transparent p-4 sm:p-5">
+      <div className="glass-surface relative flex max-h-full w-full max-w-lg flex-col border border-[var(--surface-edge)] p-4 sm:p-5">
         <button type="button" className="absolute right-3 top-3 rounded-xl p-1 transition-colors hover:surface-hover hover:text-gray-600 dark:hover:text-gray-200 surface-muted" onClick={() => setRenewGroup(null)}>
           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
         </button>

@@ -155,7 +155,7 @@ export function PaymentStatusPanel(props: PaymentStatusPanelProps) {
   }
 
   if (outcome === 'success') return <div className="card centered-card state-card">
-    <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-linear-to-br from-emerald-400 to-emerald-600 text-white shadow-lg shadow-emerald-500/25"><Icon name="checkCircle" size="lg" /></span>
+    <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-emerald-500 text-white shadow-lg shadow-emerald-500/25"><Icon name="checkCircle" size="lg" /></span>
     <p className="text-lg font-bold text-green-600">{props.orderType === 'subscription' ? t('payment.result.subscriptionSuccess') : t('payment.result.success')}</p>
     {paidOrder && <div className="surface-subcard mt-2 w-full space-y-2 p-4 text-left text-sm">
       <Row label={t('payment.orders.orderId')} value={`#${paidOrder.id}`} />
@@ -166,7 +166,7 @@ export function PaymentStatusPanel(props: PaymentStatusPanelProps) {
     <Button className="mt-3" onClick={done}>{t('common.confirm')}</Button>
   </div>
   if (outcome === 'cancelled' || outcome === 'expired') return <div className="card centered-card state-card">
-    <span className={`mx-auto flex h-14 w-14 items-center justify-center rounded-xl text-white shadow-lg ${outcome === 'cancelled' ? 'bg-linear-to-br from-amber-400 to-amber-600 shadow-amber-500/25' : 'bg-linear-to-br from-rose-400 to-rose-600 shadow-rose-500/25'}`}><Icon name={outcome === 'cancelled' ? 'xCircle' : 'clock'} size="lg" /></span>
+    <span className={`mx-auto flex h-14 w-14 items-center justify-center rounded-xl text-white shadow-lg ${outcome === 'cancelled' ? 'bg-amber-500 shadow-amber-500/25' : 'bg-rose-500 shadow-rose-500/25'}`}><Icon name={outcome === 'cancelled' ? 'xCircle' : 'clock'} size="lg" /></span>
     <p className="text-lg font-bold">{outcome === 'cancelled' ? t('payment.qr.cancelled') : t('payment.qr.expired')}</p>
     <p className="text-sm surface-muted">{outcome === 'cancelled' ? t('payment.qr.cancelledDesc') : t('payment.qr.expiredDesc')}</p>
     <Button className="mt-3" onClick={done}>{t('common.confirm')}</Button>
@@ -180,7 +180,7 @@ export function PaymentStatusPanel(props: PaymentStatusPanelProps) {
     <div className="card p-4 text-center"><p className="text-sm surface-muted">{t('payment.qr.expiresIn')}</p><p className="text-2xl font-bold tabular-nums">{countdown}</p><p className="text-xs surface-muted">{t('payment.qr.waitingPayment')}</p></div>
   </div>
   return <div className="centered-card flex flex-col gap-[var(--shell-gap)]">
-    {showQR ? <div className="card flex flex-col items-center gap-4 bg-linear-to-br from-primary-500/[0.05] via-transparent to-cyan-500/[0.05] p-6">
+    {showQR ? <div className="card flex flex-col items-center gap-4 p-6">
       <p className="text-lg font-semibold">{scanTitle}</p>
       <div className="relative rounded-xl border border-primary-500/20 surface-opaque p-4">
         <canvas ref={canvasRef} className="mx-auto" />

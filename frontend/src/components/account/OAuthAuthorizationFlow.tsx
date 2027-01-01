@@ -407,7 +407,7 @@ export default function OAuthAuthorizationFlow(rawProps: Props) {
     <>
       <div className={cls("modal-section border-blue-200 bg-blue-50/[0.15] dark:border-blue-700 dark:bg-blue-900/30", rawProps.className)}>
               <div className="flex items-start gap-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-linear-to-br from-blue-500 to-indigo-600"><Icon className="text-white" name="link" size="md" /></div>
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-500"><Icon className="text-white" name="link" size="md" /></div>
                 <div className="flex-1">
                   <h4 className="mb-3 font-semibold text-blue-900 dark:text-blue-200">{oauthTitle}</h4>
                   {showMethodSelection ? <div className="mb-4">

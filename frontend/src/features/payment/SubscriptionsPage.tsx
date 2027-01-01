@@ -140,7 +140,7 @@ export default function SubscriptionsPage() {
         <span className="sr-only">{t('common.loading')}</span>
         <div className="h-7 w-7 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" />
       </div> : current.length === 0 ? <div className="card workspace-shell state-card">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-linear-to-br from-primary-400 to-primary-600 text-white shadow-lg shadow-primary-500/25">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-primary-500 text-white shadow-lg shadow-primary-500/25">
           <Icon name="creditCard" size="lg" />
         </div>
         <h4 className="text-base font-semibold text-gray-900 dark:text-white">{t('userSubscriptions.noActiveSubscriptions')}</h4>
@@ -203,7 +203,7 @@ export default function SubscriptionsPage() {
                 {subscription.monthly_window_start && <p className="text-[11px] surface-muted">{t('userSubscriptions.resetIn', { time: formatResetTime(subscription.monthly_window_start, 720) })}</p>}
               </UsageRow>}
 
-              {!group?.daily_limit_usd && !group?.weekly_limit_usd && !group?.monthly_limit_usd && !group?.five_hour_limit_usd && <div className="surface-subcard flex items-center justify-center bg-linear-to-r from-emerald-500/10 to-teal-500/10 py-4">
+              {!group?.daily_limit_usd && !group?.weekly_limit_usd && !group?.monthly_limit_usd && !group?.five_hour_limit_usd && <div className="surface-subcard flex items-center justify-center bg-emerald-500/10 py-4">
                 <div className="flex items-center gap-2.5">
                   <span className="text-3xl text-emerald-600 dark:text-emerald-400">∞</span>
                   <div>

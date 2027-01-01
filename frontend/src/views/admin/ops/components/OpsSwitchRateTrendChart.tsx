@@ -40,8 +40,8 @@ export default function OpsSwitchRateTrendChart(props: Props) {
   const colors = {
     teal: '#06b6d4',
     tealAlpha: chartGradient('#06b6d4', 0.22),
-    grid: isDarkMode ? '#272d52' : '#e6e8f4',
-    text: isDarkMode ? '#8b91b8' : '#7a7f9a'
+    grid: isDarkMode ? '#3a3a3a' : '#e6e8f4',
+    text: isDarkMode ? '#a6a6a6' : '#7a7f9a'
   }
   const totalRequests = sumNumbers(props.points.map((p) => p.request_count))
 

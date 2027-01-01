@@ -351,7 +351,7 @@ export default function KeyUsagePage() {
     </header>
 
     <main className="mx-auto flex w-full min-w-0 max-w-5xl flex-1 flex-col gap-[var(--shell-gap)]">
-      <section className="card centered-card overflow-hidden bg-linear-to-br from-primary-500/[0.07] via-transparent to-cyan-500/[0.06]">
+      <section className="card centered-card overflow-hidden">
         <div className="section-head flex-col items-center justify-center gap-2 text-center">
           <h1 className="text-gradient text-2xl font-bold tracking-tight sm:text-3xl">{t('keyUsage.title')}</h1>
           <p className="max-w-md text-sm leading-relaxed surface-muted sm:text-base">{t('keyUsage.subtitle')}</p>
@@ -380,7 +380,7 @@ export default function KeyUsagePage() {
           <div className="flex flex-wrap items-center justify-center gap-2">
             <span className="text-xs surface-muted">{t('keyUsage.dateRange')}</span>
             {dateRanges.map(range => <button key={range.key} type="button" onClick={() => setDateRange(range.key)}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${currentRange === range.key ? 'border-transparent bg-linear-to-r from-primary-500 to-primary-600 text-white shadow-sm' : 'border-[var(--surface-edge)] surface-inset text-gray-700 hover:border-primary-400 dark:text-dark-200'}`}>
+              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${currentRange === range.key ? 'border-transparent bg-primary-500 text-white shadow-sm' : 'border-[var(--surface-edge)] surface-inset text-gray-700 hover:border-primary-400 dark:text-dark-200'}`}>
               {range.label}
             </button>)}
             {currentRange === 'custom' && <div className="flex max-w-full flex-wrap items-center justify-center gap-2">

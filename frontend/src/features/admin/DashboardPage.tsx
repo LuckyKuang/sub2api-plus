@@ -255,7 +255,7 @@ export default function DashboardPage() {
   const rpmDisplay = compactParts(stats?.rpm ?? 0)
   const tpmDisplay = compactParts(stats?.tpm ?? 0)
 
-  const axisColors = { text: dark ? '#8b91b8' : '#7a7f9a', grid: dark ? '#272d52' : '#e6e8f4' }
+  const axisColors = { text: dark ? '#a6a6a6' : '#7a7f9a', grid: dark ? '#3a3a3a' : '#e6e8f4' }
   const lineOptions = useMemo(() => ({
     animation: false as const,
     responsive: true,

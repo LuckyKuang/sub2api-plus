@@ -3,7 +3,6 @@
   @apply relative z-20 border p-2;
   border-radius: var(--surface-radius);
   background-color: var(--surface-fill);
-  background-image: linear-gradient(120deg, rgb(var(--console-accent-500, 79 70 229) / calc(.08 * var(--console-card-alpha, 1))), transparent 45%), radial-gradient(420px 180px at 100% 0%, rgb(6 182 212 / calc(.06 * var(--console-card-alpha, 1))), transparent 70%);
   border-color: var(--surface-edge);
   box-shadow: var(--surface-shadow);
 }
@@ -61,7 +60,6 @@
   border-color: rgb(var(--console-accent-500, 79 70 229) / 35%);
   color: var(--console-accent-readable);
   background-color: var(--surface-selected);
-  background-image: linear-gradient(135deg, rgb(var(--console-accent-500, 79 70 229) / calc(.14 * var(--console-card-alpha, 1))), transparent 70%);
   box-shadow: var(--surface-shadow);
 }
 
@@ -85,7 +83,6 @@
 
 .settings-tab-active .settings-tab-icon {
   background-color: rgb(var(--console-accent-500, 79 70 229) / var(--console-card-alpha, 1));
-  background-image: var(--brand-gradient);
   box-shadow: 0 8px 18px -10px rgb(var(--console-accent-500, 79 70 229) / 70%);
   color: var(--console-primary-foreground, #ffffff);
 }
@@ -188,7 +185,6 @@
 .settings-save-dock {
   @apply sticky bottom-3 z-20 ml-auto flex w-fit items-center rounded-xl p-1.5 backdrop-blur-xl;
   background-color: var(--surface-panel);
-  background-image: linear-gradient(120deg, rgb(var(--console-accent-500, 79 70 229) / calc(.1 * var(--console-card-alpha, 1))), transparent 70%);
   /* The rim carries the same accent as the action it frames, so the panel and
      its button read as one control instead of two unrelated surfaces. */
   border: 1px solid rgb(var(--console-accent-500, 79 70 229) / 28%);
@@ -202,8 +198,8 @@
 }
 
 .appearance-preview { position: relative; display: grid; min-height: 180px; place-items: center; overflow: hidden; border-radius: var(--surface-radius-card); border: 1px solid rgb(148 163 184 / 25%); }
-.appearance-preview-light { color: #14162b; background: radial-gradient(ellipse at 8% 10%, rgb(79 70 229 / 13%), transparent 55%), #f4f5fb; }
-.appearance-preview-dark { color: #eef0ff; background: radial-gradient(ellipse at 8% 10%, rgb(79 70 229 / 10%), transparent 55%), #0b0e1c; }
+.appearance-preview-light { color: #14162b; background: #f4f5fb; }
+.appearance-preview-dark { color: #ffffff; background: #1f1f1f; }
 .appearance-sample-card { position: relative; width: 76%; padding: 18px; border-radius: var(--surface-radius-control); border: 1px solid rgb(148 163 184 / 25%); }
 .appearance-control-card { min-width: 0; padding: 20px; border: 1px solid var(--surface-edge); border-radius: var(--surface-radius-control); background: var(--surface-soft); }
 .appearance-color-input { width: 48px; height: 42px; padding: 4px; border: 1px solid var(--surface-edge); border-radius: var(--surface-radius-control); background: var(--surface-field); cursor: pointer; }

@@ -17,21 +17,22 @@
   --surface-edge-strong: rgb(211 215 236);
   --console-canvas: #f4f5fb;
 }
+/* Mirrors console.css .dark for layers portalled directly under <html>. */
 :root.dark[data-product-ui] {
-  --surface-solid: rgb(19 23 49 / var(--console-card-alpha, 1));
-  --surface-panel: rgb(19 23 49 / 97%);
-  --surface-soft: rgb(26 31 61 / var(--console-card-alpha, 1));
-  --surface-text: #eef0ff;
-  --surface-muted: #8b91b8;
-  --surface-edge: rgb(39 45 82);
+  --surface-solid: rgb(36 36 36 / var(--console-card-alpha, 1));
+  --surface-panel: rgb(36 36 36 / 97%);
+  --surface-soft: rgb(41 41 41 / var(--console-card-alpha, 1));
+  --surface-text: #ffffff;
+  --surface-muted: #a6a6a6;
+  --surface-edge: rgb(255 255 255 / 14%);
   --surface-shadow: 0 1px 0 rgb(255 255 255 / calc(.03 * var(--console-card-alpha, 1))) inset, 0 18px 40px -26px rgb(0 0 0 / calc(.85 * var(--console-card-alpha, 1)));
   --console-glow: rgb(79 70 229 / 24%);
   --console-glow-secondary: rgb(6 182 212 / 16%);
   --console-glow-tertiary: rgb(236 72 153 / 14%);
-  --console-canvas: #0b0e1c;
-  --console-background-mask: rgb(11 14 28 / var(--console-dark-mask-alpha, .48));
-  --console-control-edge: rgb(58 66 115);
-  --surface-edge-strong: rgb(58 66 115);
+  --console-canvas: #1f1f1f;
+  --console-background-mask: rgb(31 31 31 / var(--console-dark-mask-alpha, .48));
+  --console-control-edge: rgb(255 255 255 / 16%);
+  --surface-edge-strong: rgb(255 255 255 / 22%);
 }
 :root[data-product-ui] body { background-color: var(--console-canvas); }
 :root[data-product-ui] .sidebar-footer { box-shadow: none; }

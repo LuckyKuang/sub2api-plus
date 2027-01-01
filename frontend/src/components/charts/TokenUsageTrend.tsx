@@ -36,8 +36,8 @@ export function TokenUsageTrend({ workspace, fullWidth, trendData, loading }: {
   const dark = useDocumentDarkMode()
   const tooltipStyle = useChartTooltipStyle(dark)
   const colors = {
-    text: dark ? '#8b91b8' : '#7a7f9a',
-    grid: dark ? '#272d52' : '#e6e8f4',
+    text: dark ? '#a6a6a6' : '#7a7f9a',
+    grid: dark ? '#3a3a3a' : '#e6e8f4',
     input: '#4f46e5',
     output: '#10b981',
     cacheCreation: '#f59e0b',

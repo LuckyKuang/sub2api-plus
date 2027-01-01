@@ -298,17 +298,17 @@
   --color-accent-800: #262626;
   --color-accent-900: #171717;
   --color-accent-950: #0a0a0a;
-  --color-dark-50: #f3f5ff;
-  --color-dark-100: #e9ecff;
-  --color-dark-200: #d3d8ff;
-  --color-dark-300: #b9bfe0;
-  --color-dark-400: #8b91b8;
-  --color-dark-500: #6a7099;
-  --color-dark-600: #4c5280;
-  --color-dark-700: #3a4273;
-  --color-dark-800: #272d52;
-  --color-dark-900: #1a1f3d;
-  --color-dark-950: #0b0e1c;
+  --color-dark-50: #ffffff;
+  --color-dark-100: #f2f2f2;
+  --color-dark-200: #d9d9d9;
+  --color-dark-300: #bfbfbf;
+  --color-dark-400: #a6a6a6;
+  --color-dark-500: #8a8a8a;
+  --color-dark-600: #3a3a3a;
+  --color-dark-700: #2e2e2e;
+  --color-dark-800: #292929;
+  --color-dark-900: #242424;
+  --color-dark-950: #1f1f1f;
   --font-sans: 'Inter Variable', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --shadow-glass: 0 8px 32px rgba(20, 22, 43, 0.08);
@@ -379,19 +379,6 @@
   --radius-full: 9999px;
   --shadow-glow: 0 0 20px rgb(var(--console-accent-500, 79 70 229) / .25);
   --shadow-glow-lg: 0 0 40px rgb(var(--console-accent-500, 79 70 229) / .35);
-}
-
-@utility bg-gradient-radial {
-  background-image: radial-gradient(var(--tw-gradient-stops));
-}
-@utility bg-gradient-primary {
-  background-image: linear-gradient(135deg, rgb(var(--console-accent-500, 79 70 229)) 0%, rgb(var(--console-accent-600, 67 56 202)) 100%);
-}
-@utility bg-gradient-dark {
-  background-image: linear-gradient(135deg, #282828 0%, #202020 100%);
-}
-@utility bg-gradient-glass {
-  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
 }
 
 /* Shared field edges stay visible at every background transparency. Error

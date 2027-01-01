@@ -15,7 +15,7 @@ const presets = [
 ] as const
 const themes = [
   { key:'light', mask:'light_mask', color:'244,245,251', card:'255,255,255' },
-  { key:'dark', mask:'dark_mask', color:'11,14,28', card:'19,23,49' },
+  { key:'dark', mask:'dark_mask', color:'31,31,31', card:'36,36,36' },
 ] as const
 function normalize(value: ConsoleAppearance) {
   return { ...value, accent_color:normalizeConsoleAccent(value.accent_color), card_transparency:value.card_transparency ?? 0 }

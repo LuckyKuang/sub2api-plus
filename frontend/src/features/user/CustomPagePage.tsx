@@ -193,7 +193,7 @@ export default function CustomPagePage() {
   if (!item || (!slug && !validUrl)) return <Workspace>
     <div className="flex h-full items-center justify-center p-10 text-center">
       <div className="state-card max-w-md">
-        <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-lg bg-linear-to-br from-indigo-500 to-cyan-500 text-white shadow-sm">
+        <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-lg bg-indigo-500 text-white shadow-sm">
           <Icon name="link" size="lg" />
         </div>
         <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{item ? t('customPage.notConfiguredTitle') : t('customPage.notFoundTitle')}</h3>
@@ -222,7 +222,7 @@ export default function CustomPagePage() {
       setActiveHeading(current)
     }} onClick={event => void copyCode(event)} dangerouslySetInnerHTML={{ __html: renderMarkdown || '' }} />
   </div></Workspace>
-  return <Workspace><div ref={shell} className="custom-embed-shell relative h-full w-full overflow-hidden bg-linear-to-b from-gray-50 to-white dark:from-dark-900 dark:to-dark-950">
+  return <Workspace><div ref={shell} className="custom-embed-shell relative h-full w-full overflow-hidden bg-gray-50 dark:bg-dark-950">
     {!item.hide_open_button && <a ref={button} href={embeddedUrl} target="_blank" rel="noopener noreferrer"
       className="btn btn-secondary btn-sm custom-open-fab absolute right-3 top-3 z-10 w-max max-w-full touch-none select-none shadow-sm transition-colors surface-soft"
       style={position ? { left: position.x, top: position.y, right: 'auto' } : undefined}

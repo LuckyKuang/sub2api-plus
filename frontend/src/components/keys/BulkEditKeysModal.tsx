@@ -178,7 +178,7 @@ export default function BulkEditKeysModal(props: Props) {
           {submitting ? t('keys.saving') : t('keys.bulkEdit.apply', { count: pendingKeys.length })}
         </button></Fragment>}>
         <form className="space-y-4" id="bulk-edit-keys-form" onSubmit={event => { event.preventDefault(); submit() }}>
-          <section className="modal-section tone-indigo bg-linear-to-br from-indigo-500/[0.06] to-transparent">
+          <section className="modal-section tone-indigo">
             <p className="modal-section-title">{t('keys.bulkEdit.selectedCount', { count: pendingKeys.length })}</p>
             <p className="text-sm surface-muted">{t('keys.bulkEdit.hint')}</p>
           </section>

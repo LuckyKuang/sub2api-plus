@@ -101,7 +101,7 @@ export default function StripePopupPage() {
   const color = method === 'alipay' ? '#00AEEF' : method === 'wechat_pay' ? '#07C160' : '#635bff'
   return <main className="flex min-h-screen items-center justify-center bg-canvas p-4 md:p-6 lg:p-8">
     <section className="card centered-card w-full min-w-0 max-w-md space-y-4 p-6">
-      <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-linear-to-br from-primary-500 to-primary-700 text-white shadow-lg shadow-primary-500/25"><Icon name="creditCard" size="md" /></span>
+      <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-primary-500 text-white shadow-lg shadow-primary-500/25"><Icon name="creditCard" size="md" /></span>
       {amount && <div className="text-center">
         <p className="break-all text-3xl font-bold tabular-nums" style={{ color }}><NumberFlowValue value={Number(amount)} format={AMOUNT_FORMAT} locales="en-US" prefix="¥" /></p>
         {orderId && <p className="mt-1 break-all text-sm tabular-nums surface-muted">{t('payment.orders.orderId')}: {orderId}</p>}
@@ -110,7 +110,7 @@ export default function StripePopupPage() {
         <p role="alert" className="modal-section border-red-200 bg-red-50/[0.15] text-sm text-red-600 dark:border-red-700 dark:bg-red-900/30 dark:text-red-400">{error}</p>
         <Button variant="secondary" className="w-full" style={{ color }} onClick={() => window.close()}>{t('common.close')}</Button>
       </div> : success ? <div className="space-y-3 py-4 text-center">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-xl bg-linear-to-br from-emerald-400 to-emerald-600 text-white shadow-lg shadow-emerald-500/25">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-xl bg-emerald-500 text-white shadow-lg shadow-emerald-500/25">
           <svg aria-hidden="true" className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
           </svg>

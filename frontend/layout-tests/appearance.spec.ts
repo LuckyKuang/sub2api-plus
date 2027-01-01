@@ -11,7 +11,7 @@ async function settings(page: Page, overrides: Record<string, unknown> = {}) {
 
 for (const [scheme, canvas, field] of [
   ['light', 'rgb(244, 245, 251)', 'rgb(255, 255, 255)'],
-  ['dark', 'rgb(11, 14, 28)', 'rgb(19, 23, 49)'],
+  ['dark', 'rgb(31, 31, 31)', 'rgb(36, 36, 36)'],
 ] as const) {
   test(`system ${scheme} palette applies to the login page before any user choice`, async ({ page }) => {
     await settings(page)
@@ -33,7 +33,7 @@ test('home to login keeps the user theme and permits reversing it without submit
   await page.getByRole('button', { name: 'Switch to Dark Mode' }).click()
   await page.getByRole('link', { name: 'Get Started' }).click()
   await page.reload()
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(11, 14, 28)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(31, 31, 31)')
   await page.locator('#email').fill('draft@example.test')
   await page.getByRole('button', { name: 'Switch to Light Mode' }).click()
   await expect(page.locator('#email')).toHaveValue('draft@example.test')
@@ -89,12 +89,12 @@ test('dark locale panel and password visibility work without losing the draft', 
   await page.getByRole('combobox', { name: 'English' }).click()
   const panel = page.getByRole('listbox')
   await expect(panel).toHaveCSS('border-radius', '18px')
-  await expect(panel).toHaveCSS('background-color', 'rgba(19, 23, 49, 0.97)')
+  await expect(panel).toHaveCSS('background-color', 'rgba(36, 36, 36, 0.97)')
   await expect(panel.getByRole('option').first()).toHaveCSS('display', 'flex')
   await panel.getByRole('option', { name: /中文/ }).click()
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh')
   await expect(page.locator('#password')).toHaveValue('example')
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(11, 14, 28)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(31, 31, 31)')
 })
 
 // legacy RegisterView, WechatCallbackView and KeyUsageView. A disabled registration

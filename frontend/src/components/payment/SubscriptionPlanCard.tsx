@@ -129,7 +129,7 @@ export function SubscriptionPlanCard({ plan, activeSubscriptions, catalog, recom
             <div className={cx('console-data-mark absolute inset-y-0 left-0 rounded-full transition-all duration-300', bar.barClass)} style={{ width: bar.width }} />
           </div>
         </div>)}
-        {limitBars.length === 0 && <div className="flex items-center gap-2 rounded-lg bg-linear-to-r from-emerald-500/10 to-teal-500/10 px-2 py-1">
+        {limitBars.length === 0 && <div className="flex items-center gap-2 rounded-lg bg-emerald-500/10 px-2 py-1">
           <span className="text-base text-emerald-600 dark:text-emerald-400">∞</span>
           <span className="font-medium text-emerald-700 dark:text-emerald-300">{t('payment.planCard.unlimited')}</span>
         </div>}

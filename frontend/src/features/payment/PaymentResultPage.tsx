@@ -136,7 +136,7 @@ export default function PaymentResultPage() {
   return <main className="flex min-h-screen items-center justify-center bg-canvas p-4 md:p-6 lg:p-8">
     <section className="card centered-card w-full min-w-0 max-w-md space-y-6 p-5 sm:p-8">
     <div className="text-center">
-      <div className={`mx-auto flex h-20 w-20 items-center justify-center rounded-xl shadow-lg ${success ? 'bg-linear-to-br from-emerald-400 to-emerald-600 text-white shadow-emerald-500/25' : pending ? 'bg-linear-to-br from-amber-400 to-amber-600 text-white shadow-amber-500/25' : 'bg-linear-to-br from-rose-400 to-rose-600 text-white shadow-rose-500/25'}`}>
+      <div className={`mx-auto flex h-20 w-20 items-center justify-center rounded-xl shadow-lg ${success ? 'bg-emerald-500 text-white shadow-emerald-500/25' : pending ? 'bg-amber-500 text-white shadow-amber-500/25' : 'bg-rose-500 text-white shadow-rose-500/25'}`}>
         {pending ? <div className="h-10 w-10 animate-spin rounded-full border-4 border-white border-t-transparent" />
           : <svg aria-hidden="true" className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d={success ? 'M5 13l4 4L19 7' : 'M6 18L18 6M6 6l12 12'} />

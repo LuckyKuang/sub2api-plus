@@ -102,7 +102,7 @@
 
 .dist-card.is-clickable:hover {
   border-color: rgb(var(--console-accent-500, 79 70 229) / 42%);
-  background: linear-gradient(rgb(var(--console-accent-500, 79 70 229) / 10%), rgb(var(--console-accent-500, 79 70 229) / 10%)), var(--record-card-fill);
+  background: color-mix(in srgb, rgb(var(--console-accent-500, 79 70 229) / 10%), var(--record-card-fill));
 }
 
 .dist-card.is-expanded {

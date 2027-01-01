@@ -45,7 +45,7 @@ describe('appearance settings draft and publication', () => {
     expect(input('#console-appearance-transparency-number').value).toBe('0')
     expect(document.querySelectorAll('input[type=range]')).toHaveLength(3)
     expect(Array.from(document.querySelectorAll<HTMLElement>('.appearance-sample-card')).map(item => item.style.backgroundColor))
-      .toEqual(['rgb(255, 255, 255)', 'rgb(19, 23, 49)'])
+      .toEqual(['rgb(255, 255, 255)', 'rgb(36, 36, 36)'])
     expect(button('save')).toBeDisabled()
     expect(mocks.store.consoleAppearancePreview).toBeNull()
   })

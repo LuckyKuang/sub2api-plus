@@ -156,7 +156,7 @@ export function AppHeader() {
         }}>
           <button ref={trigger} type="button" className="flex items-center gap-1.5 rounded-lg p-1 transition-colors hover:surface-hover surface-control"
             aria-label={t('common.userMenu')} aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(value => !value)}>
-            <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-md bg-linear-to-br from-primary-500 to-primary-600 text-xs font-medium text-white shadow-sm">
+            <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-md bg-primary-500 text-xs font-medium text-white shadow-sm">
               {avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" /> : <span>{name.slice(0, 2).toUpperCase()}</span>}
             </div>
             {!compact && <><div className="max-w-32 text-left">

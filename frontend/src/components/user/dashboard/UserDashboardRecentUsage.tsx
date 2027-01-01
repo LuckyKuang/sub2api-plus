@@ -22,7 +22,7 @@ export function UserDashboardRecentUsage({ data, loading, startDate, endDate, cl
   return <div className={'card' + (className ? ' ' + className : '')}>
     <div className="section-head">
       <div className="flex min-w-0 items-center gap-2.5">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-linear-to-br from-indigo-500 to-cyan-500 text-white shadow-sm"><Icon name="clock" size="sm" /></span>
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-indigo-500 text-white shadow-sm"><Icon name="clock" size="sm" /></span>
         <h2 className="card-title">{t('dashboard.recentUsage')}</h2>
       </div>
       <span className="badge badge-primary">{startDate && endDate ? `${startDate} – ${endDate}` : t('dashboard.last7Days')}</span>

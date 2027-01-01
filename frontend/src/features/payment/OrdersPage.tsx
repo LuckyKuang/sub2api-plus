@@ -81,7 +81,7 @@ export default function OrdersPage() {
 
   return <>
     <div className="workspace-page">
-      <div className="card card-compact workspace-fixed bg-linear-to-r from-primary-500/[0.05] via-transparent to-transparent p-4" data-test="user-orders-filters" data-testid="user-orders-filters">
+      <div className="card card-compact workspace-fixed p-4" data-test="user-orders-filters" data-testid="user-orders-filters">
         <div className="filter-bar">
           {filter(t('featureExtensions.orderSource'), source, setSource, [
             ['', t('featureExtensions.allSources')], ['payment', t('featureExtensions.paymentOrder')], ['redeem', t('featureExtensions.redeemOrder')],

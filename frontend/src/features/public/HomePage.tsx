@@ -302,27 +302,27 @@ export default function HomePage() {
 
           <div className="home-providers">
             <div className="home-provider-chip">
-              <span className="home-provider-mark bg-linear-to-br from-orange-400 to-orange-500">C</span>
+              <span className="home-provider-mark bg-orange-500">C</span>
               <span>{t('home.providers.claude')}</span>
               <span className="home-provider-state">{t('home.providers.supported')}</span>
             </div>
             <div className="home-provider-chip">
-              <span className="home-provider-mark bg-linear-to-br from-green-500 to-green-600">G</span>
+              <span className="home-provider-mark bg-green-500">G</span>
               <span>GPT</span>
               <span className="home-provider-state">{t('home.providers.supported')}</span>
             </div>
             <div className="home-provider-chip">
-              <span className="home-provider-mark bg-linear-to-br from-blue-500 to-blue-600">G</span>
+              <span className="home-provider-mark bg-blue-500">G</span>
               <span>{t('home.providers.gemini')}</span>
               <span className="home-provider-state">{t('home.providers.supported')}</span>
             </div>
             <div className="home-provider-chip">
-              <span className="home-provider-mark bg-linear-to-br from-rose-500 to-pink-600">A</span>
+              <span className="home-provider-mark bg-rose-500">A</span>
               <span>{t('home.providers.antigravity')}</span>
               <span className="home-provider-state">{t('home.providers.supported')}</span>
             </div>
             <div className="home-provider-chip home-provider-chip-muted">
-              <span className="home-provider-mark bg-linear-to-br from-gray-500 to-gray-600">+</span>
+              <span className="home-provider-mark bg-gray-500">+</span>
               <span>{t('home.providers.more')}</span>
               <span className="home-provider-state home-provider-state-soon">{t('home.providers.soon')}</span>
             </div>

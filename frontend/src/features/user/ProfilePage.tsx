@@ -96,7 +96,7 @@ export default function ProfilePage({ className }: { className?: string } = {}) 
           wechatMpEnabled={wechatOAuthMPEnabled} />
         {contactInfo ? <div className="card workspace-shell card-enter bg-primary-50/[0.15] p-5 sm:p-6 dark:bg-primary-900/20">
           <div className="flex items-center gap-4">
-            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-linear-to-br from-indigo-500 to-cyan-500 text-white shadow-sm"><Icon name="chat" size="lg" /></div>
+            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-indigo-500 text-white shadow-sm"><Icon name="chat" size="lg" /></div>
             <div className="min-w-0">
               <h3 className="font-semibold text-primary-800 dark:text-primary-200">{t('common.contactSupport')}</h3>
               <p className="break-words text-sm font-medium [overflow-wrap:anywhere]">{contactInfo}</p>

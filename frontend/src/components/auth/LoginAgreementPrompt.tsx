@@ -83,7 +83,7 @@ export function LoginAgreementPrompt({ accepted, documents: rawDocuments, mode: 
           <div role="dialog" aria-modal="true" aria-labelledby="agreement-title" tabIndex={-1} ref={panelRef} className="modal-content w-full max-w-[600px] overflow-hidden">
             <div className="border-b border-[var(--surface-edge)] surface-inset px-6 py-6">
               <div className="flex items-start gap-4">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary-500 to-primary-700 text-white shadow-lg shadow-primary-500/25">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-500 text-white shadow-lg shadow-primary-500/25">
                   <Icon name="shield" size="md" />
                 </span>
                 <div className="min-w-0 flex-1">

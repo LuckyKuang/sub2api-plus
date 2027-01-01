@@ -236,67 +236,26 @@ const DISCOUNT: Record<Platform, string> = {
 }
 const DISCOUNT_DEFAULT = 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
 
-// ── Header gradient (subscription confirm) ─────────────────────────
-const GRADIENT: Record<Platform, string> = {
-  anthropic: 'from-orange-500 to-orange-600',
-  openai: 'from-emerald-500 to-emerald-600',
-  antigravity: 'from-purple-500 to-purple-600',
-  gemini: 'from-blue-500 to-blue-600',
-  grok: 'from-zinc-700 to-zinc-900',
-  kimi: 'from-pink-500 to-pink-600',
-  zhipu: 'from-indigo-500 to-indigo-600',
-  deepseek: 'from-teal-500 to-teal-600',
-  minimax: 'from-rose-500 to-rose-600',
-  stepfun: 'from-cyan-500 to-cyan-600',
-  opencode_go: 'from-amber-500 to-amber-600',
-  typesafe: 'from-sky-500 to-sky-600',
-  command_code: 'from-neutral-500 to-neutral-600',
-  cline: 'from-violet-500 to-violet-600',
-  ollama_cloud: 'from-stone-600 to-stone-800',
-  composite: 'from-slate-600 to-cyan-600',
+// ── Icon tile fill (solid platform color) ───────────────────────────
+const TILE_BG: Record<Platform, string> = {
+  anthropic: 'bg-orange-500',
+  openai: 'bg-emerald-500',
+  antigravity: 'bg-purple-500',
+  gemini: 'bg-blue-500',
+  grok: 'bg-zinc-800',
+  kimi: 'bg-pink-500',
+  zhipu: 'bg-indigo-500',
+  deepseek: 'bg-teal-500',
+  minimax: 'bg-rose-500',
+  stepfun: 'bg-cyan-500',
+  opencode_go: 'bg-amber-500',
+  typesafe: 'bg-sky-500',
+  command_code: 'bg-neutral-500',
+  cline: 'bg-violet-500',
+  ollama_cloud: 'bg-stone-600',
+  composite: 'bg-cyan-600',
 }
-const GRADIENT_DEFAULT = 'from-primary-500 to-primary-600'
-
-// ── Header text (light text on gradient bg) ────────────────────────
-const GRADIENT_TEXT: Record<Platform, string> = {
-  anthropic: 'text-orange-100',
-  openai: 'text-emerald-100',
-  antigravity: 'text-purple-100',
-  gemini: 'text-blue-100',
-  grok: 'text-zinc-100',
-  kimi: 'text-pink-100',
-  zhipu: 'text-indigo-100',
-  deepseek: 'text-teal-100',
-  minimax: 'text-rose-100',
-  stepfun: 'text-cyan-100',
-  opencode_go: 'text-amber-100',
-  typesafe: 'text-sky-100',
-  command_code: 'text-neutral-100',
-  cline: 'text-violet-100',
-  ollama_cloud: 'text-stone-100',
-  composite: 'text-cyan-100',
-}
-const GRADIENT_TEXT_DEFAULT = 'text-primary-100'
-
-const GRADIENT_SUBTEXT: Record<Platform, string> = {
-  anthropic: 'text-orange-200',
-  openai: 'text-emerald-200',
-  antigravity: 'text-purple-200',
-  gemini: 'text-blue-200',
-  grok: 'text-zinc-300',
-  kimi: 'text-pink-200',
-  zhipu: 'text-indigo-200',
-  deepseek: 'text-teal-200',
-  minimax: 'text-rose-200',
-  stepfun: 'text-cyan-200',
-  opencode_go: 'text-amber-200',
-  typesafe: 'text-sky-200',
-  command_code: 'text-neutral-200',
-  cline: 'text-violet-200',
-  ollama_cloud: 'text-stone-200',
-  composite: 'text-cyan-200',
-}
-const GRADIENT_SUBTEXT_DEFAULT = 'text-primary-200'
+const TILE_BG_DEFAULT = 'bg-primary-500'
 
 // ── Public API ──────────────────────────────────────────────────────
 
@@ -361,16 +320,8 @@ export function platformDiscountClass(p: string): string {
   return isPlatform(p) ? DISCOUNT[p] : DISCOUNT_DEFAULT
 }
 
-export function platformGradientClass(p: string): string {
-  return isPlatform(p) ? GRADIENT[p] : GRADIENT_DEFAULT
-}
-
-export function platformGradientTextClass(p: string): string {
-  return isPlatform(p) ? GRADIENT_TEXT[p] : GRADIENT_TEXT_DEFAULT
-}
-
-export function platformGradientSubtextClass(p: string): string {
-  return isPlatform(p) ? GRADIENT_SUBTEXT[p] : GRADIENT_SUBTEXT_DEFAULT
+export function platformTileClass(p: string): string {
+  return isPlatform(p) ? TILE_BG[p] : TILE_BG_DEFAULT
 }
 
 /** 平台展示名：来自平台清单（后端 domain/platforms.go），新登记的平台同样适用。 */

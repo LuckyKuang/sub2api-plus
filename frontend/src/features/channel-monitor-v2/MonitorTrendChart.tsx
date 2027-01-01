@@ -80,8 +80,8 @@ export default function MonitorTrendChart({ trend, coverage, loading = false, cl
     }
   }, [visibleTrend, locale, t])
   const chartOptions = useMemo(() => {
-    const text = isDark ? '#8b91b8' : '#7a7f9a'
-    const grid = isDark ? '#272d52' : '#e6e8f4'
+    const text = isDark ? '#a6a6a6' : '#7a7f9a'
+    const grid = isDark ? '#3a3a3a' : '#e6e8f4'
     return {
       responsive: true,
       maintainAspectRatio: false,

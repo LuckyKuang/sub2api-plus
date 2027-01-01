@@ -2,9 +2,6 @@
   height: 100%;
 }
 
-.subscription-plan-card {
-  background-image: linear-gradient(140deg, rgb(var(--console-accent-500, 79 70 229) / calc(.04 * var(--console-card-alpha, 1))), transparent 55%);
-}
 /* Plan cards read as surfaces on the canvas: no outer border or top rail. */
 :root .subscription-plan-card.card {
   border: 0;

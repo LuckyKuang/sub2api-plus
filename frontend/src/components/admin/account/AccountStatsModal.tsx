@@ -302,7 +302,7 @@ export default function AccountStatsModal(props: Props) {
           {props.account ? <div className="modal-section">
             <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-primary"><Icon className="text-white" name="chartBar" size="md" /></div>
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-500"><Icon className="text-white" name="chartBar" size="md" /></div>
               <div>
                 <div className="font-semibold text-gray-900 dark:text-gray-100">{props.account.name}</div>
                 <div className="text-xs surface-muted">{t('admin.accounts.last30DaysUsage')}</div>

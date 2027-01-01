@@ -71,7 +71,7 @@ export default function ResetPasswordPage() {
     </p>}>
     {invalid ? <form onSubmit={event => event.preventDefault()} className="space-y-4">
       <div role="alert" className="modal-section state-card border-amber-200 bg-amber-50/[0.15] dark:border-amber-800/50 dark:bg-amber-900/20">
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-linear-to-br from-amber-400 to-amber-600 text-white shadow-lg shadow-amber-500/25">
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-500 text-white shadow-lg shadow-amber-500/25">
           <Icon name="exclamationCircle" size="lg" />
         </div>
         <h3 className="text-lg font-semibold text-amber-800 dark:text-amber-200">{t('auth.invalidResetLink')}</h3>
@@ -83,7 +83,7 @@ export default function ResetPasswordPage() {
       <button type="submit" disabled className="btn btn-primary btn-lg w-full">{t('auth.resetPassword')}</button>
     </form> : success ? <div className="space-y-4">
       <div role="status" className="modal-section state-card border-green-200 bg-green-50/[0.15] dark:border-green-800/50 dark:bg-green-900/20">
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-linear-to-br from-emerald-400 to-emerald-600 text-white shadow-lg shadow-emerald-500/25">
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500 text-white shadow-lg shadow-emerald-500/25">
           <Icon name="checkCircle" size="lg" />
         </div>
         <h3 className="text-lg font-semibold text-green-800 dark:text-green-200">{t('auth.passwordResetSuccess')}</h3>

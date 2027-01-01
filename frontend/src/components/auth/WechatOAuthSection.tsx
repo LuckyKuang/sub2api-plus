@@ -50,7 +50,7 @@ export function WechatOAuthSection({ settings, disabled, affCode, showDivider = 
   return (
     <div className="space-y-4">
       <button type="button" disabled={buttonDisabled} className="btn btn-secondary w-full" onClick={startLogin}>
-        <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-lg bg-linear-to-br from-green-400 to-green-600 text-xs font-semibold text-white">W</span>
+        <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-lg bg-green-500 text-xs font-semibold text-white">W</span>
         {t('auth.oidc.signIn', { providerName })}
       </button>
       {disabledHint && <p data-testid="wechat-oauth-hint" className="text-sm text-amber-600 dark:text-amber-400">{disabledHint}</p>}

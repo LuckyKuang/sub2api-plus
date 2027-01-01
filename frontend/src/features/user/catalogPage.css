@@ -13,7 +13,6 @@
   padding: 10px 12px;
   border-radius: var(--surface-radius);
   background-color: var(--surface-fill);
-  background-image: linear-gradient(120deg, rgb(var(--console-accent-500, 79 70 229) / calc(.1 * var(--console-card-alpha, 1))), transparent 45%), radial-gradient(420px 180px at 100% 0%, rgb(6 182 212 / calc(.08 * var(--console-card-alpha, 1))), transparent 70%), linear-gradient(135deg, var(--surface-glint), transparent 65%);
   border: 1px solid var(--surface-edge);
   box-shadow: var(--surface-shadow);
 }

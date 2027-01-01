@@ -42,7 +42,7 @@ export default function ForgotPasswordPage() {
   return <AuthLayout spacious title={t('auth.forgotPasswordTitle')} subtitle={t('auth.forgotPasswordHint')} footer={<>{t('auth.rememberedPassword')} <Link className="text-primary-600 dark:text-primary-400" to="/login">{t('auth.signIn')}</Link></>}>
     {sent ? <div role="status" className="space-y-6 text-center">
       <div className="modal-section state-card border-green-200 bg-green-50/[0.15] dark:border-green-800/50 dark:bg-green-900/20">
-        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-linear-to-br from-emerald-400 to-emerald-600 text-white shadow-lg shadow-emerald-500/25"><Icon name="checkCircle" size="md" /></span>
+        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500 text-white shadow-lg shadow-emerald-500/25"><Icon name="checkCircle" size="md" /></span>
         <h3 className="text-lg font-semibold text-green-800 dark:text-green-200">{t('auth.resetEmailSent')}</h3>
         <p className="text-sm text-green-700 dark:text-green-300">{t('auth.resetEmailSentHint')}</p>
       </div>

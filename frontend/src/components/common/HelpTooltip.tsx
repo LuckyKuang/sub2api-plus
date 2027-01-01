@@ -123,7 +123,7 @@ export function HelpTooltip({ content, trigger = 'hover', widthClass = 'w-64', t
       <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
     </svg>}
     {createPortal(<div ref={tooltipRef} id={tooltipId} role="tooltip" data-placement={placement} hidden={!show}
-      className={cx('help-tooltip-panel fixed z-[99999] surface-panel p-3 text-xs leading-relaxed shadow-xl ring-1 ring-white/10 selection:bg-primary-200 selection:text-gray-900 dark:selection:bg-primary-200 dark:selection:text-gray-900', widthClass, !show && 'hidden')}
+      className={cx('help-tooltip-panel fixed z-[99999] surface-panel p-3 text-xs leading-relaxed shadow-xl ring-1 ring-white/10 selection:bg-primary-200 selection:text-gray-900', widthClass, !show && 'hidden')}
       style={style}
       onMouseLeave={event => {
         if (trigger !== 'hover') return

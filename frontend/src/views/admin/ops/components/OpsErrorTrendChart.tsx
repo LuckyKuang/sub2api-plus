@@ -43,8 +43,8 @@ export default function OpsErrorTrendChart(props: Props) {
     purple: '#8b5cf6',
     purpleAlpha: chartGradient('#8b5cf6', 0.2),
     gray: '#94a3b8',
-    grid: isDarkMode ? '#272d52' : '#e6e8f4',
-    text: isDarkMode ? '#8b91b8' : '#7a7f9a'
+    grid: isDarkMode ? '#3a3a3a' : '#e6e8f4',
+    text: isDarkMode ? '#a6a6a6' : '#7a7f9a'
   }
 
   const totalRequestErrors = sumNumbers(props.points.map((p) => p.error_count_sla ?? 0))

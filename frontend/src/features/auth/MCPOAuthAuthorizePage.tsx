@@ -96,7 +96,7 @@ export default function MCPOAuthAuthorizePage() {
     <section className="card centered-card overflow-hidden" aria-labelledby="mcp-consent-title" aria-busy={loading || locked}>
       <div className="section-head">
         <div className="flex items-start gap-3">
-          <div className="rounded-xl bg-linear-to-br from-primary-500 to-primary-700 p-3 text-white shadow-lg shadow-primary-500/25"><Icon name="mcp" size="lg" /></div>
+          <div className="rounded-xl bg-primary-500 p-3 text-white shadow-lg shadow-primary-500/25"><Icon name="mcp" size="lg" /></div>
           <div className="min-w-0">
             <h1 id="mcp-consent-title" className="text-gradient text-xl font-semibold">{t('mcp.consentTitle')}</h1>
             <p className="mt-1 text-sm surface-muted">{t('mcp.consentDescription')}</p>

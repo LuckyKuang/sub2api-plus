@@ -44,7 +44,7 @@
 
 /* 文字渐变 */
 .text-gradient {
-  @apply bg-linear-to-r from-primary-500 to-primary-400 bg-clip-text text-transparent;
+  color: var(--surface-text);
 }
 
 /* 隐藏滚动条 */
@@ -76,5 +76,4 @@
   .bg-linear-to-bl { --tw-gradient-position: to bottom left; }
   .bg-linear-to-l { --tw-gradient-position: to left; }
   .bg-linear-to-tl { --tw-gradient-position: to top left; }
-  .text-gradient { --tw-gradient-position: to right; }
 }

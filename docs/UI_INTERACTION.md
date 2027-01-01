@@ -2,9 +2,14 @@
 
 The console retains its typography, navigation and business permissions.
 Public, user and administrator pages share the modern colorful palette: a soft
-neutral indigo-tinted canvas (`#f4f5fb` light / `#0b0e1c` dark), configurable
-indigo accent (`#6366f1` default) with gradient brand surfaces, semantic tone
-colors (emerald, amber, rose, cyan, pink) and quiet shadows. The shell is a
+neutral indigo-tinted light canvas (`#f4f5fb`) and a WorkBuddy-style neutral
+dark theme (`#1f1f1f` canvas, `#242424` cards), configurable
+indigo accent (`#6366f1` default) with brand-gradient primary actions and
+semantic tone colors (emerald, amber, rose, cyan, pink) and quiet shadows.
+Gradients are reserved for brand and functional roles: primary actions, active
+navigation and the current pager, progress bars, the logo, the recommended
+badge, chart fills, health color bands and platform accent bars. Cards, icon
+tiles, headings and page backgrounds stay flat solid fills. The shell is a
 centered container (1800px cap on both consoles) laid out as a two-row grid:
 the brand small card (logo, site name, version badge; 56px, 18px radius) and the
 top bar card (56px, 18px glass card; page title + description on the left, tools
@@ -12,10 +17,10 @@ on the right) share the first row, while the 24px navigation card (240px, 64px
 collapsed, gradient active item) and the main column share the second. Page
 cards are rounded cards with a 1px edge and soft shadow: query and pagination
 bars use the 24px container radius, the table card and content cards use the
-18px card radius. Low-intensity animated color blobs drift behind the canvas (Magic
-UI-style background glow). Workspace controls, table bodies and pagination
-occupy separate rounded cards with `--shell-gap` vertical gaps (8px phone, 10px
-tablet, 14px desktop).
+18px card radius. The canvas stays a flat neutral color (custom background
+images remain supported with a flat mask). Workspace controls, table bodies and
+pagination occupy separate rounded cards with `--shell-gap` vertical gaps
+(8px phone, 10px tablet, 14px desktop).
 Inactive navigation links and tabs remain transparent inside their containers.
 The active navigation item uses the brand gradient with a soft glow. Admin and
 operations pages use fluid content
@@ -624,8 +629,9 @@ In **System Settings → General → Appearance and background**, administrators
 set a shared accent color, card background transparency, background image and
 independent light/dark canvas masks. These settings apply across both consoles;
 each viewer keeps their own light/dark choice. The default modern palette uses
-a soft neutral indigo-tinted light canvas (`#f4f5fb`), deep navy dark canvas
-(`#0b0e1c`), the `#6366f1` indigo accent and 24/18/14/10/6 radius ladder.
+a soft neutral indigo-tinted light canvas (`#f4f5fb`), a WorkBuddy-style neutral
+dark canvas (`#1f1f1f`) with `#242424` cards, the `#6366f1` indigo accent and
+24/18/14/10/6 radius ladder.
 Default transparency is 0% (the existing theme fills). Each color and
 transparency control has its own restore-default action. Background reset clears
 the image and restores the 30%/48% masks without resetting these other controls.
@@ -696,13 +702,21 @@ proxy, dialog and button styles use these same tokens. New controls must retain
 their integrated search, checkbox, focus, error and disabled behavior.
 
 The light theme's solid surface is `#ffffff` on the `#f4f5fb` canvas; inset
-sections use `#f8f9fe`. The dark theme uses `#131731` on the `#0b0e1c` canvas
-with `#1a1f3d` inset sections.
+sections use `#f8f9fe`. The dark theme uses WorkBuddy-style neutral surfaces:
+`#242424` cards on the `#1f1f1f` canvas, `#292929` inset sections, `#2e2e2e`
+hover, translucent white edges (`14%`, strong `22%`), `#ffffff` primary text
+and `#a6a6a6` secondary text. The dark Tailwind `dark-*` scale mirrors these
+neutral values. Without a configured background image the dark canvas is flat
+`#1f1f1f`; a configured custom background image still renders in both themes,
+masked by the active theme's canvas color.
 Shared card, control, panel and table fills share the configured transparency
 without relying on backdrop filters. Secondary text uses `#454a66` in light and
-`#8b91b8` in dark, with distinct primary, selected and danger colors. Do not dim ancestor opacity or filter containers
+`#a6a6a6` in dark, with distinct primary, selected and danger colors. Do not dim ancestor opacity or filter containers
 holding fixed menus. Preserve opaque switch thumbs, status/progress marks and
-QR quiet zones (`surface-opaque`).
+QR quiet zones (`surface-opaque`). Selected text uses the accent at 20% with
+`accent-900` text in light; in dark it uses a 40% accent fill with `#ffffff`
+text (including `-webkit-text-fill-color` so gradient-clipped text stays
+legible).
 
 The date-range menu retains its trigger alignment when it fits, and otherwise
 stays at least 12px from the horizontal viewport edges. Opening, scrolling or
@@ -758,8 +772,9 @@ Public, user and administrator screens share a neutral light/dark palette,
 configured accent and quieter surface shadows. AppShell enables shared
 presentation for both console modes; the distinct admin/user layout classes
 continue to own their different geometry. Body-portalled controls inherit the
-active palette, including when switching between administration and user views. Card transparency, configured background
-images, visible control edges, and semantic status colors still apply. The
+active palette, including when switching between administration and user views. Card transparency, visible control
+edges, and semantic status colors still apply; configured background images
+apply to both themes under the active theme's mask. The
 authentication brand and footer sit on the canvas around one centered form
 column; default, compact, and custom home modes keep their original precedence
 and destinations.

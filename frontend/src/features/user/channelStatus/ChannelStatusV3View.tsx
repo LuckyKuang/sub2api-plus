@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cls } from '@/utils/classNames'
 import { getStatusSnapshot, type ServiceStatus, type StatusPlatform, type StatusRange, type StatusSnapshot } from '@/api/channelMonitorV3'
-import { platformGradientClass, platformLabel, platformTextClass } from '@/utils/platformColors'
+import { platformLabel, platformTextClass, platformTileClass } from '@/utils/platformColors'
 import { useAutoRefresh } from '@/hooks/useAutoRefresh'
 import { Icon } from '@/components/common/Icon'
 import { Select } from '@/components/common/Select'
@@ -233,7 +233,7 @@ export default function ChannelStatusV3View() {
                 key={item.platform}>
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className={cls("flex h-8 w-8 items-center justify-center rounded-lg bg-linear-to-br text-white shadow-sm", platformGradientClass(item.platform))}><ProviderIcon provider={item.platform} size={18} /></span>
+                    <span className={cls("flex h-8 w-8 items-center justify-center rounded-lg text-white shadow-sm", platformTileClass(item.platform))}><ProviderIcon provider={item.platform} size={18} /></span>
                     <h3 className={cls("text-sm font-semibold", platformTextClass(item.platform))}>{platformLabel(item.platform)}</h3>
                   </div>
                   <span className={cls("status-badge", `status-${item.status}`)}>{statusLabel(item.status)}</span>

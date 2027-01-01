@@ -84,27 +84,30 @@
   --console-background-mask: rgb(255 255 255 / var(--console-light-mask-alpha, 0.3));
 }
 
+/* WorkBuddy-style neutral dark palette: #1f1f1f canvas, #242424 cards,
+   #292929 inset surfaces, #2e2e2e hover, translucent white edges and
+   #ffffff/#a6a6a6 text. Mirrored by product.css for body-portalled layers. */
 .dark {
   --console-accent-readable: rgb(var(--console-accent-300, 165 180 252));
-  --console-control-edge: rgb(58 66 115);
-  --console-control-hover-edge: rgb(106 112 153);
-  --surface-edge-strong: rgb(58 66 115);
-  --surface-soft: rgb(26 31 61 / var(--console-card-alpha, 1));
-  --surface-text: #eef0ff;
-  --surface-muted: #8b91b8;
+  --console-control-edge: rgb(255 255 255 / 16%);
+  --console-control-hover-edge: rgb(255 255 255 / 28%);
+  --surface-edge-strong: rgb(255 255 255 / 22%);
+  --surface-soft: rgb(41 41 41 / var(--console-card-alpha, 1));
+  --surface-text: #ffffff;
+  --surface-muted: #a6a6a6;
   --surface-glint: rgb(255 255 255 / calc(0 * var(--console-card-alpha, 1)));
-  --surface-hover: rgb(35 41 80 / var(--console-card-alpha, 1));
+  --surface-hover: rgb(46 46 46 / var(--console-card-alpha, 1));
   --surface-selected: rgb(var(--console-accent-500, 79 70 229) / calc(.22 * var(--console-card-alpha, 1)));
-  --surface-overlay: rgb(3 5 14 / 62%);
-  --surface-panel: rgb(19 23 49 / 97%);
-  --surface-solid: rgb(19 23 49 / var(--console-card-alpha, 1));
-  --surface-edge: rgb(39 45 82);
+  --surface-overlay: rgb(0 0 0 / 62%);
+  --surface-panel: rgb(36 36 36 / 97%);
+  --surface-solid: rgb(36 36 36 / var(--console-card-alpha, 1));
+  --surface-edge: rgb(255 255 255 / 14%);
   --surface-shadow: 0 1px 0 rgb(255 255 255 / calc(.03 * var(--console-card-alpha, 1))) inset, 0 18px 40px -26px rgb(0 0 0 / calc(.85 * var(--console-card-alpha, 1)));
-  --console-canvas: #0b0e1c;
+  --console-canvas: #1f1f1f;
   --console-glow: rgb(79 70 229 / 24%);
   --console-glow-secondary: rgb(6 182 212 / 16%);
   --console-glow-tertiary: rgb(236 72 153 / 14%);
-  --console-background-mask: rgb(11 14 28 / var(--console-dark-mask-alpha, 0.48));
+  --console-background-mask: rgb(31 31 31 / var(--console-dark-mask-alpha, 0.48));
 }
 
 /* ---- Centered container ---------------------------------------------------
@@ -136,28 +139,7 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background:
-    radial-gradient(640px 420px at 8% -4%, var(--console-glow), transparent 62%),
-    radial-gradient(560px 380px at 96% 8%, var(--console-glow-secondary), transparent 60%),
-    radial-gradient(520px 420px at 70% 104%, var(--console-glow-tertiary), transparent 62%),
-    var(--console-canvas);
-}
-/* Magic UI-style background glow: two soft color blobs drift behind the canvas. */
-.app-layout::after {
-  content: '';
-  position: fixed;
-  inset: -10%;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(520px 380px at 28% 28%, var(--console-glow), transparent 60%),
-    radial-gradient(460px 340px at 76% 72%, var(--console-glow-secondary), transparent 60%);
-  animation: shellBlobDrift 22s ease-in-out infinite alternate;
-  will-change: transform;
-}
-@keyframes shellBlobDrift {
-  from { transform: translate3d(-2%, -1%, 0) scale(1); }
-  to { transform: translate3d(2%, 2%, 0) scale(1.06); }
+  background: var(--console-canvas);
 }
 
 :root[data-console-background] .app-layout::before {
@@ -166,7 +148,6 @@
   background-position: center;
   background-repeat: no-repeat;
 }
-:root[data-console-background] .app-layout::after { display: none; }
 
 /* ---- Top bar card ---------------------------------------------------------
    Sticky, same width as the container (it is a direct child of the centered
@@ -607,7 +588,8 @@
   color: var(--surface-muted);
 }
 .command-palette-item[aria-selected="true"] .command-palette-item-icon {
-  background-image: var(--brand-gradient);
+  background-color: rgb(var(--console-accent-500, 79 70 229) / var(--console-card-alpha, 1));
+  background-image: none;
   color: #ffffff;
 }
 .command-palette-empty { padding: 28px 16px; text-align: center; font-size: 13px; color: var(--surface-muted); }

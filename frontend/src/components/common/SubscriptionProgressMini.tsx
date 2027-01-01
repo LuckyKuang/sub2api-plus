@@ -120,7 +120,7 @@ export function SubscriptionProgressMini({ inline = false }: { inline?: boolean 
           </div>
           <div className="space-y-1.5">
             {isUnlimited(subscription)
-              ? <div className="flex items-center gap-2 rounded-lg bg-linear-to-r from-emerald-50 to-teal-50 px-2.5 py-1.5 dark:from-emerald-900/20 dark:to-teal-900/20">
+              ? <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-2.5 py-1.5 dark:bg-emerald-900/20">
                 <span className="text-lg text-emerald-600 dark:text-emerald-400">∞</span>
                 <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">{t('subscriptionProgress.unlimited')}</span>
               </div>

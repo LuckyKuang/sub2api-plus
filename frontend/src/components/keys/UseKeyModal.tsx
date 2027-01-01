@@ -1884,7 +1884,7 @@ goals = true`
                         </nav>
                       </div> : null}{props.platform === 'openai' && (activeClientTab === 'codex' || activeClientTab === 'codex-ws') ? <p className="text-xs surface-muted" data-testid="codex-transport-hint">
                         {t(activeClientTab === 'codex-ws' ? 'keys.useKeyModal.openai.wsTransportHint' : 'keys.useKeyModal.openai.httpTransportHint')}
-                      </p> : null}{showCodexAuthMode ? <div className="modal-section tone-indigo bg-linear-to-br from-indigo-500/[0.06] to-transparent">
+                      </p> : null}{showCodexAuthMode ? <div className="modal-section tone-indigo">
                         <div className="mb-2">
                           <p className="text-sm font-medium text-gray-900 dark:text-white">{t('keys.useKeyModal.openai.authModeTitle')}</p>
                           <p className="mt-0.5 text-xs surface-muted">{t('keys.useKeyModal.openai.authModeDescription')}</p>

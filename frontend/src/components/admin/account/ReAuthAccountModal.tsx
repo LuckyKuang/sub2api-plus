@@ -769,16 +769,16 @@ export default function ReAuthAccountModal(props: Props) {
                   <div className="surface-subcard p-4">
                     <div className="flex items-center gap-3">
                       <div className={cls([
-                    'flex h-10 w-10 items-center justify-center rounded-lg bg-linear-to-br',
+                    'flex h-10 w-10 items-center justify-center rounded-lg',
                     isOpenAILike
-                      ? 'from-green-500 to-green-600'
+                      ? 'bg-green-500'
                       : isGemini
-                        ? 'from-blue-500 to-blue-600'
+                        ? 'bg-blue-500'
                         : isAntigravity
-                          ? 'from-purple-500 to-purple-600'
+                          ? 'bg-purple-500'
                           : isGrok
-                            ? 'from-zinc-700 to-zinc-900'
-                            : 'from-orange-500 to-orange-600'
+                            ? 'bg-zinc-800'
+                            : 'bg-orange-500'
                   ])}><Icon className="text-white" name="sparkles" size="md" /></div>
                       <div>
                         <span className="block font-semibold text-gray-900 dark:text-white">{props.account.name}</span>
