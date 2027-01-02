@@ -1,10 +1,10 @@
 import type { ChannelCatalog } from '@/api/channels'
-import { shallowRef } from 'vue'
+import { signal } from '@/lib/signal'
 
 const CACHE_TTL_MS = 180_000
 const MAX_CACHED_CATALOGS = 4
 const catalogs = new Map<string, { catalog: ChannelCatalog; expiresAt: number }>()
-const sessionGeneration = shallowRef(0)
+export const sessionGeneration = signal(0)
 
 export function availableChannelCatalogGeneration(): number {
   return sessionGeneration.value

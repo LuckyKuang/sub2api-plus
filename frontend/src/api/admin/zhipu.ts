@@ -87,7 +87,7 @@ export async function getZhipuOAuthCapabilities(): Promise<ZhipuOAuthCapabilitie
   return data
 }
 
-export async function startZhipuLink(payload: { provider: ZhipuProvider; proxy_id?: number; account_id?: number }): Promise<ZhipuLinkSession> {
+export async function startZhipuLink(payload: { provider: ZhipuProvider; proxy_id?: number }): Promise<ZhipuLinkSession> {
   const { data } = await apiClient.post<ZhipuLinkSession>(`${endpointPrefix}/start`, payload)
   return data
 }

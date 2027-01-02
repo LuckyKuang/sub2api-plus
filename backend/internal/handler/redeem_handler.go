@@ -80,6 +80,62 @@ func (h *RedeemHandler) GetGroupBalances(c *gin.Context) {
 	response.Success(c, dto.GroupBalanceSummariesFromService(summaries, c.GetHeader("Accept-Language")))
 }
 
+// GetAdminUserGroupBalances 返回指定用户的分组余额完整批次台账（含已用完、已过期与分组不可用批次）。
+// GET /api/v1/admin/users/:id/group-balances
+func (h *RedeemHandler) GetAdminUserGroupBalances(c *gin.Context) {
+	userID, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || userID <= 0 {
+		response.BadRequest(c, "Invalid user ID")
+		return
+	}
+
+	ledger, err := h.redeemService.GetAdminUserGroupBalances(c.Request.Context(), userID)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, dto.AdminUserGroupBalancesFromService(ledger, c.GetHeader("Accept-Language")))
+}
+
+// AdminGroupBalancesAvailableRequest 是批量查询用户可用分组余额的请求体。
+type AdminGroupBalancesAvailableRequest struct {
+	UserIDs []int64 `json:"user_ids" binding:"required"`
+}
+
+// GetAdminGroupBalancesAvailable 批量汇总给定用户当前可消费的分组余额，供用户列表判断入口显隐。
+// POST /api/v1/admin/users/group-balances/available
+func (h *RedeemHandler) GetAdminGroupBalancesAvailable(c *gin.Context) {
+	var req AdminGroupBalancesAvailableRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid request: "+err.Error())
+		return
+	}
+	if len(req.UserIDs) == 0 || len(req.UserIDs) > 500 {
+		response.BadRequest(c, "user_ids must contain between 1 and 500 IDs")
+		return
+	}
+	userIDs := make([]int64, 0, len(req.UserIDs))
+	seen := make(map[int64]struct{}, len(req.UserIDs))
+	for _, id := range req.UserIDs {
+		if id <= 0 {
+			response.BadRequest(c, "user_ids must contain positive integers")
+			return
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		userIDs = append(userIDs, id)
+	}
+
+	totals, err := h.redeemService.GetAdminGroupBalancesAvailable(c.Request.Context(), userIDs)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, dto.AdminGroupBalancesAvailableFromService(totals, userIDs))
+}
+
 // GetHistory returns the user's redemption history
 // GET /api/v1/redeem/history
 func (h *RedeemHandler) GetHistory(c *gin.Context) {

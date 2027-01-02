@@ -1,0 +1,13 @@
+.ops-error-log-table.error-compact table { table-layout: fixed; min-width: var(--error-table-width); }
+.ops-error-log-table.error-compact th,
+.ops-error-log-table.error-compact td { width: 160px; padding-inline: 10px; white-space: normal; overflow-wrap: anywhere; }
+.ops-error-log-table.error-compact [data-field="created_at"] { width: 124px; }
+.ops-error-log-table.error-compact [data-field="user"],
+.ops-error-log-table.error-compact [data-field="account"] { width: 140px; }
+.ops-error-log-table.error-compact [data-field="category"] { width: 100px; }
+.ops-error-log-table.error-compact [data-field="status"] { width: 120px; }
+.ops-error-log-table.error-compact [data-field="message"] { width: 240px; }
+.ops-error-log-table.error-compact td [class*="max-w-"] { max-width: 100%; }
+@media (max-width: 767px) {
+  .ops-error-log-table.error-compact [data-field] { width: auto; padding-inline: 0; }
+}

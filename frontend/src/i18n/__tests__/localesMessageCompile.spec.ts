@@ -1,44 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { baseCompile } from '@intlify/message-compiler'
 
+import { pluralCompatible } from '../index'
 import en from '../locales/en'
 import zh from '../locales/zh'
 
-// vue-i18n 在运行时才编译消息：文案里未转义的花括号（如内嵌 JSON 示例
-// "{\"user-agent\": ...}"）会在渲染时抛 "Invalid token in placeholder"，
-// 直接炸掉整个组件树，且构建期完全无感。本测试把全部文案预编译一遍，
-// 将该类问题固化为显式失败。字面量花括号请用 {'{'} / {'}'} 转义，
-// 或将语言中立的示例文本（如 JSON）移出 i18n。
-function collectCompileErrors(node: unknown, path: string, out: string[]): void {
-  if (typeof node === 'string') {
-    baseCompile(node, {
-      onError: (err) => {
-        out.push(`${path}: ${err.message}`)
-      }
-    })
-    return
-  }
-  if (Array.isArray(node)) {
-    node.forEach((item, index) => collectCompileErrors(item, `${path}[${index}]`, out))
-    return
-  }
-  if (node && typeof node === 'object') {
-    for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
-      collectCompileErrors(value, path ? `${path}.${key}` : key, out)
-    }
-  }
-}
+// Messages use i18next single-brace interpolation configured in ../index.ts.
+// Every brace must be a placeholder ({name} or {0}) or a legacy literal escape
+// ({'@'}, {'{'} or {'}'}) normalized by pluralCompatible; anything else would
+// leak into the rendered text or be misread as a placeholder.
+const placeholder = /\{([a-zA-Z_][a-zA-Z0-9_]*|\d+)\}/g
+const literalEscape = /\{'[@{}]'\}/g
 
 function parameters(message: string): string[] {
   const values = new Set<string>()
-  function visit(node: unknown): void {
-    if (!node || typeof node !== 'object') return
-    const ast = node as Record<string, unknown>
-    if (ast.type === 4) values.add(`named:${ast.key}`)
-    if (ast.type === 5) values.add(`list:${ast.index}`)
-    Object.values(ast).forEach(value => Array.isArray(value) ? value.forEach(visit) : visit(value))
+  for (const match of message.matchAll(placeholder)) {
+    const key = match[1]
+    values.add(/^\d+$/.test(key) ? `list:${key}` : `named:${key}`)
   }
-  visit(baseCompile(message).ast)
   return [...values].sort()
 }
 
@@ -52,16 +30,37 @@ function parameterMismatches(english: unknown, chinese: unknown, path = ''): str
   )
 }
 
-describe('locale messages compile', () => {
+function braceErrors(node: unknown, path: string, out: string[]): void {
+  if (typeof node === 'string') {
+    if (/[{}]/.test(node.replace(placeholder, '').replace(literalEscape, ''))) {
+      out.push(`${path}: unescaped brace`)
+    }
+    return
+  }
+  if (Array.isArray(node)) {
+    node.forEach((item, index) => braceErrors(item, `${path}[${index}]`, out))
+    return
+  }
+  if (node && typeof node === 'object') {
+    for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+      braceErrors(value, path ? `${path}.${key}` : key, out)
+    }
+  }
+}
+
+describe('locale messages', () => {
   it('uses the same interpolation parameters in English and Chinese', () => {
     expect(parameterMismatches(en, zh)).toEqual([])
   })
   it.each([
     ['zh', zh],
     ['en', en]
-  ] as const)('%s messages all compile without placeholder errors', (locale, messages) => {
+  ] as const)('%s messages only use valid placeholders or literal escapes', (locale, messages) => {
     const errors: string[] = []
-    collectCompileErrors(messages, locale, errors)
+    braceErrors(messages, locale, errors)
     expect(errors).toEqual([])
+  })
+  it('normalizes legacy literal brace escapes', () => {
+    expect(pluralCompatible({ hint: "Use {'{'}name{'}'} at {'@'}host" })).toEqual({ hint: 'Use {name} at @host' })
   })
 })

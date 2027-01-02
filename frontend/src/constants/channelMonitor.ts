@@ -2,8 +2,7 @@
  * Channel monitor shared constants.
  *
  * Single source of truth for provider/status string values used by both the
- * admin (`views/admin/ChannelMonitorView.vue`) and user-facing
- * (`views/user/ChannelStatusView.vue`) screens, plus the shared composable
+ * admin and user-facing channel monitor screens, plus the shared hook
  * `useChannelMonitorFormat`.
  */
 

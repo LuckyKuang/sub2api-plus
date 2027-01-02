@@ -18,7 +18,9 @@ export default {
       resultSuccess: '成功',
       resultFailure: '失败',
       startTime: '开始时间',
-      endTime: '结束时间'
+      endTime: '结束时间',
+      moreFilters: '更多筛选',
+      fewerFilters: '收起筛选'
     },
     columns: {
       time: '时间',

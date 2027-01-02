@@ -1,3 +1,4 @@
+@reference "../style.css";
 /* Shared rich-text styles for announcement popup and bell detail content.
    Selectors are asserted verbatim by AnnouncementPopup.spec.ts, so only the
    declarations may change. Values come from the shared warm-neutral tokens. */

@@ -1,158 +1,149 @@
-import { defineStore } from 'pinia'
-import { ref, computed, watch } from 'vue'
-import { announcementsAPI } from '@/api'
-import { adminSupportContext, supportRequestGeneration } from '@/utils/adminSupportContext'
+import { create } from 'zustand'
+import announcementsAPI from '@/api/announcements'
+import { adminSupportContext, supportRequestGeneration, supportTransitioning } from '@/utils/adminSupportContext'
 import type { UserAnnouncement } from '@/types'
 
 const THROTTLE_MS = 20 * 60 * 1000 // 20 minutes
 
-export const useAnnouncementStore = defineStore('announcements', () => {
-  // State
-  const announcements = ref<UserAnnouncement[]>([])
-  const loading = ref(false)
-  const lastFetchTime = ref(0)
-  const popupQueue = ref<UserAnnouncement[]>([])
-  const currentPopup = ref<UserAnnouncement | null>(null)
+interface AnnouncementState {
+  announcements: UserAnnouncement[]
+  loading: boolean
+  currentPopup: UserAnnouncement | null
+  fetchAnnouncements(force?: boolean): Promise<void>
+  dismissPopup(): Promise<void>
+  markAsRead(id: number): Promise<boolean | undefined>
+  markAllAsRead(): Promise<boolean>
+  reset(options?: { keepPersonalHistory: boolean }): void
+}
 
-  // Session-scoped dedup set — not reactive, used as plain lookup only
-  let shownPopupIds = new Set<number>()
+// Session-scoped dedup set and queue are plain lookups, not reactive state.
+let generation = 0
+let nextPopupTimer: ReturnType<typeof setTimeout> | undefined
+let lastFetchTime = 0
+const shownPopupIds = new Set<number>()
+let popupQueue: UserAnnouncement[] = []
 
-  // Getters
-  const unreadCount = computed(() =>
-    announcements.value.filter((a) => !a.read_at).length
-  )
+export const unreadAnnouncementCount = (state: Pick<AnnouncementState, 'announcements'>): number =>
+  state.announcements.filter(item => !item.read_at).length
 
-  // Actions
-  async function fetchAnnouncements(force = false) {
-    const scope = supportRequestGeneration()
-    const now = Date.now()
-    if (!force && lastFetchTime.value > 0 && now - lastFetchTime.value < THROTTLE_MS) {
+export const useAnnouncementStore = create<AnnouncementState>((set, get) => {
+  function showNextPopup(): void {
+    if (adminSupportContext.value || popupQueue.length === 0) {
+      set({ currentPopup: null })
       return
     }
-
-    // Set immediately to prevent concurrent duplicate requests
-    lastFetchTime.value = now
-
-    try {
-      loading.value = true
-      const all = await announcementsAPI.list(false)
-      if (scope !== supportRequestGeneration()) return
-      announcements.value = all.slice(0, 20)
-      enqueueNewPopups()
-    } catch (err: any) {
-      if (scope !== supportRequestGeneration()) return
-      // Revert throttle timestamp on failure so retry is allowed
-      lastFetchTime.value = 0
-      console.error('Failed to fetch announcements:', err)
-    } finally {
-      if (scope === supportRequestGeneration()) loading.value = false
-    }
+    const next = popupQueue.shift()!
+    shownPopupIds.add(next.id)
+    set({ currentPopup: next })
   }
 
-  function enqueueNewPopups() {
+  function enqueueNewPopups(): void {
     if (adminSupportContext.value) return
-    const newPopups = announcements.value.filter(
-      (a) => a.notify_mode === 'popup' && !a.read_at && !shownPopupIds.has(a.id)
-    )
+    const newPopups = get().announcements.filter(item => item.notify_mode === 'popup' && !item.read_at && !shownPopupIds.has(item.id))
     if (newPopups.length === 0) return
-
-    for (const p of newPopups) {
-      if (!popupQueue.value.some((q) => q.id === p.id)) {
-        popupQueue.value.push(p)
-      }
+    for (const popup of newPopups) {
+      if (!popupQueue.some(queued => queued.id === popup.id)) popupQueue.push(popup)
     }
-
-    if (!currentPopup.value) {
-      showNextPopup()
-    }
+    if (!get().currentPopup && !nextPopupTimer) showNextPopup()
   }
 
-  function showNextPopup() {
-    if (adminSupportContext.value || popupQueue.value.length === 0) {
-      currentPopup.value = null
-      return
-    }
-    currentPopup.value = popupQueue.value.shift()!
-    shownPopupIds.add(currentPopup.value.id)
-  }
+  const markRead = (id: number) => set(state => ({
+    announcements: state.announcements.map(item => item.id === id ? { ...item, read_at: new Date().toISOString() } : item),
+  }))
 
-  async function dismissPopup() {
-    if (!currentPopup.value) return
-    const id = currentPopup.value.id
-    currentPopup.value = null
-
-    // Mark as read (fire-and-forget, UI already updated)
-    if (!adminSupportContext.value) void markAsRead(id)
-
-    // Show next popup after a short delay
-    if (popupQueue.value.length > 0) {
+  const store: AnnouncementState = {
+    announcements: [],
+    loading: false,
+    currentPopup: null,
+    async fetchAnnouncements(force = false) {
+      const session = generation
       const scope = supportRequestGeneration()
-      setTimeout(() => { if (scope === supportRequestGeneration()) showNextPopup() }, 300)
-    }
-  }
-
-  async function markAsRead(id: number) {
-    if (adminSupportContext.value) return
-    try {
-      await announcementsAPI.markRead(id)
-      const ann = announcements.value.find((a) => a.id === id)
-      if (ann) {
-        ann.read_at = new Date().toISOString()
+      const now = Date.now()
+      if (!force && lastFetchTime > 0 && now - lastFetchTime < THROTTLE_MS) return
+      // Set immediately to prevent concurrent duplicate requests.
+      lastFetchTime = now
+      try {
+        set({ loading: true })
+        const all = await announcementsAPI.list(false)
+        if (session !== generation || scope !== supportRequestGeneration()) return
+        set({ announcements: all.slice(0, 20) })
+        enqueueNewPopups()
+      } catch (err) {
+        if (session !== generation || scope !== supportRequestGeneration()) return
+        // Revert the throttle timestamp on failure so a retry is allowed.
+        lastFetchTime = 0
+        console.error('Failed to fetch announcements:', err)
+      } finally {
+        if (session === generation && scope === supportRequestGeneration()) set({ loading: false })
       }
-      return true
-    } catch (err: any) {
-      console.error('Failed to mark announcement as read:', err)
-      return false
-    }
+    },
+    async dismissPopup() {
+      const current = get().currentPopup
+      if (!current) return
+      set({ currentPopup: null })
+      // Mark as read (fire-and-forget, UI already updated).
+      if (!adminSupportContext.value) void get().markAsRead(current.id)
+      // Show the next popup after a short delay.
+      if (popupQueue.length > 0) {
+        const scope = supportRequestGeneration()
+        nextPopupTimer = setTimeout(() => {
+          nextPopupTimer = undefined
+          if (scope === supportRequestGeneration()) showNextPopup()
+        }, 300)
+      }
+    },
+    async markAsRead(id) {
+      if (adminSupportContext.value || supportTransitioning.value) return
+      const session = generation
+      try {
+        await announcementsAPI.markRead(id)
+        if (session !== generation) return
+        markRead(id)
+        return true
+      } catch (err) {
+        if (session !== generation) return
+        console.error('Failed to mark announcement as read:', err)
+        return false
+      }
+    },
+    async markAllAsRead() {
+      if (adminSupportContext.value || supportTransitioning.value) return false
+      const session = generation
+      const unread = get().announcements.filter(item => !item.read_at)
+      if (unread.length === 0) return false
+      try {
+        set({ loading: true })
+        const results = await Promise.allSettled(unread.map(async item => {
+          await announcementsAPI.markRead(item.id)
+          if (session === generation) markRead(item.id)
+        }))
+        if (session !== generation) return false
+        const failure = results.find(result => result.status === 'rejected')
+        if (failure) throw (failure as PromiseRejectedResult).reason
+        return true
+      } catch (err) {
+        console.error('Failed to mark all as read:', err)
+        throw err
+      } finally {
+        if (session === generation) set({ loading: false })
+      }
+    },
+    reset(options) {
+      generation += 1
+      clearTimeout(nextPopupTimer)
+      lastFetchTime = 0
+      nextPopupTimer = undefined
+      if (!options?.keepPersonalHistory) shownPopupIds.clear()
+      popupQueue = []
+      set({ announcements: [], currentPopup: null, loading: false })
+    },
   }
+  return store
+})
 
-  async function markAllAsRead() {
-    if (adminSupportContext.value) return
-    const unread = announcements.value.filter((a) => !a.read_at)
-    if (unread.length === 0) return
-
-    try {
-      loading.value = true
-      const results = await Promise.allSettled(unread.map(async (a) => {
-        await announcementsAPI.markRead(a.id)
-        a.read_at = new Date().toISOString()
-      }))
-      const failure = results.find((result) => result.status === 'rejected')
-      if (failure) throw failure.reason
-    } catch (err: any) {
-      console.error('Failed to mark all as read:', err)
-      throw err
-    } finally {
-      loading.value = false
-    }
-  }
-
-  function reset() {
-    announcements.value = []
-    lastFetchTime.value = 0
-    shownPopupIds = new Set()
-    popupQueue.value = []
-    currentPopup.value = null
-    loading.value = false
-  }
-
-  watch(adminSupportContext, (context) => {
-    reset()
-    if (context) void fetchAnnouncements(true)
-  }, { flush: 'sync' })
-
-  return {
-    // State
-    announcements,
-    loading,
-    currentPopup,
-    // Getters
-    unreadCount,
-    // Actions
-    fetchAnnouncements,
-    dismissPopup,
-    markAsRead,
-    markAllAsRead,
-    reset,
-  }
+// Assistance view switches own a separate announcement scope.
+adminSupportContext.subscribe(() => {
+  const store = useAnnouncementStore.getState()
+  store.reset({ keepPersonalHistory: true })
+  if (adminSupportContext.value) void store.fetchAnnouncements(true)
 })

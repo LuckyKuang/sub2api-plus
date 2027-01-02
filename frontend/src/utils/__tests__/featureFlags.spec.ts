@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { setActivePinia, createPinia } from 'pinia'
 import { useAppStore } from '@/stores/app'
 import { FeatureFlags, isFeatureFlagEnabled, makeSidebarFlag, resolveFeatureFlag, getChannelMonitorMode, isChannelMonitorActiveProbeEnabled, isChannelMonitorV1Mode } from '@/utils/featureFlags'
 import type { PublicSettings } from '@/types'
@@ -14,35 +13,34 @@ vi.mock('@/api/auth', () => ({
 
 describe('FeatureFlags.subscription', () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    useAppStore.setState({ cachedPublicSettings: null })
     delete (window as any).__APP_CONFIG__
   })
 
   it('reads subscription_enabled as an opt-out flag: visible before settings load', () => {
     expect(FeatureFlags.subscription.key).toBe('subscription_enabled')
     expect(FeatureFlags.subscription.mode).toBe('opt-out')
-    expect(useAppStore().cachedPublicSettings).toBeNull()
+    expect(useAppStore.getState().cachedPublicSettings).toBeNull()
     expect(isFeatureFlagEnabled(FeatureFlags.subscription)).toBe(true)
   })
 
   it('hides only when the backend explicitly sends false', () => {
-    const store = useAppStore()
     const sidebarFlag = makeSidebarFlag(FeatureFlags.subscription)
 
-    store.cachedPublicSettings = { subscription_enabled: false } as PublicSettings
+    useAppStore.setState({ cachedPublicSettings: { subscription_enabled: false } as PublicSettings })
     expect(sidebarFlag()).toBe(false)
 
-    store.cachedPublicSettings = { subscription_enabled: true } as PublicSettings
+    useAppStore.setState({ cachedPublicSettings: { subscription_enabled: true } as PublicSettings })
     expect(sidebarFlag()).toBe(true)
 
-    store.cachedPublicSettings = {} as PublicSettings
+    useAppStore.setState({ cachedPublicSettings: {} as PublicSettings })
     expect(sidebarFlag()).toBe(true)
   })
 })
 
 describe('resolveFeatureFlag', () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    useAppStore.setState({ cachedPublicSettings: null })
   })
 
   it('reads an explicit boolean from the given settings object', () => {
@@ -59,15 +57,15 @@ describe('resolveFeatureFlag', () => {
   })
 
   it('backs isFeatureFlagEnabled with the same resolution', () => {
-    useAppStore().cachedPublicSettings = { subscription_enabled: false } as PublicSettings
+    useAppStore.setState({ cachedPublicSettings: { subscription_enabled: false } as PublicSettings })
     expect(isFeatureFlagEnabled(FeatureFlags.subscription)).toBe(false)
   })
 })
 
 describe('channel monitor modes', () => {
-  beforeEach(() => setActivePinia(createPinia()))
+  beforeEach(() => useAppStore.setState({ cachedPublicSettings: null }))
   it.each(['v1', 'v2', 'v3'])('preserves configured %s', (mode) => {
-    useAppStore().cachedPublicSettings = { channel_monitor_mode: mode } as PublicSettings
+    useAppStore.setState({ cachedPublicSettings: { channel_monitor_mode: mode } as PublicSettings })
     expect(getChannelMonitorMode()).toBe(mode)
   })
   it('defaults to v1 when settings are absent', () => expect(getChannelMonitorMode()).toBe('v1'))
@@ -81,11 +79,11 @@ describe('channel monitor modes', () => {
     ['v3', true, true, true, false],
     ['v3', false, true, false, false],
   ])('gates probe actions independently of user visibility (%s, %s, %s)', (mode, enabled, probes, active, visibleV1) => {
-    useAppStore().cachedPublicSettings = {
+    useAppStore.setState({ cachedPublicSettings: {
       channel_monitor_mode: mode,
       channel_monitor_enabled: enabled,
       channel_monitor_v1_enabled: probes,
-    } as PublicSettings
+    } as PublicSettings })
     expect(isChannelMonitorActiveProbeEnabled()).toBe(active)
     expect(isChannelMonitorV1Mode()).toBe(visibleV1)
   })
@@ -93,7 +91,7 @@ describe('channel monitor modes', () => {
 
 describe('FeatureFlags.mcp', () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    useAppStore.setState({ cachedPublicSettings: null })
     delete (window as any).__APP_CONFIG__
   })
 
@@ -110,7 +108,7 @@ describe('FeatureFlags.mcp', () => {
 // MODEL_QUALITY_INSPECTION is admin-only and opt-in: unloaded or stale public
 // settings must never expose an enabled feature before the flag is explicit.
 describe('FeatureFlags.qualityInspection', () => {
-  beforeEach(() => setActivePinia(createPinia()))
+  beforeEach(() => useAppStore.setState({ cachedPublicSettings: null }))
   it('requires an explicit enabled flag', () => {
     for (const settings of [null, {}, { model_quality_inspection_enabled: false }]) {
       expect(resolveFeatureFlag(settings as PublicSettings | null, FeatureFlags.qualityInspection)).toBe(false)

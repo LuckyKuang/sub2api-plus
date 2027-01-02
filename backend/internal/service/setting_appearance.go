@@ -24,7 +24,7 @@ const (
 	settingKeyConsoleBackground = "console_background_image"
 	consoleBackgroundPrefix     = "/api/v1/settings/console-background/"
 	MaxConsoleBackgroundBytes   = 2 << 20
-	defaultConsoleAccentColor   = "#14b8a6"
+	defaultConsoleAccentColor   = "#2563eb"
 )
 
 // ConsoleAppearance is public metadata only. Image bytes are stored separately.

@@ -1,0 +1,212 @@
+/* Shared page templates for the modern colorful console (T1-T8).
+   Layout owners use the radius ladder tokens: page zones and shell cards take
+   the container radius (24), inner cards the card radius (18), controls the
+   control radius (14). No template nests a second rounded card inside a card
+   body; inner sections use dividers, soft section fills or the modal-section
+   panel. */
+
+/* T1/T2/T3 page head card: title, icon and actions. */
+.page-head-card, .card.page-head-card {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 20px 22px;
+  overflow: hidden;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius);
+  background-color: var(--surface-solid);
+  box-shadow: var(--surface-shadow);
+}
+
+/* Tab-switch headers share the 60px row of the ops header: 12px vertical
+   padding around the 36px tabs and a 12px row gap. */
+@media (min-width: 1024px) {
+  .page-head-card:has(.workspace-tabs) {
+    padding-top: 12px;
+    padding-bottom: 12px;
+    gap: 12px 16px;
+  }
+}
+.page-head-card > * { position: relative; z-index: 1; }
+.page-head-copy { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+.page-head-title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -.025em;
+  line-height: 1.3;
+  color: var(--surface-text);
+  overflow-wrap: anywhere;
+}
+.page-head-desc { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--surface-muted); overflow-wrap: anywhere; }
+.page-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* Card section header/body rhythm. */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--surface-edge);
+}
+.section-head-plain { padding-bottom: 0; border-bottom: 0; }
+.section-body { padding: 16px 20px 20px; }
+
+/* T2 KPI card: tone variant with flat icon tile, tinted surface and lift. */
+.kpi-card, .card.kpi-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 18px 20px;
+  overflow: hidden;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius-card);
+  background-color: var(--surface-solid);
+  box-shadow: var(--surface-shadow);
+  transition: transform 200ms cubic-bezier(.2, .8, .2, 1), box-shadow 200ms ease-out, border-color 200ms;
+}
+.kpi-card > * { position: relative; z-index: 1; }
+.kpi-card::after {
+  content: '';
+  position: absolute;
+  top: -40px;
+  right: -40px;
+  width: 130px;
+  height: 130px;
+  border-radius: 9999px;
+  background: var(--tone, #6366f1);
+  opacity: .1;
+  filter: blur(6px);
+  pointer-events: none;
+}
+.kpi-card:not(:disabled):hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--tone, #6366f1) 40%, var(--surface-edge));
+  box-shadow: 0 18px 40px -22px var(--tone, #6366f1);
+}
+.tone-indigo { --tone: #6366f1; }
+.tone-emerald { --tone: #10b981; }
+.tone-amber { --tone: #f59e0b; }
+.tone-pink { --tone: #ec4899; }
+.tone-cyan { --tone: #06b6d4; }
+.tone-rose { --tone: #f43f5e; }
+.kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--surface-muted); font-size: 12.5px; font-weight: 700; }
+.kpi-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--surface-radius-item);
+  background-color: var(--tone, rgb(var(--console-accent-500, 79 70 229)));
+  color: #ffffff;
+  box-shadow: 0 10px 22px -10px var(--tone, rgb(var(--console-accent-500, 79 70 229)));
+}
+.kpi-value { margin: 12px 0 2px; font-size: 29px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--surface-text); overflow-wrap: anywhere; }
+.kpi-value small { font-size: 13px; font-weight: 600; color: var(--surface-muted); letter-spacing: 0; }
+.kpi-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; font-size: 12px; color: var(--surface-muted); }
+.delta { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; padding: 1px 7px; border-radius: var(--surface-radius-pill); }
+.delta.up { color: #059669; background: rgba(16, 185, 129, .12); }
+.delta.down { color: #e11d48; background: rgba(244, 63, 94, .12); }
+.dark .delta.up { color: #34d399; }
+.dark .delta.down { color: #fb7185; }
+
+/* T1 bulk selection row (attached to the bottom of a query card or filter panel). */
+.bulk-bar-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+/* Text link inside a bulk selection bar (clear selection, page helpers). */
+.bulk-bar-link {
+  border-radius: var(--surface-radius-tag);
+  padding: 2px 4px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--console-accent-readable);
+  transition: background-color 150ms;
+}
+.bulk-bar-link:hover { background-color: var(--surface-hover); }
+.bulk-bar-link:disabled { cursor: not-allowed; opacity: .6; }
+
+/* T4 dialog/drawer section panel. */
+.modal-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius-card);
+  background-color: var(--surface-soft);
+}
+.modal-section-title { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; color: var(--surface-text); }
+
+/* T7 empty/error state card. */
+.state-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 32px 20px; text-align: center; }
+
+/* T5/T6 centered public card. */
+.centered-card { width: 100%; max-width: 32rem; margin-inline: auto; }
+
+/* T5 split auth card: brand panel + form panel. */
+.auth-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius);
+  background-color: var(--surface-solid);
+  box-shadow: var(--surface-shadow);
+}
+@media (min-width: 900px) {
+  .auth-stage { grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); }
+}
+.auth-brand {
+  position: relative;
+  display: none;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 32px;
+  overflow: hidden;
+  color: #ffffff;
+  background-color: rgb(var(--console-accent-600, 67 56 202));
+}
+.auth-brand > * { position: relative; z-index: 1; }
+@media (min-width: 900px) {
+  .auth-brand { display: flex; }
+}
+.auth-brand-head { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; }
+.auth-brand-mark { display: grid; width: 34px; height: 34px; place-items: center; }
+.auth-brand-mark img { width: 100%; height: 100%; object-fit: contain; }
+.auth-brand-title { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.25; letter-spacing: -.03em; }
+.auth-brand-desc { margin: 10px 0 0; font-size: 13px; line-height: 1.6; color: rgb(255 255 255 / .84); }
+.auth-brand-points { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
+.auth-brand-points li { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid rgb(255 255 255 / 18%); border-radius: var(--surface-radius-card); background-color: rgb(255 255 255 / 10%); }
+.auth-panel { display: flex; min-width: 0; flex-direction: column; justify-content: center; padding: 24px; }
+@media (min-width: 640px) {
+  .auth-panel { padding: 32px 36px; }
+}
+
+@media (max-width: 767px) {
+  .page-head-card { flex-direction: column; align-items: flex-start; padding: 14px 16px; }
+  .page-head-actions { width: 100%; }
+  .page-head-actions > .btn { flex: 1 1 auto; }
+  .section-head { padding: 14px 16px; }
+  .section-body { padding: 14px 16px 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kpi-card { transition: none; }
+  .kpi-card:not(:disabled):hover { transform: none; }
+  .auth-brand::before, .auth-brand::after { animation: none; }
+}

@@ -3,9 +3,10 @@
 :where(.surface-card, .surface-panel, .surface-control, .select-trigger, .btn) { position: relative; }
 
 .surface-card { background-color: var(--surface-fill); }
+.surface-card, .stat-card, .kpi-card { box-shadow: var(--surface-shadow); }
 .surface-control { background-color: var(--surface-field); color: var(--surface-text); }
 :where(.surface-control) { border-radius: var(--surface-radius-control); }
-/* Nested sub-cards inside a 12px container or 10px card take the 6px control/item radius. */
+/* Nested sub-cards inside a card or zone take the control/item radius so corners stay concentric. */
 .surface-subcard,
 .surface-subcard-interactive {
   border: 1px solid var(--surface-edge);
@@ -21,60 +22,54 @@
 }
 /* Surface roles keep their shape even when older callers carry rounded utilities. */
 :root :is(.card, .glass, .glass-card, .card-glass, .glass-surface, .surface-card, .stat-card, .subscription-plan-card) { border-radius: var(--surface-radius-card); }
-/* Zone containers own the outermost curve; they are never business cards. A
-   container must not take the card radius, or its inner scrollport would
-   carry a larger arc than the box clipping it and the corner gets cut. */
-:root :is(.workspace-page, .workspace-fixed, .workspace-scroll, .workspace-stack,
-  .workspace-table-card, .workspace-shell, .workspace-clip, .table-scroll-container,
-  .layout-section-fixed, .layout-section-scrollable, .pagination-card,
-  .table-page-layout, .app-main, .app-page) { border-radius: var(--surface-radius); }
-:root .settings-tabs-shell { border-radius: var(--surface-radius); }
+/* Transparent layout wrappers own geometry only and paint no radius of their
+   own, so they never clip the cards inside them into mismatched corners.
+   The nav card and the settings catalog are container-level cards (24px);
+   the brand card, table cards and content cards are 18px cards; single-row
+   bars (query, pagination, tabs, toolbars, page actions) use the container
+   radius (24px) so their corners match the rounded shell language. */
+:root :is(.workspace-page, .workspace-scroll, .workspace-stack, .workspace-clip,
+  .layout-section-scrollable, .table-page-layout, .app-main, .app-page):not(.card, .glass-surface, .surface-card, .shell-surface, .workspace-shell) { border-radius: 0; }
+:root :is(.sidebar-panel, .settings-tabs-shell) { border-radius: var(--surface-radius); }
+:root :is(.table-scroll-container, .workspace-table-card, .sidebar-header) { border-radius: var(--surface-radius-card); }
+:root :is(.table-page-query, .table-page-pagination, .pagination-card, .page-head-card,
+  .workspace-tabs:not(.workspace-tabs--embedded), .card-compact) { border-radius: var(--surface-radius); }
 :root .surface-panel { border-radius: var(--surface-radius-panel); }
 :root :is(.card, .glass, .glass-card, .card-glass, .glass-surface, .shell-surface,
   .surface-card, .surface-panel, .stat-card, .settings-tabs-shell,
   .subscription-plan-card, .modal-content, .dialog-container, .dropdown) {
   border: 1px solid var(--surface-edge);
 }
-/* Page chrome has no frame of its own. Roles describe the layout owner, so
-   business cards inside grids, record outlines and controls keep their edges. */
-:root .workspace-shell,
-:root .app-main :is(.workspace-tabs, .settings-tabs-shell, .pagination-card),
-:root .app-main .workspace-fixed:is(.card, .glass-surface, .surface-card),
-:root .app-main :is(.workspace-page, .workspace-body, .workspace-stack, .workspace-scroll) > :is(.card, .glass-surface, .surface-card),
-:root .app-main .layout-section-fixed,
-:root .app-main .layout-section-fixed > :is(.card, .glass-surface, .surface-card) {
-  border: 0 !important;
-  box-shadow: none !important;
-  --tw-ring-shadow: 0 0 #0000 !important;
-  /* A transition from a previous shadow must not leave a temporary outline. */
-  transition-property: background-color, color !important;
+/* Floating layers use the stronger edge in light mode so menus, popovers and
+   dropdown panels keep a visible rim over light cards and background images. */
+:root:not(.dark) :is(.surface-panel, .dropdown, .select-dropdown-portal) {
+  border-color: var(--surface-edge-strong);
 }
-/* A borderless page panel cannot retain a full-width header/footer seam. */
-:root .app-main .workspace-shell > :is(.card-header, header, [class~="border-b"], [class~="border-t"]):not(.card, .glass-surface, .surface-card, button, input, select, textarea),
-:root .app-main .workspace-fixed:is(.card, .glass-surface, .surface-card) > :is(.card-header, header, [class~="border-b"], [class~="border-t"]):not(.card, .glass-surface, .surface-card, button, input, select, textarea),
-:root .app-main :is(.workspace-page, .workspace-body, .workspace-stack, .workspace-scroll) > :is(.card, .glass-surface, .surface-card) > :is(.card-header, header, [class~="border-b"], [class~="border-t"]):not(.card, .glass-surface, .surface-card, button, input, select, textarea) {
-  border-top: 0 !important;
-  border-bottom: 0 !important;
+/* Page zones and business cards keep their shared frame; transparent layout
+   wrappers own geometry only. Roles describe the layout owner, so cards inside
+   grids, record outlines and controls keep their edges. Zone cards use the
+   container radius, business cards the card radius. */
+:root .app-main :is(.workspace-tabs:not(.workspace-tabs--embedded), .pagination-card, .table-scroll-container) {
+  border: 1px solid var(--surface-edge);
+  background-color: var(--surface-solid);
+  box-shadow: var(--surface-shadow);
 }
-@layer utilities {
-  /* Background-only counterpart of .surface-inset, for rows that must not pick
-     up the inset gradient or edge (unread announcement rows, table stripes). */
-  .surface-soft { background-color: var(--surface-soft); }
-  .surface-inset { background-color: var(--surface-soft); }
-  .surface-field { background-color: var(--surface-field); }
-  .surface-muted { color: var(--surface-muted); }
-  .surface-hover { background-color: var(--surface-hover); }
+/* A pagination card nested inside a card or the T1 pagination wrapper is
+   flattened into its owner: the owner owns the only border, fill and radius. */
+:root :is(.app-main, .dialog-container, .modal-content) :is(.card, .surface-card, .glass-surface, .table-page-pagination) .pagination-card {
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
 }
-
+:root .app-main :is(.workspace-page, .workspace-body, .workspace-stack, .workspace-scroll):not(.card, .glass-surface, .surface-card, .shell-surface, .workspace-shell) {
+  border: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
 :is(.surface-card, .surface-inset, .surface-control, .surface-panel) {
-  background-image: linear-gradient(135deg, var(--surface-glint), transparent 65%);
   border-color: var(--surface-edge);
-}
-.card, .glass-surface, .shell-surface, .stat-card, .settings-tabs-shell, .input, .select-trigger, .btn-secondary {
-  background-image: linear-gradient(135deg, var(--surface-glint), transparent 65%);
-}
-.surface-control {
-  box-shadow: inset 0 1px 0 var(--surface-glint), 0 2px 7px rgb(0 0 0 / calc(.05 * var(--console-card-alpha, 1)));
 }
 .surface-control:where(:hover:not(:disabled):not([aria-disabled=true])) {
   background-color: var(--surface-hover);
@@ -85,7 +80,7 @@
 .surface-panel {
   background-color: var(--surface-panel);
   color: var(--surface-text);
-  box-shadow: 0 14px 42px -12px rgb(0 0 0 / calc(.25 * var(--console-card-alpha, 1))), inset 0 1px 0 var(--surface-glint);
+  box-shadow: 0 24px 60px -24px rgb(20 22 43 / calc(.35 * var(--console-card-alpha, 1))), 0 4px 14px -4px rgb(20 22 43 / .12);
 }
 .surface-overlay {
   background: var(--surface-overlay);
@@ -93,15 +88,18 @@
 
 .modal-overlay, .dialog-overlay {
   background: var(--surface-overlay);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
 }
 .modal-content, .dialog-container {
   z-index: 0;
   background-color: var(--surface-panel);
-  background-image: linear-gradient(135deg, var(--surface-glint), transparent 65%);
 }
 .modal-header, .modal-footer, .dialog-header, .dialog-footer {
   background-color: var(--surface-soft);
   border-color: var(--surface-edge);
+}
+.modal-header, .dialog-header {
 }
 .modal-header, .dialog-header, .card-header {
   border-top-left-radius: inherit;
@@ -120,12 +118,3 @@
 
 /* Explicit opaque surfaces: QR quiet zones and other machine-readable media. */
 :root .surface-opaque { background-color: white; background-image: none; }
-
-/* The matrix's scrollport owns the fill; no second layer over its header. */
-.matrix-header {
-  background-color: transparent;
-  background-image: none;
-}
-.matrix-header::before {
-  content: none;
-}

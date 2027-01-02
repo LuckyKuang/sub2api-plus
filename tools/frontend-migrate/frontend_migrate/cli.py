@@ -184,3 +184,21 @@ def main(argv=None) -> int:
     except (MigrationError, OSError, UnicodeError, KeyError, TypeError) as exc:
         print(f"frontend-migrate: error: {exc}", file=sys.stderr)
         return 2
+
+
+def wrapper_main(command: str, argv: list[str]) -> int:
+    global_args: list[str] = []
+    remaining: list[str] = []
+    index = 0
+    while index < len(argv):
+        arg = argv[index]
+        if arg == "--root" and index + 1 < len(argv):
+            global_args.extend((arg, argv[index + 1]))
+            index += 2
+        elif arg.startswith("--root=") or arg == "--json":
+            global_args.append(arg)
+            index += 1
+        else:
+            remaining.append(arg)
+            index += 1
+    return main([*global_args, command, *remaining])

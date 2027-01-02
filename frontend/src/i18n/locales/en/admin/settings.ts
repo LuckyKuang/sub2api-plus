@@ -1,5 +1,20 @@
 export default {
     settings: {
+      agreementEditor: {
+        title: 'Login agreement',
+        description: 'Control whether the login page requires users to accept Markdown policy documents first.',
+        enabled: 'Enabled', disabled: 'Disabled', mode: 'Display mode', modal: 'Modal', checkbox: 'Checkbox',
+        checkboxHint: 'The checkbox appears below the login button and gates all login actions.',
+        modalHint: 'The modal opens on the login page and gates all login actions until accepted.',
+        date: 'Updated date', dateHint: 'Changing the date or content requires fresh consent.',
+        documents: 'Agreement documents', documentsHint: 'Document titles are customizable and content is saved as Markdown.',
+        add: 'Add document', untitled: 'Untitled document', name: 'Document title', namePlaceholder: 'Example: Terms of Service',
+        slug: 'Route slug', content: 'Markdown content', contentPlaceholder: 'Write the final Markdown content here.',
+        terms: 'Terms of Service', usage: 'Usage Policy', regions: 'Supported Countries and Regions', service: 'Service-Specific Terms',
+        required: 'At least one document is required when login agreement is enabled.',
+        emptyTitle: 'Login agreement document title cannot be empty.',
+        duplicate: 'Login agreement document routes cannot be duplicated: /legal/{id}',
+      },
       title: 'System Settings',
       description: 'Manage registration, email verification, default values, and SMTP settings',
       appearance: {
@@ -8,7 +23,7 @@ export default {
         accent: 'Global accent color', chooseAccent: 'Choose accent color', accentHex: 'Accent HEX value',
         accentHint: 'Default green #14B8A6. Applies to buttons, selected states, hover and focus.',
         accentInvalid: 'Enter a six-digit HEX color, for example #14B8A6.',
-        accentGreen: 'Default green', accentBlue: 'Blue', accentIndigo: 'Indigo', accentPurple: 'Purple', accentPink: 'Pink', accentAmber: 'Amber',
+        accentDefault: 'Default', accentTeal: 'Teal', accentIndigo: 'Indigo', accentPurple: 'Purple', accentPink: 'Pink', accentAmber: 'Amber',
         transparency: 'Global card transparency', opaque: '0% · Opaque', transparent: '100% · Transparent',
         transparencyHint: 'Adjust backgrounds of cards, dropdowns, popovers, expanded content, tables and buttons. Text, icons and border outlines stay visible.',
         upload: 'Upload / replace background', processing: 'Processing image…',
@@ -171,7 +186,7 @@ export default {
           enabledHint: 'When enabled, an entry appears in the header and the page is reachable at /model-plaza.',
           requireAuth: 'Require sign-in to access',
           requireAuthHint: 'When on, anonymous visitors are redirected to the login page; when off, the page is public and anonymous visitors only see non-exclusive groups.',
-		  publicExposureWarning: 'Anonymous access exposes non-exclusive group names, model availability, pricing, and rate multipliers. Exclusive groups remain hidden from anonymous visitors.',
+      publicExposureWarning: 'Anonymous access exposes non-exclusive group names, model availability, pricing, and rate multipliers. Exclusive groups remain hidden from anonymous visitors.',
           priceDescription: 'Pricing notes (Markdown)',
           priceDescriptionHint: 'Rendered at the top of the plaza page. Use it for billing rules, exchange rates, promotions, etc.',
         },
@@ -942,7 +957,7 @@ export default {
         apiBaseUrl: 'API Base URL',
         apiBaseUrlPlaceholder: 'https://api.example.com',
         apiBaseUrlHint:
-          'Used for "Use Key", "Import to CC Switch", and callback URL suggestions. Leave empty to use current site URL.',
+          'Used for "Use Key", "Import to CC Switch", and callback URL suggestions. Leave empty to use current site URL. Enter the root address without /v1 (any trailing /v1 is stripped automatically).',
         tablePreferencesTitle: 'Global Table Preferences',
         tablePreferencesDescription: 'Configure default pagination behavior for shared table components',
         tableDefaultPageSize: 'Default Rows Per Page',
@@ -1022,6 +1037,9 @@ export default {
         moveDown: 'Move Down',
       },
       payment: {
+        customMethods: 'Custom payment methods',
+        methodLimits: 'Payment method limits',
+        saveFailed: 'Failed to save payment settings',
         title: 'Payment Settings',
         description: 'Configure payment system options',
         configGuide: 'Configuration Guide',
@@ -1446,6 +1464,7 @@ export default {
         commonPatterns: 'Common patterns'
       },
       openaiFastPolicy: {
+        removeModelPattern: 'Remove model pattern',
         title: 'OpenAI Fast/Flex Policy',
         description: 'Intercept, filter, or pass OpenAI fast(priority), ultrafast, or flex requests based on the request body service_tier field. Applies to the OpenAI gateway only. "All tier values" includes explicitly sent tiers only.',
         empty: 'No rules configured. Click the button below to add one.',
@@ -1596,6 +1615,7 @@ export default {
         description: 'When enabled, users can see a redacted view of their failed requests on the usage page (no internal/upstream details). Requires ops monitoring enabled to have data.',
       },
       saveSettings: 'Save Settings',
+      saveHint: 'Changes take effect after saving',
       saving: 'Saving...',
       settingsSaved: 'Settings saved successfully',
       smtpConnectionSuccess: 'SMTP connection successful',

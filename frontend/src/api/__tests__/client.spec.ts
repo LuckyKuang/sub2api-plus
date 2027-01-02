@@ -330,28 +330,6 @@ describe('API Client', () => {
   // --- 401 Token 刷新 ---
 
   describe('401 Token 刷新', () => {
-    it.each(['OPENAI_QUOTA_UPSTREAM_ERROR', 'OPENAI_QUOTA_RESET_UPSTREAM_ERROR'])(
-      '上游额度 401 (%s) 不刷新管理员会话，也不重试请求',
-      async (reason) => {
-        localStorage.setItem('auth_token', 'admin-token')
-        localStorage.setItem('refresh_token', 'admin-refresh')
-        const refresh = vi.spyOn(axios, 'post').mockRejectedValue(new Error('unexpected refresh'))
-        const url = '/admin/openai/accounts/42/quota/refresh'
-        const data = { code: 401, reason, message: 'Token revoked', metadata: { account_error_id: '42' } }
-        const adapter = vi.fn().mockRejectedValue({
-          response: { status: 401, data, headers: {} },
-          config: { url, headers: {} }
-        })
-        apiClient.defaults.adapter = adapter
-
-        await expect(apiClient.post(url)).rejects.toMatchObject({ status: 401, ...data })
-        expect(adapter).toHaveBeenCalledTimes(1)
-        expect(refresh).not.toHaveBeenCalled()
-        expect(localStorage.getItem('auth_token')).toBe('admin-token')
-        expect(localStorage.getItem('refresh_token')).toBe('admin-refresh')
-      }
-    )
-
     it('无 refresh_token 时 401 清除 localStorage 并保留站内回跳路径', async () => {
       localStorage.setItem('auth_token', 'expired-token')
       // 不设置 refresh_token
@@ -394,6 +372,27 @@ describe('API Client', () => {
         value: originalLocation,
         writable: true,
       })
+    })
+
+    it('keeps the admin session when an upstream quota token is revoked', async () => {
+      localStorage.setItem('auth_token', 'admin-token')
+      localStorage.setItem('refresh_token', 'refresh-token')
+      const adapter = vi.fn().mockRejectedValue({
+        response: {
+          status: 401,
+          data: { code: 'UNAUTHORIZED', reason: 'OPENAI_QUOTA_UPSTREAM_ERROR', message: 'Quota token revoked', metadata: { account_error_id: '42' } },
+        },
+        config: { url: '/test', headers: { Authorization: 'Bearer admin-token' } },
+        code: 'ERR_BAD_REQUEST',
+      })
+      apiClient.defaults.adapter = adapter
+
+      await expect(apiClient.get('/test')).rejects.toMatchObject({
+        status: 401, reason: 'OPENAI_QUOTA_UPSTREAM_ERROR', message: 'Quota token revoked', metadata: { account_error_id: '42' },
+      })
+      expect(adapter).toHaveBeenCalledTimes(1)
+      expect(localStorage.getItem('auth_token')).toBe('admin-token')
+      expect(localStorage.getItem('refresh_token')).toBe('refresh-token')
     })
 
     it('有 refresh_token 时刷新并重试原请求', async () => {

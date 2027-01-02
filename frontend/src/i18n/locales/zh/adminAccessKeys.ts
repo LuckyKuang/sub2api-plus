@@ -1,4 +1,6 @@
 export default {
+  policy: '权限策略',
+  secret: '访问密钥',
   "title": "管理员访问密钥",
   "authorizationHint": "按操作和资源范围授权；未勾选操作不生效。",
   "sharedAccountWarning": "共享账户操作会影响所有关联分组；全站权限不受分组限制。",

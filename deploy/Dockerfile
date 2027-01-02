@@ -31,21 +31,11 @@ COPY frontend/third-party/ ./third-party/
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 
-# Copy frontend source and build.
-# LegalDocumentView.vue (admin-compliance gate) build-time imports
-# ../../../../docs/legal/*.md?raw, so docs/legal/ must sit beside frontend/
-# in the image (WORKDIR /app/frontend -> resolves to /app/docs/legal/*.md).
-# Copy only that subtree to keep the build dependency minimal.
+# Copy frontend source and build. The React SPA embeds legal Markdown and the
+# shared CN model catalog at build time; keep those paths beside the source.
 COPY frontend/ ./
 COPY docs/legal/ /app/docs/legal/
 COPY backend/internal/pkg/cnmodels/models.json /app/backend/internal/pkg/cnmodels/models.json
-RUN pnpm run build
-
-WORKDIR /app/frontend-react
-COPY frontend-react/third-party/ ./third-party/
-COPY frontend-react/package.json frontend-react/pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
-COPY frontend-react/ ./
 RUN pnpm run build
 
 # -----------------------------------------------------------------------------

@@ -38,23 +38,11 @@ RUN --mount=type=cache,id=sub2api-pnpm-store,target=/root/.local/share/pnpm/stor
     if [ -n "${NPM_CONFIG_REGISTRY}" ]; then pnpm config set registry "${NPM_CONFIG_REGISTRY}"; fi && \
     pnpm install --frozen-lockfile --prefer-offline
 
-# Copy frontend source and build.
-# LegalDocumentView.vue (admin-compliance gate) build-time imports
-# ../../../../docs/legal/*.md?raw, so docs/legal/ must sit beside frontend/
-# in the image (WORKDIR /app/frontend -> resolves to /app/docs/legal/*.md).
-# Copy only that subtree to keep the build dependency minimal.
+# Copy frontend source and build. The React SPA embeds legal Markdown and the
+# shared CN model catalog at build time; keep those paths beside the source.
 COPY frontend/ ./
 COPY docs/legal/ /app/docs/legal/
 COPY backend/internal/pkg/cnmodels/models.json /app/backend/internal/pkg/cnmodels/models.json
-RUN pnpm run build
-
-WORKDIR /app/frontend-react
-COPY frontend-react/third-party/ ./third-party/
-COPY frontend-react/package.json frontend-react/pnpm-lock.yaml ./
-RUN --mount=type=cache,id=sub2api-pnpm-store,target=/root/.local/share/pnpm/store \
-    if [ -n "${NPM_CONFIG_REGISTRY}" ]; then pnpm config set registry "${NPM_CONFIG_REGISTRY}"; fi && \
-    pnpm install --frozen-lockfile --prefer-offline
-COPY frontend-react/ ./
 RUN pnpm run build
 
 # -----------------------------------------------------------------------------

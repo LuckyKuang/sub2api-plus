@@ -1,0 +1,43 @@
+.payment-tabs {
+  flex: none;
+}
+
+.payment-tabs { padding: 4px; }
+.payment-activity { border-radius: var(--surface-radius); }
+
+.payment-tabs .workspace-tab {
+  flex: 1 1 0%;
+}
+
+/* T6 checkout: content cards on the left, sticky order summary on the right. */
+.payment-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--shell-gap);
+  align-items: start;
+  min-width: 0;
+}
+
+.payment-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--shell-gap);
+}
+
+.payment-side { min-width: 0; }
+
+.payment-summary {
+  position: relative;
+  overflow: hidden;
+}
+
+.payment-summary > * {
+  position: relative;
+  z-index: 1;
+}
+
+@media (min-width: 1024px) {
+  .payment-layout { grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); }
+  .payment-side { position: sticky; top: 0; }
+}

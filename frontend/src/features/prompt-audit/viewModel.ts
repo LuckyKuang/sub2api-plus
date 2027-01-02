@@ -24,7 +24,7 @@ export const SCANNER_CATALOG = [
   { id: 'jailbreak', label: 'Jailbreak' },
 ] as const
 
-// Vue props/refs are proxies and cannot be passed to structuredClone in every
+// legacy props/refs are proxies and cannot be passed to structuredClone in every
 // browser. Prompt Audit state is JSON-only, so this produces a detached draft
 // without retaining reactive proxies or browser storage references.
 export function cloneData<T>(value: T): T {

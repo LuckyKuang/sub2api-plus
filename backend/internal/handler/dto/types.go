@@ -569,6 +569,47 @@ type GroupBalanceSummary struct {
 	Batches          []GroupBalanceBatch `json:"grants"`
 }
 
+// AdminGroupBalanceBatch 是管理端查看的分组余额批次台账项。
+type AdminGroupBalanceBatch struct {
+	ID                 int64      `json:"id"`
+	GroupID            int64      `json:"group_id"`
+	GroupName          string     `json:"group_name"`
+	Platform           string     `json:"platform"`
+	GroupAvailable     bool       `json:"group_available"`
+	GroupBillingType   string     `json:"group_billing_type"`
+	SourceRedeemCodeID *int64     `json:"source_redeem_code_id"`
+	SourceCode         string     `json:"source_code"`
+	Amount             float64    `json:"amount"`
+	Remaining          float64    `json:"remaining"`
+	Reserved           float64    `json:"reserved"`
+	Available          float64    `json:"available"`
+	ExpiresAt          *time.Time `json:"expires_at"`
+	CreatedAt          time.Time  `json:"created_at"`
+}
+
+type AdminGroupBalanceGroupItem struct {
+	GroupID          int64  `json:"group_id"`
+	GroupName        string `json:"group_name"`
+	Platform         string `json:"platform"`
+	GroupAvailable   bool   `json:"group_available"`
+	GroupBillingType string `json:"group_billing_type"`
+}
+
+type AdminUserGroupBalancesResponse struct {
+	UserID  int64                        `json:"user_id"`
+	Groups  []AdminGroupBalanceGroupItem `json:"groups"`
+	Batches []AdminGroupBalanceBatch     `json:"batches"`
+}
+
+type AdminGroupBalanceAvailableItem struct {
+	UserID           int64   `json:"user_id"`
+	AvailableBalance float64 `json:"available_balance"`
+}
+
+type AdminGroupBalancesAvailableResponse struct {
+	Items []AdminGroupBalanceAvailableItem `json:"items"`
+}
+
 // AdminRedeemCode 是管理员接口使用的 redeem code DTO（包含 notes 等字段）。
 // 注意：普通用户接口不得返回 notes 等内部信息。
 type AdminRedeemCode struct {

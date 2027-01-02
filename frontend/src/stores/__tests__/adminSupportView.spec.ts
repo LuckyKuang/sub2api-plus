@@ -1,87 +1,57 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createPinia, setActivePinia } from 'pinia'
+import { useAdminSupportViewStore } from '../adminSupportView'
 
-const { listUsers, getProfile } = vi.hoisted(() => ({
-  listUsers: vi.fn(),
-  getProfile: vi.fn(),
-}))
-
-vi.mock('@/api', () => ({
-  adminAPI: { users: { list: listUsers } },
-}))
-
-vi.mock('@/api/admin/supportView', () => ({
-  getProfile,
-}))
-
-import { useAdminSupportViewStore } from '@/stores/adminSupportView'
+// List all live accounts across pages, including disabled users, excluding deletions.
+// Do not retain session credentials or publish a stale, mismatched or failed target.
+// A subsequent visit must verify the target again.
+const api = vi.hoisted(() => ({ list: vi.fn(), getProfile: vi.fn() }))
+vi.mock('@/api/admin/users', () => ({ list: api.list }))
+vi.mock('@/api/admin/supportView', () => ({ getProfile: api.getProfile }))
+const store = useAdminSupportViewStore.getState
+beforeEach(() => { store().reset(); vi.resetAllMocks() })
 
 describe('administrator support target store', () => {
-  beforeEach(() => {
-    setActivePinia(createPinia())
-    listUsers.mockReset()
-    getProfile.mockReset()
-  })
-
   it('loads every page and excludes soft-deleted accounts', async () => {
-    listUsers
-      .mockResolvedValueOnce({
-        items: [{ id: 1, email: 'admin@example.com' }, { id: 2, email: 'deleted@example.com', deleted_at: '2026-01-01' }],
-        pages: 2,
-      })
-      .mockResolvedValueOnce({
-        items: [{ id: 3, email: 'disabled@example.com', status: 'disabled' }],
-        pages: 2,
-      })
-
-    const store = useAdminSupportViewStore()
-    await store.loadAccounts()
-
-    const expectedFilters = {
-      include_subscriptions: false,
-      sort_by: 'created_at',
-      sort_order: 'desc',
-    }
-    expect(listUsers).toHaveBeenNthCalledWith(1, 1, 1000, expectedFilters)
-    expect(listUsers).toHaveBeenNthCalledWith(2, 2, 1000, expectedFilters)
-    expect(store.accounts.map((user) => user.id)).toEqual([1, 3])
+    api.list.mockResolvedValueOnce({ items: [{ id: 1 }, { id: 2, deleted_at: '2026-01-01' }], pages: 2 })
+      .mockResolvedValueOnce({ items: [{ id: 1 }, { id: 3, status: 'disabled' }], pages: 2 })
+    await store().loadAccounts()
+    const filters = { include_subscriptions: false, sort_by: 'created_at', sort_order: 'desc' }
+    expect(api.list.mock.calls).toEqual([[1, 1000, filters], [2, 1000, filters]])
+    expect(store().accounts.map(user => user.id)).toEqual([1, 3])
   })
-
   it('stores target display metadata without any authentication state', async () => {
-    getProfile.mockResolvedValue({ id: 8, email: 'target@example.com' })
-    const store = useAdminSupportViewStore()
-
-    await expect(store.loadTarget(8)).resolves.toMatchObject({ id: 8 })
-    expect(store.target).toMatchObject({ id: 8, email: 'target@example.com' })
-    expect(Object.keys(store)).not.toContain('token')
-    expect(Object.keys(store)).not.toContain('user')
+    api.getProfile.mockResolvedValueOnce({ id: 8, username: 'Target' })
+    await store().loadTarget(8)
+    expect(store().target).toEqual({ id: 8, username: 'Target' })
+    expect(store()).not.toHaveProperty('token')
+    expect(store()).not.toHaveProperty('user')
   })
-
   it('does not let an older target response replace the latest selection', async () => {
-    let resolveFirst: ((value: { id: number; email: string }) => void) | undefined
-    getProfile
-      .mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve }))
-      .mockResolvedValueOnce({ id: 9, email: 'latest@example.com' })
-
-    const store = useAdminSupportViewStore()
-    const first = store.loadTarget(8)
-    await store.loadTarget(9)
-    resolveFirst?.({ id: 8, email: 'stale@example.com' })
-    await first
-
-    expect(store.target).toMatchObject({ id: 9, email: 'latest@example.com' })
+    const first = Promise.withResolvers<unknown>()
+    api.getProfile.mockReturnValueOnce(first.promise).mockResolvedValueOnce({ id: 9 })
+    const old = store().loadTarget(8)
+    await store().loadTarget(9)
+    first.resolve({ id: 8 })
+    await old
+    expect(store().target?.id).toBe(9)
   })
-
   it('revalidates a cached target before each support page load', async () => {
-    getProfile
-      .mockResolvedValueOnce({ id: 8, email: 'before@example.com' })
-      .mockResolvedValueOnce({ id: 8, email: 'after@example.com' })
-
-    const store = useAdminSupportViewStore()
-    await store.loadTarget(8)
-    await store.loadTarget(8)
-
-    expect(getProfile).toHaveBeenCalledTimes(2)
-    expect(store.target).toMatchObject({ id: 8, email: 'after@example.com' })
+    api.getProfile.mockResolvedValueOnce({ id: 8, username: 'Before' }).mockResolvedValueOnce({ id: 8, username: 'After' })
+    await store().loadTarget(8)
+    await store().loadTarget(8)
+    expect(api.getProfile).toHaveBeenCalledTimes(2)
+    expect(store().target?.username).toBe('After')
+  })
+  it('rejects mismatched profiles and discards a directory request pending at logout', async () => {
+    api.getProfile.mockResolvedValueOnce({ id: 9 })
+    await expect(store().loadTarget(8)).rejects.toThrow()
+    expect(store().target).toBeNull()
+    api.list.mockResolvedValueOnce({ items: [{ id: 5 }], pages: 2 })
+    const loading = store().loadAccounts()
+    store().reset()
+    await loading
+    expect(api.list).toHaveBeenCalledOnce()
+    expect(store().accounts).toEqual([])
+    expect(store().accountsLoading).toBe(false)
   })
 })

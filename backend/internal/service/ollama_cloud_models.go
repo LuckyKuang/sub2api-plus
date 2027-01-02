@@ -6,7 +6,7 @@ package service
 // composite 候选与 /v1/models 末尾兜底使用；条目均可被计费价目命中
 // （见 ollama_cloud_pricing_test.go 的逐名钉测）。
 //
-// 前端同源静态表：frontend/src/composables/useModelWhitelist.ts 的
+// 前端同源静态表：frontend/src/hooks/useModelWhitelist.ts 的
 // getModelsByPlatform 'ollama_cloud' case 必须与这里保持同一集合，
 // 两侧各有测试钉住（ollama_cloud_models_test.go / useModelWhitelist.spec.ts），
 // 改动任一侧须同步另一侧。

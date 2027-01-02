@@ -1,34 +1,6 @@
-# 确保所有 SQL 迁移文件使用 LF 换行符
-backend/migrations/*.sql text eol=lf
+# All text files are stored and checked out with LF.
+* text=auto eol=lf
 
-# Go 源代码和模块文件
-*.go text eol=lf
-go.mod text eol=lf
-go.sum text eol=lf
-
-# 前端 源代码文件
-*.ts text eol=lf
-*.tsx text eol=lf
-*.js text eol=lf
-*.jsx text eol=lf
-*.vue text eol=lf
-
-# Shell 脚本
-*.sh text eol=lf
-
-# 无扩展名的 Shell 测试夹具
-deploy/tests/fixtures/bin/* text eol=lf
-
-# Deployment templates are consumed by Unix shell scripts inside validation.
-deploy/.env.example text eol=lf
-
-# YAML/YML 配置文件
-*.yaml text eol=lf
-*.yml text eol=lf
-
-# Dockerfile
-Dockerfile text eol=lf
-
-# 官方 Codex 模型目录必须与上游 models.json 字节一致（含 LF），
-# 否则内部摘要校验 TestCodexModelCatalogMatchesPinnedOfficialBytes 会失败
+# Official Codex model catalog must stay byte-identical to upstream models.json
+# (including LF), otherwise TestCodexModelCatalogMatchesPinnedOfficialBytes fails.
 backend/internal/pkg/openai/codex_models_catalog.json -text

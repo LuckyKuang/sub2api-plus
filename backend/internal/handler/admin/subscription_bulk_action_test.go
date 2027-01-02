@@ -216,7 +216,7 @@ func TestSubscriptionBulkAssign_RejectsInvalidUserIDsBeforeExecution(t *testing.
 func TestSubscriptionExtend_AbsoluteExpirySetsExactTimestamp(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	expiresAt := time.Now().Add(24 * time.Hour)
-	target := time.Date(2026, 12, 31, 15, 4, 5, 0, time.UTC)
+	target := time.Now().UTC().Add(30 * 24 * time.Hour).Truncate(time.Second)
 	repo := &bulkActionHandlerSubscriptionRepo{sub: &service.UserSubscription{ID: 1, UserID: 1, GroupID: 10, Status: service.SubscriptionStatusActive, ExpiresAt: expiresAt}}
 	svc := service.NewSubscriptionService(nil, repo, nil, nil, nil)
 	t.Cleanup(svc.Stop)

@@ -1,97 +1,83 @@
-import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { create } from 'zustand'
 import adminComplianceAPI, { type AdminComplianceStatus } from '@/api/admin/compliance'
 import { getLocale } from '@/i18n'
 
 const FALLBACK_ZH_PHRASE = '我已阅读、理解并同意 Sub2API Plus 部署与运营合规承诺'
 const FALLBACK_EN_PHRASE = 'I have read, understood, and agree to the Sub2API Plus Deployment and Operation Compliance Commitment'
 
-export const useAdminComplianceStore = defineStore('adminCompliance', () => {
-  const status = ref<AdminComplianceStatus | null>(null)
-  const loading = ref(false)
-  const submitting = ref(false)
-  const initialized = ref(false)
-  const forceVisible = ref(false)
-  let stateVersion = 0
+interface AdminComplianceState {
+  status: AdminComplianceStatus | null
+  loading: boolean
+  submitting: boolean
+  initialized: boolean
+  forceVisible: boolean
+  fetchStatus(): Promise<AdminComplianceStatus>
+  accept(phrase: string): Promise<AdminComplianceStatus>
+  requireAcknowledgement(partialStatus?: Partial<AdminComplianceStatus>): void
+  reset(): void
+}
 
-  const required = computed(() => status.value?.required === true)
-  const shouldShow = computed(() => required.value || forceVisible.value)
-  const currentLocale = computed(() => getLocale())
-  const expectedPhrase = computed(() => {
-    if (currentLocale.value === 'zh') {
-      return status.value?.ack_phrase_zh || FALLBACK_ZH_PHRASE
-    }
-    return status.value?.ack_phrase_en || FALLBACK_EN_PHRASE
-  })
+let stateVersion = 0
 
-  async function fetchStatus(): Promise<AdminComplianceStatus> {
+export const adminComplianceRequired = (state: Pick<AdminComplianceState, 'status'>): boolean => state.status?.required === true
+export const adminComplianceShouldShow = (state: Pick<AdminComplianceState, 'status' | 'forceVisible'>): boolean =>
+  adminComplianceRequired(state) || state.forceVisible
+export function adminComplianceExpectedPhrase(state: Pick<AdminComplianceState, 'status'>): string {
+  if (getLocale() === 'zh') return state.status?.ack_phrase_zh || FALLBACK_ZH_PHRASE
+  return state.status?.ack_phrase_en || FALLBACK_EN_PHRASE
+}
+
+export const useAdminComplianceStore = create<AdminComplianceState>((set, get) => ({
+  status: null,
+  loading: false,
+  submitting: false,
+  initialized: false,
+  forceVisible: false,
+  async fetchStatus() {
     const version = stateVersion
-    loading.value = true
+    set({ loading: true })
     try {
-      const nextStatus = await adminComplianceAPI.getStatus()
-      if (version !== stateVersion) return nextStatus
-      status.value = nextStatus
-      initialized.value = true
-      forceVisible.value = nextStatus.required
-      return nextStatus
+      const next = await adminComplianceAPI.getStatus()
+      if (version !== stateVersion) return next
+      set({ status: next, initialized: true, forceVisible: next.required })
+      return next
     } finally {
-      if (version === stateVersion) loading.value = false
+      if (version === stateVersion) set({ loading: false })
     }
-  }
-
-  async function accept(phrase: string): Promise<AdminComplianceStatus> {
+  },
+  async accept(phrase) {
     const version = stateVersion
-    submitting.value = true
+    set({ submitting: true })
     try {
-      const nextStatus = await adminComplianceAPI.accept({
-        phrase,
-        language: currentLocale.value
-      })
-      if (version !== stateVersion) return nextStatus
-      status.value = nextStatus
-      forceVisible.value = nextStatus.required
-      return nextStatus
+      const next = await adminComplianceAPI.accept({ phrase, language: getLocale() })
+      if (version !== stateVersion) return next
+      set({ status: next, forceVisible: next.required })
+      return next
     } finally {
-      if (version === stateVersion) submitting.value = false
+      if (version === stateVersion) set({ submitting: false })
     }
-  }
-
-  function requireAcknowledgement(partialStatus?: Partial<AdminComplianceStatus>): void {
-    status.value = {
-      required: true,
-      version: partialStatus?.version || status.value?.version || 'v2026.07.25-plus.1',
-      document_path_zh: partialStatus?.document_path_zh || status.value?.document_path_zh || 'docs/legal/admin-compliance.zh.md',
-      document_path_en: partialStatus?.document_path_en || status.value?.document_path_en || 'docs/legal/admin-compliance.en.md',
-      document_url_zh: partialStatus?.document_url_zh || status.value?.document_url_zh || 'https://github.com/luckykuang/sub2api-plus/blob/main/docs/legal/admin-compliance.zh.md',
-      document_url_en: partialStatus?.document_url_en || status.value?.document_url_en || 'https://github.com/luckykuang/sub2api-plus/blob/main/docs/legal/admin-compliance.en.md',
-      ack_phrase_zh: partialStatus?.ack_phrase_zh || status.value?.ack_phrase_zh || FALLBACK_ZH_PHRASE,
-      ack_phrase_en: partialStatus?.ack_phrase_en || status.value?.ack_phrase_en || FALLBACK_EN_PHRASE,
-      acknowledgement: status.value?.acknowledgement
-    }
-    initialized.value = true
-    forceVisible.value = true
-  }
-
-  function reset(): void {
-    stateVersion++
-    status.value = null
-    loading.value = false
-    submitting.value = false
-    initialized.value = false
-    forceVisible.value = false
-  }
-
-  return {
-    status,
-    loading,
-    submitting,
-    initialized,
-    required,
-    shouldShow,
-    expectedPhrase,
-    fetchStatus,
-    accept,
-    requireAcknowledgement,
-    reset
-  }
-})
+  },
+  requireAcknowledgement(partial) {
+    stateVersion += 1
+    const current = get().status
+    set({
+      status: {
+        required: true,
+        version: partial?.version || current?.version || 'v2026.07.25-plus.1',
+        document_path_zh: partial?.document_path_zh || current?.document_path_zh || 'docs/legal/admin-compliance.zh.md',
+        document_path_en: partial?.document_path_en || current?.document_path_en || 'docs/legal/admin-compliance.en.md',
+        document_url_zh: partial?.document_url_zh || current?.document_url_zh || 'https://github.com/luckykuang/sub2api-plus/blob/main/docs/legal/admin-compliance.zh.md',
+        document_url_en: partial?.document_url_en || current?.document_url_en || 'https://github.com/luckykuang/sub2api-plus/blob/main/docs/legal/admin-compliance.en.md',
+        ack_phrase_zh: partial?.ack_phrase_zh || current?.ack_phrase_zh || FALLBACK_ZH_PHRASE,
+        ack_phrase_en: partial?.ack_phrase_en || current?.ack_phrase_en || FALLBACK_EN_PHRASE,
+        acknowledgement: current?.acknowledgement,
+      },
+      initialized: true, loading: false, submitting: false,
+      forceVisible: true,
+    })
+  },
+  reset() {
+    stateVersion += 1
+    set({ status: null, loading: false, submitting: false, initialized: false, forceVisible: false })
+  },
+}))

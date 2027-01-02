@@ -1,0 +1,14 @@
+.keys-page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--surface-edge);
+}
+
+@media (min-width: 1024px) {
+  .keys-search-field {
+    flex: 0 0 210px;
+    width: 210px;
+  }
+}

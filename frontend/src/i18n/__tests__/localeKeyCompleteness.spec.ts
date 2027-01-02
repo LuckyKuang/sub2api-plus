@@ -19,10 +19,9 @@ function flattenLeafKeys(value: unknown, prefix = ''): string[] {
 function collectStaticSourceKeys(source: string): string[] {
   const keys = new Set<string>()
 
-  // Covers useI18n().t(), the global $t(), and direct i18n.t() calls in both
-  // TypeScript and Vue script/template source. Dynamic API enum suffixes are
-  // covered separately in localeDynamicKeys.spec.ts.
-  const translationCalls = /(?:\bi18n\.t|\$t|\bt)\s*\(\s*(['"`])([^'"`\r\n]+)\1/g
+  // Covers direct i18n.t()/t() calls in TypeScript source. Dynamic API enum
+  // suffixes are covered separately in localeDynamicKeys.spec.ts.
+  const translationCalls = /\bt\s*\(\s*(['"`])([^'"`\r\n]+)\1/g
   for (const match of source.matchAll(translationCalls)) {
     const key = match[2]
     if (!key.endsWith('.') && !key.includes('${')) {
@@ -30,14 +29,9 @@ function collectStaticSourceKeys(source: string): string[] {
     }
   }
 
-  // Router metadata and i18n-t are key references without a t() call.
+  // Router metadata and JSX keypath props are key references without a t() call.
   const keyReferences = /(?:keypath|titleKey|descriptionKey)\s*[:=]\s*(['"])([^'"\r\n]+)\1/g
   for (const match of source.matchAll(keyReferences)) {
-    keys.add(match[2])
-  }
-
-  const i18nTKeypaths = /<i18n-t\b[^>]*\bkeypath\s*=\s*(['"])([^'"\r\n]+)\1/gi
-  for (const match of source.matchAll(i18nTKeypaths)) {
     keys.add(match[2])
   }
 
@@ -45,7 +39,7 @@ function collectStaticSourceKeys(source: string): string[] {
 }
 
 function sourceKeys(): string[] {
-  const sourceFiles = import.meta.glob('../../**/*.{ts,vue}', {
+  const sourceFiles = import.meta.glob('../../**/*.ts', {
     query: '?raw',
     import: 'default',
     eager: true

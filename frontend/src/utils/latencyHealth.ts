@@ -54,19 +54,3 @@ export const LATENCY_BAR_CLASSES: Record<LatencySeverity, string> = {
   slow: 'bg-orange-500',
   critical: 'bg-red-500',
 }
-
-/** 渐变色条上端（首字档）；与 LATENCY_BAR_TO_CLASSES 组合成上下渐变，避免两段硬切割裂感。 */
-export const LATENCY_BAR_FROM_CLASSES: Record<LatencySeverity, string> = {
-  good: 'from-emerald-500',
-  warn: 'from-amber-400',
-  slow: 'from-orange-500',
-  critical: 'from-red-500',
-}
-
-/** 渐变色条下端（总耗时档）。 */
-export const LATENCY_BAR_TO_CLASSES: Record<LatencySeverity, string> = {
-  good: 'to-emerald-500',
-  warn: 'to-amber-400',
-  slow: 'to-orange-500',
-  critical: 'to-red-500',
-}

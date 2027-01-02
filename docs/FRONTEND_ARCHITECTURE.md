@@ -2,33 +2,30 @@
 
 ## Runtime
 
-The target frontend is a React 19 + TypeScript + Vite static SPA. It keeps the
+The production frontend is a React 19 + TypeScript + Vite static SPA built from
+`frontend/` to `backend/internal/web/dist` with Vite base `/`. It keeps the
 existing Go `embed.FS` delivery contract, public-config injection, CSP nonce,
 ETag, SPA fallback and hashed-asset caching. React Router owns client routing;
 TanStack Query owns server state; Zustand owns cross-page client state.
 
-During the temporary dual-SPA migration, `frontend/` (Vue) and
-`frontend-react/` (React) are both production trees. Production builds emit
-`backend/internal/web/dist/vue` and `backend/internal/web/dist/react`, with
-Vite bases `/__frontend/vue/` and `/__frontend/react/`. Both routers keep `/` as
-the history base, so public and business URLs do not change. The candidate must
-not import Vue runtime, Vue Router, Pinia, Vue I18n or Vue SFC files. After
-acceptance, React moves to `frontend/` and the Vue tree is removed.
+The production tree is React only and must not import legacy runtime, router,
+state, i18n or SFC frontend modules. Upstream Vue sources are inspected through
+`tools/frontend-migrate/` for selective synchronization; see
+[`frontend-migration/`](frontend-migration/README.md).
 
-`FrontendServer` owns one filesystem, HTML template and HTML cache per flavor.
-It selects the request template in this order: a valid `sub2api_frontend`
-cookie whose variant exists, the persisted `frontend_default` setting whose
-variant exists, then Vue. HTML responses carry `X-Frontend-Flavor` and
-`Vary: Cookie`. Namespaced assets are served only from their owning variant;
-missing assets return 404 instead of falling through to the other SPA.
+`FrontendServer` owns one embedded filesystem, HTML template and HTML cache at
+`dist/` root. It serves static files directly from the root and returns the
+React `index.html` for SPA routes. HTML responses carry no flavor header or
+cookie-based `Vary`; the frontend switcher, `frontend_default` setting and
+preference cookie APIs were removed in stage 2.
 
-Forms are implemented as React components. Much of the candidate was ported
-from Vue templates and currently uses the local compatibility layer in
-`src/lib/vueCompat.ts` and `src/lib/vueCompatServices.ts`; new work should use
-direct React state and effects unless it is repairing an existing port. Use
-`src/components/common/DataTable.tsx` and `Pagination.tsx` for console tables.
+Forms are implemented as React components using direct React hooks and state.
+The legacy Vue-style compatibility runtime was removed; do not reintroduce it.
+The guard test `src/lib/__tests__/compatMigrationGuard.spec.ts` keeps
+`src/compat-baseline.json` empty and fails if any production module imports the
+removed compatibility layer. Use `src/components/common/DataTable.tsx` and
+`Pagination.tsx` for console tables.
 Some screens still use the older record list in `features/admin/AdminUI.tsx`.
-Track those conversions in the migration ledger.
 
 The Ops dashboard reads the snapshot and advanced refresh settings. It
 refreshes the five-hour switch trend and concurrency on the same cadence.
@@ -66,19 +63,10 @@ class and persist the choice. `utils/consoleAppearanceApply.ts` supplies both
 palettes, card and mask opacity, and enables the configured background only
 after the current image loads. Settings changes refresh the shared public state.
 
-Administrators select the personal override or global default from the
-VersionBadge dropdown. `GET /api/v1/admin/settings/frontend` returns the
-current selection, `POST /api/v1/admin/settings/frontend/preference` sets or
-clears the browser cookie, and `PUT /api/v1/admin/settings/frontend/default`
-updates the persisted default. Cookie writes are HttpOnly, SameSite=Lax,
-Path=/, and Secure on HTTPS. A personal override affects only that browser;
-clearing it resumes the global default.
-
-For a separate static preview, each development server still uses `/` as its
-base and proxies API calls to the backend. Production HTML references only
-`/__frontend/<flavor>/` assets. Root static resources selected by cookie also
-carry `Vary: Cookie`; HTML remains uncached and missing hashed assets return
-404.
+For a separate static preview, the React development server uses `/` as its
+base and proxies API calls to the backend. Production HTML references root
+`/assets/` files; HTML remains uncached and missing hashed assets fall back to
+the SPA shell.
 
 ## Layers
 
@@ -87,8 +75,9 @@ carry `Vary: Cookie`; HTML remains uncached and missing hashed assets return
 - `src/router/index.tsx`: lazy routes, redirects and access guards.
 - `src/api`: Axios transport, DTOs, errors, cancellation and auth headers.
 - `src/features/<domain>`: pages, feature components, hooks and tests.
+- `src/hooks`: shared React hooks.
 - `src/components/common`: shared accessible controls and table primitives.
-- `src/styles`: migrated CSS variables, Tailwind layer and console tokens.
+- `src/styles`: migrated CSS variables, Tailwind v4 layer sources and console tokens.
 - `src/i18n`: dynamic English/Chinese resources and runtime helpers.
 
 Shared modules must not import pages. Query keys include user, assistance
@@ -96,26 +85,27 @@ target, locale and relevant environment dimensions. Mutating requests do not
 retry automatically. Effects cancel subscriptions, requests and timers on
 cleanup, including React StrictMode remounts.
 
-## Parity sources
-
-The durable migration inventory is under
-[`frontend-migration/inventory/`](frontend-migration/inventory/README.md).
-Route ownership is recorded in
-[`route-owners.md`](frontend-migration/inventory/route-owners.md), embedded
-features in [`module-feature-map.md`](frontend-migration/inventory/module-feature-map.md),
-and acceptance in [`acceptance-matrix.md`](frontend-migration/acceptance-matrix.md).
-
 ## Design system
 
-Reuse the existing token ladder and Tailwind 3 configuration. Semantic tokens,
-control heights, filter widths, surface opacity and radius roles remain owned by
-the migrated stylesheets. Overlays use a single focus stack with Escape ordering,
-focus restoration, scroll lock and `inert` handling. Tables use the shared record
-card presentation, numbered pagination and one overflow action menu.
+Reuse the existing token ladder and the CSS-first Tailwind v4 theme in
+`src/style.css` (`tailwind-base.css`, `tailwind-components.css` and
+`tailwind-utilities.css` preserve the v3 cascade order). The default modern
+theme uses a soft neutral canvas (`#f4f5fb`), the `#6366f1` indigo accent, a
+24/18/14/10/6 radius ladder, pill badges and the self-hosted Inter Variable
+face; the configured accent,
+card transparency and background image settings remain compatible. The v3 sRGB
+palette, preflight defaults, radius/shadow ladder and `space-y-*` sibling spacing
+are pinned for equivalence; new component CSS that uses `@apply` outside the main
+entrypoint must declare `@reference "../style.css"` (or the matching relative
+path). Semantic tokens, control heights, filter widths, surface opacity and
+radius roles remain owned by the migrated stylesheets. Overlays use a single
+focus stack with Escape ordering, focus restoration, scroll lock and `inert`
+handling. Tables use the shared record card presentation, numbered pagination
+and one overflow action menu.
 
 ## Security boundaries
 
 Authentication, assistance scope, compliance events, canonical content audit,
 payment callbacks and plugin iframe bridges retain their existing ordering and
-validation rules. No migration may move a side effect ahead of the ingress audit
+validation rules. No change may move a side effect ahead of the ingress audit
 boundary or persist sensitive content in query caches, logs or screenshots.

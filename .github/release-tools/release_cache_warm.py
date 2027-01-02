@@ -46,7 +46,7 @@ def binary_targets(
     targets = release_matrix.targets()
     if (goos is None) != (goarch is None):
         raise ValueError("cache warm requires both goos and goarch")
-    if goos is not None:
+    if goos is not None and goarch is not None:
         target = {"goos": goos, "goarch": goarch}
         if target not in targets:
             raise ValueError(f"unsupported release cache-warm target: {goos}/{goarch}")
@@ -69,7 +69,7 @@ def run(command: list[str], *, env: dict[str, str] | None = None) -> None:
 def warm_frontend() -> None:
     # The warm pass only installs frozen inputs. Every release still performs
     # its own frozen install and complete production build.
-    run(validation_checks.frontend_install_command())
+    run(validation_checks.frontend_install_command('frontend'))
 
 
 def warm_binary(

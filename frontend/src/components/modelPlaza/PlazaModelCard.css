@@ -1,0 +1,55 @@
+.plaza-model-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  overflow: hidden;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius-card);
+  background: var(--surface-fill);
+  box-shadow: var(--surface-shadow);
+  color: var(--surface-text);
+  transition: transform 200ms cubic-bezier(.2, .8, .2, 1), border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.plaza-model-card:hover, .plaza-model-card:focus-within {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, rgb(var(--console-accent-500, 79 70 229)) 40%, var(--surface-edge));
+  box-shadow: 0 18px 40px -24px rgb(var(--console-accent-500, 79 70 229) / 55%);
+}
+.model-name { font-size: 0.9375rem; line-height: 1.35; font-weight: 650; }
+.open-model { overflow-wrap: anywhere; text-align: left; }
+.open-model::after { position: absolute; inset: 0; content: ''; border-radius: var(--surface-radius-card); }
+.open-model:focus-visible { outline: none; }
+.open-model:focus-visible::after { outline: 2px solid var(--console-accent-readable); outline-offset: 2px; }
+
+.model-mark, .model-copy {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  border-radius: var(--surface-radius-control);
+}
+
+.model-mark {
+  background-color: var(--surface-soft);
+  box-shadow: inset 0 0 0 1px var(--surface-edge);
+}
+
+.model-copy { position: relative; color: var(--surface-muted); }
+.model-copy:hover, .model-copy:focus-visible { background: var(--surface-hover); color: var(--console-accent-readable); }
+.model-prices { margin-top: auto; }
+.price-number { font-size: 0.95rem; line-height: 1.35; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--console-accent-readable); overflow-wrap: anywhere; }
+
+.plaza-model-card footer { padding-top: 8px; border-top: 1px solid var(--surface-edge); color: var(--console-accent-readable); }
+@media (max-width: 639px) {
+  .plaza-model-card { gap: 8px; padding: 10px 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plaza-model-card { transition: none; }
+  .plaza-model-card:hover, .plaza-model-card:focus-within { transform: none; }
+}

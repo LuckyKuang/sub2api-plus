@@ -1094,63 +1094,63 @@ export default {
       },
       autoPauseOnExpired: 'Auto Pause On Expired',
       autoPauseOnExpiredDesc: 'When enabled, the account will auto pause scheduling after it expires',
-	  autoPause5hThreshold: '5h Usage Threshold (%)',
-	  autoPause7dThreshold: '7d Usage Threshold (%)',
-	  autoPauseThresholdHint: 'Leave empty or set 0 to use the global default threshold (configured in Ops settings); set a value to override the global default. Reaching the threshold only skips the account during scheduling and does not modify schedulable.',
-	  autoPause5hDisabled: 'Disable 5h auto-pause',
-	  autoPause7dDisabled: 'Disable 7d auto-pause',
-	  autoPauseDisabledHint: 'When enabled, this account is not auto-paused by the corresponding 5h/7d usage window (applies to both the platform auto-pause threshold and OpenAI quota auto-pause); other rate limits or errors can still make it temporarily unschedulable.',
-	  claudeResetCredits: {
-	    count: 'Resets',
-	    countTooltipLoad: 'Check remaining Claude resets (read-only, never consumes one)',
-	    countTooltipRefresh: 'Refresh remaining Claude resets (read-only, never consumes one)',
-	    fetched: 'Checked at {time}',
-	    error: 'Could not check reset credits',
-	    ineligible: 'This account cannot use resets right now',
-	    cooldown: 'Cooldown until {time}',
-	    expiresAt: 'Expires {time}',
-	    expiresAtFull: 'Reset credit expires at: {time}',
-	    clears: 'Clears windows: {windows}',
-	    notUsableNow: 'Not usable now',
-	    requiresLimit: 'Usable only after hitting a limit',
-	    reset: 'Reset',
-	    resetTooltipNeedQuery: 'Check the count first; reset is available once a usable credit is found',
-	    resetTooltipNone: 'No reset can be used right now',
-	    resetTooltipReady: 'Consume 1 reset to clear limit windows (asks for confirmation)',
-	    confirmTitle: 'Confirm Claude Reset',
-	    confirmMessage: 'This will consume 1 reset credit to immediately restore the {windows} window(s) ({count} remaining). This action cannot be undone. Continue?',
-	    windows: {
-	      fiveHour: '5h',
-	      sevenDay: '7d',
-	      sevenDayOverage: '7d overage'
-	    },
-	    outcome: {
-	      reset: 'Reset applied; cleared: {windows}',
-	      alreadyUsed: 'This reset was already used; refreshing to confirm',
-	      cooldown: 'Resets are cooling down; try again later',
-	      cooldownUntil: 'Resets are cooling down until {time}',
-	      notLimited: 'Not at a limit, so nothing was reset and no credit was used',
-	      ineligible: 'This account cannot use resets right now',
-	      unknown: 'Result unconfirmed; further redemption is blocked for now. Check again later',
-	      unavailable: 'Reset service is temporarily unavailable; retry after a while',
-	      inProgress: 'This reset request is still processing; check again shortly',
-	      retryBackoff: 'This reset request just failed; retry after a moment',
-	      busy: 'Another reset is in progress; try again later',
-	      notAvailable: 'No reset can be used right now; no credit was used',
-	      failed: 'Reset request failed'
-	    }
-	  },
+    autoPause5hThreshold: '5h Usage Threshold (%)',
+    autoPause7dThreshold: '7d Usage Threshold (%)',
+    autoPauseThresholdHint: 'Leave empty or set 0 to use the global default threshold (configured in Ops settings); set a value to override the global default. Reaching the threshold only skips the account during scheduling and does not modify schedulable.',
+    autoPause5hDisabled: 'Disable 5h auto-pause',
+    autoPause7dDisabled: 'Disable 7d auto-pause',
+    autoPauseDisabledHint: 'When enabled, this account is not auto-paused by the corresponding 5h/7d usage window (applies to both the platform auto-pause threshold and OpenAI quota auto-pause); other rate limits or errors can still make it temporarily unschedulable.',
+    claudeResetCredits: {
+      count: 'Resets',
+      countTooltipLoad: 'Check remaining Claude resets (read-only, never consumes one)',
+      countTooltipRefresh: 'Refresh remaining Claude resets (read-only, never consumes one)',
+      fetched: 'Checked at {time}',
+      error: 'Could not check reset credits',
+      ineligible: 'This account cannot use resets right now',
+      cooldown: 'Cooldown until {time}',
+      expiresAt: 'Expires {time}',
+      expiresAtFull: 'Reset credit expires at: {time}',
+      clears: 'Clears windows: {windows}',
+      notUsableNow: 'Not usable now',
+      requiresLimit: 'Usable only after hitting a limit',
+      reset: 'Reset',
+      resetTooltipNeedQuery: 'Check the count first; reset is available once a usable credit is found',
+      resetTooltipNone: 'No reset can be used right now',
+      resetTooltipReady: 'Consume 1 reset to clear limit windows (asks for confirmation)',
+      confirmTitle: 'Confirm Claude Reset',
+      confirmMessage: 'This will consume 1 reset credit to immediately restore the {windows} window(s) ({count} remaining). This action cannot be undone. Continue?',
+      windows: {
+        fiveHour: '5h',
+        sevenDay: '7d',
+        sevenDayOverage: '7d overage'
+      },
+      outcome: {
+        reset: 'Reset applied; cleared: {windows}',
+        alreadyUsed: 'This reset was already used; refreshing to confirm',
+        cooldown: 'Resets are cooling down; try again later',
+        cooldownUntil: 'Resets are cooling down until {time}',
+        notLimited: 'Not at a limit, so nothing was reset and no credit was used',
+        ineligible: 'This account cannot use resets right now',
+        unknown: 'Result unconfirmed; further redemption is blocked for now. Check again later',
+        unavailable: 'Reset service is temporarily unavailable; retry after a while',
+        inProgress: 'This reset request is still processing; check again shortly',
+        retryBackoff: 'This reset request just failed; retry after a moment',
+        busy: 'Another reset is in progress; try again later',
+        notAvailable: 'No reset can be used right now; no credit was used',
+        failed: 'Reset request failed'
+      }
+    },
       autoResetCredit: {
-	    title: 'Automatically use reset credits',
-	    hint: 'Uses the earliest-expiring available credit only when actual usage reaches a threshold. Off by default; the account remains paused if no credit is available or reset fails.',
-	    condition5h: 'Trigger on 5h',
-	    condition7d: 'Trigger on 7d',
-	    conditionRequired: 'Select at least one automatic reset condition.',
-	    threshold5h: '5h auto-reset threshold (%)',
-	    threshold7d: '7d auto-reset threshold (%)',
-	    thresholdHint: 'Selected windows are evaluated independently. Enter 0.1–100; both default to 100.',
-	    thresholdInvalid: 'Automatic reset-credit thresholds must be between 0.1% and 100%.'
-	  },
+      title: 'Automatically use reset credits',
+      hint: 'Uses the earliest-expiring available credit only when actual usage reaches a threshold. Off by default; the account remains paused if no credit is available or reset fails.',
+      condition5h: 'Trigger on 5h',
+      condition7d: 'Trigger on 7d',
+      conditionRequired: 'Select at least one automatic reset condition.',
+      threshold5h: '5h auto-reset threshold (%)',
+      threshold7d: '7d auto-reset threshold (%)',
+      thresholdHint: 'Selected windows are evaluated independently. Enter 0.1–100; both default to 100.',
+      thresholdInvalid: 'Automatic reset-credit thresholds must be between 0.1% and 100%.'
+    },
       // Quota control (Anthropic OAuth/SetupToken only)
       quotaControl: {
         title: 'Quota Control',
@@ -1552,54 +1552,54 @@ export default {
           oauthOnlyHint: 'Initial Grok support is OAuth subscription-backed Responses API text and reasoning traffic only.'
         },
         // Gemini specific
-	        gemini: {
-	          title: 'Gemini Account Authorization',
-	          followSteps: 'Follow these steps to authorize your Gemini account:',
-	          step1GenerateUrl: 'Generate the authorization URL',
-	          generateAuthUrl: 'Generate Auth URL',
-	          projectIdLabel: 'Project ID (optional)',
-	          projectIdPlaceholder: 'e.g. my-gcp-project or cloud-ai-companion-xxxxx',
-	          projectIdHint:
-	            'Leave empty to auto-detect after code exchange. If auto-detection fails, fill it in and re-generate the auth URL to try again.',
-	          howToGetProjectId: 'How to get',
-	          step2OpenUrl: 'Open the URL in your browser and complete authorization',
-	          openUrlDesc:
-	            'Open the authorization URL in a new tab, log in to your Google account and authorize.',
-	          step3EnterCode: 'Enter Authorization URL or Code',
-	          authCodeDesc:
-	            'After authorization, copy the callback URL (recommended) or just the code and paste it below.',
-	          authCode: 'Callback URL or Code',
-	          authCodePlaceholder:
-	            'Option 1 (recommended): Paste the callback URL\nOption 2: Paste only the code value',
-	          authCodeHint: 'The system will auto-extract code/state from the URL.',
+          gemini: {
+            title: 'Gemini Account Authorization',
+            followSteps: 'Follow these steps to authorize your Gemini account:',
+            step1GenerateUrl: 'Generate the authorization URL',
+            generateAuthUrl: 'Generate Auth URL',
+            projectIdLabel: 'Project ID (optional)',
+            projectIdPlaceholder: 'e.g. my-gcp-project or cloud-ai-companion-xxxxx',
+            projectIdHint:
+              'Leave empty to auto-detect after code exchange. If auto-detection fails, fill it in and re-generate the auth URL to try again.',
+            howToGetProjectId: 'How to get',
+            step2OpenUrl: 'Open the URL in your browser and complete authorization',
+            openUrlDesc:
+              'Open the authorization URL in a new tab, log in to your Google account and authorize.',
+            step3EnterCode: 'Enter Authorization URL or Code',
+            authCodeDesc:
+              'After authorization, copy the callback URL (recommended) or just the code and paste it below.',
+            authCode: 'Callback URL or Code',
+            authCodePlaceholder:
+              'Option 1 (recommended): Paste the callback URL\nOption 2: Paste only the code value',
+            authCodeHint: 'The system will auto-extract code/state from the URL.',
           redirectUri: 'Redirect URI',
           redirectUriHint:
             'This must be configured in your Google OAuth client and must match exactly.',
           confirmRedirectUri:
             'I have configured this Redirect URI in the Google OAuth client (must match exactly)',
-	          invalidRedirectUri: 'Redirect URI must be a valid http(s) URL',
-	          redirectUriNotConfirmed: 'Please confirm the Redirect URI is configured correctly',
-	          missingRedirectUri: 'Missing redirect URI',
-	          failedToGenerateUrl: 'Failed to generate Gemini auth URL',
-	          missingExchangeParams: 'Missing auth code, session ID, or state',
-	          failedToExchangeCode: 'Failed to exchange Gemini auth code',
-	          missingProjectId: 'GCP Project ID retrieval failed: Your Google account is not linked to an active GCP project. Please activate GCP and bind a credit card in Google Cloud Console, or manually enter the Project ID during authorization.',
-	          modelPassthrough: 'Gemini Model Passthrough',
-	          modelPassthroughDesc:
-	            'All model requests are forwarded directly to the Gemini API without model restrictions or mappings.',
-	          stateWarningTitle: 'Note',
-	          stateWarningDesc: 'Recommended: paste the full callback URL (includes code & state).',
-	          oauthTypeLabel: 'OAuth Type',
+            invalidRedirectUri: 'Redirect URI must be a valid http(s) URL',
+            redirectUriNotConfirmed: 'Please confirm the Redirect URI is configured correctly',
+            missingRedirectUri: 'Missing redirect URI',
+            failedToGenerateUrl: 'Failed to generate Gemini auth URL',
+            missingExchangeParams: 'Missing auth code, session ID, or state',
+            failedToExchangeCode: 'Failed to exchange Gemini auth code',
+            missingProjectId: 'GCP Project ID retrieval failed: Your Google account is not linked to an active GCP project. Please activate GCP and bind a credit card in Google Cloud Console, or manually enter the Project ID during authorization.',
+            modelPassthrough: 'Gemini Model Passthrough',
+            modelPassthroughDesc:
+              'All model requests are forwarded directly to the Gemini API without model restrictions or mappings.',
+            stateWarningTitle: 'Note',
+            stateWarningDesc: 'Recommended: paste the full callback URL (includes code & state).',
+            oauthTypeLabel: 'OAuth Type',
           needsProjectId: 'Built-in OAuth (Code Assist)',
           needsProjectIdDesc: 'Requires GCP project and Project ID',
           noProjectIdNeeded: 'Custom OAuth (AI Studio)',
           noProjectIdNeededDesc: 'Requires admin-configured OAuth client',
-	          aiStudioNotConfiguredShort: 'Not configured',
-	          aiStudioNotConfiguredTip:
-	            'AI Studio OAuth is not configured: set GEMINI_OAUTH_CLIENT_ID / GEMINI_OAUTH_CLIENT_SECRET and add Redirect URI: http://localhost:1455/auth/callback (Consent screen scopes must include https://www.googleapis.com/auth/generative-language.retriever)',
-	          aiStudioNotConfigured:
-	            'AI Studio OAuth is not configured: set GEMINI_OAUTH_CLIENT_ID / GEMINI_OAUTH_CLIENT_SECRET and add Redirect URI: http://localhost:1455/auth/callback'
-	        },
+            aiStudioNotConfiguredShort: 'Not configured',
+            aiStudioNotConfiguredTip:
+              'AI Studio OAuth is not configured: set GEMINI_OAUTH_CLIENT_ID / GEMINI_OAUTH_CLIENT_SECRET and add Redirect URI: http://localhost:1455/auth/callback (Consent screen scopes must include https://www.googleapis.com/auth/generative-language.retriever)',
+            aiStudioNotConfigured:
+              'AI Studio OAuth is not configured: set GEMINI_OAUTH_CLIENT_ID / GEMINI_OAUTH_CLIENT_SECRET and add Redirect URI: http://localhost:1455/auth/callback'
+          },
         // Antigravity specific
         antigravity: {
           title: 'Antigravity Account Authorization',

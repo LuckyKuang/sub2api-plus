@@ -158,6 +158,8 @@ export interface SubscriptionPlan {
   /** Stored as JSON string in backend; API layer should parse before use */
   features: string[]
   for_sale: boolean
+  /** Show the recommended ribbon on the plan card (admin configured) */
+  recommended?: boolean
   sort_order: number
 }
 

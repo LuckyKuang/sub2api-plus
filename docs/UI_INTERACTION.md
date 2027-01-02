@@ -1,12 +1,30 @@
 # Console layout and request inspection
 
 The console retains its typography, navigation and business permissions.
-Public, user and administrator pages share neutral light/dark surfaces, the
-configured accent and quiet shadows. The brand and toolbar retain the shell
-surface; business panels use compact cards. Workspace controls, table bodies
-and pagination occupy separate rounded surface cards with 10px vertical gaps.
+Public, user and administrator pages share the modern colorful palette: a soft
+neutral indigo-tinted light canvas (`#f4f5fb`) and a WorkBuddy-style neutral
+dark theme (`#1f1f1f` canvas, `#242424` cards), configurable
+indigo accent (`#6366f1` default) with flat solid primary actions and
+semantic tone colors (emerald, amber, rose, cyan, pink) and quiet shadows.
+No gradients are used: primary actions, active navigation and the current
+pager, progress bars, the recommended badge, chart fills, health bands and
+platform marks all render as single-tone solid colors. Cards, icon tiles,
+headings and page backgrounds stay flat solid fills. The shell is a
+centered container (1800px cap on both consoles) laid out as a two-row grid:
+the brand small card (logo, site name, version badge; 56px, 18px radius) and the
+top bar card (56px, 18px glass card; page title + description on the left, tools
+on the right) share the first row, while the 24px navigation card (240px, 64px
+collapsed, solid accent active item) and the main column share the second. Page
+cards are rounded cards with a 1px edge and soft shadow: query and pagination
+bars use the 24px container radius, the table card and content cards use the
+18px card radius. The canvas stays a flat neutral color (custom background
+images remain supported with a flat mask). Workspace controls, table bodies and
+pagination occupy separate rounded cards with `--shell-gap` vertical gaps
+(8px phone, 10px tablet, 14px desktop).
 Inactive navigation links and tabs remain transparent inside their containers.
-Admin and operations pages use fluid content columns. User and support-user
+The active navigation item uses the solid accent color with a soft glow. Admin and
+operations pages use fluid content
+columns. User and support-user
 content shares the centered width and responsive insets described below.
 Individual forms and external
 content may retain a readable inner width.
@@ -16,39 +34,39 @@ content may retain a readable inner width.
 user/admin presentation rules. User content geometry remains explicitly scoped
 to `.app-layout-user`; administrator pages keep their existing horizontal
 insets and fluid width, including the 14px desktop sidebar-to-content spacing.
-Applying shared appearance through AppLayout does not opt administrator pages
+Applying shared appearance through AppShell does not opt administrator pages
 into the user layout's centered width or horizontal padding.
 
-Locale modules remain lazy-loaded TypeScript strings. Production, Vitest and
-browser fixtures use Vue I18n's compiler-inclusive `vue-i18n.mjs` build; its
-default JIT compiles to AST without `unsafe-eval`. Keep this explicit compiler
-dependency rather than relying on a runtime entry's transitive compiler exposure.
-Keep Vue I18n and the message compiler on the same patched version. Runtime
-regressions cover English/Chinese switching,
-named/list interpolation, plurals, fallback, trusted onboarding HTML and the
-`escapeParameter` srcdoc fix in
-[GHSA-83rm-6c8r-g728](https://github.com/advisories/GHSA-83rm-6c8r-g728).
+Locale modules remain lazy-loaded TypeScript strings. Production and Vitest use
+the React i18next runtime with single-brace interpolation; no runtime
+`unsafe-eval` is used. Locale tests verify placeholder parity, valid literal
+escapes and message syntax without a compiler dependency. Runtime regressions
+cover English/Chinese switching, named/list interpolation, plurals, fallback,
+trusted onboarding HTML and message safety.
 Trusted tour markup remains separate from user-provided content; existing Markdown
 sanitization and sandboxed email previews retain their own protections.
 
-| Viewport | Outer inset on all four sides | Card gap | Navigation |
+| Viewport | Container inset | Card gap | Navigation |
 | --- | --- | --- | --- |
-| Desktop, at least 1024px | 14px | 14px | 212px column, 68px when collapsed |
-| Tablet, 768–1023px | 10px | 10px | Drawer |
-| Phone, below 768px | 8px | 8px | Drawer |
+| Desktop, at least 1280px | 20px | 14px | 240px column, 64px when collapsed |
+| Desktop, 1024–1279px | 16px | 10px | 240px column, 64px when collapsed |
+| Tablet, 768–1023px | 16px | 10px | Drawer |
+| Phone, below 768px | 12px | 8px | Drawer |
 
-Safe-area insets may increase the outer inset. The brand, toolbar and toolbar
-inner row are 52px high. The toolbar centers its inner row across its border,
-including fractional border widths at browser zoom; navigation and business
-content start on the same horizontal line.
-The desktop console fills the viewport. Its toolbar and brand start at the same
-outer top inset; the toolbar stays in the shell's normal flow without applying
-the sticky inset a second time. The content below it scrolls independently.
-Administrator and explicitly opted-in user workspace pages keep their title, navigation, filters and pagination fixed and
-allocate the remaining height to their content or table body. `AppLayout`'s
-`workspace` prop and `styles/workspace.css` own this layout. `TablePageLayout`
-uses the same available space for its table. Below 1024px, pages return to normal
-document scrolling. Public/auth layouts retain their own geometry, and operations
+Safe-area insets may increase the outer inset. The brand card and the top bar
+card are 56px high and share the first row; the navigation card sits below the
+brand card and is sticky. The top bar carries the page's only visible `h1`
+title and description on the left; the page body never repeats them.
+The shell scrolls with the document by default. List pages built from
+`TablePageLayout` or the usage workspace keep a definite main height on desktop
+(`100dvh - sticky offset - bottom inset`): the page itself does not scroll, the
+table card fills the remaining height and scrolls internally with its own header
+rail (the opaque header covers the rows and the scrolling rows are clipped inside
+the 18px card), and the pagination card sits in normal flow at the bottom of the
+main column with the regular `--shell-gap` gap (never overlapping the table
+card). Other pages scroll naturally and their standalone pagination card stays
+sticky at the viewport bottom. Below 1024px, pages return to normal document
+scrolling. Public/auth layouts retain their own geometry, and operations
 fullscreen remains a dedicated full-screen view.
 
 Dashboard quick actions are removed. Administrator desktop dashboards fit their available
@@ -61,12 +79,26 @@ edges, with any scrollbar outside the card column. Performance metrics use a per
 with four bordered inner cards and the single Performance heading. The platform
 breakdown remains a separate card with a 16px gap. Date controls and
 refresh remain available; chart dates do not change the semantics of today's KPI
-cards.
+cards. Both dashboards default to today's range with hourly granularity. The
+granularity selector lives on the chart cards instead of the top toolbar: on the
+administrator dashboard it sits in the Token Usage Trend card header and the
+Recent Usage (Top 12) card header (sharing one selection), and on the user
+dashboard it floats in the top-right corner of the Token Usage Trend card. The
+user dashboard labels the date picker with "Time Range:". Changing the date
+range re-syncs granularity on both dashboards: ranges of one day or less use
+hourly granularity, longer ranges use daily granularity, and "This Month" always
+selects daily granularity even when its calendar span is one day or less (the
+chosen preset stays active and labelled when presets share the same dates, such
+as This Month and Last 24 Hours on the 2nd). On the user dashboard the model
+distribution card sits on the left and the Token Usage Trend card on the right;
+the platform breakdown card sits on the left and recent usage on the right on
+one shared row, matching the recent card's height while the platform grid
+scrolls internally when more platforms exist than fit.
 On administrator desktop windows shorter than 800px, KPI cards share a horizontally scrolling
 row so the charts retain usable height. All KPI cards remain available; phone
 layouts keep their natural vertical flow.
 The administrator Model Distribution table shows expanded user details as
-indented record rows with 6px corners, aligned with the model summary columns.
+indented record rows with 12px corners, aligned with the model summary columns.
 
 Operations separates monitoring, alert events and system logs; risk control
 separates configuration and audit records; IP access control separates automatic
@@ -78,14 +110,16 @@ history/error/ranking/client-disconnect subviews; the chart statistics that used
 to share the page now live on the dashboard, whose cards scroll vertically in one
 column. Administrator history and error lists use separate rounded control and
 table surfaces, with independent fixed bottom pagination cards for history and
-errors even when empty. The shared 10px desktop card gaps do not change
-administrator shell insets, pinned columns or horizontal scrolling. User usage
+errors even when empty. The shared `--shell-gap` desktop card gaps (14px) do not
+change administrator shell insets, pinned columns or horizontal scrolling. User
+usage
 opens directly to historical records and provides history/error lists only;
 statistics remain on the dashboard. User usage does not fetch aggregate
 statistics or show chart granularity. Its history view uses manual Refresh and
 Reset without background history polling. History and errors retain their bottom
 pagination card for empty results. Controls, scrolling content and footer cards
-have 10px gaps. Both consoles place the current page's pending IP count and
+share the `--shell-gap` gaps. Both consoles place the current page's pending IP
+count and
 batch lookup before the date range, above it on phones. User history places
 reasoning and the three-state request Fast indicator below the model name, removing the separate reasoning
 column. This indicator describes recorded final request intent, independently
@@ -117,11 +151,16 @@ actions. The optional second row contains the start and end times.
 System Settings keeps its navigation and save actions in the same form with an
 independently scrolling configuration body, preserving hidden sections and drafts.
 User usage, My Orders, API Keys, asynchronous-image and batch-image lists use
-`AppLayout record-workspace` to retain the same bounded table scroll layout as
+`app-layout-workspace` to retain the same bounded table scroll layout as
 the main branch. Both native tables and responsive record cards scroll inside
 the remaining space; pagination and filters remain visible. User usage keeps its
 server-side `page`/`page_size` interface and loads only the selected page.
 Image task mode buttons stack below 360px and share a row at wider sizes.
+The mode switch is shown only when both modes are available; with a single mode
+the whole mode header row is hidden and the query card starts with its filters.
+When shown it is a standard tab row (12px vertical padding around 36px tabs).
+Multi-option header rows on usage records and page-head cards that host tab
+switches use the same 60px row as the ops header.
 API-key create/edit failures use the shared API error extractor, preserving the
 response interceptor's normalized message. Count and creation-frequency limits
 show localized recovery guidance; other API/network failures retain their
@@ -147,10 +186,12 @@ natural page scrolling without transparent sticky cards overlapping content.
 
 My Subscriptions paginates nine current subscriptions between aligned fixed
 header and bottom cards. The card grid ranges from one column on phones to four
-on wide desktops. Subscription History sits below the current cards and pages
-expired subscriptions independently, nine at a time, with the most recent
-expiration first. History shows the subscription name, platform, status and
-expiration time. Usage and renewal controls appear in the current section.
+on wide desktops. Subscription History sits below the current cards and is
+collapsed by default: its header shows the title with the expired count and a
+chevron, and clicking it expands the ended subscriptions (most recent expiration
+first) without pagination. Each expanded row shows the platform icon, the
+subscription name, "Expired · Ended <date>" and a buy-again action. Usage and
+renewal controls appear in the current section.
 
 Redeem pairs the balance and redemption form in aligned cards, followed by
 four guide cards. Affiliate keeps
@@ -172,8 +213,9 @@ records behind a transparent header. Portalled menus and dialogs retain their
 positioning; no global mask, transform or clip-path is used.
 
 Administrator and user workspace controls, table viewports and pagination use
-independent theme fills, 1px edges and rounded corners, separated by 10px vertical
-gaps. Transparent outer scrolling frames add no second fill or outline. Nested
+independent theme fills, 1px edges and rounded corners, separated by
+`--shell-gap` vertical gaps. Transparent outer scrolling frames add no second
+fill or outline. Nested
 business cards and controls retain their own borders. Secondary navigation has
 transparent inactive tabs and a soft accent fill with an outline on selection;
 hover and keyboard focus remain visible. Administrator desktop tables keep
@@ -199,33 +241,66 @@ Their horizontally scrolling navigation and the independently scrolling form
 body retain keyboard navigation, hidden drafts and the existing save interface.
 The email test controls wrap on narrow screens. Operations fullscreen uses the
 shared canvas and text palette while retaining its dedicated fullscreen layout.
-The operations view owns shared presentation independently of AppLayout, so
-entering fullscreen retains its palette when that layout unmounts; exiting
-fullscreen and leaving the route preserve the normal presentation lifecycle.
+Entering fullscreen requests the browser Fullscreen API and hides the console
+shell (header, sidebar and mobile bottom navigation) so the dashboard fills the
+screen; a floating exit control stays at the top-right, and leaving browser
+fullscreen (Escape or browser UI) also removes the fullscreen query. The
+operations view owns shared presentation independently of AppShell, so entering
+fullscreen retains its palette when that layout unmounts; exiting fullscreen and
+leaving the route preserve the normal presentation lifecycle.
 
 Cards, nested sections, inputs, buttons, Select triggers, menus and dialogs use
 solid theme fills with their existing edges, soft shadows, highlights and focus
 states. Console surfaces use no backdrop filters or filter-only pseudo-elements.
-The shared background image or gradient remains visible on the page canvas
-between surfaces. Dropdowns must paint above subsequent cards, and fixed dialogs
+The shared background image (with a flat single-tone mask) remains visible on
+the page canvas between surfaces. Dropdowns must paint above subsequent cards, and fixed dialogs
 must retain viewport positioning. Explicit scroll containers still own clipping;
 searchable selects and shared dialogs retain their body portals.
 Surface positioning is a low-specificity fallback and must preserve component
 and utility positioning, including the sticky toolbar and absolute dropdowns.
-Keep that fallback outside Tailwind's component layer so important card/dropdown
-variants cannot promote positioning on unrelated surfaces.
+Keep that fallback outside Tailwind's generated utilities so important
+card/dropdown variants cannot promote positioning on unrelated surfaces.
 Light/dark themes share geometry and solid surface behavior, including when
 reduced transparency is requested. Reduced-motion preferences disable transitions.
 
 ## Rounded surfaces and hover cards
 
 Shape belongs to the shared surface system, including transient UI. Shared radius
-defaults follow the five-step ladder: `--surface-radius` (12px) for shell chrome,
-page zones and dialogs, `--surface-radius-card` / `--surface-radius-panel` (10px)
+defaults follow the five-step ladder: `--surface-radius` (24px) for shell chrome,
+page zones and dialogs, `--surface-radius-card` / `--surface-radius-panel` (18px)
 for business cards and floating panels, `--surface-radius-control` /
-`--surface-radius-item` (6px) for controls, menu items and table rows,
-`--surface-radius-tag` (4px) for badges and tags, and `--surface-radius-xs` (3px)
-for checkboxes and micro marks.
+`--surface-radius-item` (14px) for controls, menu items and table rows,
+`--surface-radius-tag` (10px) for chips and compact buttons, and
+`--surface-radius-xs` (6px) for checkboxes and micro marks. Single-row bars
+(query, pagination, tab, toolbar and page-action cards) take the container
+radius (24px) so their corners match the rounded shell; content cards keep the
+card radius (18px). Transparent layout wrappers (page zones, workspace columns,
+the table page layout) paint no radius of their own, so they never clip the
+corners of the cards inside them. Pagination nested inside a card or pagination
+wrapper is flattened into its owner instead of painting a second
+square-cornered frame. Cards in the same grid row share one height and pin
+their footer actions to the card bottom. Selectable tables attach their bulk
+selection bar inside the bottom edge of the query card as a full-bleed row
+(same surface, 1px divider above, shared bottom corners, never a standalone
+card between the query and table cards); its single row keeps the selection
+summary and clear-selection link on the left and action buttons on the right.
+Filter panels without a separate query card (prompt audit) attach the same row
+as a full-bleed strip under the filter row with dividers above and below.
+A query card that carries an optional
+header row (for example the image-task mode switch) is one card at the 18px card
+radius with a divider between the header and the filters. Subscription plan
+cards are borderless surfaces (no outer border, top rail or recommended ring);
+the recommended card keeps its glow and a badge pairing the sparkles icon with
+a same-size `推荐`/`Recommended` wordmark. Brand logos render as bare
+icons without a frame, background, radius or shadow. Redeem and Profile fill
+the workspace width on desktop like the other workspace pages. The profile
+overview uses a 64px avatar and its three metric cards (account balance,
+concurrency limit, member since) span the full content width like the
+group-balances card below, with the icon and label on the left and the value
+right-aligned on the same row.
+Badges and status
+tags use pill radius (`--surface-radius-pill`, 9999px); avatars, dots, switches,
+progress tracks and spinners are the other full-radius shapes.
 Menus have inner padding so hover, focus and selection backgrounds remain
 independent rounded regions.
 Searchable select menus fit the available viewport height, keeping their search
@@ -234,7 +309,13 @@ Pagination uses separate rounded buttons rather than connected square segments.
 Modal/card headers inherit the parent's top corners and footers inherit its
 bottom corners; changing the background must never repaint square outer corners.
 Do not add global overflow clipping: inline overlays must still escape cards,
-and explicit table/body scroll containers keep ownership of scrolling.
+and explicit table/body scroll containers keep ownership of scrolling. The API
+endpoint copy hint is click-only feedback: hidden until the endpoint is copied,
+then shown briefly and dismissed automatically. Custom endpoint names use the
+green accent. Each endpoint shows a browser `/health` timing badge: a green dot
+with the measured milliseconds when reachable, and a red dot with "Unreachable"
+only when the probe fails or times out; a refresh control re-runs the probes and
+a hint explains that the reading does not represent model response speed.
 
 Right-side details are floating cards inset from every viewport edge, including
 safe areas. Their height excludes the top/bottom shell insets and their width
@@ -242,13 +323,13 @@ fits the remaining viewport; mobile views keep all four rounded corners. Existin
 dialog focus loops, Escape, background scroll locks and focus restoration remain.
 
 Transient motion is owned by `styles/motion.css`, outside Tailwind's generated
-layers so dynamically applied Vue transition states survive production builds.
+layers so dynamically applied transition states survive production builds.
 Dialog and announcement roots and panels enter together in 200ms and leave in
 140ms, using a short vertical movement and restrained scale. Details drawers use
 a short horizontal movement. Selects and menus enter in 150ms and leave in 100ms;
 only opacity and transform animate, preserving their measured positions and
-dimensions. Date panels fade without transforms. Conditional menus retain their
-DOM during leave through Vue Transition. Reduced-motion preferences use 1ms
+dimensions. Date panels fade without transforms. Conditional menus retain their DOM during their leave transition.
+Reduced-motion preferences use 1ms
 transitions without movement. Production-built Chromium regressions verify root
 and panel timing, intermediate frames, removal timing and reduced motion.
 
@@ -310,27 +391,30 @@ DOM-only tests do not establish browser geometry. Deployment browser checks use
 the real login and deployed pages inside Docker, separately from isolated
 component fixtures and the full submission matrix.
 
-Error, warning, success and information notifications share a 20px rounded solid
+Error, warning, success and information notifications share a 24px rounded solid
 card with a rounded semantic icon well, close button and inset progress track.
 Color identifies severity without changing the card shape. The stack follows
 the shell's top/right inset, fits narrow screens, and preserves announcement,
 timeout and dismissal behavior.
 
-Record tables retain table semantics while presenting each record as a separate
-card with 6px corners and a 1px outline. Hover and selection tint the outline
-and fill while preserving the 4px gap between rows. Outer table outlines and
-vertical pinned-column shadows are omitted. The scrollport has 8px side insets.
-Data cells, footer totals and frozen columns share the same soft record fill.
-The fill stays visible at every card transparency setting, including grouped
-price tiers in Model Plaza.
-Frozen columns paint these states and rounded corners directly on their cells,
-without a negative-z pseudo layer; horizontal clipping still keeps scrolling
-content out of their transparent cutouts.
-Headers match the surrounding table background, have no independent card, and
-reserve a 4px bottom border before the first row. Header cells add no fill layers
-over the enclosing card. A static header rail and a separate body scrollport
-prevent vertical overlap without a scroll-driven masking delay. Their geometry
-remains stable during reactive row updates and resize, including empty lists.
+Record tables retain table semantics as modern row-based tables inside the
+table card: hairline bottom edges, soft hover and selection fills, sticky
+header, frozen columns with surface fills, and no per-row card outlines. Narrow
+screens switch to 18px record cards. The fill stays visible at every card
+transparency setting, including grouped price tiers in Model Plaza.
+Frozen columns paint these states directly on their cells without a negative-z
+pseudo layer; horizontal clipping still keeps scrolling content out of their
+transparent cutouts.
+Headers use the inset surface and a hairline bottom edge. Every record table
+keeps the 16px card content gutter on its outer edges: the first column's left
+inset and the last column's right inset match the query card padding, while
+interior cells keep their own rhythm. Checkbox-only cells render the box as a
+block so header and row checkboxes share the row text's vertical center;
+centered cells keep centering and top-aligned multi-line rows keep baseline
+alignment. A static header rail
+and a separate body scrollport prevent vertical overlap without a scroll-driven
+masking delay. Their geometry remains stable during reactive row updates and
+resize, including empty lists.
 Every constrained scrolling record table uses this separation, including distribution tables whose
 headers were not previously sticky. Long dialog tables have a local, bounded body
 viewport; short reference tables retain their natural height. Header sorting,
@@ -345,8 +429,8 @@ inside the native horizontal scrollport instead of widening the page. Container
 Chromium checks a narrow centered parent, long columns and synchronized header
 scrolling independently of the production CSS declarations.
 
-Short rows in `record-table-compact` tables have 4px corners. Adding
-`record-table-dense` reduces the radius to 3px. Hover and selected states
+Short rows in `record-table-compact` tables use the tag radius (10px); adding
+`record-table-dense` reduces it to the xs radius (6px). Hover and selected states
 keep the same corners. Available channel cards use one to four columns
 depending on container width. Redeem balance cards use the ordinary theme surface.
 
@@ -359,21 +443,22 @@ content column. Prompt Audit's save card occupies a fixed layout slot below
 configuration; wrapped actions reserve their actual height so the last setting
 remains reachable when navigation collapses or the viewport changes.
 
-Sidebar links have no card frame or shadow. Hover has a subtle theme tint;
-the active link has a soft accent fill and readable accent text. Keyboard focus
-keeps its visible outline. Links have a 34px minimum height, or 30px in submenus.
+Sidebar links have no card frame or shadow. Hover has a subtle neutral tint;
+the active link wears the solid accent color with a soft glow. Keyboard focus keeps
+its visible outline. Links have a 34px minimum height, or 30px in submenus.
 
-Shared buttons use 6px corners, 13px text and a 32px minimum height. Small
-buttons use the same corners, 12px text and a 28px minimum height. Compact
+Shared buttons use 14px corners, 13px text and a 36px minimum height. Small
+buttons use 10px corners, 12px text and a 30px minimum height. Compact
 table actions have a 24px minimum height on desktop.
-Primary actions use the configured accent gradient,
-with fill alpha following appearance settings and opaque black/white foreground
-chosen after compositing the configured accent over the active theme surface.
-Both theme choices update when transparency changes; switching themes selects
-the corresponding choice immediately. The gradient ends in a lighter shade for dark text
-and a darker shade for white text; hover retains this contrast. Secondary controls use theme
+Primary actions use the configured accent color with a soft glow,
+with fill alpha following appearance settings and an opaque black/white
+foreground chosen after compositing the configured accent over the active
+theme surface. Both theme choices update when transparency changes; switching
+themes selects the corresponding choice immediately. Hover deepens the accent
+to its next darker shade; the foreground keeps that contrast. Secondary controls use theme
 surfaces and visible edges. Long labels wrap and buttons grow vertically rather
-than using a fixed height. Hover does not move controls or their containing cards.
+than using a fixed height. Hover lifts controls by 1px and active presses scale
+them slightly; reduced-motion preferences disable the movement.
 Public/auth forms and both consoles use the same button/input/Select styles.
 This contrast calculation uses the known theme surfaces; arbitrary custom
 background images beneath transparent fills can change the resulting contrast.
@@ -381,13 +466,14 @@ background images beneath transparent fills can change the resulting contrast.
 Workspace tabs use `--surface-radius-control` for corners and `--control-height`
 as their minimum height; overflowing tab lists scroll horizontally. Card tabs
 wrap, including long translated labels. Explicit
-single-choice groups use `segmented-control` and `segmented-option`: an 8px
-inset track with 3px spacing and 6px options of at least 26px height. Selection
+single-choice groups use `segmented-control` and `segmented-option`: a
+control-radius track with 2px padding and 2px spacing and options of at least
+`--control-height-xs` height. Selection
 uses a subtle raised theme surface; long options can wrap and grow. Other
 pressed controls, color swatches and composite editors retain their own styles.
 
 Table actions use `table-actions` and `table-action` to place icons and labels
-horizontally in compact 6px pills. Action groups wrap within their column and
+horizontally in compact 8px tags. Action groups wrap within their column and
 long labels grow vertically. Disabled/busy controls, danger colors and existing
 action handlers retain their semantics. Shared surfaces and controls introduce
 no hover transforms, global clipping or additional stacking contexts.
@@ -427,12 +513,12 @@ opening a disclosure makes its visible controls reachable.
 ## Usage lists
 
 Plain selection controls, including request category and billing type filters,
-use `Select.vue` and the same teleported panel as searchable model/type controls.
+use `Select.tsx` and the same teleported panel as searchable model/type controls.
 `searchable: false` hides the search input while preserving the shared menu,
 option highlights, selected checkmark, keyboard navigation and light/dark theme.
 The option count affects automatic search visibility only, never the menu renderer.
 Trigger appearance is shared in `frontend/src/style.css`; panel appearance is
-owned by `SearchableSelect.vue`. Menus teleport to the document body to escape
+owned by `SearchableSelect` in `frontend/src/components/common/Select.tsx`. Menus teleport to the document body to escape
 card clipping and stacking contexts. Searchable, clearable and composite controls
 retain their integrated interactions. Compact controls may vary in size, with
 translated labels clear of the arrow. Direct native selects are not used.
@@ -491,9 +577,10 @@ update the cell or its cache, report an error, or settle its busy state. Passive
 reads and active probes share this ordering; switching accounts discards the
 previous account's displayed quota and pending results.
 An active probe also supersedes outstanding list-batch results for that account.
-Settings use a floating save dock with reserved content space, responsive
-placement and existing permissions;
-the dock does not restore the removed TTFT setting.
+Settings use a save bar spanning the content column at the bottom of the form:
+a neutral card-colored strip with a hint on the left and the primary save
+action on the right, responsive placement and existing permissions;
+the bar does not restore the removed TTFT setting.
 `useAutoRefresh` coalesces pending work, pauses while hidden/offline, resumes once,
 honors seconds/date `Retry-After`, and uses jittered exponential backoff capped
 at 300 seconds. Callers must return the actual pending promise. Poll errors keep
@@ -570,8 +657,11 @@ independent of today cards. [USAGE_TIMING](USAGE_TIMING.md) formulas remain unch
 In **System Settings → General → Appearance and background**, administrators can
 set a shared accent color, card background transparency, background image and
 independent light/dark canvas masks. These settings apply across both consoles;
-each viewer keeps their own light/dark choice. The default accent is `#14b8a6`,
-and default transparency is 0% (the existing theme fills). Each color and
+each viewer keeps their own light/dark choice. The default modern palette uses
+a soft neutral indigo-tinted light canvas (`#f4f5fb`), a WorkBuddy-style neutral
+dark canvas (`#1f1f1f`) with `#242424` cards, the `#6366f1` indigo accent and
+24/18/14/10/6 radius ladder.
+Default transparency is 0% (the existing theme fills). Each color and
 transparency control has its own restore-default action. Background reset clears
 the image and restores the 30%/48% masks without resetting these other controls.
 
@@ -583,8 +673,9 @@ expanded region, dropdown and popup backgrounds, including chart hover cards.
 Text/icons, focus and 1px borders remain visible at every setting. QR quiet zones
 and accent picker swatches remain opaque. Table records retain compact rounded
 outlines with accent hover, fixed columns/headers clip content behind them, and
-scrolling viewports retain rounded corners. Administrator main content shells have no outline;
-user workspace cards and nested business cards and controls retain visible edges. Settings and usage navigation share the lightweight tab treatment; local
+scrolling viewports retain rounded corners. Page zones and business cards keep
+their 1px edge and soft shadow; transparent layout wrappers stay frameless.
+Settings and usage navigation share the lightweight tab treatment; local
 scrolling layouts continue to reserve the space needed by their controls.
 
 Adjustments produce a local draft. Preview affects only that administrator and
@@ -624,7 +715,7 @@ cleared uncached URL returns 404 with `no-store`; already cached images may
 remain in browser caches until expiry. Saving invalidates the HTML settings
 cache and immediately updates the administrator's public-settings cache. Other
 viewers get the published appearance on refresh. Failed image loads fall back
-to the built-in gradient, and stale load completions must not replace a newer
+to the built-in flat canvas, and stale load completions must not replace a newer
 image or a reset. Table bodies, sticky headers and fixed columns use the shared
 theme fills with no backdrop filters. When those fills become transparent,
 cell-level clipping preserves fixed-column and header readability, rounded
@@ -639,13 +730,27 @@ dimmed full-screen scrim without a backdrop filter. Shared Select, date-range,
 proxy, dialog and button styles use these same tokens. New controls must retain
 their integrated search, checkbox, focus, error and disabled behavior.
 
-The admin console's main solid surface is `#f8faf9` in the light theme and `#262c2d` in the dark
-theme. Inset sections use `#edf2f0` and `#202627`, respectively. Shared card,
-control, panel and table fills share the configured transparency without relying
-on backdrop filters. Deep-theme secondary text uses `#c1cdd1`, with distinct primary,
-selected and danger colors. Do not dim ancestor opacity or filter containers
+The light theme's solid surface is `#ffffff` on the `#f4f5fb` canvas; inset
+sections use `#f8f9fe`. Light outlines are deliberately darker so card frames,
+table row dividers, field borders, badge rims and floating panels stay visible
+on white surfaces and background images: `--surface-edge` is
+`rgb(203 209 230)`, `--surface-edge-strong` and `--console-control-edge` are
+`rgb(176 184 214)`, fields use `--surface-field-edge` (`rgb(188 196 222)`,
+hover `rgb(148 158 194)`), gray badges add an inset rim and colored outlined
+badges follow the label color at 50% in light mode. The dark theme uses WorkBuddy-style neutral surfaces:
+`#242424` cards on the `#1f1f1f` canvas, `#292929` inset sections, `#2e2e2e`
+hover, translucent white edges (`14%`, strong `22%`), `#ffffff` primary text
+and `#a6a6a6` secondary text. The dark Tailwind `dark-*` scale mirrors these
+neutral values. Without a configured background image the dark canvas is flat
+`#1f1f1f`; a configured custom background image still renders in both themes,
+masked by the active theme's canvas color.
+Shared card, control, panel and table fills share the configured transparency
+without relying on backdrop filters. Secondary text uses `#454a66` in light and
+`#a6a6a6` in dark, with distinct primary, selected and danger colors. Do not dim ancestor opacity or filter containers
 holding fixed menus. Preserve opaque switch thumbs, status/progress marks and
-QR quiet zones (`surface-opaque`).
+QR quiet zones (`surface-opaque`). Selected text uses the accent at 20% with
+`accent-900` text in light; in dark it uses a 40% accent fill with `#ffffff`
+text (including `-webkit-text-fill-color` so selected text stays legible).
 
 The date-range menu retains its trigger alignment when it fits, and otherwise
 stays at least 12px from the horizontal viewport edges. Opening, scrolling or
@@ -666,11 +771,11 @@ unavailable, the API validates midnight without a browser-local assumption.
 ## User and public presentation
 
 User pages (including admin support views and embedded Model Plaza) use an explicit
-`appearance="user"` on AppLayout. The shared shell supplies the horizontal
+`appearance="user"` on AppShell. The shared shell supplies the horizontal
 inset of 8px below 768px and 10px from 768px to 1023px.
 From 1024px the shared page occupies 94% of the main content viewport, capped at
 100rem (1600px at the default root size), with equal automatic side margins.
-This follows Café Shop's centered content-width limit and adds proportional
+This follows the centered content-width limit and adds proportional
 desktop whitespace. Measure inside the main scroll viewport, excluding its
 scrollbar; both expanded and collapsed sidebars follow this rule. Narrow-screen
 safe-area reservations may increase the inset. Pages must not add a second
@@ -698,18 +803,20 @@ Empty, hover and selected rows paint their complete first/last cell
 edges without a separate fixed-column mask.
 
 Public, user and administrator screens share a neutral light/dark palette,
-configured accent and quieter surface shadows. AppLayout enables shared
+configured accent and quieter surface shadows. AppShell enables shared
 presentation for both console modes; the distinct admin/user layout classes
 continue to own their different geometry. Body-portalled controls inherit the
-active palette, including when switching between administration and user views. Card transparency, configured background
-images, visible control edges, and semantic status colors still apply. The
-authentication brand and footer sit on the canvas around one form card; default,
-compact, and custom home modes keep their original precedence and destinations.
+active palette, including when switching between administration and user views. Card transparency, visible control
+edges, and semantic status colors still apply; configured background images
+apply to both themes under the active theme's mask. The
+authentication brand and footer sit on the canvas around one centered form
+column; default, compact, and custom home modes keep their original precedence
+and destinations.
 
 ## Account operations
 
 After a quota-count query confirms that the credential owner was marked in
-error, both frontends immediately patch that visible account to `status=error`
+error, the frontend immediately patches that visible account to `status=error`
 and `schedulable=false`, preserving the returned error message. They do not
 wait for a list/detail reload or issue another scheduling write. Successful
 quota updates likewise replace the matching row's snapshot locally.

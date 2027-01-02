@@ -32,21 +32,28 @@ function value(selector: string, property: string): string | undefined {
 // Keep navigation shells transparent, compact tabs accessible, and the user's
 // configured accent/transparency independent of foreground readability.
 describe('lightweight shared navigation', () => {
-  it(':root :is(.workspace-tabs, .pagination-card) removes only the navigation frame', () => {
-    expect(value(':root :is(.workspace-tabs, .pagination-card)', 'background-color')).toBe('transparent')
-    expect(value(':root :is(.workspace-tabs, .pagination-card)', 'background-image')).toBe('none')
-    expect(value(':root :is(.workspace-tabs, .pagination-card)', 'border')).toBe('0')
-    expect(value(':root :is(.workspace-tabs, .pagination-card)', 'box-shadow')).toBe('none')
-    // Both are zone containers, so they keep the shell page curve and only give
-    // up their frame; this rule no longer declares a radius of its own.
-    expect(value(':root :is(.workspace-tabs, .pagination-card)', 'border-radius')).toBeUndefined()
+  it(':root .workspace-tabs--embedded removes only the embedded navigation frame', () => {
+    expect(value(':root .workspace-tabs--embedded', 'background-color')).toBe('transparent')
+    expect(value(':root .workspace-tabs--embedded', 'background-image')).toBe('none')
+    expect(value(':root .workspace-tabs--embedded', 'border')).toBe('0')
+    expect(value(':root .workspace-tabs--embedded', 'box-shadow')).toBe('none')
     const card = document.createElement('article')
     card.className = 'card surface-card'
-    expect(card.matches(':root :is(.workspace-tabs, .pagination-card)')).toBe(false)
+    expect(card.matches(':root .workspace-tabs--embedded')).toBe(false)
     const panel = document.createElement('div')
     panel.className = 'surface-panel'
-    expect(panel.matches(':root :is(.workspace-tabs, .pagination-card)')).toBe(false)
-    rule(':root :is(.workspace-tabs, .pagination-card)').walkDecls(declaration => { expect(declaration.important).toBeFalsy() })
+    expect(panel.matches(':root .workspace-tabs--embedded')).toBe(false)
+    rule(':root .workspace-tabs--embedded').walkDecls(declaration => { expect(declaration.important).toBeFalsy() })
+  })
+
+  it('keeps standalone workspace tabs and pagination as rounded cards', () => {
+    // A standalone tab strip carries the shared card class; pagination and the
+    // table card keep their zone-card frame from surfaces.css.
+    const surfaces = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../surfaces.css'), 'utf8')
+    expect(surfaces).toContain(':root .app-main :is(.workspace-tabs:not(.workspace-tabs--embedded), .pagination-card, .table-scroll-container)')
+    expect(surfaces).toContain('border: 1px solid var(--surface-edge)')
+    expect(surfaces).toContain('background-color: var(--surface-solid)')
+    expect(surfaces).toContain('box-shadow: var(--surface-shadow)')
   })
 
   it(':root .card-tabs removes only the navigation frame', () => {
@@ -88,7 +95,7 @@ describe('lightweight shared navigation', () => {
     expect(tab.matches(inactive)).toBe(true)
     tab.setAttribute('aria-selected', 'true')
     expect(tab.matches(inactive)).toBe(false)
-    expect(value(`${selector}[aria-selected="true"]`, 'border-color')).toBe('rgb(var(--console-accent-500, 20 184 166) / 45%)')
+    expect(value(`${selector}[aria-selected="true"]`, 'border-color')).toBe('rgb(var(--console-accent-500, 79 70 229) / 45%)')
   })
 
   it('keeps long workspace tabs scrollable and long card-tab labels able to wrap', () => {
@@ -110,8 +117,8 @@ describe('lightweight shared navigation', () => {
   it.each(['.workspace-tab', '.card-tab'])('%s retains the selected accent and alpha without fading text or the outline', selector => {
     const selected = `${selector}[aria-selected="true"]`
     const fill = value(selected, selector === '.workspace-tab' ? 'background' : 'background-color')
-    expect(fill).toBe('rgb(var(--console-accent-500, 20 184 166) / calc(.18 * var(--console-card-alpha, 1)))')
-    expect(value(selected, 'border-color')).toBe('rgb(var(--console-accent-500, 20 184 166) / 45%)')
+    expect(fill).toBe('rgb(var(--console-accent-500, 79 70 229) / calc(.18 * var(--console-card-alpha, 1)))')
+    expect(value(selected, 'border-color')).toBe('rgb(var(--console-accent-500, 79 70 229) / 45%)')
     expect(value(selected, 'color')).toBe('var(--console-accent-readable, var(--surface-text))')
     expect(value(selected, 'opacity')).toBeUndefined()
     expect(value(`${selector}:focus-visible`, 'outline')).toContain('--console-accent-500')
@@ -126,13 +133,24 @@ describe('lightweight shared navigation', () => {
     expect(value(selector, 'background-image')).toBe('none')
     expect(value(selector, 'box-shadow')).toBe('none')
     expect(value(selector, 'color')).toBe('var(--surface-muted)')
-    expect(value('.sidebar-link', 'min-height')).toBe('34px')
+    expect(value('.sidebar-link', 'min-height')).toBe('36px')
     expect(value('.sidebar-nav .sidebar-subnav .sidebar-link', 'min-height')).toBe('30px')
     expect(value('.sidebar-nav .sidebar-subnav .sidebar-link', 'font-size')).toBe('13px')
-    // The current page reads as the hover card, without an edge bar.
-    expect(value('.sidebar-nav .sidebar-link-active', 'background-color')).toBe('var(--surface-hover)')
-    expect(value('.sidebar-nav .sidebar-link-active', 'box-shadow')).toBe('none')
-    expect(value('.sidebar-nav .sidebar-link-active', 'font-weight')).toBe('600')
+    // The current page wears the solid accent color with a soft glow.
+    expect(value('.sidebar-nav .sidebar-link-active', 'background-color')).toBe('rgb(var(--console-accent-500, 79 70 229) / var(--console-card-alpha, 1))')
+    expect(value('.sidebar-nav .sidebar-link-active', 'background-image')).toBeUndefined()
+    expect(value('.sidebar-nav .sidebar-link-active', 'color')).toBe('var(--console-primary-foreground, #ffffff)')
+    expect(value('.sidebar-nav .sidebar-link-active', 'box-shadow')).toBe('var(--surface-glow)')
+    expect(value('.sidebar-nav .sidebar-link-active', 'font-weight')).toBe('700')
+    expect(value('.sidebar-nav .sidebar-link-active:is(:hover, :focus-visible)', 'filter')).toBe('brightness(1.06)')
+    // Hovering the active item keeps the accent fill; inactive items get a
+    // translucent wash derived from the theme text color instead of the flat
+    // neutral hover surface.
+    expect(value('.sidebar-nav .sidebar-link-active:is(:hover, :focus-visible)', 'background-color')).toBe('rgb(var(--console-accent-500, 79 70 229) / var(--console-card-alpha, 1))')
+    expect(value('.sidebar-nav .sidebar-link-active:is(:hover, :focus-visible)', 'color')).toBe('var(--console-primary-foreground, #ffffff)')
+    expect(value('.dark .sidebar-nav .sidebar-link-active:is(:hover, :focus-visible)', 'color')).toBe('var(--console-primary-dark-foreground, #ffffff)')
+    expect(value('.sidebar .sidebar-link:not(.sidebar-link-active):is(:hover, :focus-visible)', 'background-color')).toBe('color-mix(in srgb, var(--surface-text) 8%, transparent)')
+    expect(value(':root.dark .sidebar .sidebar-link:not(.sidebar-link-active):is(:hover, :focus-visible)', 'background-color')).toBe('color-mix(in srgb, #ffffff 10%, transparent)')
     expect(value('.sidebar .sidebar-link:focus-visible', 'outline')).toContain('--console-accent-500')
     const container = document.createElement('aside')
     container.className = 'sidebar'
@@ -142,24 +160,16 @@ describe('lightweight shared navigation', () => {
     rule(selector).walkDecls(declaration => { expect(declaration.important).toBeFalsy() })
   })
 
-  it('narrows the desktop expanded and collapsed sidebar widths', () => {
-    let expandedWidth: string | undefined
-    let collapsedWidth: string | undefined
-    styles.walkRules('.app-layout', candidate => {
-      let parent = candidate.parent
-      while (parent) {
-        if (parent.type === 'atrule' && parent.name === 'media') return
-        parent = parent.parent
-      }
-      candidate.walkDecls('--sidebar-width', declaration => { expandedWidth = declaration.value })
-    })
+  it('sets the desktop expanded and collapsed sidebar widths (240 / 64)', () => {
+    expect(value(':root', '--shell-nav-width')).toBe('240px')
+    expect(value(':root', '--shell-nav-collapsed')).toBe('64px')
+    let collapsedNav: string | undefined
     styles.walkAtRules('media', atRule => {
       if (!atRule.params.includes('min-width: 1024px')) return
       atRule.walkRules('.app-layout.sidebar-is-collapsed', candidate => {
-        candidate.walkDecls('--sidebar-width', declaration => { collapsedWidth = declaration.value })
+        candidate.walkDecls('--nav-col', declaration => { collapsedNav = declaration.value })
       })
     })
-    expect(expandedWidth).toBe('212px')
-    expect(collapsedWidth).toBe('68px')
+    expect(collapsedNav).toBe('var(--shell-nav-collapsed)')
   })
 })

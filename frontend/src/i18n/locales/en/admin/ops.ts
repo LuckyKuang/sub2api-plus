@@ -2,6 +2,11 @@ export default {
     ops: {
       title: 'Ops Monitoring',
       description: 'Operational monitoring and troubleshooting',
+      toolbar: {
+        platform: 'Platform',
+        group: 'Group',
+        timeRange: 'Time Range'
+      },
       // Dashboard
       systemHealth: 'System Health',
       outputTps: 'Per-request output TPS',
@@ -181,7 +186,8 @@ export default {
         }
       },
       fullscreen: {
-        enter: 'Enter Fullscreen'
+        enter: 'Enter Fullscreen',
+        exit: 'Exit Fullscreen'
       },
       diagnosis: {
         title: 'Smart Diagnosis',

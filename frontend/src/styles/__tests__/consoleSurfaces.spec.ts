@@ -101,6 +101,12 @@ describe('build-time surface transparency', () => {
     expect(value(root, '.console-data-mark', 'background')).toBe('white')
   })
 
+  it('keeps text selection highlights opaque at every card transparency', async () => {
+    const root = await transform('.dark ::selection { background-color: rgb(236 72 153 / 40%); color: #fff } .selection\\:bg-primary-100::selection { background-color: #e0e7ff }')
+    expect(value(root, '.dark ::selection', 'background-color')).toBe('rgb(236 72 153 / 40%)')
+    expect(value(root, '.selection\\:bg-primary-100::selection', 'background-color')).toBe('#e0e7ff')
+  })
+
   it('gives inline localized tour help shared transparent fills and a complete thin rounded outline', async () => {
     const root = await transform(onboardingStyles)
     const selector = '.theme-tour-popover .driver-popover-description :is(div, p)[style*="background"]'
@@ -112,9 +118,9 @@ describe('build-time surface transparency', () => {
   it('keeps tour actions in the selected accent with a visible outline when fills become transparent', async () => {
     const root = await transform(onboardingStyles)
     const actionSelector = '.theme-tour-popover .driver-popover-description [style*="color: #10b981"]'
-    expect(value(root, actionSelector, 'color')).toBe('rgb(var(--console-accent-600, 13 148 136))')
-    expect(value(root, `.dark ${actionSelector}`, 'color')).toBe('rgb(var(--console-accent-400, 45 212 191))')
-    expect(value(root, '.theme-tour-popover .driver-popover-next-btn', 'border-color')).toBe('rgb(var(--console-accent-500, 20 184 166) / 65%)')
+    expect(value(root, actionSelector, 'color')).toBe('rgb(var(--console-accent-600, 67 56 202))')
+    expect(value(root, `.dark ${actionSelector}`, 'color')).toBe('rgb(var(--console-accent-400, 129 140 248))')
+    expect(value(root, '.theme-tour-popover .driver-popover-next-btn', 'border-color')).toBe('rgb(var(--console-accent-500, 79 70 229) / 65%)')
     expect(value(root, '.theme-tour-popover .driver-popover-next-btn', 'color')).toBe('var(--surface-text)')
   })
 

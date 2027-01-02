@@ -14,8 +14,8 @@ Use the versions declared by the repository:
 - Application release: `backend/cmd/server/VERSION`
 - Release and lint tools: `.tool-versions`
 
-Install frontend dependencies with pnpm only and synchronize
-`frontend/pnpm-lock.yaml` and `frontend-react/pnpm-lock.yaml` when they change.
+Install frontend dependencies with pnpm only and update
+`frontend/pnpm-lock.yaml` when they change.
 Go dependency changes synchronize `backend/go.mod` and `backend/go.sum`.
 
 Inside the validation container:
@@ -23,6 +23,24 @@ Inside the validation container:
 ```bash
 pnpm --dir frontend install --frozen-lockfile --config.confirmModulesPurge=false
 ```
+
+## Line Endings
+
+All tracked text files use LF in the index, working tree, and container builds.
+`.gitattributes` enforces `* text=auto eol=lf`; files that must remain
+byte-identical to an upstream source use `-text` and keep their exact bytes.
+
+On Windows, `core.autocrlf=true` must not leave CRLF files in the checkout.
+Renormalize and re-checkout before building or running container validation:
+
+```bash
+git add --renormalize .
+git checkout -- .
+```
+
+Use `git ls-files --eol` to confirm tracked text files are `i/lf w/lf`.
+Migrations are checksummed over their trimmed embedded bytes, so a CRLF
+checkout changes their checksums and prevents startup.
 
 ## Documentation and Skill Maintenance
 
@@ -136,23 +154,21 @@ Provider identity tests additionally follow the
 
 ## Development Checks
 
-During the temporary dual-SPA migration, `frontend/` (Vue) and
-`frontend-react/` (React) are both production trees. Both must pass their
-maintained install, lint, typecheck, test, build, E2E and layout commands in
-[`docs/FRONTEND_TESTING.md`](docs/FRONTEND_TESTING.md). Production builds emit
-separate embedded namespaces; the backend selects one SPA per browser from the
-administrator override cookie, the global default, then Vue. The Vue-specific
-component guidance below continues to govern the Vue tree, while React follows
-the shared contracts and its migrated component primitives.
+The React frontend in `frontend/` is the production frontend and builds to the
+single embedded root. It must pass its maintained install, lint, typecheck,
+test, build, E2E and layout commands in
+[`docs/FRONTEND_TESTING.md`](docs/FRONTEND_TESTING.md). Production builds embed
+one React SPA; the frontend switcher, preference cookie and global default
+setting were removed.
 
-Selection dropdowns use `frontend/src/components/common/Select.vue` and the shared
-panel in `SearchableSelect.vue` for both closed and expanded appearance. Do not
-introduce native HTML `select` controls or use `.input` for dropdowns: native
-expanded menus cannot reliably share the system's theme and option styling.
-Use typed option values, disabled options, and `kind: 'group'` headers. The default
-`searchable: 'auto'` preserves local search above five options; explicit
-`searchable: false` hides only the search input. Clearable and custom
-`selected`/`option` slot controls preserve integrated selected content and rich options.
+Selection dropdowns use `frontend/src/components/common/Select.tsx` and its
+shared `SearchableSelect` implementation for both closed and expanded appearance.
+Do not introduce native HTML `select` controls or use `.input` for dropdowns:
+native expanded menus cannot reliably share the system's theme and option
+styling. Use typed option values, disabled options, and `kind: 'group'` headers.
+The default `searchable: 'auto'` preserves local search above five options;
+explicit `searchable: false` hides only the search input. Clearable and custom
+selected/option content preserve integrated selected content and rich options.
 Keep existing search-result popovers and their styling for user, account, model,
 and proxy selectors. Search remains inside the dropdown; do not expose a
 separate search input above or alongside a second selection field.
@@ -166,11 +182,12 @@ existing manual Refresh and Reset buttons without a second refresh row or
 background polling. Do not replace composite
 controls with plain selectors or split them into separate visible fields.
 The shared dropdown owns keyboard navigation and focus, including disabled/group
-skipping, selection, Escape, and Tab. Keep trigger styles in `frontend/src/style.css`
-and expanded-menu styles in `SearchableSelect.vue`, including light/dark surfaces,
-borders, typography, hover, focus, selected, error and disabled states. Keep spacing
-shared, and do not add local appearance replacements. Use `triggerClass` only for
-compact height, text sizing or font; layout classes belong on the wrapper.
+skipping, selection, Escape, and Tab. Keep trigger styles in the shared style
+tokens and expanded-menu styles in `SearchableSelect`, including light/dark
+surfaces, borders, typography, hover, focus, selected, error and disabled states.
+Keep spacing shared, and do not add local appearance replacements. Use
+`triggerClass` only for compact height, text sizing or font; layout classes
+belong on the wrapper.
 Individual pages may adjust layout and compact width, height or text size, leaving
 enough space for the longest supported translation and the dropdown arrow.
 Verify the expanded panel itself in both themes and narrow viewports, including
@@ -205,44 +222,106 @@ field, align to the control bottoms, and use their natural widths with the group
 aligned right. A label displayed beside its control stays with it in
 `.filter-pair`. Embedded `WorkspaceTabs`
 use `.workspace-tabs--embedded` so the owning card supplies the only frame and
-padding.
+padding. Multi-option header rows share the ops header height: 12px vertical
+padding around 36px tabs/controls (a 60px row) on usage records, page-head cards
+that host `WorkspaceTabs`, and the image-task mode switch. The image-task mode
+switch only renders when both modes are available; with a single mode the whole
+mode header row stays hidden.
 
 Console shapes and control sizes come from one set of tokens in
 `frontend/src/styles/console.css`. Every rounded element takes exactly one step
-of the radius ladder by role: container `--surface-radius` (12px: shell chrome,
-page zones, dialogs, toasts) > card/panel (10px: business cards, floating menus,
-popovers) > control/item (6px: buttons, fields, select and date triggers, tabs,
-menu items, table rows) > tag (4px: badges, chips, segmented options, compact
-buttons) > xs (3px: checkboxes, inline code). No breakpoint enlarges a step.
+of the radius ladder by role: container `--surface-radius` (24px: shell chrome,
+page zones, dialogs, toasts) > card/panel (18px: business cards, floating menus,
+popovers) > control/item (14px: buttons, fields, select and date triggers, tabs,
+menu items, table rows) > tag (10px: chips, segmented options, compact
+buttons) > xs (6px: checkboxes, inline code). No breakpoint enlarges a step.
+Single-row card bars (query, pagination, tab, toolbar and page-action cards)
+use the container radius (24px) so their corners match the rounded shell;
+content cards keep the card radius (18px). Transparent layout wrappers paint no
+radius of their own so they never clip child card corners. A pagination card
+nested inside another card is flattened into its owner with no second border,
+fill, shadow or radius. Cards in one grid row share one height with footers
+pinned to the card bottom. A query card with an optional header row (image-task
+mode bar) is one 18px card with a divider between header and filters.
+Subscription plan cards carry no outer border, top rail or recommended ring
+(only the glow and badge); the recommended badge pairs the sparkles icon with a
+same-size `推荐` wordmark, brand logos render as bare icons with no frame or
+background, and Redeem/Profile fill the workspace width on desktop.
+The default modern colorful palette uses a soft neutral light canvas (`#f4f5fb`),
+a WorkBuddy-style neutral dark theme (`#1f1f1f` canvas, `#242424` cards,
+`#292929` inset, `#2e2e2e` hover, translucent white edges, `#ffffff`/`#a6a6a6`
+text, flat `#1f1f1f` canvas when no custom background image is set), the
+`#6366f1` indigo accent with flat solid primary actions and semantic tones
+(emerald, amber, rose, cyan, pink); Inter Variable is self-hosted under
+`frontend/public/fonts`. Selected text stays readable: `accent-900` on 20%
+accent in light, white on 40% accent in dark. No gradients are used anywhere:
+primary actions, active navigation/current pager, progress bars, the
+recommended badge, chart fills, health bands and platform marks all render as
+single-tone solid colors. Cards, icon tiles, headings and page backgrounds stay
+flat solid fills; no decorative background glows or gradient overlays.
 Tailwind `rounded-*` utilities resolve to these tokens (`sm`/default xs, `md`
 tag, `lg` control, `xl` card, `2xl` container) and pages use `rounded-md`,
 `rounded-lg` or `rounded-xl`; the container radius belongs to the shared
 container classes. Square icon tiles up to 40px take the control radius.
-`rounded-full` is reserved for avatars, status dots, switches, progress tracks
-and spinners and never wraps text. Stylesheets declare radii only through the
-ladder tokens. Buttons, fields, select and date triggers and tabs share
-`--control-height` (32px), with `-sm` 28px, `-xs` 24px and `-lg` 38px variants;
+`rounded-full` is reserved for avatars, status dots, switches, progress tracks,
+spinners and pill badges/status tags; pill badges may wrap short text. Stylesheets
+declare radii only through the ladder tokens (or `9999px`/`50%` for full shapes).
+Buttons, fields, select and date triggers and tabs share
+`--control-height` (36px), with `-sm` 30px, `-xs` 24px and `-lg` 42px variants;
 button labels break only between words, never inside one. Status labels
-use `.badge` (18px tag). Dialogs, menus and popovers use `--surface-panel`,
+use `.badge` (24px pill). Dialogs, menus and popovers use `--surface-panel`,
 which stays near-opaque, and the dialog scrim dims by a fixed amount; only
 in-page surfaces follow the card transparency setting.
 `src/styles/__tests__/radiusLadder.spec.ts` and `controls.spec.ts` own this
 contract.
 
+The console shell uses one centered container capped at 1800px on both portals
+(`--shell-container-max`), with `--shell-gutter` 20 / 16 / 12px and
+`--shell-gap` 14 / 10 / 8px. On desktop the shell is a two-row grid: the brand
+small card (logo, site name, version badge; 56px, 18px radius) and the top bar
+card (56px, 18px glass card) share the first row, while the 24px navigation
+card (240px, 64px collapsed) and the main column share the second. The top bar
+carries the page's only `h1` title and description from `usePageMeta`; pages
+never repeat the title, and `PageHead` only renders its action toolbar. The top
+bar keeps the tool cluster on the right (links, notifications, locale, theme,
+balance, profile) and omits the desktop hamburger, portal badge and search
+trigger; the command palette opens from `Ctrl/⌘+K`. Below 768px the user portal
+adds a five-item bottom navigation (Dashboard, API Keys, Usage,
+purchase/subscription, Profile); the admin console uses the drawer only.
+
+List pages built from `TablePageLayout` (and the custom usage workspace or
+`workspace-page > workspace-table-card` pages) keep the query card, the
+fixed-height table card and the pagination card. Selectable tables show their
+bulk selection bar attached inside the bottom edge of the query card as a
+full-bleed row with a 1px top divider and shared bottom corners (never as a
+standalone card between the query and table cards); the single row keeps the
+selection summary and clear-selection link on the left and action buttons on
+the right. On desktop the main column has a definite height
+(`100dvh - sticky offset - bottom inset`): the page never scrolls, the table
+card fills the remaining height and scrolls internally with its own opaque
+header rail (rows are clipped inside the card), and the pagination card sits in
+normal flow below the table card with the regular `--shell-gap` gap. Document
+scroll pages (and viewports below 1024px) keep the pagination card sticky at the
+viewport bottom. Settings uses a 200px sticky catalog card with a vertical
+tablist; the catalog and content columns stack below 1024px.
+
 Every record table uses `.record-table` from `frontend/src/styles/tables.css`:
-every record is its own card (soft fill, hairline outline, item-radius corners,
-a small gap to its neighbours); hover and selection deepen the fill and tint
-the outline, and a frozen actions column carries a leading hairline. In
-hierarchical tables every row is still a separate card: mark summary rows
-`.record-row-parent` (stronger fill) and their expanded rows `.record-row-leaf`
-(lighter fill, indented). Keep `.record-group` for one business record that
+modern rows with a hairline bottom edge, soft hover/selection fill, sticky
+header and frozen columns; narrow screens switch to 18px record cards. Keep the
+16px card content gutter on the outer edges — first column left inset and last
+column right inset — so table content never hugs the table card border; interior
+cells keep their own rhythm. Checkbox-only cells render the box as a block so
+header and row checkboxes share the row text's vertical center (top-aligned
+multi-line rows keep baseline alignment). In
+hierarchical tables mark summary rows `.record-row-parent` and their expanded
+rows `.record-row-leaf`. Keep `.record-group` for one business record that
 spans several rows through `rowspan`.
 Row actions show at most two everyday actions as `.table-action` buttons
-followed by one "more" menu; use `components/common/ActionMenu.vue` for a new
+followed by one "more" menu; use `components/common/ActionMenu.tsx` for a new
 menu, with `mutates` set on actions that read-only assistance must lock. Every
-list pages through `components/common/Pagination.vue` with numbered pages; do
-not hand-build previous/next pagers. Use `embedded` inside a card or dialog,
-`disabled` while loading, and `:total="null"` with `has-more` for cursor lists.
+list pages through `components/common/Pagination.tsx` with numbered pages; do
+not hand-build previous/next pagers. Use `embedded` inside a card or dialog and
+`disabled` while loading.
 Two-to-four way view switches use `.segmented-control`/`.segmented-option` with
 `aria-pressed`.
 
@@ -302,7 +381,7 @@ from the root:
 make test
 ```
 
-`make test` runs backend tests, Vue lint/typecheck plus the critical Vitest
+`make test` runs backend tests, React lint/typecheck plus the critical Vitest
 subset, and documentation policy checks; it is not the complete frontend or
 backend matrix. The available full check commands are listed below. The `./...`
 Go commands and frontend `test:coverage` cover their full suites; select the
@@ -329,15 +408,14 @@ golangci-lint run ./...
 # Alternative for a memory-constrained validation container; same full scope
 GOGC=35 GOMEMLIMIT=4GiB golangci-lint run --concurrency=1 --timeout=10m ./...
 
-# Frontend, from the repository root
+# Frontend production tree, from the repository root
 pnpm --dir frontend run lint:check
 pnpm --dir frontend run typecheck
 pnpm --dir frontend run test:coverage
+pnpm --dir frontend run check:i18n
 pnpm --dir frontend run build
-pnpm --dir frontend-react run lint:check
-pnpm --dir frontend-react run typecheck
-pnpm --dir frontend-react run test:coverage
-pnpm --dir frontend-react run build
+pnpm --dir frontend run test:e2e
+pnpm --dir frontend run test:layout
 
 # Repository AGENTS.md contract
 python3 skills/compress-cli/scripts/compress_cli.py check AGENTS.md
@@ -359,27 +437,17 @@ Run the focused tests for the changed package or component inside the same
 platform validation container while iterating.
 
 Vitest unit and component suites run with the shared
-[test setup](frontend/src/__tests__/setup.ts). Declare request fixtures before
-mounting a component. Undeclared `fetch`, `XMLHttpRequest` and `WebSocket`
-calls fail the test even when the component handles the error. Use
-[`useApiReadFixtures`](frontend/src/__tests__/apiReadFixtures.ts) for suites
-that need a fixed set of auxiliary GET responses. Keep real browser flows
-with their own isolated services outside this suite. Unexpected `console.warn`
-and `console.error` calls fail at teardown, including calls during module
-initialization and suite hooks. For a deliberate error path, use
-[`expectConsoleDiagnostic`](frontend/src/__tests__/networkGuard.ts) in the
-triggering case and assert the resulting UI or state. The helper matches the
-first message and expects one call by default. Specify `count` for repeated
-calls and use a specific prefix only for a variable suffix. Keep sensitive
-values out of these declarations.
-Supply the translations used by the fixture. Avoid suite-wide console or
-locale warning suppression.
+[test setup](frontend/src/test/setup.ts). Declare request fixtures before
+mounting a component. Keep real browser flows with their own isolated services
+outside this suite. Unexpected `console.warn` and `console.error` calls fail at
+teardown, including calls during module initialization and suite hooks. For a
+deliberate error path, assert the resulting UI or state and keep sensitive
+values out of fixtures. Supply the translations used by the fixture; avoid
+suite-wide console or locale warning suppression.
 
-For Vue component suites affected by guest clock corrections, freeze `Date`
-before mounting with `vi.useFakeTimers({ toFake: ['Date'] })` and restore it
-after each test. A backward correction can otherwise make Vue reject
-an event as older than its listener, even when the prior action was awaited.
-Keep scheduling timers real unless the scenario requires timer control; the
+Freeze `Date` before mounting with `vi.useFakeTimers({ toFake: ['Date'] })` when
+a scenario depends on a fixed clock and restore it after each test. Keep
+scheduling timers real unless the scenario requires timer control; the
 account-creation suite includes a regression against a backward system clock.
 
 The [seven-provider matrix](docs/SEVEN_PROVIDER_TEST_MATRIX.md) maps the critical
@@ -419,7 +487,7 @@ validation container with explicit disposable PostgreSQL/Redis settings and
 `SUB2API_E2E_ISOLATED=1`. Its runner requires all fourteen provider
 management scenarios and both Composite scenarios to execute successfully.
 Missing or skipped cases fail. The ordinary frontend gate
-checks Vue/API lifecycle regressions and does not claim browser execution.
+checks React/API lifecycle regressions and does not claim browser execution.
 For shared styling, dialog and dropdown changes, run
 `pnpm --dir frontend run test:layout` in the validation container as well. This
 independent [component layout suite](frontend/layout-tests/README.md) uses real
@@ -477,7 +545,11 @@ python3 skills/push-cli/scripts/push_cli.py submit-pr
 `submit-pr` defaults to `profile=auto`. It requires the latest default-branch
 base, classifies the exact diff inside the validation container, and runs the
 impact-scoped matrix for an ordinary branch or the complete matrix for a
-`release/*` candidate. All checks run inside Colima Docker containers on macOS,
+`release/*` candidate. Ordinary branches merge to `main` with a merge commit
+after required checks; a `release/*` branch is a separate, preparation-only PR
+created from the latest `origin/main` and promoted through release-cli (see
+[RELEASING.md](docs/RELEASING.md#two-stage-pr-flow)). All checks run inside
+Colima Docker containers on macOS,
 Docker inside WSL2 Debian or Ubuntu on Windows, and Docker on Linux.
 Every full local matrix runs serially in inventory order, including automatic
 escalation and release candidates. Repository policy, packaging and deployment
@@ -492,7 +564,7 @@ check of a clean candidate without pushing, use
 `python3 skills/push-cli/scripts/push_cli.py check --profile full --serial`.
 The profile selects coverage. `--serial` alone also serializes focused runs
 and leaves individual tools' worker budgets intact.
-Production builds force fresh TypeScript compiler state with `vue-tsc -b --force`;
+Production builds force fresh TypeScript compiler state with `tsc --noEmit`;
 dependency caches remain reusable. This ensures incremental state cannot hide a
 production compiler memory failure. Every step streams progress and records a
 content-free execution summary outside the disposable dependency cache.
@@ -660,8 +732,16 @@ and include:
 - Tests performed
 - Migration, configuration, documentation, and release-note impact
 
-Release publication is a separate maintainer action. A pull request must not
-create or move release tags.
+Release flow uses two pull requests. Feature, fix, dependency and
+documentation changes merge to `main` through ordinary PRs: after every
+required check passes, merge with a merge commit; `release-cli promote-pr`
+accepts only `release/*` candidates and the deterministic finalization PR. A
+`release/*` branch is then created from the latest `origin/main` and contains
+only release preparation metadata (version files, the `planned` `UPSTREAM.md`
+row, synchronized examples and `release-notes.md`); see
+[`docs/RELEASING.md`](docs/RELEASING.md#two-stage-pr-flow). Release publication
+is a separate maintainer action. A pull request must not create or move release
+tags.
 
 Never push `main` directly. The repository ruleset and local CLI must both
 require pull requests. A PR head or default-branch base change after

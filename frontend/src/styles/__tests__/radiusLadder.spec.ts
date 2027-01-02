@@ -1,12 +1,12 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 // Requirement: every rounded element in the console takes one step of the
-// radius ladder (container 12 > card 10 > control 6 > tag 4 > xs 3); fully
-// round shapes are reserved for avatars, dots, switches, tracks and spinners,
-// never for a box of text.
+// radius ladder (container 24 > card 18 > control 14 > tag 10 > xs 6); fully
+// round shapes are reserved for avatars, dots, switches, tracks, spinners and
+// pill badges (pill badges may hold short text).
 const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
 function sourceFiles(directory = sourceRoot, found: string[] = []): string[] {
@@ -14,7 +14,7 @@ function sourceFiles(directory = sourceRoot, found: string[] = []): string[] {
     const path = resolve(directory, entry.name)
     if (entry.isDirectory()) {
       if (entry.name !== '__tests__') sourceFiles(path, found)
-    } else if (/\.(vue|ts|css)$/.test(entry.name)) {
+    } else if (/\.(ts|css)$/.test(entry.name)) {
       found.push(path)
     }
   }
@@ -43,31 +43,32 @@ function isSquare(tokens: string[]): boolean {
 }
 
 describe('radius ladder', () => {
-  it('maps every Tailwind rounded utility onto a ladder token', async () => {
-    const configUrl = pathToFileURL(resolve(sourceRoot, '../tailwind.config.js')).href
-    const tailwindConfig = (await import(/* @vite-ignore */ configUrl)).default as {
-      theme: { borderRadius: Record<string, string>; extend: Record<string, unknown> }
+  it('maps every Tailwind rounded utility onto a ladder token', () => {
+    const theme = readFileSync(resolve(sourceRoot, 'style.css'), 'utf8')
+    const radii: Record<string, string> = {}
+    for (const match of theme.matchAll(/--radius(?:-([a-z0-9]+))?:\s*([^;]+);/g)) {
+      radii[match[1] ?? 'DEFAULT'] = match[2]!.trim()
     }
-    expect(tailwindConfig.theme.borderRadius).toEqual({
+    expect(radii).toEqual({
       none: '0px',
-      sm: 'var(--surface-radius-xs)',
       DEFAULT: 'var(--surface-radius-xs)',
+      sm: 'var(--surface-radius-xs)',
       md: 'var(--surface-radius-tag)',
       lg: 'var(--surface-radius-control)',
       xl: 'var(--surface-radius-card)',
       '2xl': 'var(--surface-radius)',
       full: '9999px',
     })
-    expect(tailwindConfig.theme.extend).not.toHaveProperty('borderRadius')
   })
 
-  it('never puts text in a capsule', () => {
+  it('never puts text in a capsule unless it is a pill badge', () => {
     const capsules: string[] = []
     for (const file of files) {
       for (const tokens of classLists(file.text)) {
         const round = tokens.some(token => base(token) === 'rounded-full')
         const padded = tokens.some(token => /^(px|pl|pr)-/.test(base(token)))
-        if (round && padded && !isSquare(tokens)) capsules.push(`${file.path}: ${tokens.join(' ')}`)
+        const pill = tokens.some(token => base(token) === 'badge' || base(token) === 'badge-tag')
+        if (round && padded && !pill && !isSquare(tokens)) capsules.push(`${file.path}: ${tokens.join(' ')}`)
       }
     }
     expect(capsules).toEqual([])

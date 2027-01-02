@@ -29,11 +29,11 @@ describe('ccswitchImport utils', () => {
   }
 
   it.each([
-    ['https://api.example.com', 'https://api.example.com'],
-    ['https://api.example.com/', 'https://api.example.com'],
+    ['https://api.example.com', 'https://api.example.com/v1'],
+    ['https://api.example.com/', 'https://api.example.com/v1'],
     ['https://api.example.com/v1', 'https://api.example.com/v1'],
     ['https://api.example.com/v1/', 'https://api.example.com/v1']
-  ])('keeps Codex imports on the configured endpoint for base URL %s', (baseUrl, endpoint) => {
+  ])('normalizes Codex CC Switch imports to one /v1 endpoint for base URL %s', (baseUrl, endpoint) => {
     const params = paramsFromDeeplink(
       buildCcSwitchImportDeeplink({
         ...baseInput,
@@ -48,6 +48,7 @@ describe('ccswitchImport utils', () => {
     expect(params.get('endpoint')).toBe(endpoint)
     expect(params.get('model')).toBe(OPENAI_CC_SWITCH_CODEX_MODEL)
     expect(atob(params.get('usageScript') || '')).toBe(baseInput.usageScript)
+    expect(params.get('usageBaseUrl')).toBe('https://api.example.com')
     const payload = JSON.parse(atob(params.get('config') || '')) as { config: string }
     expect(params.get('configFormat')).toBe('json')
     expect(payload.config).toContain(`base_url = "${endpoint}"`)
@@ -72,7 +73,8 @@ describe('ccswitchImport utils', () => {
     }))
     const bytes = Uint8Array.from(atob(params.get('config') || ''), (char) => char.charCodeAt(0))
     const payload = JSON.parse(new TextDecoder().decode(bytes)) as { config: string }
-    expect(payload.config).toContain('base_url = "https://example.com/网关"')
+    expect(payload.config).toContain('base_url = "https://example.com/网关/v1"')
+    expect(params.get('usageBaseUrl')).toBe('https://example.com/网关')
     expect(payload.config).toContain(`experimental_bearer_token = ${JSON.stringify(apiKey)}`)
     expect(params.get('apiKey')).toBe(apiKey)
   })
@@ -117,10 +119,10 @@ describe('ccswitchImport utils', () => {
   })
 
   it.each([
-    { clientType: 'claude' as const, app: 'claude', endpoint: 'https://api.example.com/' },
-    { clientType: 'codex-http' as const, app: 'codex', endpoint: 'https://api.example.com' },
-    { clientType: 'codex-websocket' as const, app: 'codex', endpoint: 'https://api.example.com' },
-    { clientType: 'gemini' as const, app: 'gemini', endpoint: 'https://api.example.com/' },
+    { clientType: 'claude' as const, app: 'claude', endpoint: 'https://api.example.com' },
+    { clientType: 'codex-http' as const, app: 'codex', endpoint: 'https://api.example.com/v1' },
+    { clientType: 'codex-websocket' as const, app: 'codex', endpoint: 'https://api.example.com/v1' },
+    { clientType: 'gemini' as const, app: 'gemini', endpoint: 'https://api.example.com' },
   ])('maps a Composite key selected as $clientType to $app without enabling WebSocket', ({ clientType, app, endpoint }) => {
     const params = paramsFromDeeplink(
       buildCcSwitchImportDeeplink({
@@ -136,7 +138,8 @@ describe('ccswitchImport utils', () => {
     if (app === 'codex') {
       expect(params.get('model')).toBe(OPENAI_CC_SWITCH_CODEX_MODEL)
       const { config } = JSON.parse(atob(params.get('config') || '')) as { config: string }
-      expect(config).toContain('base_url = "https://api.example.com"')
+      expect(config).toContain('base_url = "https://api.example.com/v1"')
+      expect(params.get('usageBaseUrl')).toBe('https://api.example.com')
       expect(config).toContain(`model = "${OPENAI_CC_SWITCH_CODEX_MODEL}"`)
       expect(config).toContain('wire_api = "responses"')
       expect(config).toContain('\nsupports_websockets = false\n')
@@ -176,7 +179,9 @@ describe('CC Switch usage script', () => {
     'https://api.example.com',
     'https://api.example.com/',
     'https://api.example.com/v1',
-    'https://api.example.com/v1/'
+    'https://api.example.com/v1/',
+    'https://api.example.com/v1/v1',
+    'https://api.example.com/v1/v1/'
   ])('queries exactly one /v1/usage for base URL %s', (baseUrl) => {
     expect(usageUrlFor(baseUrl)).toBe('https://api.example.com/v1/usage')
   })

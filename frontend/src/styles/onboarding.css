@@ -22,7 +22,7 @@
 .driver-active-element {
   position: relative !important;
   z-index: 99999999 !important;
-  outline: 1px solid rgb(var(--console-accent-500, 20 184 166) / 35%) !important;
+  outline: 1px solid rgb(var(--console-accent-500, 79 70 229) / 35%) !important;
   border-radius: var(--surface-radius-control) !important;
 }
 
@@ -45,7 +45,7 @@
 .theme-tour-popover .driver-popover-title {
   display: flex !important;
   align-items: center !important;
-  padding: 20px 24px 12px 24px !important; 
+  padding: 20px 24px 12px 24px !important;
   margin: 0 !important;
   background-color: transparent !important;
   position: relative !important;
@@ -101,10 +101,10 @@
   border-radius: var(--surface-radius-item) !important;
 }
 .theme-tour-popover .driver-popover-description [style*="color: #10b981"] {
-  color: rgb(var(--console-accent-600, 13 148 136)) !important;
+  color: rgb(var(--console-accent-600, 67 56 202)) !important;
 }
 .dark .theme-tour-popover .driver-popover-description [style*="color: #10b981"] {
-  color: rgb(var(--console-accent-400, 45 212 191)) !important;
+  color: rgb(var(--console-accent-400, 129 140 248)) !important;
 }
 
 /* 5. Footer Area - Flex Row with Left/Right Containers */
@@ -200,12 +200,12 @@
 }
 
 .theme-tour-popover .driver-popover-next-btn {
-  background-color: rgb(var(--console-accent-500, 20 184 166)) !important;
+  background-color: rgb(var(--console-accent-500, 79 70 229)) !important;
   color: var(--surface-text) !important;
-  border-color: rgb(var(--console-accent-500, 20 184 166) / 65%) !important;
+  border-color: rgb(var(--console-accent-500, 79 70 229) / 65%) !important;
   box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
 }
-.theme-tour-popover .driver-popover-next-btn:hover { background-color: rgb(var(--console-accent-400, 45 212 191)) !important; }
+.theme-tour-popover .driver-popover-next-btn:hover { background-color: rgb(var(--console-accent-400, 129 140 248)) !important; }
 
 .theme-tour-popover .driver-popover-prev-btn {
   background-color: white !important;
@@ -214,7 +214,7 @@
   box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
 }
 .theme-tour-popover .driver-popover-prev-btn:hover { background-color: #fafafa !important; color: #404040 !important; }
-.dark .theme-tour-popover .driver-popover-prev-btn { 
+.dark .theme-tour-popover .driver-popover-prev-btn {
   background-color: #282828 !important;
   border-color: #525252 !important;
   color: #a3a3a3 !important;
@@ -260,4 +260,12 @@
     max-width: 100% !important;
     padding-inline: 12px !important;
   }
+}
+
+/* Match the typography of the reference tour for nested rich text. */
+.theme-tour-popover :is(.driver-popover-title, .driver-popover-description) {
+  font-family: sans-serif;
+}
+.theme-tour-popover :is(.driver-popover-description *, .driver-popover-footer, .driver-popover-footer *) {
+  font-family: "Helvetica Neue", Inter, ui-sans-serif, "Apple Color Emoji", Helvetica, Arial, sans-serif;
 }

@@ -58,7 +58,7 @@ func TestConsoleAppearanceHTTPAccentPreserveAndRestore(t *testing.T) {
 		{`{"light_mask":20,"dark_mask":60}`, "#2563eb"},
 		{`{"light_mask":20,"dark_mask":60,"accent_color":null}`, "#2563eb"},
 		{`{"light_mask":20,"dark_mask":60,"accent_color":"#F59E0B"}`, "#f59e0b"},
-		{`{"light_mask":20,"dark_mask":60,"accent_color":""}`, "#14b8a6"},
+		{`{"light_mask":20,"dark_mask":60,"accent_color":""}`, "#2563eb"},
 	} {
 		rec := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(rec)

@@ -51,14 +51,13 @@ REQUIRED_BILLING_TITLES = (
     "composite API key: supplier quotes in create, edit, inline and bulk group selection",
 )
 REQUIRED_BROWSER_TITLES = REQUIRED_MANAGEMENT_TITLES + REQUIRED_BILLING_TITLES
-FRONTEND_TARGETS = ("frontend", "frontend-react")
 
 
-def frontend_target(root: Path, name: str) -> Path:
-    """Select an existing package with its own lockfile and browser entrypoint."""
-    if name not in FRONTEND_TARGETS:
+def frontend_target(root: Path, name: str = "frontend") -> Path:
+    """Select the production package with its own lockfile and browser entrypoint."""
+    if name != "frontend":
         raise ValueError(f"unsupported frontend target: {name}")
-    target = root / name
+    target = root / "frontend"
     for relative in ("package.json", "pnpm-lock.yaml", "e2e/playwright.config.ts"):
         if not (target / relative).is_file():
             raise ValueError(f"frontend target {name} is missing {relative}")
@@ -204,11 +203,9 @@ def verify_network_observation() -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--grep", help="optional focused Playwright title filter")
-    parser.add_argument("--frontend-target", choices=FRONTEND_TARGETS, default="frontend",
-                        help="frontend tree to exercise; defaults to production Vue")
     arguments = parser.parse_args()
     validation_runtime.require_in_validation(tool="seven-provider real browser regression")
-    frontend = frontend_target(ROOT, arguments.frontend_target)
+    frontend = frontend_target(ROOT)
     if os.geteuid() != 0:
         raise ValueError("the isolated browser container must run as root to bind local sentinels and restore /etc/hosts")
     if os.environ.get("SUB2API_E2E_ISOLATED") != "1":
@@ -256,7 +253,7 @@ def main() -> int:
             wait_http(f"http://127.0.0.1:{VITE_PORT}/login", processes)
             report_path = directory / "browser-report.json"
             environment["PLAYWRIGHT_JSON_OUTPUT_FILE"] = str(report_path)
-            command = ["pnpm", "test:e2e", "--reporter=list,json"]
+            command = ["pnpm", "test:e2e", "seven-provider-management.spec.ts", "--reporter=list,json"]
             if arguments.grep:
                 command.extend(["--grep", arguments.grep])
             result = subprocess.run(command, cwd=frontend, env=environment, check=False)

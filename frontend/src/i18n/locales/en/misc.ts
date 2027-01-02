@@ -21,21 +21,6 @@ export default {
   // Version Badge
   version: {
     currentVersion: 'Current Version',
-    frontend: {
-      title: 'Frontend interface',
-      personal: 'Browser override',
-      followDefault: 'Follow default',
-      globalDefault: 'Global default',
-      vue: 'Vue',
-      react: 'React',
-      loading: 'Loading frontend selection...',
-      loadFailed: 'Failed to load frontend selection',
-      saveFailed: 'Failed to save frontend selection',
-      switchConfirmTitle: 'Switch frontend?',
-      switchConfirmMessage: 'Switching reloads the page and discards unsaved changes.',
-      globalConfirmTitle: 'Change global default frontend?',
-      globalConfirmMessage: 'This changes the default for every browser without a personal override.'
-    },
     latestVersion: 'Latest Version',
     upToDate: "You're running the latest version.",
     updateAvailable: 'A new version is available!',
@@ -157,6 +142,8 @@ export default {
     fiveHour: '5 Hours',
     daysRemaining: '{days} days remaining',
     expiresOn: 'Expires on {date}',
+    expiredOn: 'Expired · Ended {date}',
+    buyAgain: 'Buy Again',
     resetIn: 'Resets in {time}',
     quotaEndsIn: 'Quota ends in {time}',
     windowNotActive: 'Awaiting first use',
@@ -500,6 +487,7 @@ export default {
     selectPlan: 'Select Plan',
     planFeatures: 'Features',
     planCard: {
+      recommended: 'Recommended',
       rate: 'Rate',
       peakRate: 'Peak Rate',
       dailyLimit: 'Daily',
@@ -607,6 +595,8 @@ export default {
       validityUnit: 'Validity Unit',
       sortOrder: 'Sort Order',
       forSale: 'For Sale',
+      recommended: 'Recommended',
+      recommendedHint: 'Show the recommended ribbon on the plan card in the purchase page',
       onSale: 'On Sale',
       offSale: 'Off Sale',
       group: 'Group',

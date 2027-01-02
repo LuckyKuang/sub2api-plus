@@ -19,6 +19,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('release_matrix', HERE / 'release_matrix.py')
+assert spec is not None and spec.loader is not None
 release = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
 sys.path.insert(0, str(HERE))
@@ -26,6 +27,12 @@ import release_job as worker
 VERSION = '9.8.7+custom.009'
 DATE = '2026-10-09T01:02:03Z'
 PRICING_BODY = b'{"fixture":{"input_cost_per_token":1}}'
+
+
+def tar_member_bytes(archive, member):
+    stream = archive.extractfile(member)
+    assert stream is not None
+    return stream.read()
 
 
 def write_fixture_archive(path, target, scenario='regular', binary_body=b'binary fixture'):
@@ -221,8 +228,8 @@ class ReleaseMatrixTest(unittest.TestCase):
             members = [member for member in archive.getmembers() if member.name == expected]
             self.assertEqual(len(members), 1)
             self.assertTrue(members[0].isfile())
-            self.assertEqual(archive.extractfile(members[0]).read(), PRICING_BODY)
-            settings = go_build_settings(archive.extractfile('sub2api').read())
+            self.assertEqual(tar_member_bytes(archive, members[0]), PRICING_BODY)
+            settings = go_build_settings(tar_member_bytes(archive, 'sub2api'))
             self.assertEqual(settings['vcs'], 'git')
             self.assertEqual(settings['vcs.revision'], self.sha)
             self.assertEqual(settings['vcs.modified'], 'false')

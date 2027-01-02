@@ -1,112 +1,42 @@
-/**
- * Payment Store
- * Manages payment configuration, current order state, and subscription plans
- */
-
-import { defineStore } from 'pinia'
-import { useLocaleRefresh } from '@/utils/localeRefresh'
-import { ref } from 'vue'
+import { create } from 'zustand'
 import { paymentAPI } from '@/api/payment'
-import type { PaymentConfig, PaymentOrder, SubscriptionPlan, CreateOrderRequest } from '@/types/payment'
+import type { PaymentConfig } from '@/types/payment'
 
-export const usePaymentStore = defineStore('payment', () => {
-  // ==================== State ====================
+interface PaymentState {
+  config: PaymentConfig | null
+  configLoading: boolean
+  configLoaded: boolean
+  fetchConfig(force?: boolean): Promise<PaymentConfig | null>
+}
 
-  /** Payment configuration from backend */
-  const config = ref<PaymentConfig | null>(null)
-  /** Currently active order (for payment flow) */
-  const currentOrder = ref<PaymentOrder | null>(null)
-  /** Available subscription plans */
-  const plans = ref<SubscriptionPlan[]>([])
+let configPromise: Promise<PaymentConfig | null> | null = null
 
-  const configLoading = ref(false)
-  const configLoaded = ref(false)
-  let configPromise: Promise<PaymentConfig | null> | null = null
-  let plansRequest = 0
-  let plansLoading = false
-
-  // ==================== Actions ====================
-
-  /** Fetch payment configuration */
-  async function fetchConfig(force = false): Promise<PaymentConfig | null> {
-    if (configLoaded.value && !force) return config.value
-    if (configPromise) return configPromise
-
-    configPromise = loadConfig()
-    return configPromise
-  }
-
+export const usePaymentStore = create<PaymentState>((set, get) => {
   async function loadConfig(): Promise<PaymentConfig | null> {
-    configLoading.value = true
+    set({ configLoading: true })
     try {
       const response = await paymentAPI.getConfig()
-      config.value = response.data
-      configLoaded.value = true
-      return config.value
-    } catch (error: unknown) {
+      set({ config: response.data, configLoaded: true })
+      return response.data
+    } catch (error) {
       console.error('[payment] Failed to fetch config:', error)
       return null
     } finally {
-      configLoading.value = false
+      set({ configLoading: false })
       configPromise = null
     }
   }
 
-  /** Fetch available subscription plans */
-  async function fetchPlans(): Promise<SubscriptionPlan[]> {
-    const request = ++plansRequest
-    plansLoading = true
-    try {
-      const response = await paymentAPI.getPlans()
-      if (request !== plansRequest) return plans.value
-      plans.value = (response.data || []).map((p) => ({ ...p, features: p.features || [] }))
-      return plans.value
-    } catch (error: unknown) {
-      console.error('[payment] Failed to fetch plans:', error)
-      return []
-    } finally {
-      if (request === plansRequest) plansLoading = false
-    }
-  }
-
-  useLocaleRefresh(() => plans.value.length || plansLoading ? fetchPlans() : undefined)
-
-  /** Create a new order and set it as current */
-  async function createOrder(params: CreateOrderRequest) {
-    const response = await paymentAPI.createOrder(params)
-    return response.data
-  }
-
-  /** Poll order status by ID (read-only, no upstream check) */
-  async function pollOrderStatus(orderId: number): Promise<PaymentOrder | null> {
-    try {
-      const response = await paymentAPI.getOrder(orderId)
-      const order = response.data
-      if (currentOrder.value?.id === orderId) {
-        currentOrder.value = order
-      }
-      return order
-    } catch (error: unknown) {
-      console.error('[payment] Failed to poll order status:', error)
-      return null
-    }
-  }
-
-  /** Clear current order state */
-  function clearCurrentOrder() {
-    currentOrder.value = null
-  }
-
   return {
-    config,
-    currentOrder,
-    plans,
-    configLoading,
-    configLoaded,
-    fetchConfig,
-    fetchPlans,
-    createOrder,
-    pollOrderStatus,
-    clearCurrentOrder
+    config: null,
+    configLoading: false,
+    configLoaded: false,
+    fetchConfig(force = false) {
+      const state = get()
+      if (state.configLoaded && !force) return Promise.resolve(state.config)
+      if (configPromise) return configPromise
+      configPromise = loadConfig()
+      return configPromise
+    },
   }
 })

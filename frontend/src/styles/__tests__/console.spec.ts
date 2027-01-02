@@ -4,12 +4,14 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import postcss from 'postcss'
 import type { Declaration, Rule } from 'postcss'
-import tailwindcss from 'tailwindcss'
+import tailwindcss from '@tailwindcss/postcss'
 
 // Test both shared stylesheets in the application's import order.
-const stylesheet = postcss.parse(['console.css', 'surfaces.css']
+const readSheet = (...files: string[]) => postcss.parse(files
   .map(file => readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', file), 'utf8'))
   .join('\n'))
+const fallbackStylesheet = readSheet('console.css', 'surfaces.css')
+const stylesheet = readSheet('console.css', 'tailwind-components.css', 'surfaces.css', 'tailwind-utilities.css')
 const surfaces = ['card', 'glass', 'glass-card', 'card-glass', 'glass-surface', 'shell-surface', 'surface-card', 'surface-panel', 'modal-content', 'dialog-container', 'dropdown']
 const backdropProperties = ['backdrop-filter', '-webkit-backdrop-filter']
 const surfaceProperties = new Set([
@@ -78,9 +80,10 @@ function fixture(markup: string): Element {
 
 describe('shared surface overlay safety', () => {
   it('keeps surface positioning below component and utility positioning after important variants are built', async () => {
-    const compiled = await postcss([tailwindcss({
-      content: [{ raw: `${surfaces.join(' ')} app-header fixed absolute !card !dropdown !surface-card !surface-panel`, extension: 'html' }],
-    })]).process(`@tailwind components;\n@tailwind utilities;\n${stylesheet.toString()}`, { from: undefined })
+    const compiled = await postcss([tailwindcss()]).process(
+      `@import "tailwindcss/theme.css";\n@import "tailwindcss/preflight.css";\n@import "tailwindcss/utilities.css" source(none);\n@source inline("app-header shell-surface fixed absolute fixed! absolute! surface-card surface-panel card dropdown");\n${fallbackStylesheet.toString()}`,
+      { from: resolve(dirname(fileURLToPath(import.meta.url)), '../style.css') },
+    )
     const rules = postcss.parse(compiled.css)
     for (const classes of ['app-header shell-surface', 'card fixed', 'surface-card fixed', 'dropdown absolute', 'surface-panel absolute', 'dialog-container fixed']) {
       const element = document.createElement('div')
@@ -120,10 +123,12 @@ describe('shared surface overlay safety', () => {
 })
 
 describe('shared transparent surface rendering', () => {
-  it('never applies backdrop filtering or retains the obsolete filter tokens', () => {
+  it('keeps backdrop filtering limited to the glass top bar and dialog scrims', () => {
     stylesheet.walkDecls(declaration => {
       if (backdropProperties.includes(declaration.prop)) {
-        expect(declaration.value, `${declaration.parent?.toString()}`).toBe('none')
+        const selector = (declaration.parent as Rule).selector
+        expect(/\.app-layout \.app-header|\.modal-overlay|\.dialog-overlay|\.command-palette-overlay/.test(selector), `${selector} { ${declaration.prop}: ${declaration.value} }`).toBe(true)
+        expect(declaration.value).toContain('blur(')
       }
       expect(`${declaration.prop}: ${declaration.value}`).not.toMatch(/--surface-(?:(?:panel|table)-)?filter\b/)
     })
@@ -145,19 +150,23 @@ describe('shared transparent surface rendering', () => {
     for (const property of fills) {
       expect(lastValue(root, property), property).toBe('var(--surface-solid)')
     }
-    expect(lastValue(root, '--surface-solid')).toBe('rgb(253 251 248 / var(--console-card-alpha, 1))')
-    expect(lastValue(root, '--surface-soft')).toBe('rgb(240 237 232 / var(--console-card-alpha, 1))')
-    expect(lastValue(root, '--surface-edge')).toBe('rgb(120 112 102 / 30%)')
+    expect(lastValue(root, '--surface-solid')).toBe('rgb(255 255 255 / var(--console-card-alpha, 1))')
+    expect(lastValue(root, '--surface-soft')).toBe('rgb(248 249 254 / var(--console-card-alpha, 1))')
+    expect(lastValue(root, '--surface-edge')).toBe('rgb(203 209 230)')
     const dark = declarationsFor(fixture('<div class="dark"></div>'))
-    expect(lastValue(dark, '--surface-solid')).toBe('rgb(41 38 36 / var(--console-card-alpha, 1))')
-    expect(lastValue(dark, '--surface-soft')).toBe('rgb(34 31 29 / var(--console-card-alpha, 1))')
-    expect(lastValue(dark, '--surface-edge')).toBe('rgb(170 162 152 / 30%)')
+    expect(lastValue(dark, '--surface-solid')).toBe('rgb(36 36 36 / var(--console-card-alpha, 1))')
+    expect(lastValue(dark, '--surface-soft')).toBe('rgb(41 41 41 / var(--console-card-alpha, 1))')
+    expect(lastValue(dark, '--surface-hover')).toBe('rgb(46 46 46 / var(--console-card-alpha, 1))')
+    expect(lastValue(dark, '--surface-edge')).toBe('rgb(255 255 255 / 14%)')
+    expect(lastValue(dark, '--surface-text')).toBe('#ffffff')
+    expect(lastValue(dark, '--surface-muted')).toBe('#a6a6a6')
+    expect(lastValue(dark, '--console-canvas')).toBe('#1f1f1f')
     // Floating layers and the dialog scrim sit over content: they stay readable
     // and dim by a fixed amount whatever card transparency the user picks.
-    expect(lastValue(root, '--surface-panel')).toBe('rgb(253 251 248 / 97%)')
-    expect(lastValue(dark, '--surface-panel')).toBe('rgb(41 38 36 / 97%)')
-    expect(lastValue(root, '--surface-overlay')).toBe('rgb(24 20 18 / 32%)')
-    expect(lastValue(dark, '--surface-overlay')).toBe('rgb(4 3 2 / 55%)')
+    expect(lastValue(root, '--surface-panel')).toBe('rgb(255 255 255 / 97%)')
+    expect(lastValue(dark, '--surface-panel')).toBe('rgb(36 36 36 / 97%)')
+    expect(lastValue(root, '--surface-overlay')).toBe('rgb(10 12 30 / 48%)')
+    expect(lastValue(dark, '--surface-overlay')).toBe('rgb(0 0 0 / 62%)')
 
     // Check every override, including media queries and custom appearance rules,
     // so a page-specific preference cannot restore an opaque surface or fade
@@ -183,56 +192,47 @@ describe('shared transparent surface rendering', () => {
     expect(lastValue(declarationsFor(header, '::before'), 'content')).toBe('none')
   })
 
-  // Audited requirement: page title/filter/tab/footer shells have no outlines,
-  // while independent business cards and controls retain their own borders.
-  it('removes page chrome frames without removing nested business-card or control edges', () => {
-    const container = fixture('<main class="app-main"><header class="card workspace-fixed"></header><nav class="card workspace-tabs"><button class="workspace-tab"></button></nav><div class="settings-tabs-shell"></div><section class="card workspace-shell ring-1"><header class="card-header border-b"></header><section class="card"><header class="card-header border-b"></header></section><button class="surface-control"></button></section><footer class="card pagination-card"></footer><div class="workspace-page"><section class="glass-surface"><header class="border-b"></header></section><div class="grid"><article class="card"></article></div></div><div class="table-page-layout"><div class="layout-section-fixed"><div class="card"></div></div></div></main>')
+  // Audited requirement: page zones and business cards keep the shared card
+  // frame, while transparent layout wrappers own geometry only.
+  it('keeps page-zone and business-card frames while transparent wrappers stay frameless', () => {
+    const container = fixture('<main class="app-main"><header class="card workspace-fixed"></header><nav class="card workspace-tabs"><button class="workspace-tab"></button></nav><div class="settings-tabs-shell"></div><section class="card workspace-shell ring-1"><header class="card-header border-b"></header><section class="card"><header class="card-header border-b"></header></section><button class="surface-control"></button></section><footer class="card pagination-card"></footer><div class="workspace-page"><div class="workspace-scroll"><section class="glass-surface"></section><div class="grid"><article class="card"></article></div></div></div><div class="table-page-layout"><div class="layout-section-scrollable"><div class="card table-scroll-container"></div></div></div></main>')
     document.body.append(container)
-    const shell = container.querySelector('.workspace-shell')!
-    const declarations = declarationsFor(shell)
-    for (const element of container.querySelectorAll('.workspace-shell, .workspace-fixed, .workspace-tabs, .settings-tabs-shell, .pagination-card, .workspace-page > .glass-surface, .layout-section-fixed, .layout-section-fixed > .card')) {
+    for (const element of container.querySelectorAll('.workspace-fixed.card, .workspace-tabs, .pagination-card, .workspace-shell, .workspace-page > .workspace-scroll > .glass-surface, .grid > article.card, .table-scroll-container')) {
       const paint = declarationsFor(element)
-      for (const property of ['border', 'box-shadow']) {
-        const shellRule = paint.filter(declaration => declaration.prop === property).at(-1)!
-        expect(shellRule.value).toBe(property === 'border' ? '0' : 'none')
-        // Utility rings and component-specific frame styles cannot restore it.
-        expect(shellRule.important).toBe(true)
-      }
-      expect(lastValue(paint, '--tw-ring-shadow')).toBe('0 0 #0000')
+      expect(lastValue(paint, 'border'), element.className).toBe('1px solid var(--surface-edge)')
+      expect(lastValue(paint, 'box-shadow'), element.className).toBe('var(--surface-shadow)')
     }
-    for (const card of container.querySelectorAll('.workspace-shell > section.card, .grid > article.card')) {
-      expect(lastValue(declarationsFor(card), 'border')).toBe('1px solid var(--surface-edge)')
-      expect(lastValue(declarationsFor(card), 'box-shadow')).toBe('var(--surface-shadow)')
+    for (const element of container.querySelectorAll('.workspace-page, .workspace-scroll')) {
+      const paint = declarationsFor(element)
+      expect(lastValue(paint, 'border'), element.className).toBe('0')
+      expect(lastValue(paint, 'background-color'), element.className).toBe('transparent')
+      expect(lastValue(paint, 'box-shadow'), element.className).toBe('none')
     }
-    const mainHeader = container.querySelector('.workspace-shell > .card-header')!
-    expect(lastValue(declarationsFor(mainHeader), 'border-bottom')).toBe('0')
-    expect(lastValue(declarationsFor(container.querySelector('.workspace-page > .glass-surface > header')!), 'border-bottom')).toBe('0')
-    expect(lastValue(declarationsFor(container.querySelector('.workspace-shell > section.card > .card-header')!), 'border-bottom')).toBeUndefined()
-    expect(lastValue(declarationsFor(container.querySelector('.workspace-tab')!), 'border')).toBeUndefined()
-    // A zone container owns the outermost curve; it is never a business card.
-    // Taking the card radius here would let an inner scrollport carry a larger
-    // arc than the box clipping it, cutting the corner mid-arc.
-    expect(lastValue(declarations, 'border-radius')).toBe('var(--surface-radius)')
-    expect(lastValue(declarations, 'background-color')).toBe('var(--surface-fill)')
-    expect(lastValue(declarationsFor(container.querySelector('.surface-control')!), 'box-shadow')).toContain('inset 0 1px 0 var(--surface-glint)')
+    // Card surfaces keep the card radius; the nav card and settings catalog own
+    // the 24px container curve.
+    expect(lastValue(declarationsFor(container.querySelector('.workspace-shell')!), 'border-radius')).toBe('var(--surface-radius-card)')
+    expect(lastValue(declarationsFor(container.querySelector('.workspace-shell')!), 'background-color')).toBe('var(--surface-fill)')
+    expect(lastValue(declarationsFor(container.querySelector('.surface-control')!), 'box-shadow')).toBeUndefined()
     container.remove()
   })
 
-  // The radius ladder is concentric: every inner curve sits strictly inside its
-  // clipping ancestor, so no scrollport can cut a corner mid-arc.
-  it('keeps every zone container curve outside the curves of the cards nested in it', () => {
-    const container = fixture('<main class="app-main"><div class="workspace-page"><div class="workspace-scroll"><section class="card"><article class="card"></article></section></div></div><div class="table-page-layout"><div class="layout-section-fixed"><div class="card"></div></div><div class="layout-section-scrollable"><div class="card table-scroll-container"><div class="card"></div></div></div></div><footer class="pagination-card"></footer></main>')
+  // Transparent layout wrappers paint no radius of their own, so they never
+  // clip the corners of the cards inside them; single-row bars take the 24px
+  // container radius while table and content cards keep the 18px card radius.
+  it('keeps transparent layout wrappers radius-free so nested cards keep their own corners', () => {
+    const container = fixture('<main class="app-main"><div class="workspace-page"><div class="workspace-scroll"><section class="card"><article class="card"></article></section></div></div><div class="table-page-layout"><div class="layout-section-fixed"><div class="table-page-query"></div></div><div class="layout-section-scrollable"><div class="card table-scroll-container"><div class="card"></div></div></div><div class="table-page-pagination"><div class="pagination-card"></div></div></div></main>')
     document.body.append(container)
-    const containers = container.querySelectorAll<HTMLElement>('.workspace-page, .workspace-scroll, .table-page-layout, .layout-section-fixed, .layout-section-scrollable, .pagination-card, .app-main')
-    expect(containers.length).toBeGreaterThan(0)
-    for (const element of containers) {
-      const outer = resolveRadius(lastValue(declarationsFor(element), 'border-radius'))
-      expect(Number.isFinite(outer), `${element.className} has a zone radius`).toBe(true)
-      for (const card of element.querySelectorAll<HTMLElement>(':scope .card')) {
-        const inner = resolveRadius(lastValue(declarationsFor(card), 'border-radius'))
-        expect(inner, `${element.className} >= ${card.className}`).toBeLessThanOrEqual(outer)
-      }
+    const wrappers = container.querySelectorAll<HTMLElement>('.app-main, .workspace-page, .workspace-scroll, .table-page-layout, .layout-section-scrollable')
+    expect(wrappers.length).toBeGreaterThan(0)
+    for (const element of wrappers) {
+      const radius = resolveRadius(lastValue(declarationsFor(element), 'border-radius'))
+      expect(radius, `${element.className} paints no radius`).toBe(0)
     }
+    expect(resolveRadius(lastValue(declarationsFor(container.querySelector('.table-page-query')!), 'border-radius'))).toBe(24)
+    expect(resolveRadius(lastValue(declarationsFor(container.querySelector('.table-page-pagination')!), 'border-radius'))).toBe(24)
+    expect(resolveRadius(lastValue(declarationsFor(container.querySelector('.table-scroll-container')!), 'border-radius'))).toBe(18)
+    // The pager inside the pagination bar is flattened into its owner.
+    expect(resolveRadius(lastValue(declarationsFor(container.querySelector('.table-page-pagination .pagination-card')!), 'border-radius'))).toBe(0)
     container.remove()
   })
 })
@@ -248,15 +248,16 @@ describe('rounded card surfaces', () => {
     expect(lastValue(declarationsFor(panel), 'border-radius')).toBe('var(--surface-radius-panel)')
     card.remove()
     panel.remove()
-    // The approved ladder: container 12 > card/panel 10 > control/item 6 > tag 4 > xs 3.
+    // The modern ladder: container 24 > card/panel 18 > control/item 14 > tag 10 > xs 6.
     const root = declarationsFor(document.documentElement)
-    expect(lastValue(root, '--surface-radius')).toBe('12px')
-    expect(lastValue(root, '--surface-radius-card')).toBe('10px')
-    expect(lastValue(root, '--surface-radius-panel')).toBe('10px')
-    expect(lastValue(root, '--surface-radius-control')).toBe('6px')
-    expect(lastValue(root, '--surface-radius-item')).toBe('6px')
-    expect(lastValue(root, '--surface-radius-tag')).toBe('4px')
-    expect(lastValue(root, '--surface-radius-xs')).toBe('3px')
+    expect(lastValue(root, '--surface-radius')).toBe('24px')
+    expect(lastValue(root, '--surface-radius-card')).toBe('18px')
+    expect(lastValue(root, '--surface-radius-panel')).toBe('18px')
+    expect(lastValue(root, '--surface-radius-control')).toBe('14px')
+    expect(lastValue(root, '--surface-radius-item')).toBe('14px')
+    expect(lastValue(root, '--surface-radius-tag')).toBe('10px')
+    expect(lastValue(root, '--surface-radius-xs')).toBe('6px')
+    expect(lastValue(root, '--surface-radius-pill')).toBe('9999px')
     expect(lastValue(declarationsFor(fixture('<header class="shell-surface"></header>')), 'border-radius')).toBe('var(--surface-radius)')
   })
 

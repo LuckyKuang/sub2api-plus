@@ -1,241 +1,134 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { expectConsoleDiagnostic } from '@/__tests__/networkGuard'
-import { setActivePinia, createPinia } from 'pinia'
-import { useSubscriptionStore } from '@/stores/subscriptions'
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
+import { hasActiveSubscriptions, useSubscriptionStore } from '../subscriptions'
 
-// Mock subscriptions API
-const mockGetActiveSubscriptions = vi.fn()
-
-vi.mock('@/api/subscriptions', () => ({
-  default: {
-    getActiveSubscriptions: (...args: any[]) => mockGetActiveSubscriptions(...args),
-  },
-}))
-
-const fakeSubscriptions = [
-  {
-    id: 1,
-    user_id: 1,
-    group_id: 1,
-    status: 'active' as const,
-    daily_usage_usd: 5,
-    weekly_usage_usd: 20,
-    monthly_usage_usd: 50,
-    daily_window_start: null,
-    weekly_window_start: null,
-    monthly_window_start: null,
-    created_at: '2024-01-01',
-    updated_at: '2024-01-01',
-    expires_at: '2025-01-01',
-  },
-  {
-    id: 2,
-    user_id: 1,
-    group_id: 2,
-    status: 'active' as const,
-    daily_usage_usd: 10,
-    weekly_usage_usd: 40,
-    monthly_usage_usd: 100,
-    daily_window_start: null,
-    weekly_window_start: null,
-    monthly_window_start: null,
-    created_at: '2024-02-01',
-    updated_at: '2024-02-01',
-    expires_at: '2025-02-01',
-  },
-]
+// Active subscriptions load once per minute unless forced or invalidated. Offline reads
+// must reject and be retryable. Concurrent calls, logout and the five-minute poller
+// must never install duplicate intervals or publish an earlier user's response.
+const read = vi.hoisted(() => vi.fn())
+vi.mock('@/api/subscriptions', () => ({ getActiveSubscriptions: read }))
+const store = useSubscriptionStore.getState
+const rows = [{ id: 1, status: 'active' }, { id: 2, status: 'active' }]
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  read.mockReset().mockResolvedValue(rows)
+})
+afterEach(() => { store().clear(); vi.useRealTimers() })
 
 describe('useSubscriptionStore', () => {
-  beforeEach(() => {
-    setActivePinia(createPinia())
-    vi.useFakeTimers()
-    vi.clearAllMocks()
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
-  // --- fetchActiveSubscriptions ---
-
   describe('fetchActiveSubscriptions', () => {
     it('成功获取活跃订阅', async () => {
-      mockGetActiveSubscriptions.mockResolvedValue(fakeSubscriptions)
-      const store = useSubscriptionStore()
-
-      const result = await store.fetchActiveSubscriptions()
-
-      expect(result).toEqual(fakeSubscriptions)
-      expect(store.activeSubscriptions).toEqual(fakeSubscriptions)
-      expect(store.loading).toBe(false)
+      expect(await store().fetchActiveSubscriptions()).toEqual(rows)
+      expect(store()).toMatchObject({ activeSubscriptions: rows, loading: false, loaded: true })
     })
-
     it('缓存有效时返回缓存数据', async () => {
-      mockGetActiveSubscriptions.mockResolvedValue(fakeSubscriptions)
-      const store = useSubscriptionStore()
-
-      // 第一次请求
-      await store.fetchActiveSubscriptions()
-      expect(mockGetActiveSubscriptions).toHaveBeenCalledTimes(1)
-
-      // 第二次请求（60秒内）- 应返回缓存
-      const result = await store.fetchActiveSubscriptions()
-      expect(mockGetActiveSubscriptions).toHaveBeenCalledTimes(1) // 没有新请求
-      expect(result).toEqual(fakeSubscriptions)
+      await store().fetchActiveSubscriptions()
+      vi.advanceTimersByTime(59_999)
+      expect(await store().fetchActiveSubscriptions()).toEqual(rows)
+      expect(read).toHaveBeenCalledTimes(1)
     })
-
     it('缓存过期后重新请求', async () => {
-      mockGetActiveSubscriptions.mockResolvedValue(fakeSubscriptions)
-      const store = useSubscriptionStore()
-
-      await store.fetchActiveSubscriptions()
-      expect(mockGetActiveSubscriptions).toHaveBeenCalledTimes(1)
-
-      // 推进 61 秒让缓存过期
-      vi.advanceTimersByTime(61_000)
-
-      const updatedSubs = [fakeSubscriptions[0]]
-      mockGetActiveSubscriptions.mockResolvedValue(updatedSubs)
-
-      const result = await store.fetchActiveSubscriptions()
-      expect(mockGetActiveSubscriptions).toHaveBeenCalledTimes(2)
-      expect(result).toEqual(updatedSubs)
+      await store().fetchActiveSubscriptions()
+      vi.advanceTimersByTime(60_000)
+      read.mockResolvedValueOnce([])
+      expect(await store().fetchActiveSubscriptions()).toEqual([])
+      expect(read).toHaveBeenCalledTimes(2)
     })
-
     it('force=true 强制重新请求', async () => {
-      mockGetActiveSubscriptions.mockResolvedValue(fakeSubscriptions)
-      const store = useSubscriptionStore()
-
-      await store.fetchActiveSubscriptions()
-
-      const updatedSubs = [fakeSubscriptions[0]]
-      mockGetActiveSubscriptions.mockResolvedValue(updatedSubs)
-
-      const result = await store.fetchActiveSubscriptions(true)
-      expect(mockGetActiveSubscriptions).toHaveBeenCalledTimes(2)
-      expect(result).toEqual(updatedSubs)
+      await store().fetchActiveSubscriptions()
+      await store().fetchActiveSubscriptions(true)
+      expect(read).toHaveBeenCalledTimes(2)
     })
-
     it('并发请求共享同一个 Promise（去重）', async () => {
-      let resolvePromise: (v: any) => void
-      mockGetActiveSubscriptions.mockImplementation(
-        () => new Promise((resolve) => { resolvePromise = resolve })
-      )
-      const store = useSubscriptionStore()
-
-      // 并发发起两个请求
-      const p1 = store.fetchActiveSubscriptions()
-      const p2 = store.fetchActiveSubscriptions()
-
-      // 只调用了一次 API
-      expect(mockGetActiveSubscriptions).toHaveBeenCalledTimes(1)
-
-      // 解决 Promise
-      resolvePromise!(fakeSubscriptions)
-
-      const [r1, r2] = await Promise.all([p1, p2])
-      expect(r1).toEqual(fakeSubscriptions)
-      expect(r2).toEqual(fakeSubscriptions)
+      const first = store().fetchActiveSubscriptions()
+      expect(store().fetchActiveSubscriptions()).toBe(first)
+      await first
+      expect(read).toHaveBeenCalledOnce()
     })
-
     it('API 错误时抛出异常', async () => {
-      expectConsoleDiagnostic('error', 'Failed to fetch active subscriptions:')
-      mockGetActiveSubscriptions.mockRejectedValue(new Error('Network error'))
-      const store = useSubscriptionStore()
-
-      await expect(store.fetchActiveSubscriptions()).rejects.toThrow('Network error')
+      read.mockRejectedValueOnce(new Error('offline'))
+      await expect(store().fetchActiveSubscriptions()).rejects.toThrow('offline')
+      expect(store().loading).toBe(false)
+      expect(await store().fetchActiveSubscriptions()).toEqual(rows)
     })
   })
-
-  // --- hasActiveSubscriptions ---
-
   describe('hasActiveSubscriptions', () => {
     it('有订阅时返回 true', async () => {
-      mockGetActiveSubscriptions.mockResolvedValue(fakeSubscriptions)
-      const store = useSubscriptionStore()
-
-      await store.fetchActiveSubscriptions()
-
-      expect(store.hasActiveSubscriptions).toBe(true)
+      await store().fetchActiveSubscriptions()
+      expect(hasActiveSubscriptions(store())).toBe(true)
     })
-
-    it('无订阅时返回 false', () => {
-      const store = useSubscriptionStore()
-      expect(store.hasActiveSubscriptions).toBe(false)
-    })
-
+    it('无订阅时返回 false', () => { expect(hasActiveSubscriptions(store())).toBe(false) })
     it('清除后返回 false', async () => {
-      mockGetActiveSubscriptions.mockResolvedValue(fakeSubscriptions)
-      const store = useSubscriptionStore()
-
-      await store.fetchActiveSubscriptions()
-      expect(store.hasActiveSubscriptions).toBe(true)
-
-      store.clear()
-      expect(store.hasActiveSubscriptions).toBe(false)
+      await store().fetchActiveSubscriptions()
+      store().clear()
+      expect(hasActiveSubscriptions(store())).toBe(false)
     })
   })
-
-  // --- invalidateCache ---
-
   describe('invalidateCache', () => {
     it('失效缓存后下次请求重新获取数据', async () => {
-      mockGetActiveSubscriptions.mockResolvedValue(fakeSubscriptions)
-      const store = useSubscriptionStore()
-
-      await store.fetchActiveSubscriptions()
-      expect(mockGetActiveSubscriptions).toHaveBeenCalledTimes(1)
-
-      store.invalidateCache()
-
-      await store.fetchActiveSubscriptions()
-      expect(mockGetActiveSubscriptions).toHaveBeenCalledTimes(2)
+      await store().fetchActiveSubscriptions()
+      store().invalidateCache()
+      await store().fetchActiveSubscriptions()
+      expect(read).toHaveBeenCalledTimes(2)
     })
   })
-
-  // --- clear ---
-
   describe('clear', () => {
     it('清除所有订阅数据', async () => {
-      mockGetActiveSubscriptions.mockResolvedValue(fakeSubscriptions)
-      const store = useSubscriptionStore()
-
-      await store.fetchActiveSubscriptions()
-      expect(store.activeSubscriptions).toHaveLength(2)
-
-      store.clear()
-
-      expect(store.activeSubscriptions).toHaveLength(0)
-      expect(store.hasActiveSubscriptions).toBe(false)
+      await store().fetchActiveSubscriptions()
+      store().startPolling()
+      store().clear()
+      await vi.advanceTimersByTimeAsync(300000)
+      expect(read).toHaveBeenCalledOnce()
+      expect(store()).toMatchObject({ activeSubscriptions: [], loading: false, loaded: false, lastFetchedAt: null })
     })
   })
-
-  // --- polling ---
-
   describe('startPolling / stopPolling', () => {
-    it('startPolling 不会创建重复 interval', () => {
-      const store = useSubscriptionStore()
-      mockGetActiveSubscriptions.mockResolvedValue([])
-
-      store.startPolling()
-      store.startPolling() // 重复调用
-
-      // 推进5分钟只触发一次
-      vi.advanceTimersByTime(5 * 60 * 1000)
-      expect(mockGetActiveSubscriptions).toHaveBeenCalledTimes(1)
-
-      store.stopPolling()
+    it('startPolling 不会创建重复 interval', async () => {
+      store().startPolling()
+      store().startPolling()
+      await vi.advanceTimersByTimeAsync(299999)
+      expect(read).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(read).toHaveBeenCalledOnce()
     })
-
-    it('stopPolling 停止定期刷新', () => {
-      const store = useSubscriptionStore()
-      mockGetActiveSubscriptions.mockResolvedValue([])
-
-      store.startPolling()
-      store.stopPolling()
-
-      vi.advanceTimersByTime(10 * 60 * 1000)
-      expect(mockGetActiveSubscriptions).not.toHaveBeenCalled()
+    it('stopPolling 停止定期刷新', async () => {
+      store().startPolling()
+      await vi.advanceTimersByTimeAsync(300000)
+      store().stopPolling()
+      await vi.advanceTimersByTimeAsync(300000)
+      expect(read).toHaveBeenCalledOnce()
     })
+  })
+})
+
+describe('clearing in-flight subscriptions', () => {
+  it.each(['resolve', 'reject'])('resets loading immediately and after the old request %s', async outcome => {
+    const pending = Promise.withResolvers<unknown>()
+    read.mockReturnValueOnce(pending.promise)
+    const request = store().fetchActiveSubscriptions().catch(() => [])
+    expect(store().loading).toBe(true)
+    store().clear()
+    expect(store().loading).toBe(false)
+    if (outcome === 'resolve') pending.resolve(rows)
+    else pending.reject(new Error('offline'))
+    await request
+    expect(store().loading).toBe(false)
+    expect(store().activeSubscriptions).toEqual([])
+  })
+  it('keeps a new request loading when an older cleared request finishes', async () => {
+    const previous = Promise.withResolvers<unknown>()
+    const latest = Promise.withResolvers<unknown>()
+    read.mockReturnValueOnce(previous.promise).mockReturnValueOnce(latest.promise)
+    const first = store().fetchActiveSubscriptions()
+    store().clear()
+    const second = store().fetchActiveSubscriptions()
+    previous.resolve(rows)
+    await first
+    expect(store().loading).toBe(true)
+    expect(store().activeSubscriptions).toEqual([])
+    latest.resolve([{ id: 3 }])
+    await second
+    expect(store().loading).toBe(false)
+    expect(store().activeSubscriptions).toEqual([{ id: 3 }])
   })
 })

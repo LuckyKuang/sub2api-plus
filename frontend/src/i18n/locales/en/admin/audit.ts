@@ -18,7 +18,9 @@ export default {
       resultSuccess: 'Success',
       resultFailure: 'Failure',
       startTime: 'Start Time',
-      endTime: 'End Time'
+      endTime: 'End Time',
+      moreFilters: 'More filters',
+      fewerFilters: 'Fewer filters'
     },
     columns: {
       time: 'Time',

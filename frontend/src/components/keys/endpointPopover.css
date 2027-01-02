@@ -1,0 +1,99 @@
+/* Endpoint copy feedback bubble. Visibility is driven by the copied state, so
+   it must not inherit the surface-panel fade-in: fill-mode `both` pins the
+   opacity at 1 and would keep the bubble permanently visible. */
+.surface-panel.endpoint-tooltip {
+  animation: none;
+}
+
+/* Custom endpoint names use the green accent so optimized routes stand out
+   from the default endpoint. */
+.endpoint-name-custom {
+  color: #059669;
+}
+:root.dark .endpoint-name-custom {
+  color: #34d399;
+}
+
+/* Browser /health timing badge: green dot + measured ms when reachable, red
+   dot + unreachable only when the probe actually fails. */
+.endpoint-latency {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--surface-radius-tag);
+  background-color: color-mix(in srgb, var(--surface-text) 8%, transparent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.endpoint-latency-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 9999px;
+  background-color: var(--surface-muted);
+}
+.endpoint-latency.is-ok .endpoint-latency-dot {
+  background-color: #10b981;
+}
+.endpoint-latency.is-ok .endpoint-latency-text {
+  color: var(--surface-text);
+}
+.endpoint-latency.is-unreachable .endpoint-latency-dot {
+  background-color: #f43f5e;
+}
+.endpoint-latency.is-unreachable .endpoint-latency-text {
+  color: #e11d48;
+}
+:root.dark .endpoint-latency.is-unreachable .endpoint-latency-text {
+  color: #fb7185;
+}
+.endpoint-latency.is-pending .endpoint-latency-text {
+  color: var(--surface-muted);
+  font-weight: 500;
+}
+
+.endpoint-latency-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius-tag);
+  background-color: transparent;
+  color: var(--surface-muted);
+  cursor: pointer;
+  transition: background-color 150ms, color 150ms, border-color 150ms;
+}
+.endpoint-latency-refresh:hover {
+  background-color: var(--surface-hover);
+  color: var(--surface-text);
+}
+.endpoint-latency-refresh > svg {
+  width: 14px;
+  height: 14px;
+}
+.endpoint-latency-refresh.is-spinning > svg {
+  animation: endpoint-latency-spin 0.9s linear infinite;
+}
+@keyframes endpoint-latency-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .endpoint-latency-refresh.is-spinning > svg {
+    animation: none;
+  }
+}
+.endpoint-latency-hint {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--surface-muted);
+}

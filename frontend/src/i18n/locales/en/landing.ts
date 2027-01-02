@@ -15,87 +15,41 @@ export default {
     getStarted: 'Get Started',
     goToDashboard: 'Go to Dashboard',
     // User-focused value proposition
-    heroSubtitle: 'One Key, All AI Models',
-    heroDescription: 'No need to manage multiple subscriptions. Access Claude, GPT, Gemini and more with a single API key',
+    heroBadge: 'AI API Gateway',
+    heroSubtitle: 'One key for every model',
+    heroDescription: 'Route Claude, GPT, Gemini and more through one OpenAI-compatible endpoint. Pool upstream accounts, fail over automatically, and follow every token with transparent billing.',
+    previewLabel: 'Gateway request preview',
     tags: {
       subscriptionToApi: 'Subscription to API',
-      stickySession: 'Session Persistence',
-      realtimeBilling: 'Pay As You Go'
+      stickySession: 'Sticky sessions',
+      realtimeBilling: 'Usage-based billing'
     },
-    // Pain points section
-    painPoints: {
-      title: 'Sound Familiar?',
-      items: {
-        expensive: {
-          title: 'High Subscription Costs',
-          desc: 'Paying for multiple AI subscriptions that add up every month'
-        },
-        complex: {
-          title: 'Account Chaos',
-          desc: 'Managing scattered accounts and API keys across different platforms'
-        },
-        unstable: {
-          title: 'Service Interruptions',
-          desc: 'Single accounts hitting rate limits and disrupting your workflow'
-        },
-        noControl: {
-          title: 'No Usage Control',
-          desc: "Can't track where your money goes or limit team member usage"
-        }
-      }
+    stats: {
+      protocols: { value: 'OpenAI · Claude · Gemini', label: 'Compatible gateway protocols' },
+      accounts: { value: 'OAuth + API Key', label: 'Upstream account types' },
+      billing: { value: 'Token-level', label: 'Usage accounting & billing' }
     },
-    // Solutions section
-    solutions: {
-      title: 'We Solve These Problems',
-      subtitle: 'Three simple steps to stress-free AI access'
+    featuresSection: {
+      title: 'Everything behind one endpoint',
+      subtitle: 'Account pools, routing, billing and monitoring run behind one compatible gateway.'
     },
     features: {
-      unifiedGateway: 'One-Click Access',
-      unifiedGatewayDesc: 'Get a single API key to call all connected AI models. No separate applications needed.',
-      multiAccount: 'Always Reliable',
-      multiAccountDesc: 'Smart routing across multiple upstream accounts with automatic failover. Say goodbye to errors.',
-      balanceQuota: 'Pay What You Use',
-      balanceQuotaDesc: 'Usage-based billing with quota limits. Full visibility into team consumption.'
-    },
-    // Comparison section
-    comparison: {
-      title: 'Why Choose Us?',
-      headers: {
-        feature: 'Comparison',
-        official: 'Official Subscriptions',
-        us: 'Our Platform'
-      },
-      items: {
-        pricing: {
-          feature: 'Pricing',
-          official: 'Fixed monthly fee, pay even if unused',
-          us: 'Pay only for what you use'
-        },
-        models: {
-          feature: 'Model Selection',
-          official: 'Single provider only',
-          us: 'Switch between models freely'
-        },
-        management: {
-          feature: 'Account Management',
-          official: 'Manage each service separately',
-          us: 'Unified key, one dashboard'
-        },
-        stability: {
-          feature: 'Stability',
-          official: 'Single account rate limits',
-          us: 'Multi-account pool, auto-failover'
-        },
-        control: {
-          feature: 'Usage Control',
-          official: 'Not available',
-          us: 'Quotas & detailed analytics'
-        }
-      }
+      unifiedGateway: 'One endpoint, every model',
+      unifiedGatewayDesc: 'Issue a single key and call every connected model with OpenAI-, Claude- or Gemini-compatible requests.',
+      multiAccount: 'Automatic failover',
+      multiAccountDesc: 'Pool multiple upstream accounts, spread traffic across them and retry on the next healthy account.',
+      balanceQuota: 'Transparent billing',
+      balanceQuotaDesc: 'Token-level usage, quotas, balance and per-group rates stay visible in one console.',
+      subscription: 'Subscriptions to API keys',
+      subscriptionDesc: 'Turn subscription accounts into quota-aware API keys with groups, limits and expiry.',
+      channelMonitor: 'Live channel health',
+      channelMonitorDesc: 'Watch upstream latency and availability with status pages and incident history.',
+      modelPlaza: 'Model plaza',
+      modelPlazaDesc: 'Browse available models, platform availability and pricing before you connect.'
     },
     providers: {
       title: 'Supported AI Models',
-      description: 'One API, Multiple Choices',
+      description: 'One API, multiple providers',
       supported: 'Supported',
       soon: 'Soon',
       claude: 'Claude',
@@ -103,14 +57,33 @@ export default {
       antigravity: 'Antigravity',
       more: 'More'
     },
+    steps: {
+      title: 'Get started in three steps',
+      subtitle: 'From key creation to a routed, billed request in minutes.',
+      one: {
+        title: 'Create an API key',
+        desc: 'Sign in to the console and issue a platform key with its own quota, group and limits.'
+      },
+      two: {
+        title: 'Connect your client',
+        desc: 'Point your OpenAI-, Claude- or Gemini-compatible client at the gateway with your key. No client rewrite required.'
+      },
+      three: {
+        title: 'Track usage and scale',
+        desc: 'Follow token usage, cost and channel health while account pools fail over and keep sessions sticky.'
+      }
+    },
     // CTA section
     cta: {
-      title: 'Ready to Get Started?',
-      description: 'Sign up now and get free trial credits to experience seamless AI access',
+      title: 'Start building today',
+      description: 'Create an account and get a key to call every connected model through one gateway.',
       button: 'Sign Up Free'
     },
     footer: {
-      allRightsReserved: 'All rights reserved.'
+      allRightsReserved: 'All rights reserved.',
+      product: 'Product',
+      resources: 'Resources',
+      keyUsage: 'API Key Usage'
     }
   },
 

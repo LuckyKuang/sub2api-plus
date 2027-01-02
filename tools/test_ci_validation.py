@@ -76,24 +76,17 @@ class FullCoverageTests(unittest.TestCase):
             ROOT, lane, python="python3", base=BASE,
         )]
 
-    def test_remote_cache_paths_match_both_local_generations_without_cross_restore(self) -> None:
-        # Each package's modules must restore into the exact generation mounted
-        # locally. Historical Vue-only trees must never cache the whole cache root.
+    def test_remote_cache_paths_match_the_single_local_generation(self) -> None:
         action = yaml.safe_load((ROOT / ".github/actions/prepare-validation/action.yml").read_text())
         caches = [step for step in action["runs"]["steps"]
                   if step.get("uses", "").startswith("actions/cache@")
                   and step.get("id") != "image-cache"]
-        self.assertEqual(2, len(caches))
-        vue, candidate = caches
-        self.assertIn("cache_generation }}", vue["with"]["path"])
-        self.assertNotIn("frontend_react_cache_generation", vue["with"]["path"])
-        self.assertIn("frontend_react_cache_generation }}", candidate["with"]["path"])
-        self.assertEqual("steps.cache-policy.outputs.dependency_cache == 'true' && steps.identity.outputs.frontend_react_cache_generation != ''",
-                         candidate["if"])
-        for cache, marker in ((vue, "-vue-"), (candidate, "-react-")):
-            self.assertIn("frontend_react_cache_generation }}", cache["with"]["key"])
-            self.assertIn(marker + "${{ github.sha }}", cache["with"]["key"])
-            self.assertTrue(cache["with"]["restore-keys"].rstrip().endswith(marker))
+        self.assertEqual(1, len(caches))
+        cache = caches[0]
+        self.assertIn("cache_generation }}", cache["with"]["path"])
+        self.assertNotIn("frontend_react_cache_generation", action)
+        self.assertIn("-frontend-${{ github.sha }}", cache["with"]["key"])
+        self.assertTrue(cache["with"]["restore-keys"].rstrip().endswith("-frontend-"))
 
     def test_macos_deployment_sources_and_skills_follow_colima(self) -> None:
         # User requirement: all future macOS validation and deployment uses Colima.
@@ -110,75 +103,56 @@ class FullCoverageTests(unittest.TestCase):
 
     def test_full_frontend_coverage_includes_test_suite_and_production_build(self) -> None:
         # Requirement: replacing local full must preserve full tests and build.
-        self.assertEqual(self.commands("frontend")[:6], [
+        self.assertEqual(self.commands("frontend"), [
             ("pnpm", "--dir", "frontend", "install", "--frozen-lockfile", "--config.confirmModulesPurge=false"),
             ("pnpm", "--dir", "frontend", "run", "lint:check"),
             ("pnpm", "--dir", "frontend", "run", "typecheck"),
             ("pnpm", "--dir", "frontend", "run", "test:coverage", "--maxWorkers=2"),
             ("python3", "tools/check_seven_provider_frontend.py"),
+            ("pnpm", "--dir", "frontend", "run", "check:i18n"),
             ("pnpm", "--dir", "frontend", "run", "build"),
+            ("pnpm", "--dir", "frontend", "run", "test:e2e"),
+            ("pnpm", "--dir", "frontend", "run", "test:layout"),
         ])
         self.assertFalse(any("test-frontend-critical" in command for command in self.commands("frontend")))
-
-    def test_react_candidate_coverage_is_independent_and_preserves_vue(self) -> None:
-        commands = self.commands("frontend")
-        self.assertEqual(commands[:6], [
-            ("pnpm", "--dir", "frontend", "install", "--frozen-lockfile", "--config.confirmModulesPurge=false"),
-            ("pnpm", "--dir", "frontend", "run", "lint:check"),
-            ("pnpm", "--dir", "frontend", "run", "typecheck"),
-            ("pnpm", "--dir", "frontend", "run", "test:coverage", "--maxWorkers=2"),
-            ("python3", "tools/check_seven_provider_frontend.py"),
-            ("pnpm", "--dir", "frontend", "run", "build"),
-        ])
-        self.assertEqual(commands[6:], [
-            ("pnpm", "--dir", "frontend-react", "install", "--frozen-lockfile", "--config.confirmModulesPurge=false"),
-            ("pnpm", "--dir", "frontend-react", "run", "lint:check"),
-            ("pnpm", "--dir", "frontend-react", "run", "typecheck"),
-            ("pnpm", "--dir", "frontend-react", "run", "test:coverage", "--maxWorkers=2"),
-            ("node", "frontend-react/scripts/runUnitParity.mjs"),
-            ("pnpm", "--dir", "frontend-react", "run", "check:i18n"),
-            ("pnpm", "--dir", "frontend-react", "run", "build"),
-            ("pnpm", "--dir", "frontend-react", "run", "test:e2e"),
-            ("pnpm", "--dir", "frontend-react", "run", "test:layout"),
-        ])
+        self.assertFalse(any("frontend-react" in " ".join(command) for command in self.commands("frontend")))
         policy = self.commands("repository-policy")
         self.assertIn(("python3", "-m", "unittest", "discover", "-s", "tools/frontend-migrate/tests",
                        "-t", "tools/frontend-migrate", "-v"), policy)
         self.assertTrue(any(command[0] == "python3" and command[1] == "-c"
                             and "require_frontend_contract" in command[2] for command in policy))
 
-    def test_candidate_contract_rejects_missing_lock_scripts_and_mismatched_tools(self) -> None:
-        # Success requires every candidate gate; each missing input and mismatched
-        # shared tool must fail without launching pnpm or reading another tree.
+    def test_frontend_contract_rejects_missing_lock_scripts_and_mismatched_tools(self) -> None:
+        # Success requires every production gate; each missing input and
+        # mismatched tool pin must fail without launching pnpm or reading another tree.
         package = {"packageManager": "pnpm@9.15.9", "scripts": {
-            name: "fixture" for name in validation_checks.REACT_FRONTEND_SCRIPTS
+            name: "fixture" for name in validation_checks.FRONTEND_SCRIPTS
         }, "devDependencies": {"@playwright/test": "1.64.1", "vitest": "^4.1.12", "@vitest/coverage-v8": "^4.1.12"}}
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            for tree in validation_checks.FRONTEND_TREES:
-                (root / tree).mkdir()
-                (root / tree / "pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n")
-                (root / tree / "package.json").write_text(json.dumps(package))
+            (root / "frontend").mkdir()
+            (root / "frontend/pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n")
+            (root / "frontend/package.json").write_text(json.dumps(package))
             self.assertEqual([], validation_checks.frontend_contract_errors(root))
-            for script in validation_checks.REACT_FRONTEND_SCRIPTS:
+            for script in validation_checks.FRONTEND_SCRIPTS:
                 changed = json.loads(json.dumps(package))
                 del changed["scripts"][script]
-                (root / "frontend-react/package.json").write_text(json.dumps(changed))
+                (root / "frontend/package.json").write_text(json.dumps(changed))
                 with self.subTest(missing_script=script):
                     self.assertTrue(any(script in error for error in
                                         validation_checks.frontend_contract_errors(root)))
-            (root / "frontend-react/package.json").write_text(json.dumps(package))
-            (root / "frontend-react/pnpm-lock.yaml").unlink()
-            self.assertTrue(any("frontend-react/pnpm-lock.yaml" in error for error in
+            (root / "frontend/package.json").write_text(json.dumps(package))
+            (root / "frontend/pnpm-lock.yaml").unlink()
+            self.assertTrue(any("frontend/pnpm-lock.yaml" in error for error in
                                 validation_checks.frontend_contract_errors(root)))
-            (root / "frontend-react/pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n")
-            changed = {**package, "packageManager": "pnpm@9.15.8"}
-            (root / "frontend-react/package.json").write_text(json.dumps(changed))
-            self.assertTrue(any("same pinned pnpm" in error for error in
+            (root / "frontend/pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n")
+            changed = {**package, "packageManager": "npm@10.0.0"}
+            (root / "frontend/package.json").write_text(json.dumps(changed))
+            self.assertTrue(any("packageManager" in error for error in
                                 validation_checks.frontend_contract_errors(root)))
             changed = json.loads(json.dumps(package))
             changed["devDependencies"]["@vitest/coverage-v8"] = "^4.1.11"
-            (root / "frontend-react/package.json").write_text(json.dumps(changed))
+            (root / "frontend/package.json").write_text(json.dumps(changed))
             self.assertTrue(any("pins must match" in error for error in
                                 validation_checks.frontend_contract_errors(root)))
 
@@ -306,11 +280,10 @@ class FullCoverageTests(unittest.TestCase):
 class ContainerAndProfileTests(unittest.TestCase):
     def test_focused_lane_requires_exact_scope_and_rejects_unselected_lane(self) -> None:
         scope = {
-            "schema": 2, "profile": "focused", "base": BASE, "head": "b" * 40,
+            "schema": 3, "profile": "focused", "base": BASE, "head": "b" * 40,
             "branch": "feature", "paths": ["docs/guide.md"],
             "lanes": ["repository-policy"], "go_packages": [],
             "frontend_files": [], "frontend_full": False,
-            "frontend_react_files": [], "frontend_react_full": False,
             "reasons": ["docs"], "tag": None, "scope_digest": "",
         }
         import validation_scope
@@ -358,42 +331,25 @@ class ContainerAndProfileTests(unittest.TestCase):
         )
 
     def test_focused_frontend_uses_related_tests_and_full_mode_uses_full_suite(self) -> None:
-        scope = {"paths": ["frontend/src/view.ts"], "go_packages": [],
-                 "frontend_files": ["src/view.ts"], "frontend_full": False,
+        scope = {"paths": ["frontend/src/view.tsx"], "go_packages": [],
+                 "frontend_files": ["src/view.tsx"], "frontend_full": False,
                  "lanes": ["frontend"]}
         commands = [tuple(step.command) for step in validation_checks.ci_steps(
             ROOT, "frontend", python="python3", base=BASE, profile="focused", scope=scope,
         )]
         self.assertIn((
             "pnpm", "--dir", "frontend", "exec", "vitest", "related", "--run",
-            "--passWithNoTests", "--maxWorkers=2", "src/view.ts",
+            "--passWithNoTests", "--maxWorkers=2", "src/view.tsx",
         ), commands)
+        self.assertNotIn(("python3", "tools/check_seven_provider_frontend.py"), commands)
         scope["frontend_full"] = True
         commands = [tuple(step.command) for step in validation_checks.ci_steps(
             ROOT, "frontend", python="python3", base=BASE, profile="focused", scope=scope,
         )]
         self.assertIn(("pnpm", "--dir", "frontend", "run", "test:coverage", "--maxWorkers=2"), commands)
-
-    def test_focused_candidate_runs_only_candidate_frontend_gates(self) -> None:
-        scope = {"paths": ["frontend-react/src/view.tsx"], "go_packages": [],
-                 "frontend_files": [], "frontend_full": False,
-                 "frontend_react_files": ["src/view.tsx"], "frontend_react_full": False,
-                 "lanes": ["frontend", "frontend-security", "repository-policy"]}
-        commands = [tuple(step.command) for step in validation_checks.ci_steps(
-            ROOT, "frontend", python="python3", base=BASE, profile="focused", scope=scope,
-        )]
-        self.assertIn((
-            "pnpm", "--dir", "frontend-react", "exec", "vitest", "related", "--run",
-            "--passWithNoTests", "--maxWorkers=2", "src/view.tsx",
-        ), commands)
-        self.assertFalse(any("--dir" in command and "frontend" in command for command in commands))
-        scope["frontend_react_full"] = True
-        commands = [tuple(step.command) for step in validation_checks.ci_steps(
-            ROOT, "frontend", python="python3", base=BASE, profile="focused", scope=scope,
-        )]
-        self.assertIn(("pnpm", "--dir", "frontend-react", "run", "test:coverage", "--maxWorkers=2"), commands)
         for script in ("test:e2e", "test:layout"):
-            self.assertIn(("pnpm", "--dir", "frontend-react", "run", script), commands)
+            self.assertIn(("pnpm", "--dir", "frontend", "run", script), commands)
+        self.assertFalse(any("frontend-react" in " ".join(command) for command in commands))
 
     def test_no_host_execution_even_with_an_environment_flag(self) -> None:
         with mock.patch.dict(os.environ, {"SUB2API_IN_VALIDATION": "1"}), \
@@ -417,7 +373,7 @@ class ContainerAndProfileTests(unittest.TestCase):
                 ci_validation.run_lane("frontend", base="main")
         execute.assert_not_called()
 
-    def test_security_lane_installs_and_audits_both_frontend_trees(self) -> None:
+    def test_security_lane_installs_and_audits_the_react_production_tree(self) -> None:
         audit_module = mock.Mock()
         with (
             mock.patch.object(validation_runtime, "require_in_validation"),
@@ -427,17 +383,16 @@ class ContainerAndProfileTests(unittest.TestCase):
         ):
             ci_validation.run_lane("frontend-security", base=BASE)
         contract.assert_called_once_with(ROOT)
-        self.assertEqual(["frontend", "frontend-react"],
+        self.assertEqual(["frontend"],
                          [call.kwargs["tree"] for call in audit_module.run_frontend_security_check.call_args_list])
-        self.assertEqual(2, execute.call_count)
-        self.assertIn("frontend-react", execute.call_args_list[1].args[1])
+        self.assertEqual(1, execute.call_count)
+        self.assertIn("frontend", execute.call_args_list[0].args[1])
 
-    def test_candidate_focused_security_audits_only_candidate(self) -> None:
+    def test_focused_security_audits_the_production_frontend(self) -> None:
         import validation_scope
         scope = validation_scope.ValidationScope(
-            "focused", BASE, "b" * 40, "feature", ("frontend-react/src/view.tsx",),
-            ("frontend-security",), (), (), False, ("candidate",),
-            frontend_react_files=("src/view.tsx",),
+            "focused", BASE, "b" * 40, "feature", ("frontend/src/view.tsx",),
+            ("frontend-security",), (), ("src/view.tsx",), False, ("candidate",),
         ).to_dict()
         audit_module = mock.Mock()
         with (
@@ -448,7 +403,7 @@ class ContainerAndProfileTests(unittest.TestCase):
             mock.patch.dict(sys.modules, {"push_cli": audit_module}),
         ):
             ci_validation.run_lane("frontend-security", base=BASE, profile="focused", scope=scope)
-        audit_module.run_frontend_security_check.assert_called_once_with(tree="frontend-react")
+        audit_module.run_frontend_security_check.assert_called_once_with(tree="frontend")
 
     def test_finalization_runs_only_its_metadata_gate(self) -> None:
         with mock.patch.object(validation_runtime, "require_in_validation"), \
@@ -697,17 +652,14 @@ class WorkflowCoverageTests(unittest.TestCase):
             "~/.cache/sub2api-validation/${{ steps.identity.outputs.cache_generation }}",
         )
         self.assertIn("steps.identity.outputs.image_generation", action)
-        self.assertIn("steps.identity.outputs.frontend_react_cache_generation", action)
+        self.assertNotIn("steps.identity.outputs.frontend_react_cache_generation", action)
         self.assertIn("steps.identity.outputs.cache_generation", action)
         generation = (
             "validation-deps-${{ runner.os }}-${{ runner.arch }}-${{ inputs.lane }}-"
-            "${{ steps.identity.outputs.cache_generation }}-"
-            "${{ steps.identity.outputs.frontend_react_cache_generation }}-"
+            "${{ steps.identity.outputs.cache_generation }}-frontend-"
         )
-        self.assertIn(generation + "vue-${{ github.sha }}", action)
-        self.assertIn(generation + "react-${{ github.sha }}", action)
-        self.assertIn(f"restore-keys: |\n          {generation}vue-", action)
-        self.assertIn(f"restore-keys: |\n          {generation}react-", action)
+        self.assertIn(generation + "${{ github.sha }}", action)
+        self.assertIn(f"restore-keys: |\n          {generation}", action)
         self.assertIn("runner.arch", action.lower())
         self.assertNotIn("ghcr.io/", action)
         self.assertNotIn("docker push", action)

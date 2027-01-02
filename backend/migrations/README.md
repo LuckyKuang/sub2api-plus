@@ -1,5 +1,15 @@
 # Database Migrations
 
+Migration `332_subscription_plan_recommended.sql` adds `subscription_plans.recommended`
+so administrators can mark one or more plans with the recommended ribbon on the
+purchase page. Existing plans default to `false`; the first for-sale plan
+(lowest `sort_order`) is backfilled to `true` to preserve the ribbon the purchase
+page previously placed on its first card.
+
+Migration `331_react_default_frontend.sql` switches the persisted legacy
+`frontend_default=vue` setting to React for existing deployments. Fresh
+installations default to React in application code.
+
 Migration `327_channel_monitor_daily_window.sql` adds `channel_monitors.daily_window`.
 The empty default retains all-day checking. A nonempty value specifies one
 daily `HH:mm-HH:mm` window with distinct endpoints, including overnight ranges.
@@ -300,6 +310,10 @@ It must not contain other DDL/DML or explicit `BEGIN`, `COMMIT`, or `ROLLBACK`.
    database when the change is operationally significant.
 
 ## Checksum Failures
+
+Migration files are LF text. The runner hashes trimmed embedded bytes, so a
+CRLF checkout changes checksums and prevents startup; restore LF with the
+repository `.gitattributes` and re-checkout before debugging a mismatch.
 
 A checksum mismatch means a previously applied migration differs from the
 tracked file. The correct recovery is:

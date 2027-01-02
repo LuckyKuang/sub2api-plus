@@ -1,5 +1,8 @@
-/* Content scrolls inside the console; its toolbar shares the brand's top inset. */
-:root :is(.workspace-tabs, .pagination-card) {
+/* Document-scroll workspace model (ui-ux-layout-rewrite): the page scrolls
+   naturally; no fixed-height shell, no nested vertical scroll containers.
+   Workspace classes stay layout-neutral flex columns so existing pages keep
+   working; the DataSurface card owns the table's horizontal scroll. */
+:root .workspace-tabs--embedded {
   background-color: transparent;
   background-image: none;
   border: 0;
@@ -36,90 +39,218 @@
 .workspace-tab[aria-selected="false"] { border-color: transparent; }
 .workspace-tab:hover:not(:disabled) { background: var(--surface-hover); color: var(--surface-text); }
 .workspace-tab[aria-selected="true"] {
-  background: rgb(var(--console-accent-500, 20 184 166) / calc(.18 * var(--console-card-alpha, 1)));
-  border-color: rgb(var(--console-accent-500, 20 184 166) / 45%);
+  background: rgb(var(--console-accent-500, 79 70 229) / calc(.18 * var(--console-card-alpha, 1)));
+  border-color: rgb(var(--console-accent-500, 79 70 229) / 45%);
   box-shadow: 0 1px 3px rgb(0 0 0 / calc(.15 * var(--console-card-alpha, 1)));
   color: var(--console-accent-readable, var(--surface-text));
 }
 .workspace-tab[aria-selected="true"]:is(:hover, :active, :focus, :focus-visible) {
-  background: rgb(var(--console-accent-500, 20 184 166) / calc(.24 * var(--console-card-alpha, 1)));
-  border-color: rgb(var(--console-accent-500, 20 184 166) / 60%);
+  background: rgb(var(--console-accent-500, 79 70 229) / calc(.24 * var(--console-card-alpha, 1)));
+  border-color: rgb(var(--console-accent-500, 79 70 229) / 60%);
   color: var(--console-accent-readable, var(--surface-text));
 }
-.workspace-tab:focus-visible { outline: 2px solid rgb(var(--console-accent-500, 20 184 166) / 75%); outline-offset: 2px; }
+.workspace-tab:focus-visible { outline: 2px solid rgb(var(--console-accent-500, 79 70 229) / 75%); outline-offset: 2px; }
 .workspace-tab:disabled { opacity: .5; cursor: not-allowed; }
 
+/* Workspace regions are plain flow columns; content height follows the page. */
+.workspace-page,
+.workspace-body,
+.workspace-stack,
+.workspace-scroll {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: var(--shell-zone-gap) !important;
+}
+.workspace-page > *,
+.workspace-body > *,
+.workspace-scroll > *,
+.workspace-stack > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+/* Desktop workspace zones use gap spacing; the legacy phone-only settings gap
+   (24px before the first visible panel) stays untouched below 1024px. */
 @media (min-width: 1024px) {
-  /* Both consoles read one width token; only the user console opts into a
-     content cap, so the admin console stays full width on ultra-wide screens.
-     Narrow screens keep the shell gutter instead of a proportional inset. */
-  .app-page {
-    width: var(--shell-page-width);
-    max-width: var(--shell-page-max-width, none);
-    margin-inline: auto;
+  .workspace-page > *,
+  .workspace-body > *,
+  .workspace-scroll > *,
+  .workspace-stack > * {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
   }
-  .app-layout { height: 100dvh; min-height: 0; grid-template-rows: minmax(0, 1fr); overflow: hidden; }
-  .app-content { height: 100%; min-height: 0; }
-  /* A sticky inset here would count the shell padding twice. */
-  .app-layout .app-header { position: relative; top: auto; flex: none; }
-  .app-main { flex: 1; min-height: 0; overflow: auto; border-radius: var(--surface-radius); overscroll-behavior: contain; }
-  .app-layout-workspace .app-main { overflow: hidden; border-radius: var(--surface-radius); }
-  .app-layout-workspace .app-page { display: flex; flex-direction: column; height: 100%; min-height: 0; gap: var(--shell-zone-gap); }
-  .app-layout-workspace .support-banner-spacing { flex: none; margin-bottom: 0; }
-  .workspace-page { display: flex; flex: 1; flex-direction: column; height: 100%; min-width: 0; min-height: 0; gap: var(--shell-zone-gap) !important; }
-  .workspace-page > * { margin-top: 0 !important; margin-bottom: 0 !important; }
-  .workspace-body, .workspace-stack, .workspace-scroll, .workspace-table-card {
+}
+.workspace-fixed { flex: 0 0 auto; }
+.workspace-scroll { overflow: visible; }
+.workspace-clip,
+.workspace-table-card { min-width: 0; }
+.workspace-table-card { border-radius: var(--surface-radius-card); }
+.workspace-table-card > .pagination-card { flex: none; margin: 0; }
+
+/* ---- Pagination: pinned at the bottom ------------------------------------
+   Document-scroll pages keep the pagination card sticky at the viewport
+   bottom; fixed-height list pages (below) keep it in normal flow at the
+   bottom of the main column with the normal card gap. */
+.app-page .pagination-card {
+  position: sticky;
+  bottom: max(var(--shell-inset-bottom), 8px);
+  z-index: 15;
+  margin-top: auto;
+}
+
+/* ---- Fixed-height list pages (>=1024) ------------------------------------
+   Pages built from .table-page-layout or .usage-workspace keep a definite
+   main height: the page itself never scrolls, the table card fills the
+   remaining viewport and scrolls internally (header rail + body scrollport),
+   and the pagination card sits in normal flow at the bottom of the column. */
+@media (min-width: 1024px) {
+  .app-main:has(.table-page-layout),
+  .app-main:has(.usage-workspace) {
+    height: calc(100dvh - var(--shell-sticky-offset) - var(--shell-inset-bottom));
+    min-height: 0;
+    overflow: hidden;
+  }
+  .app-main:has(.table-page-layout) > .app-page,
+  .app-main:has(.usage-workspace) > .app-page {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .app-main:has(.table-page-layout) .table-page-layout,
+  .app-main:has(.usage-workspace) .usage-workspace {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+  /* Sticky bottom would double-count the inset already applied to the main
+     column and shift the card up over the table card's bottom edge. */
+  .app-main:has(.table-page-layout) :is(.table-page-pagination, .pagination-card),
+  .app-main:has(.usage-workspace) :is(.table-page-pagination, .pagination-card) {
+    position: static;
+    bottom: auto;
+    margin-top: 0;
+  }
+
+  /* Custom list pages that render their own workspace-table-card directly in
+     the workspace column (orders, redeem, affiliate, ...) follow the same
+     fixed-height model: the card fills the remaining viewport and scrolls
+     internally, the pagination card sits in normal flow below it. */
+  .app-main:has(.workspace-page > .workspace-table-card) {
+    height: calc(100dvh - var(--shell-sticky-offset) - var(--shell-inset-bottom));
+    min-height: 0;
+    overflow: hidden;
+  }
+  .app-main:has(.workspace-page > .workspace-table-card) > .app-page,
+  .app-main:has(.workspace-page > .workspace-table-card) .workspace-page {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .app-main:has(.workspace-page > .workspace-table-card) .workspace-table-card {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
-    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .app-main:has(.workspace-page > .workspace-table-card) .workspace-table-card :is(.workspace-body, .static-table-frame, .table-wrapper, .workspace-table-viewport) {
+    flex: 1 1 auto;
     min-height: 0;
   }
-  .workspace-body, .workspace-scroll, .workspace-table-card { flex: 1 1 0%; }
-  .workspace-body, .workspace-scroll, .workspace-stack { gap: var(--shell-zone-gap) !important; }
-  .workspace-fixed { flex: 0 0 auto; }
-  .workspace-scroll { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; border-radius: var(--surface-radius); }
-  .workspace-scroll > * { flex-shrink: 0; margin-top: 0 !important; margin-bottom: 0 !important; }
-  .workspace-scroll > .workspace-body { flex-shrink: 1; }
-  .workspace-clip, .workspace-table-card { overflow: hidden; border-radius: var(--surface-radius); }
-  .workspace-clip > :first-child:is(.card, .surface-card, .settings-tabs-shell):not(.workspace-tabs) { border-radius: var(--surface-radius); }
-  .workspace-table-viewport {
-    flex: 1 1 0%; min-height: 0; min-width: 0; height: auto !important; max-height: none !important;
-    overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable;
-    border-radius: var(--surface-radius);
+  .app-main:has(.workspace-page > .workspace-table-card) .workspace-table-card :is(.table-wrapper, .workspace-table-viewport) {
+    overflow: auto;
   }
-  .workspace-table-viewport thead { position: sticky; top: 0; z-index: 12; }
-  .workspace-table-card > .pagination-card { flex: none; margin: 0; }
-  .app-layout-workspace .table-page-layout:not(.mobile-mode) { flex: 1; height: 100%; min-height: 0; gap: var(--shell-zone-gap); }
-  /* Embedded panels (image-task modes) continue the workspace flex chain. With
-     an auto-height wrapper the table grew past the overflow-hidden .app-main,
-     so the page could not scroll at all. */
-  .image-task-embedded { display: flex; flex: 1 1 0%; flex-direction: column; min-height: 0; }
+  .app-main:has(.workspace-page > .workspace-table-card) :is(.pagination-card, .table-page-pagination) {
+    position: static;
+    bottom: auto;
+    margin-top: 0;
+  }
 }
 
-/* Filter bars own their fill and corners, without an extra page-level frame. */
-.table-page-layout > .layout-section-fixed:not(.table-page-pagination):has(input.input, .select-trigger):not(:has(.card, .surface-card)) {
-  padding: 8px 12px;
-  border-radius: var(--surface-radius);
-  background-color: var(--surface-fill);
-  background-image: linear-gradient(135deg, var(--surface-glint), transparent 65%);
+/* ---- Usage pages (admin + user) ------------------------------------------
+   Query card + fixed-height table card (internal scroll, clipped) + separate
+   pagination card at the bottom of the main column. */
+.usage-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-gap) !important;
 }
+.usage-workspace .usage-records-workspace,
+.usage-workspace .usage-history-workspace {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  gap: var(--shell-gap) !important;
+}
+.usage-workspace .usage-records-workspace > .card,
+.usage-workspace > .usage-query-card { flex: none; }
+.usage-workspace .usage-history-workspace > .workspace-table-card,
+.usage-workspace .workspace-table-card {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--surface-radius-card);
+}
+.usage-workspace .workspace-table-card > .workspace-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.usage-workspace .workspace-table-card .static-table-frame { flex: 1 1 auto; min-height: 0; }
+.usage-workspace .workspace-table-viewport {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+@media (max-width: 1023px) {
+  .usage-workspace .workspace-table-card,
+  .usage-workspace .workspace-table-card > .workspace-body { flex: none; }
+  .usage-workspace .workspace-table-viewport { flex: none; overflow-x: auto; overflow-y: visible; }
+}
+
+/* Table viewports scroll inside their card. On document-scroll pages only the
+   horizontal axis scrolls; fixed-height list pages turn it into the body
+   scrollport (see the fixed-height section below). */
+.workspace-table-viewport {
+  min-width: 0;
+  height: auto !important;
+  max-height: none !important;
+  overflow-x: auto;
+  overflow-y: visible;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.image-task-embedded { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; }
 
 /* Every data-table filter row shares one control width. `.filter-bar` is the
-   row, `.filter-field` wraps exactly one control; action buttons stay outside
-   `.filter-field` so they keep their natural width. */
+   row, `.filter-field` keeps its label and control on one line; action
+   buttons stay outside `.filter-field` so they keep their natural width.
+   Desktop rows keep every condition on one line; narrow screens keep the
+   documented stacking. */
 .filter-bar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: var(--filter-gap);
+  min-width: 0;
 }
 
 /* Component boundaries do not create a separate wrapping lane. */
 .filter-bar--inline { display: contents; }
 .filter-actions {
   display: flex;
-  flex: 0 1 auto;
-  flex-wrap: wrap;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--filter-gap);
@@ -127,23 +258,89 @@
   margin-inline-start: auto;
 }
 .filter-pair { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.filter-pair > span { white-space: nowrap; }
-.filter-field > div { width: 100%; }
-.filter-field :where(.input, .select-trigger, .date-picker-trigger),
+.filter-pair > span { align-self: center; white-space: nowrap; }
+
+.filter-field {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  flex: 0 1 auto;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* The control keeps its shared width; the label sits inline before it. */
+.filter-field > div:not(.absolute) {
+  flex: 1 1 var(--filter-control-width);
+  min-width: 0;
+  width: auto;
+}
+.filter-field > .input,
+.filter-field > .select-trigger,
+.filter-field > .date-picker-trigger,
+.filter-field > .date-time-picker,
+.filter-field > .date-picker-input {
+  flex: 1 1 var(--filter-control-width);
+  min-width: 0;
+  width: auto;
+}
+.filter-field--search > div:not(.absolute) { flex-basis: var(--filter-search-width); }
+.filter-field--search > .input { flex-basis: var(--filter-search-width); }
+.filter-field--date > div:not(.absolute) { flex-basis: var(--filter-date-width); }
+.filter-field--date > .input { flex-basis: var(--filter-date-width); }
+.filter-field--date > .date-time-picker { flex-basis: var(--filter-date-width); }
+.filter-field > div.filter-field-static { flex: 0 0 auto; flex-basis: auto; width: auto; }
+
+.filter-field > .input-label {
+  display: block;
+  flex: 0 0 auto;
+  margin-bottom: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--surface-muted);
+  white-space: nowrap;
+}
+.filter-field > .input-label::after {
+  content: ':';
+}
+
+/* Keep action groups beside the single-line condition row. */
+.filter-bar > :not(.filter-field):not(.filter-bar--inline):not(.filter-pair) {
+  flex-shrink: 0;
+}
+.date-time-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: 0 0.625rem;
+  line-height: 18px;
+  border-radius: var(--surface-radius-control);
+  background-color: var(--surface-field);
+  border: 1px solid var(--surface-edge);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: all 200ms;
+}
+.date-time-trigger:focus-visible {
+  border-color: var(--primary-500, rgb(var(--console-accent-500, 79 70 229)));
+  outline: none;
+  box-shadow: 0 0 0 2px rgb(var(--console-accent-500, 79 70 229) / .3);
+}
+.date-time-trigger-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filter-field :where(.input, .select-trigger, .date-picker-trigger, .date-time-trigger),
 .filter-actions > .btn, .filter-actions > .relative > .btn {
   height: var(--filter-control-height, var(--control-height));
   min-height: var(--filter-control-height, var(--control-height));
 }
 
-.filter-field {
-  flex: 0 0 auto;
-  min-width: 0;
-}
-
 @media (min-width: 1024px) {
-  .filter-field { width: var(--filter-control-width); }
-  .filter-field--search { width: var(--filter-search-width); }
-  .filter-field--date { width: var(--filter-date-width); }
   /* Scoped so form controls elsewhere keep their own sizing. `:where` keeps
      this at zero specificity, letting a field opt out with its own width. */
   .filter-field :where(.input, .select-trigger, .date-picker-trigger, .date-time-picker, .date-picker-input) {
@@ -153,21 +350,19 @@
 
 /* Narrow screens stack full-width controls instead of squeezing them. */
 @media (max-width: 1023px) {
-  .filter-field { width: 100%; }
+  .filter-bar { flex-wrap: wrap; }
+  .filter-actions { flex-wrap: wrap; }
+  .filter-field { flex: 0 0 100%; width: 100%; }
+  .filter-field--search, .filter-field--date { flex-basis: 100%; }
   .filter-pair { width: 100%; justify-content: space-between; }
   .filter-pair > .filter-field { flex: 1; width: auto; }
+  .workspace-tab { padding-inline: 12px; }
 }
 
+/* legacy TablePageLayout scoped cell padding: horizontal 20px for table-slot pages. */
+.table-page-layout .table-scroll-container :is(th, td) { padding-inline: 1.25rem; }
+.table-page-layout .table-scroll-container .table-wrapper { scrollbar-gutter: stable; }
+
 @media (max-width: 1023px) {
-  .workspace-page, .workspace-body, .workspace-scroll, .workspace-stack {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    gap: var(--shell-zone-gap);
-  }
-  .workspace-page > *, .workspace-body > *, .workspace-scroll > *, .workspace-stack > * {
-    margin-top: 0;
-    margin-bottom: 0;
-  }
-  .workspace-tab { padding-inline: 12px; }
+  .table-page-layout .table-scroll-container table.record-table { flex: none; display: table; min-width: 100%; }
 }

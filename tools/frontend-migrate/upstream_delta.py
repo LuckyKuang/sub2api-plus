@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from frontend_migrate.cli import main
+from frontend_migrate.cli import wrapper_main
 
 if __name__ == "__main__":
-    raise SystemExit(main(["delta", *sys.argv[1:]]))
+    raise SystemExit(wrapper_main("delta", sys.argv[1:]))

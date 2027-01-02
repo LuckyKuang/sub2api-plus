@@ -1,6 +1,6 @@
 /**
  * Shared utility functions for payment order display.
- * Used by AdminOrderDetail, AdminOrderTable, AdminRefundDialog, AdminOrdersView, etc.
+ * Port of legacy components/payment/orderUtils.ts.
  */
 
 const STATUS_BADGE_MAP: Record<string, string> = {
@@ -29,7 +29,7 @@ export function canRefund(status: string): boolean {
   return REFUNDABLE_STATUSES.includes(status)
 }
 
-export function formatOrderDateTime(dateStr: string): string {
+export function formatOrderDateTime(dateStr: string | null | undefined): string {
   if (!dateStr) return '-'
   return new Date(dateStr).toLocaleString()
 }

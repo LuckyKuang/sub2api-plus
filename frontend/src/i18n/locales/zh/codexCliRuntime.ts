@@ -1,5 +1,7 @@
 export default {
   codexCliRuntime: {
+    bridge: '本地桥接',
+    defaultConfig: '默认配置',
     title: '官方 Codex CLI 运行环境',
     description: '审核的 CLI 版本跟随当前发行版的 Codex 默认出站身份版本。点击“安装 / 更新”后下载并校验对应版本。',
     taskHint: '运行环境就绪后，可开启桥接环境，并在 OpenAI OAuth 或 API Key 账号的新增或编辑页面配置“官方 Codex CLI”。',

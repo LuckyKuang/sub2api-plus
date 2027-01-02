@@ -1,0 +1,4 @@
+/* legacy scoped style for GroupOptionItem: bold the group name inside the badge. */
+.groupOptionItemBadge span.truncate {
+  font-weight: 600;
+}

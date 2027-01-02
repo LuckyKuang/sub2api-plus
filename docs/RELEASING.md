@@ -65,9 +65,36 @@ Before tag transfer, `release-cli publish` verifies the complete Environment
 and Tag ruleset policy. Both actions fail closed when an external prerequisite
 is absent.
 
+## Two-Stage PR Flow
+
+Changes land on `main` in two separate pull requests:
+
+1. **Ordinary PRs carry all feature, fix, dependency, documentation and
+   cleanup work.** Branch from the latest `origin/main` with a non-`release/*`
+   name (`fix/*`, `feat/*`, `docs/*`, ...), submit with
+   `python3 skills/push-cli/scripts/push_cli.py submit-pr`, wait for every
+   required PR check, and merge with a merge commit. Do not call
+   `release-cli promote-pr` for an ordinary PR: promotion accepts only a
+   `release/*` candidate or the deterministic finalization PR. Fix review or CI
+   failures on that ordinary PR and resubmit after any head or base change.
+2. **A `release/*` PR carries only release preparation metadata.** Create it
+   from the latest `origin/main` after the ordinary PRs are merged. Its diff
+   contains only `backend/cmd/server/VERSION`, the `ARG VERSION=` values in
+   `Dockerfile` and `backend/Dockerfile`, the new `planned` row in
+   `UPSTREAM.md`, the generated install/rollback/image examples from
+   `python3 tools/update_release_docs.py`, and `release-notes.md`. Never mix
+   feature, fix, dependency or documentation changes into a release PR; if a
+   release blocker is found, fix it in an ordinary PR merged to `main`, then
+   recreate or update the `release/*` branch from the new `origin/main` and
+   submit again. The release-candidate flow below (`submit-pr` with the full
+   profile, `promote-pr`, `validate`, `tag`, `publish`, `monitor`, `verify`,
+   `finalize`) starts only after those ordinary changes are already on `main`.
+
 ## Prepare the Release PR
 
-Start a `release/*` working branch from the latest `origin/main`, then:
+After the ordinary PRs are merged, start a `release/*` working branch from the
+latest `origin/main`. Keep the branch limited to the release preparation
+metadata below; do not include feature or fix changes. Then:
 
 1. Confirm the official upstream tag and commit.
 2. Update `backend/cmd/server/VERSION`.
@@ -142,6 +169,10 @@ Official commit: <40-character commit>
 ```
 
 ## Promote the Release PR
+
+Release-candidate promotion applies only to the preparation-only `release/*`
+PR; ordinary PRs merge through the repository's normal protected merge after
+required checks.
 
 CI coverage includes full frontend tests/build and native amd64/arm64 unit
 tests in pinned containers. This does not yet replace the required local proof;
@@ -326,10 +357,10 @@ Do not add a skip marker to the branch commit or ignore `UPSTREAM.md` globally.
 ## Distributed Packaging and Read-only Rehearsal
 
 The Release workflow captures one application SHA and verifies release provenance.
-It builds the Vue bundle and, for current dual-SPA sources, the React bundle once
-on the prepared runner, using the loaded validation image in a distinct disposable
-container, then compiles five targets on separate runners. The sole image script
-packages the verified Linux binaries; the publishing runner never recompiles the app.
+It builds the React production bundle once on the prepared runner, using the
+loaded validation image in a distinct disposable container, then compiles five
+targets on separate runners. The sole image script packages the verified Linux
+binaries; the publishing runner never recompiles the app.
 Only the real publisher has write permissions and enters the release Environment.
 Pricing comparisons run before external writes; immutable pricing uploads run
 last. Partial publication remains subject to the recovery rules below.

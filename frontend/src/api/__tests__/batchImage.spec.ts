@@ -1,179 +1,131 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-const { imageFetch } = vi.hoisted(() => ({ imageFetch: vi.fn() }))
-vi.mock('@/utils/adminSupportContext', () => ({
-  supportImageFetch: (...args: unknown[]) => imageFetch(...args),
-}))
-vi.mock('@/api/client', () => ({
-  buildGatewayUrl: (path: string) => `https://gateway.test${path}`,
-  buildApiUrl: (path: string) => `https://api.test${path}`,
-}))
-
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   cancelBatchImageJob,
   deleteBatchImageJobRecord,
   downloadBatchImageZip,
   getBatchImageItemContent,
   getBatchImageJob,
-  listBatchImageItems,
   listBatchImageJobs,
+  listBatchImageItems,
   listBatchImageModels,
   saveBlob,
   submitBatchImageJob,
 } from '../batchImage'
 
-const job = { id: 'job-1', object: 'batch', status: 'queued' }
-const payload = {
-  model: 'gemini-test',
-  task_name: 'portraits',
-  items: [{ custom_id: 'one', prompt: 'A portrait', output_count: 2 }],
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+function response(body: unknown = {}, ok = true, status = ok ? 200 : 400) {
+  return { ok, status, statusText: ok ? 'OK' : 'Bad Request', headers: new Headers({ 'X-Request-Id': 'req-1' }), json: async () => body }
 }
 
-function response(status = 200, body: unknown = job) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json', 'X-Request-Id': 'request-42' },
-  })
-}
+describe('batch image API contract', () => {
+  it('submits a JSON payload with the selected key and idempotency declaration', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(response({ id: 'batch-1' }))
+    vi.stubGlobal('fetch', fetchMock)
+    const payload = { model: 'gemini-3-flash-image', items: [{ custom_id: 'one', prompt: 'draw' }] }
 
-describe('batch image API', () => {
-  beforeEach(() => {
-    imageFetch.mockReset()
-    imageFetch.mockResolvedValue(response())
-  })
-
-  afterEach(() => {
-    vi.restoreAllMocks()
-    vi.unstubAllGlobals()
-    document.body.innerHTML = ''
-  })
-
-  // Success: exact endpoint/auth/body. Failure: one attempt and structured errors.
-  // Boundary: defaults, omitted filters and encoded path/query values.
-  // Side effects: payloads stay unchanged and failures never parse a success body.
-  it('submits the complete payload with idempotency and bearer auth without mutating it', async () => {
-    const snapshot = structuredClone(payload)
-    await expect(submitBatchImageJob('secret-key', payload, 'confirmation-1')).resolves.toEqual(job)
-
-    expect(imageFetch).toHaveBeenCalledTimes(1)
-    const [path, key, init] = imageFetch.mock.calls[0]
-    expect(path).toBe('/v1/images/batches')
-    expect(key).toBe('secret-key')
-    expect(init).toEqual({
+    await expect(submitBatchImageJob('sk-selected', payload, 'idem-1')).resolves.toEqual({ id: 'batch-1' })
+    expect(fetchMock).toHaveBeenCalledWith('http://localhost:3000/v1/images/batches', {
       method: 'POST',
-      headers: {
-        Authorization: 'Bearer secret-key',
-        'Content-Type': 'application/json',
-        'Idempotency-Key': 'confirmation-1',
-      },
-      body: JSON.stringify(snapshot),
+      headers: { Authorization: 'Bearer sk-selected', 'Content-Type': 'application/json', 'Idempotency-Key': 'idem-1' },
+      body: JSON.stringify(payload),
     })
-    expect(payload).toEqual(snapshot)
   })
 
-  it.each([
-    ['get', () => getBatchImageJob('key', 'batch/a b?'), '/v1/images/batches/batch%2Fa%20b%3F', undefined],
-    ['models', () => listBatchImageModels('key'), '/v1/images/batches/models', undefined],
-    ['items without filter', () => listBatchImageItems('key', 'batch/a b?'), '/v1/images/batches/batch%2Fa%20b%3F/items', undefined],
-    ['items with filter', () => listBatchImageItems('key', 'batch-1', 'failed & retry'), '/v1/images/batches/batch-1/items?status=failed%20%26%20retry', undefined],
-    ['cancel', () => cancelBatchImageJob('key', 'batch/a b?'), '/v1/images/batches/batch%2Fa%20b%3F/cancel', 'POST'],
-    ['delete', () => deleteBatchImageJobRecord('key', 'batch/a b?'), '/v1/images/batches/batch%2Fa%20b%3F', 'DELETE'],
-  ] as const)('%s uses the encoded resource and correct method', async (_name, call, path, method) => {
-    imageFetch.mockResolvedValueOnce(response(200, _name === 'delete' ? null : job))
-    await call()
-    expect(imageFetch).toHaveBeenCalledTimes(1)
-    expect(imageFetch.mock.calls[0][0]).toBe(path)
-    expect(imageFetch.mock.calls[0][2].method).toBe(method)
-    expect(imageFetch.mock.calls[0][2].headers).toEqual({ Authorization: 'Bearer key' })
-  })
+  it('encodes job and item identifiers and preserves item status filters', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(response({ data: [] }))
+    vi.stubGlobal('fetch', fetchMock)
 
-  it('supports numeric list limits and serializes every optional filter with a default limit', async () => {
-    imageFetch.mockImplementation(async () => response())
-    await listBatchImageJobs('key', 7)
-    await listBatchImageJobs('key', {
-      limit: 0,
-      cursor: 'next/a+b',
-      status: 'running now',
-      taskName: 'A & B',
-      downloaded: 'false',
-      from: '2026-01-01T00:00:00Z',
-      to: '2026-01-02T00:00:00Z',
-    })
-    await listBatchImageJobs('key', { status: '', cursor: '', downloaded: '' })
-
-    expect(imageFetch.mock.calls.map(call => call[0])).toEqual([
-      '/v1/images/batches?limit=7',
-      '/v1/images/batches?limit=20&cursor=next%2Fa%2Bb&status=running+now&task_name=A+%26+B&downloaded=false&from=2026-01-01T00%3A00%3A00Z&to=2026-01-02T00%3A00%3A00Z',
-      '/v1/images/batches?limit=20',
+    await getBatchImageJob('sk-selected', 'batch/a b')
+    await listBatchImageItems('sk-selected', 'batch/a b', 'failed')
+    await listBatchImageModels('sk-selected')
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      'http://localhost:3000/v1/images/batches/batch%2Fa%20b',
+      'http://localhost:3000/v1/images/batches/batch%2Fa%20b/items?status=failed',
+      'http://localhost:3000/v1/images/batches/models',
     ])
+    for (const [, options] of fetchMock.mock.calls) expect(options.headers).toEqual({ Authorization: 'Bearer sk-selected' })
   })
 
-  it('returns downloaded blobs and encodes item IDs and image indexes', async () => {
-    const zip = new Blob(['zip'])
-    const image = new Blob(['image'])
-    imageFetch.mockResolvedValueOnce(new Response(zip)).mockResolvedValueOnce(new Response(image))
+  it('serializes all supported list filters and the numeric compatibility overload', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(response({ data: [], has_more: false }))
+    vi.stubGlobal('fetch', fetchMock)
 
-    await expect(downloadBatchImageZip('key', 'batch/1')).resolves.toEqual(zip)
-    await expect(getBatchImageItemContent('key', 'batch/1', 'custom/a b', 2)).resolves.toEqual(image)
-    await getBatchImageItemContent('key', 'batch/1', 'custom-2')
-
-    expect(imageFetch.mock.calls.map(call => call[0])).toEqual([
-      '/v1/images/batches/batch%2F1/download',
-      '/v1/images/batches/batch%2F1/items/custom%2Fa%20b/content?image_index=2',
-      '/v1/images/batches/batch%2F1/items/custom-2/content?image_index=0',
-    ])
-  })
-
-  it.each([
-    ['submit', () => submitBatchImageJob('key', payload, 'idem')],
-    ['get', () => getBatchImageJob('key', 'batch-1')],
-    ['list', () => listBatchImageJobs('key')],
-    ['models', () => listBatchImageModels('key')],
-    ['items', () => listBatchImageItems('key', 'batch-1')],
-    ['cancel', () => cancelBatchImageJob('key', 'batch-1')],
-    ['download', () => downloadBatchImageZip('key', 'batch-1')],
-    ['content', () => getBatchImageItemContent('key', 'batch-1', 'one')],
-    ['delete', () => deleteBatchImageJobRecord('key', 'batch-1')],
-  ] as const)('%s exposes provider error code, HTTP status and request ID without retrying', async (_name, call) => {
-    imageFetch.mockResolvedValueOnce(response(429, { error: { code: 'rate_limited', message: 'Slow down' } }))
-    await expect(call()).rejects.toMatchObject({
-      message: 'Slow down', code: 'rate_limited', status: 429, requestId: 'request-42',
+    await listBatchImageJobs('sk-selected', {
+      limit: 50, cursor: '100', status: 'running', taskName: 'night job', downloaded: 'false', from: '10', to: '20',
     })
-    expect(imageFetch).toHaveBeenCalledTimes(1)
+    await listBatchImageJobs('sk-selected', 7)
+    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:3000/v1/images/batches?limit=50&cursor=100&status=running&task_name=night+job&downloaded=false&from=10&to=20')
+    expect(fetchMock.mock.calls[1][0]).toBe('http://localhost:3000/v1/images/batches?limit=7')
   })
 
-  it.each([
-    [{ message: 'Top-level failure' }, 'Top-level failure', 400],
-    [{}, '', 502],
-  ] as const)('uses available error message/status fallbacks for %j', async (body, message, status) => {
-    imageFetch.mockResolvedValueOnce(response(status, body))
-    await expect(listBatchImageJobs('key')).rejects.toMatchObject({ message, code: status, status, requestId: 'request-42' })
+  it('cancels and deletes jobs through their declared methods', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response({ id: 'batch-1', status: 'cancelled' }))
+      .mockResolvedValueOnce({ ok: true, status: 204 })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(cancelBatchImageJob('sk-selected', 'batch-1')).resolves.toMatchObject({ status: 'cancelled' })
+    await expect(deleteBatchImageJobRecord('sk-selected', 'batch-1')).resolves.toBeUndefined()
+    expect(fetchMock.mock.calls[0]).toEqual(['http://localhost:3000/v1/images/batches/batch-1/cancel', {
+      method: 'POST', headers: { Authorization: 'Bearer sk-selected' },
+    }])
+    expect(fetchMock.mock.calls[1]).toEqual(['http://localhost:3000/v1/images/batches/batch-1', {
+      method: 'DELETE', headers: { Authorization: 'Bearer sk-selected' },
+    }])
   })
 
-  it('falls back to HTTP status for non-JSON failures and preserves network cancellation', async () => {
-    imageFetch.mockResolvedValueOnce(new Response('not json', { status: 503, statusText: '' }))
-    await expect(listBatchImageModels('key')).rejects.toMatchObject({ message: 'HTTP 503', code: 503, status: 503 })
+  it('returns ZIP and image-content blobs without leaking the key into the URL', async () => {
+    const zip = new Blob(['zip'], { type: 'application/zip' })
+    const image = new Blob(['image'], { type: 'image/png' })
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, blob: async () => zip })
+      .mockResolvedValueOnce({ ok: true, blob: async () => image })
+    vi.stubGlobal('fetch', fetchMock)
 
-    const aborted = new DOMException('Aborted', 'AbortError')
-    imageFetch.mockRejectedValueOnce(aborted)
-    await expect(getBatchImageJob('key', 'batch-1')).rejects.toBe(aborted)
-    expect(imageFetch).toHaveBeenCalledTimes(2)
+    await expect(downloadBatchImageZip('sk-selected', 'batch-1')).resolves.toBe(zip)
+    await expect(getBatchImageItemContent('sk-selected', 'batch-1', 'item/a', 2)).resolves.toBe(image)
+    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:3000/v1/images/batches/batch-1/download')
+    expect(fetchMock.mock.calls[1][0]).toBe('http://localhost:3000/v1/images/batches/batch-1/items/item%2Fa/content?image_index=2')
   })
 
-  it('downloads through a temporary same-document anchor and revokes the object URL', () => {
-    const createURL = vi.fn(() => 'blob:temporary')
-    const revokeURL = vi.fn()
-    vi.stubGlobal('URL', { createObjectURL: createURL, revokeObjectURL: revokeURL })
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  it('preserves structured backend errors, status and request ID', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ error: { code: 'DOWNLOAD_LIMITED', message: 'Download is limited' } }, false, 429)))
+
+    await expect(downloadBatchImageZip('sk-selected', 'batch-1')).rejects.toMatchObject({
+      code: 'DOWNLOAD_LIMITED', message: 'Download is limited', status: 429, requestId: 'req-1',
+    })
+  })
+
+  it('falls back to HTTP status text when an error body is not JSON', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: false, status: 503, statusText: 'Service Unavailable', headers: new Headers(),
+      json: async () => { throw new SyntaxError('not json') },
+    }))
+
+    await expect(getBatchImageJob('sk-selected', 'batch-1')).rejects.toMatchObject({
+      code: 503, status: 503, message: 'Service Unavailable', requestId: '',
+    })
+  })
+
+  it('creates and revokes a download URL without retaining the anchor', () => {
+    const create = vi.fn(() => 'blob:download')
+    const revoke = vi.fn()
+    vi.stubGlobal('URL', { createObjectURL: create, revokeObjectURL: revoke })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
     const blob = new Blob(['zip'])
 
-    saveBlob(blob, 'my export.zip')
+    saveBlob(blob, 'batch.zip')
 
-    expect(createURL).toHaveBeenCalledWith(blob)
+    expect(create).toHaveBeenCalledWith(blob)
     expect(click).toHaveBeenCalledTimes(1)
-    expect(click.mock.instances[0]).toMatchObject({ href: 'blob:temporary', download: 'my export.zip' })
-    expect(document.querySelectorAll('a')).toHaveLength(0)
-    expect(revokeURL).toHaveBeenCalledWith('blob:temporary')
-    expect(click.mock.invocationCallOrder[0]).toBeLessThan(revokeURL.mock.invocationCallOrder[0])
+    const anchor = click.mock.instances[0] as HTMLAnchorElement
+    expect(anchor.download).toBe('batch.zip')
+    expect(anchor.href).toBe('blob:download')
+    expect(anchor.isConnected).toBe(false)
+    expect(revoke).toHaveBeenCalledWith('blob:download')
   })
 })

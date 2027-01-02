@@ -105,7 +105,7 @@ var pendingOrderStatuses = []string{
 
 // providerSensitiveConfigFields is the authoritative list of config keys that
 // are treated as secrets per provider. Must stay in sync with the frontend
-// definition at frontend/src/components/payment/providerConfig.ts
+// definition at frontend/src/features/payment/providerConfig.ts
 // (PROVIDER_CONFIG_FIELDS, fields with sensitive: true).
 //
 // Key matching is case-insensitive. Non-listed keys (e.g. appId, notifyUrl,

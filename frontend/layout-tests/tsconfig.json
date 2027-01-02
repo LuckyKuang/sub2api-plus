@@ -1,7 +1,4 @@
 {
-  "extends": "../tsconfig.json",
-  "compilerOptions": { "types": ["node", "vite/client"] },
-  "include": ["./**/*.ts", "./**/*.vue", "../src/vite-env.d.ts", "../src/types/global.d.ts"],
-  "exclude": [],
-  "references": []
+  "compilerOptions": { "target": "ES2022", "lib": ["ES2022", "DOM"], "module": "ESNext", "moduleResolution": "bundler", "strict": true, "noEmit": true, "types": ["node"] },
+  "include": ["./**/*.ts"]
 }

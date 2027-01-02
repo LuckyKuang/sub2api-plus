@@ -222,9 +222,9 @@ class OperationsTests(unittest.TestCase):
             )
         sweep.assert_called_once()
 
-    def test_cleanup_retains_current_vue_and_candidate_generations_only(self):
-        # Both mounts survive cleanup; stale candidate and Vue generations must
-        # not survive and cannot be mistaken for current dependency identity.
+    def test_cleanup_retains_only_the_current_generation(self):
+        # The single production generation survives cleanup; stale generations
+        # must not survive and cannot be mistaken for current dependency identity.
         with tempfile.TemporaryDirectory() as directory:
             cache_root = Path(directory) / ".cache" / "sub2api-validation"
             for generation in ("a" * 16, "b" * 16, "c" * 16):
@@ -236,11 +236,10 @@ class OperationsTests(unittest.TestCase):
                     runtime.Runtime("docker"),
                     image="sub2api-validation:" + "d" * 16,
                     cache_generation="a" * 16,
-                    frontend_react_generation="b" * 16,
                     capture=mock.Mock(return_value=""),
                     run_step=lambda name, command: None,
                 )
-            self.assertEqual({"a" * 16, "b" * 16},
+            self.assertEqual({"a" * 16},
                              {path.name for path in cache_root.iterdir()})
 
     def test_unicode_progress_survives_a_windows_legacy_console(self):
@@ -260,19 +259,15 @@ class OperationsTests(unittest.TestCase):
         def capture(command):
             commands.append(command)
             return "/home/fixture" if command[-2:] == ["printenv", "HOME"] else ""
-        mounts = runtime.cache_mounts(selected, root=ROOT, generation="a" * 16,
-                                      frontend_react_generation="b" * 16, capture=capture)
-        self.assertEqual(4, len(mounts))
+        mounts = runtime.cache_mounts(selected, root=ROOT, generation="a" * 16, capture=capture)
+        self.assertEqual(3, len(mounts))
         self.assertIn(("/home/fixture/.cache/sub2api-validation/" + "a" * 16 + "/frontend-node-modules",
                        "/home/fixture/source/frontend/node_modules"), mounts)
-        self.assertIn(("/home/fixture/.cache/sub2api-validation/" + "b" * 16 + "/frontend-react-node-modules",
-                       "/home/fixture/source/frontend-react/node_modules"), mounts)
-        candidate_mkdir = [command for command in commands
-                           if "mkdir" in command and any("frontend-react-node-modules" in str(item)
-                                                         for item in command)]
-        self.assertEqual(1, len(candidate_mkdir))
-        self.assertIn("/home/fixture/.cache/sub2api-validation/" + "b" * 16
-                      + "/frontend-react-node-modules", candidate_mkdir[0])
+        self.assertFalse(any("frontend-react" in target for _, target in mounts))
+        mkdir = [command for command in commands if "mkdir" in command]
+        self.assertEqual(1, len(mkdir))
+        self.assertIn("/home/fixture/.cache/sub2api-validation/" + "a" * 16
+                      + "/frontend-node-modules", mkdir[0])
 
     def test_package_store_cannot_fall_back_to_the_windows_source_disk(self):
         command = runtime.validation_run_command(
@@ -1050,20 +1045,19 @@ with mock.patch.object(output, '_lstat_regular', return_value=os.stat(sys.argv[1
             self.assertEqual(0, child.returncode, child.stderr.decode("utf-8", "replace"))
             self.assertTrue(stat.S_ISFIFO(os.lstat(fifo).st_mode))
 
-    def test_production_build_forces_fresh_compiler_state(self):
-        # The release audit reproduced an OOM hidden by an incremental build.
-        # Dependency caches may survive; the production compiler must run again.
+    def test_production_build_runs_fresh_typecheck_and_vite_build(self):
         import json
         package = json.loads((ROOT / "frontend/package.json").read_text())
-        self.assertIn("vue-tsc -b --force", package["scripts"]["build"])
+        self.assertEqual("sub2api-frontend", package["name"])
+        self.assertIn("tsc --noEmit", package["scripts"]["build"])
+        self.assertIn("vite build", package["scripts"]["build"])
+        self.assertIn("check:i18n", package["scripts"]["build"])
 
-    def test_pnpm_allows_only_required_dependency_build_scripts(self):
-        # pnpm 10 blocks dependency lifecycle scripts unless explicitly allowed.
+    def test_frontend_package_has_no_vue_toolchain(self):
+        import json
         package = json.loads((ROOT / "frontend/package.json").read_text())
-        self.assertCountEqual(
-            ["esbuild", "vue-demi"],
-            package["pnpm"]["onlyBuiltDependencies"],
-        )
+        dependencies = {**package.get("dependencies", {}), **package.get("devDependencies", {})}
+        self.assertFalse(any(name == "vue" or name.startswith(("vue-", "@vue/")) for name in dependencies))
 
     def test_changed_pr_inputs_cannot_publish_verified_proof(self):
         import json

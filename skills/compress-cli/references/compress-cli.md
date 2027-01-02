@@ -8,7 +8,7 @@ a compact index of normative rules, not a substitute for `CONTRIBUTING.md`,
 local OpenSpec change. OpenSpec implementation plans are untracked working
 artifacts; durable behavior belongs in the owning documentation and tests.
 
-This project uses Go, Vue, pnpm, repository-local Python CLIs, and platform
+This project uses Go, React, pnpm, repository-local Python CLIs, and platform
 validation containers.
 
 ## Format Contract
@@ -32,6 +32,14 @@ follow the field's storage or environment source. Deployment examples change
 when deployment configuration changes, not for every database or API field.
 Verify repository scripts and Make targets exist; native tool commands also
 require verified syntax, supported versions, and the correct execution context.
+
+Release preparation is a two-stage flow. Feature, fix, dependency and
+documentation changes merge to `main` through ordinary PRs first; a `release/*`
+branch starts from the latest `main` and contains only release preparation
+metadata (version files, `Dockerfile`/`backend/Dockerfile` build args, the
+`planned` `UPSTREAM.md` row, generated examples and `release-notes.md`).
+Ordinary PRs merge with a merge commit after required checks; `release-cli
+promote-pr` applies only to `release/*` candidates and finalization.
 
 Release consistency applies to one release artifact. Historical finalization
 uses its published tag and mapping independently of the current embedded

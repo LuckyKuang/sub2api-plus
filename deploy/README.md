@@ -907,7 +907,7 @@ Account templates are managed in the administrator UI or through the
 through `extra.tls_fingerprint_profile_id`. The historical
 `gateway.tls_fingerprint` YAML block has been removed: it is no longer decoded
 and cannot enable accounts or populate stored templates. See
-[TLS fingerprint compatibility](TLS_FINGERPRINT.md) for the transport contract
+[TLS fingerprint compatibility](../docs/TLS_FINGERPRINT.md) for the transport contract
 and the official-client baselines.
 
 Example template body for `POST /api/v1/admin/tls-fingerprint-profiles`:

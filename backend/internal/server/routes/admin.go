@@ -360,6 +360,8 @@ func registerUserManagementRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		users.GET("/:id/api-keys", h.Admin.User.GetUserAPIKeys)
 		users.GET("/:id/usage", h.Admin.User.GetUserUsage)
 		users.GET("/:id/balance-history", h.Admin.User.GetBalanceHistory)
+		users.GET("/:id/group-balances", h.Redeem.GetAdminUserGroupBalances)
+		users.POST("/group-balances/available", h.Redeem.GetAdminGroupBalancesAvailable)
 		users.POST("/:id/replace-group", h.Admin.User.ReplaceGroup)
 		users.GET("/:id/rpm-status", h.Admin.User.GetUserRPMStatus)
 		users.POST("/batch-concurrency", h.Admin.User.BatchUpdateConcurrency)
@@ -628,9 +630,6 @@ func registerSettingsRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpA
 	{
 		adminSettings.GET("", h.Admin.Setting.GetSettings)
 		adminSettings.PUT("", h.Admin.Setting.UpdateSettings)
-		adminSettings.GET("/frontend", h.Admin.Setting.GetFrontendSelection)
-		adminSettings.POST("/frontend/preference", h.Admin.Setting.SetFrontendPreference)
-		adminSettings.PUT("/frontend/default", h.Admin.Setting.SetFrontendDefault)
 		adminSettings.GET("/codex-error-messages", h.Admin.Setting.GetCodexErrorMessages)
 		adminSettings.PATCH("/codex-error-messages", h.Admin.Setting.PatchCodexErrorMessages)
 		adminSettings.GET("/appearance", h.Admin.Setting.GetConsoleAppearance)

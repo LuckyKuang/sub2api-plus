@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises } from '@vue/test-utils'
 import { bulkUpdate } from '../keys'
 
+const flushPromises = () => new Promise<void>(resolve => window.setTimeout(resolve, 0))
 const { put } = vi.hoisted(() => ({ put: vi.fn() }))
 vi.mock('../client', () => ({ apiClient: { put } }))
 

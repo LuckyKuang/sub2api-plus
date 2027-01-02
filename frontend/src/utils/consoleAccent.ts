@@ -1,8 +1,8 @@
-export const DEFAULT_CONSOLE_ACCENT = '#14b8a6'
+export const DEFAULT_CONSOLE_ACCENT = '#4f46e5'
 
 export const DEFAULT_CONSOLE_PALETTE = {
-  50: '#f0fdfa', 100: '#ccfbf1', 200: '#99f6e4', 300: '#5eead4', 400: '#2dd4bf',
-  500: DEFAULT_CONSOLE_ACCENT, 600: '#0d9488', 700: '#0f766e', 800: '#115e59', 900: '#134e4a', 950: '#042f2e'
+  50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 300: '#a5b4fc', 400: '#818cf8',
+  500: DEFAULT_CONSOLE_ACCENT, 600: '#4338ca', 700: '#3730a3', 800: '#312e81', 900: '#1e1b4b', 950: '#14123a'
 } as const
 
 export function normalizeConsoleAccent(value: unknown): string {
@@ -28,10 +28,10 @@ export function consolePrimaryColors(value: unknown, options: { alpha?: number; 
   // Match the theme's --surface-solid channels. The text itself stays opaque;
   // interpolating black/white text with the surface text can erase contrast at
   // intermediate alpha, even when both fully opaque endpoints are readable.
-  const surface = options.dark ? [38, 44, 45] : [248, 250, 249]
+  const surface = options.dark ? [36, 36, 36] : [255, 255, 255]
   // WCAG relative luminance: select the higher-contrast black/white foreground
   // after compositing the accent over the theme surface, then move the other
-  // gradient stop away from that foreground at the same alpha.
+  // secondary accent shade away from that foreground at the same alpha.
   const [red, green, blue] = palette[500]!.split(' ').map((channel, index) => {
     const srgb = (Number(channel) * alpha + surface[index]! * (1 - alpha)) / 255
     return srgb <= .04045 ? srgb / 12.92 : ((srgb + .055) / 1.055) ** 2.4

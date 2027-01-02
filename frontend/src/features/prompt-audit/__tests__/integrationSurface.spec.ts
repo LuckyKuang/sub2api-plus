@@ -1,46 +1,37 @@
 import { readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import en from '@/i18n/locales/en'
 import zh from '@/i18n/locales/zh'
 
-const here = dirname(fileURLToPath(import.meta.url))
-const read = (path: string) => readFileSync(resolve(here, path), 'utf8')
-const localeKeys = (value: unknown, prefix = ''): string[] => {
-  if (!value || typeof value !== 'object') return [prefix]
-  return Object.entries(value).flatMap(([key, child]) => localeKeys(child, prefix ? `${prefix}.${key}` : key)).sort()
-}
+const read = (path: string) => readFileSync(resolve(__dirname, path), 'utf8')
+const keys = (value: unknown, prefix = ''): string[] => !value || typeof value !== 'object' ? [prefix] : Object.entries(value).flatMap(([key, child]) => keys(child, prefix ? `${prefix}.${key}` : key)).sort()
 
-describe('Prompt Audit integration surface', () => {
-  it('registers an admin and risk-control guarded route', () => {
-    const router = read('../../../router/index.ts')
-    expect(router).toContain("path: '/admin/prompt-audit'")
-    const route = router.slice(router.indexOf("path: '/admin/prompt-audit'"), router.indexOf("path: '/admin/usage'"))
-    expect(route).toContain('requiresAuth: true')
-    expect(route).toContain('requiresAdmin: true')
-    expect(route).toContain('requiresRiskControl: true')
+describe('Prompt Audit React integration surface', () => {
+  it('registers Prompt Audit in the authenticated admin routes with risk-control metadata', () => {
+    const router = read('../../../router/index.tsx')
+    const route = router.slice(router.indexOf("route('/admin/prompt-audit'"), router.indexOf("route('/admin/usage'"))
+    expect(route).toContain("route('/admin/prompt-audit'")
+    expect(router).toContain('{ element: <Protected admin />, children: adminRoutes }')
+    expect(read('../../../router/pageMeta.ts')).toContain("'/admin/prompt-audit': { title: 'Prompt Audit', titleKey: 'admin.promptAudit.title', descriptionKey: 'admin.promptAudit.description', requires: 'riskControl' }")
   })
 
-  it('keeps the legacy content moderation route and adds both pages under an expand-only security group', () => {
-    const sidebar = read('../../../components/layout/AppSidebar.vue')
+  it('keeps both security pages under the expand-only security group', () => {
+    // The navigation tree lives in useSidebarNav, shared by the sidebar and the command palette.
+    const sidebar = read('../../../components/layout/useSidebarNav.ts')
     const group = sidebar.slice(sidebar.indexOf("path: '/admin/security-audit'"), sidebar.indexOf("path: '/admin/redeem'"))
     expect(group).toContain('expandOnly: true')
     expect(group).toContain("path: '/admin/risk-control'")
     expect(group).toContain("path: '/admin/prompt-audit'")
   })
 
-  it('keeps Prompt Audit locale trees symmetric and all operational controls named', () => {
-    expect(localeKeys(zh.admin.promptAudit)).toEqual(localeKeys(en.admin.promptAudit))
-    expect(zh.nav.securityAudit).toBeTruthy()
-    expect(en.nav.securityAudit).toBeTruthy()
-    const endpoint = read('../components/EndpointPool.vue')
-    const events = read('../components/EventWorkspace.vue')
-    expect(endpoint).toContain('aria-label')
-    expect(events).toContain('aria-label')
+  it('keeps locale trees symmetric and operational controls accessible', () => {
+    expect(keys(zh.admin.promptAudit)).toEqual(keys(en.admin.promptAudit))
+    expect(zh.nav.securityAudit).toBeTruthy(); expect(en.nav.securityAudit).toBeTruthy()
+    const endpoint = read('../components/EndpointPool.tsx')
+    const events = read('../components/EventWorkspace.tsx')
+    expect(endpoint).toContain('aria-label'); expect(events).toContain('aria-label')
     expect(events).toContain('overflow-x-auto')
-    // Query conditions now use the shared wrapping row; actual ordering,
-    // sizing and alignment are exercised by the Chromium layout suite.
     expect(events).toContain('event-filters-primary filter-bar')
     expect(events).toContain('event-filters-advanced filter-bar')
   })

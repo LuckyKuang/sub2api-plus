@@ -2,6 +2,11 @@ export default {
     ops: {
       title: '运维监控',
       description: '运维监控与排障',
+      toolbar: {
+        platform: '平台',
+        group: '分组',
+        timeRange: '时间范围'
+      },
       // Dashboard
       systemHealth: '系统健康',
       outputTps: '单次输出 TPS',
@@ -181,7 +186,8 @@ export default {
         endTime: '结束时间'
       },
       fullscreen: {
-        enter: '进入全屏'
+        enter: '进入全屏',
+        exit: '退出全屏'
       },
       diagnosis: {
         title: '智能诊断',

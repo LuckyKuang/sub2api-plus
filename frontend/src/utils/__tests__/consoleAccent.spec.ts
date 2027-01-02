@@ -12,7 +12,7 @@ describe('primary button colors', () => {
     { accent: '#ffff00', foreground: '#000000', end: '255 255 82' },
     { accent: '#000000', foreground: '#ffffff', end: '0 0 0' },
     { accent: '#000080', foreground: '#ffffff', end: '0 0 105' },
-    { accent: '#14b8a6', foreground: '#000000', end: '45 212 191' },
+    { accent: '#14b8a6', foreground: '#000000', end: '95 207 194' },
     { accent: '#757575', foreground: '#ffffff', end: '96 96 96' },
     { accent: '#767676', foreground: '#000000', end: '162 162 162' },
     { accent: '#0000FF', foreground: '#ffffff', end: '0 0 209' },
@@ -31,8 +31,8 @@ describe('primary button colors', () => {
     { accent: '#000000', dark: true, foreground: '#ffffff', end: '0 0 0' },
     { accent: '#000080', dark: false, foreground: '#000000', end: '82 82 169' },
     { accent: '#000080', dark: true, foreground: '#ffffff', end: '0 0 105' },
-    { accent: '#14b8a6', dark: false, foreground: '#000000', end: '45 212 191' },
-    { accent: '#14b8a6', dark: true, foreground: '#ffffff', end: '13 148 136' },
+    { accent: '#14b8a6', dark: false, foreground: '#000000', end: '95 207 194' },
+    { accent: '#14b8a6', dark: true, foreground: '#ffffff', end: '16 151 136' },
   ])('keeps labels opaque at 50% alpha for $accent (dark: $dark)', ({ accent, dark, foreground, end }) => {
     expect(consolePrimaryColors(accent, { alpha: .5, dark })).toEqual({ foreground, end })
   })
@@ -46,7 +46,7 @@ describe('primary button colors', () => {
 
   it.each([null, undefined, '', 'white', '#fff', '#12zz89', 'url(javascript:invalid)', 123])(
     'falls back atomically to the default accent for %s', value => {
-      expect(consolePrimaryColors(value)).toEqual({ foreground: '#000000', end: '45 212 191' })
+      expect(consolePrimaryColors(value)).toEqual({ foreground: '#ffffff', end: '67 56 202' })
     },
   )
 })

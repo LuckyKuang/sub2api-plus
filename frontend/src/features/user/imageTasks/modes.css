@@ -1,0 +1,79 @@
+.image-tasks-shell {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--shell-zone-gap, 16px);
+  min-height: 0;
+  min-width: 0;
+}
+
+/* Keep the active mode pane in the flex chain so the embedded table card
+   fills the remaining height and the pagination card stays pinned to the
+   container bottom instead of being pushed out by content height. */
+.image-tasks-shell > .card { flex: none; }
+.image-tasks-shell > .image-task-panel:not([hidden]) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.image-tasks-shell .mode-switcher { display: inline-flex; flex-shrink: 0; }
+.image-tasks-shell .mode-switcher-track {
+  display: inline-flex;
+  gap: 4px;
+  padding: 0;
+  max-width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.image-tasks-shell .mode-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 4px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--surface-radius-control);
+  color: var(--surface-muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: left;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.image-tasks-shell .mode-card:hover { background: var(--surface-hover); color: var(--surface-text); }
+.image-tasks-shell .mode-card-active {
+  border-color: rgb(var(--console-accent-500, 79 70 229) / 45%);
+  background-color: rgb(var(--console-accent-500, 79 70 229) / calc(.18 * var(--console-card-alpha, 1)));
+  box-shadow: 0 1px 3px rgb(0 0 0 / calc(.15 * var(--console-card-alpha, 1)));
+  color: var(--console-accent-readable, var(--surface-text));
+}
+.image-tasks-shell .mode-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+}
+.image-tasks-shell .mode-card-active .mode-card-icon {
+  background: transparent;
+  background-image: none;
+  color: inherit;
+}
+.image-tasks-shell .mode-card-title { font-size: 13px; font-weight: 600; line-height: 20px; white-space: nowrap; }
+
+@media (max-width: 639px) {
+  .image-tasks-shell :is(.mode-switcher, .mode-switcher-track) { width: 100%; }
+  .image-tasks-shell .mode-card { flex: 1 1 0%; justify-content: center; }
+}
+
+@media (max-width: 359px) {
+  .image-tasks-shell .mode-switcher-track { flex-direction: column; }
+}

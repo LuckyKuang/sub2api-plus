@@ -84,7 +84,7 @@ export function formatMonitorSuccessRateFromError(errorRate: number): string {
 export function scoreToBand(score: number | null | undefined): HealthScoreBand {
   if (score == null || Number.isNaN(score)) return 'unknown'
   const clamped = Math.max(0, Math.min(100, score))
-  // 0–100 → score0..score10 (11 stops for green→yellow→red gradient)
+  // 0–100 → score0..score10 (11 health score bands)
   const band = Math.round(clamped / 10)
   return `score${Math.max(0, Math.min(10, band))}` as HealthScoreBand
 }

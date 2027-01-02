@@ -53,7 +53,7 @@
 }
 
 .segmented-option:focus-visible {
-  outline: 2px solid rgb(var(--console-accent-500, 20 184 166) / 70%);
+  outline: 2px solid rgb(var(--console-accent-500, 79 70 229) / 70%);
   outline-offset: 1px;
 }
 
