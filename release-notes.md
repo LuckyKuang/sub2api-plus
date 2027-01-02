@@ -1,42 +1,30 @@
-Sub2API Plus v0.2.33+custom.001
+Sub2API Plus v0.2.33+custom.002
 
 ## Highlights
 
-- Selectively integrate official v0.2.33 across all seven provider families while retaining Plus identity precedence, canonical ingress auditing, strict credential-owner isolation and frozen billing.
-- Improve pre-output streaming failover, account-bound history recovery, Grok compact v2, signed Claude reasoning, audio conversion and Gemini/Antigravity grounding, signatures and usage accounting.
-- Add password-reset frontend URL allowlists, configurable account numeric inputs, Persistent reasoning-effort display and reliable payment fulfillment tracking.
+- Refresh the React console with a solid-color design system, rounded shell cards, inline labeled filters, consistent record tables, edge-inset columns and fixed bottom pagination.
+- Redesign the user dashboard (model distribution left / token trend right, platform breakdown left / recent usage right with equal height and internal scrolling), default both dashboards to today with hourly granularity, move granularity controls onto the Token Usage Trend and Recent Usage (Top 12) cards, and link granularity to range presets so This Month selects daily.
+- Add the admin group balance ledger endpoints (`GET /admin/users/:id/group-balances`, `POST /admin/users/group-balances/available`) with `users.balance.read` authorization and sensitive-read audit; add `subscription_plans.recommended` via migration 332 and expose it on public, checkout and admin plan APIs with an admin toggle.
+- Improve the profile overview (64px avatar, full-width metric cards aligned with group balances), API key endpoint latency probing, collapsible subscription history, the settings save dock, operations fullscreen, sidebar hover states and light-theme border contrast.
+- Codify the two-stage PR release flow (ordinary PRs merge to `main` first; `release/*` branches contain only release preparation metadata) and trim `UPSTREAM.md` to the most recent 10 release mappings.
 
-## Fixed
+## Changed
 
-- Reject refunds above the remaining credited amount before changing balances, orders or refund state.
-- Clamp accepted currency-tolerance discrepancies to the credited remainder so the balance clawback cannot exceed it.
-- Prevent a stale Claude usage query or its singleflight waiters from clearing a newer rate-limit generation.
-- Keep PAID/RECHARGING payment results polling through transient lookup failures; refresh the correct balance or subscription only after fulfillment.
-- Preserve the signed checkout's order ID for React polling fallback and isolate recovery state and late responses across result-route changes; distinguish signed and anonymous response types in both clients.
-- Correct reviewed payment case parity and document existing subscription fulfillment and isolated legacy CNY defaults.
-- Pass optional frontend-origin lists through every Compose deployment without shadowing YAML when unset.
-- Expose the new first-output switch budget, Alpha Search limits and trusted request-filtered relay list as optional Compose overrides without shadowing YAML.
-- Make Windows release finalization resumable across the required commit/push/WSL-pull boundary, without host-side validation or duplicate commits.
-- Update the React translation runtime/compiler and stale transitive dependency overrides to patched versions rather than suppressing dependency alerts.
-- Retain direct Images safety-refusal evidence without adding violations or penalties; dependency failures log only safe, correlated metadata.
-- Keep GitHub and registry credentials on the workflow host; validate source-bound offline provenance, pricing and OCI evidence in credential-free containers before host-only publication.
-
-- React account quota-count revocation now immediately disables scheduling for the confirmed credential owner instead of waiting for a list refresh.
-- React error-log queries preserve the default rolling 24-hour window and forward model/account/group filters; explicit date selection remains day-bounded.
+- Dark theme adopts WorkBuddy-style neutral surfaces (`#1f1f1f` canvas, `#242424` cards) while preserving custom background images; gradients are replaced with solid single-tone colors across buttons, charts, progress bars, logos and badges.
+- The administrator dashboard granularity selectors live on the Token Usage Trend and Recent Usage (Top 12) cards and share one state; the user dashboard labels its date picker with "Time Range:" and follows the same preset linkage.
+- API key endpoint rows show custom endpoint names in green, measure `/health` latency in the browser, show "Unreachable" only when the probe fails, and offer a refresh action.
+- Subscription history is collapsed by default and expands into a compact row list with a buy-again action.
+- Frontend dependency overrides updated for minimatch, ws and js-yaml advisories; stale `go.sum` entries removed by `go mod tidy`.
 
 ## Compatibility and migration
 
-- Migration 330 extends image-usage validation to 8K. Use the normal forward-only database migration flow; back up the database before upgrading.
-- Non-image upstream safety refusals now participate in violation counting by default. Review the existing exclusion setting if that policy is not desired; image_safety remains evidence-only.
-- Standalone /alpha/search defaults to a per-process, per-user concurrency limit of 3 with a 15-second bounded wait; 0 disables the dedicated limit. General Plus admission boundaries remain unchanged.
-- Password-reset frontend origins must match the configured allowlist. A persisted empty list explicitly overrides deployment defaults.
-- Antigravity streaming request bodies use gzip. Its manually pinned identity remains antigravity/hub/2.23.0 linux/amd64; upstream dynamic identity/version changes and automatic Codex synchronization are not imported.
-- New groups retain platform-default model candidates until accounts are bound. Existing Plus provider identity and tenant/session isolation contracts are unchanged.
+- Migration 331 switches the persisted legacy `frontend_default` value from Vue to React for existing deployments; an administrator may still set the global default back to Vue while the dual-SPA rollback window remains open.
+- Migration 332 adds `subscription_plans.recommended` and marks the first for-sale plan (ordered by `sort_order`, then `id`) as recommended to preserve the previous first-card ribbon. Existing plans otherwise stay unmarked until an administrator enables the toggle.
+- Use the normal forward-only database migration flow; back up the database before upgrading.
 
 ## Known issues
 
-- Process-level blue-green hot reload, the video_read relay and upstream pre-creation account-model expansion remain intentionally excluded.
-- Upstream first-output retries can cause additional provider usage; keep the default switch budget unless that trade-off is acceptable.
+- None.
 
 ## Upstream baseline
 

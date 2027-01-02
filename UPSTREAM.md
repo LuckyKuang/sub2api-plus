@@ -248,16 +248,15 @@ These identifiers describe the current source revision. The release mapping
 below records its publication status.
 
 ```text
-Git/GitHub: v0.2.33+custom.001
-Application: 0.2.33+custom.001
-GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.33-custom.001
+Git/GitHub: v0.2.33+custom.002
+Application: 0.2.33+custom.002
+GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.33-custom.002
 ```
 
 ## Release Mapping
 
 | Custom Release | Official Release | Official Commit | Status |
 | --- | --- | --- | --- |
-| `v0.2.26+custom.002` | `v0.2.26` | `9494105c7e350937a61bd78b3f913a5a10867f58` | published |
 | `v0.2.27+custom.001` | `v0.2.27` | `4f41f253f4422753ce7ba16f7ad7ab5d0bdf05e5` | published |
 | `v0.2.29+custom.001` | `v0.2.29` | `b0d97176144fddc6e860a011bb43e10397650165` | published |
 | `v0.2.29+custom.002` | `v0.2.29` | `b0d97176144fddc6e860a011bb43e10397650165` | published |
@@ -267,6 +266,7 @@ GHCR: ghcr.io/luckykuang/sub2api-plus:v0.2.33-custom.001
 | `v0.2.32+custom.002` | `v0.2.32` | `998890b2d8841464191cea06a297b27d39adb2f6` | published |
 | `v0.2.32+custom.003` | `v0.2.32` | `998890b2d8841464191cea06a297b27d39adb2f6` | published |
 | `v0.2.33+custom.001` | `v0.2.33` | `efc24fdc0bc22376cb0c5652960c4637269155b9` | published |
+| `v0.2.33+custom.002` | `v0.2.33` | `efc24fdc0bc22376cb0c5652960c4637269155b9` | planned |
 
 Older mapping rows and special statuses (`withdrawn`, `invalid`) remain in
 Git history and GitHub Releases. Published tags and artifacts are immutable;
