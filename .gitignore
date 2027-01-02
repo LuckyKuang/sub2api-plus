@@ -246,3 +246,6 @@ __pycache__/
 /plugins/
 .codebuddy/
 .openidea/
+
+# Playwright test artifacts
+frontend/test-results/
