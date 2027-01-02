@@ -9,6 +9,14 @@ reports the previous head after a push, the [submission tool](../skills/push-cli
 can briefly recheck the same open PR. A mismatch never authorizes proof or
 status publication.
 
+The release flow is two-stage: ordinary feature, fix, dependency and
+documentation PRs merge to `main` first under the focused impact profile (with
+conservative escalation), then a preparation-only `release/*` PR created from
+the latest `origin/main` runs the full profile and is promoted through
+release-cli. Ordinary PRs merge with a merge commit after required checks;
+`release-cli promote-pr` is not used for them. See
+[RELEASING.md](RELEASING.md#two-stage-pr-flow).
+
 ## Maintained check definitions
 
 [validation_scope.py](../tools/validation_scope.py) classifies the exact

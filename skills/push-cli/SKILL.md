@@ -82,6 +82,21 @@ no main-push validation runs. Release candidates reuse successful full PR-head
 evidence after verifying exact merge parents/tree, and finalization keeps its
 independent deterministic merge verification.
 
+## Two-Stage PR Flow
+
+Ordinary feature, fix, dependency and documentation changes land on `main`
+through an ordinary (non-`release/*`) pull request: run `submit-pr` (focused
+impact profile with conservative escalation), wait for every required PR check,
+and merge with a merge commit. `release-cli promote-pr` is not used for an
+ordinary PR; it accepts only `release/*` candidates and the deterministic
+finalization PR. A `release/*` branch is created from the latest `origin/main`
+after those PRs are merged and contains only release preparation metadata
+(version files, the `planned` `UPSTREAM.md` row, synchronized examples and
+`release-notes.md`). Never mix feature or fix changes into a release PR; fix a
+release blocker on an ordinary PR, merge it to `main`, then recreate or update
+the `release/*` branch from the new base and resubmit. See
+[RELEASING.md](../../docs/RELEASING.md#two-stage-pr-flow).
+
 ## Mandatory GitHub CLI Gate
 
 Every action requires an installed and authenticated GitHub CLI. Resolve the

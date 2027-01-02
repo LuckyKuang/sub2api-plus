@@ -33,6 +33,14 @@ when deployment configuration changes, not for every database or API field.
 Verify repository scripts and Make targets exist; native tool commands also
 require verified syntax, supported versions, and the correct execution context.
 
+Release preparation is a two-stage flow. Feature, fix, dependency and
+documentation changes merge to `main` through ordinary PRs first; a `release/*`
+branch starts from the latest `main` and contains only release preparation
+metadata (version files, `Dockerfile`/`backend/Dockerfile` build args, the
+`planned` `UPSTREAM.md` row, generated examples and `release-notes.md`).
+Ordinary PRs merge with a merge commit after required checks; `release-cli
+promote-pr` applies only to `release/*` candidates and finalization.
+
 Release consistency applies to one release artifact. Historical finalization
 uses its published tag and mapping independently of the current embedded
 version. Publication authorization covers release tags, Releases, and

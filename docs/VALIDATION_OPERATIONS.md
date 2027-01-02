@@ -8,6 +8,12 @@ full matrix for a `release/*` candidate. A new head or default-branch base
 requires a new proof. CI may run alongside local validation for the same
 candidate; neither result substitutes for the other.
 
+Release work follows the same two-stage flow: ordinary feature, fix,
+dependency and documentation PRs merge to `main` first using impact-scoped
+validation, then a preparation-only `release/*` PR created from the latest
+`origin/main` runs the full profile and is promoted through release-cli. See
+[RELEASING.md](RELEASING.md#two-stage-pr-flow).
+
 For a standalone complete check on a clean candidate, run
 `python3 skills/push-cli/scripts/push_cli.py check --profile full --serial`.
 Every local full run follows the shared inventory sequentially and stops on

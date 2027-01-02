@@ -545,7 +545,11 @@ python3 skills/push-cli/scripts/push_cli.py submit-pr
 `submit-pr` defaults to `profile=auto`. It requires the latest default-branch
 base, classifies the exact diff inside the validation container, and runs the
 impact-scoped matrix for an ordinary branch or the complete matrix for a
-`release/*` candidate. All checks run inside Colima Docker containers on macOS,
+`release/*` candidate. Ordinary branches merge to `main` with a merge commit
+after required checks; a `release/*` branch is a separate, preparation-only PR
+created from the latest `origin/main` and promoted through release-cli (see
+[RELEASING.md](docs/RELEASING.md#two-stage-pr-flow)). All checks run inside
+Colima Docker containers on macOS,
 Docker inside WSL2 Debian or Ubuntu on Windows, and Docker on Linux.
 Every full local matrix runs serially in inventory order, including automatic
 escalation and release candidates. Repository policy, packaging and deployment
@@ -728,8 +732,16 @@ and include:
 - Tests performed
 - Migration, configuration, documentation, and release-note impact
 
-Release publication is a separate maintainer action. A pull request must not
-create or move release tags.
+Release flow uses two pull requests. Feature, fix, dependency and
+documentation changes merge to `main` through ordinary PRs: after every
+required check passes, merge with a merge commit; `release-cli promote-pr`
+accepts only `release/*` candidates and the deterministic finalization PR. A
+`release/*` branch is then created from the latest `origin/main` and contains
+only release preparation metadata (version files, the `planned` `UPSTREAM.md`
+row, synchronized examples and `release-notes.md`); see
+[`docs/RELEASING.md`](docs/RELEASING.md#two-stage-pr-flow). Release publication
+is a separate maintainer action. A pull request must not create or move release
+tags.
 
 Never push `main` directly. The repository ruleset and local CLI must both
 require pull requests. A PR head or default-branch base change after

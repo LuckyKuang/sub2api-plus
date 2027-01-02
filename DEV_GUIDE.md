@@ -79,8 +79,11 @@ Colima Docker containers; on Linux, use Docker.
 Follow [`CONTRIBUTING.md`](CONTRIBUTING.md#development-checks) for the pinned
 toolchain, check selection, and validation-container cleanup requirements. Run
 the relevant checks while iterating; final PR submission uses the required
-impact-scoped proof, or the complete matrix for a release candidate. The commands
-below run inside that container.
+impact-scoped proof, or the complete matrix for a release candidate. Feature,
+fix, dependency and documentation changes merge to `main` through ordinary PRs
+before a preparation-only `release/*` PR is opened (see
+[`docs/RELEASING.md`](docs/RELEASING.md#two-stage-pr-flow)). The commands below
+run inside that container.
 
 Backend:
 

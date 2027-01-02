@@ -18,6 +18,17 @@ Run from the repository root with an explicit custom tag:
 
 ## Release Boundary
 
+Release work is two-stage. Feature, fix, dependency and documentation changes
+merge to `main` through ordinary PRs first (with a merge commit after required
+checks); `release-cli promote-pr` is not used for them. A `release/*` candidate
+branch starts from the latest `origin/main` and contains only release
+preparation metadata (version files, `Dockerfile`/`backend/Dockerfile` build
+args, the `planned` `UPSTREAM.md` row, generated examples and
+`release-notes.md`). Never mix functional changes into a release PR; if a
+release blocker is found, fix it on an ordinary PR merged to `main`, then
+recreate or update the release branch from the new base and resubmit. See
+[RELEASING.md](../../docs/RELEASING.md#two-stage-pr-flow).
+
 The release candidate must use a `release/*` branch (excluding
 `release/finalize-*`) and the `full` profile of `push-cli submit-pr`.
 Release-candidate `promote-pr` accepts an explicit open, non-draft,

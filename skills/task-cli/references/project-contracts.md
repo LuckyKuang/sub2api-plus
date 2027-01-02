@@ -77,8 +77,8 @@ Use the following owners only for operations within the user's request.
 | Operation | Owner and boundary |
 | --- | --- |
 | Create, update, compress or validate AGENTS.md rules | Use [compress-cli](../../compress-cli/SKILL.md). |
-| Push or submit a PR | Use [push-cli](../../push-cli/SKILL.md). Never push the default branch. Ordinary `push` provides no validation proof. Final submission uses `submit-pr` and the [CI profiles](../../../docs/CI_VALIDATION.md). Revalidate a changed base, head or affected scope. |
-| Release | Use [release-cli](../../release-cli/SKILL.md) and [release policy](../../../docs/RELEASING.md). Require explicit publication intent for tags, Releases and publication images. |
+| Push or submit a PR | Use [push-cli](../../push-cli/SKILL.md). Never push the default branch. Ordinary `push` provides no validation proof. Final submission uses `submit-pr` and the [CI profiles](../../../docs/CI_VALIDATION.md). Revalidate a changed base, head or affected scope. Ordinary feature, fix, dependency and documentation PRs merge to `main` with a merge commit after required checks; `release-cli promote-pr` is not used for them. |
+| Release | Use [release-cli](../../release-cli/SKILL.md) and [release policy](../../../docs/RELEASING.md). Require explicit publication intent for tags, Releases and publication images. Release preparation is a separate `release/*` PR from the latest `main` containing only version files, the planned `UPSTREAM.md` row, synchronized examples and `release-notes.md`; merge functional changes on ordinary PRs first. |
 | Deploy | Follow [deploy-cli](../../deploy-cli/SKILL.md) for an authorized target. |
 
 All remote GitHub operations use authenticated host `gh`. Stop that operation
