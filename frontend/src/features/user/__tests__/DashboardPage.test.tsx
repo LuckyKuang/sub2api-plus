@@ -1,6 +1,7 @@
 import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { formatDateLocalInput } from '@/utils/format'
 import { useAuthStore } from '@/stores/auth'
 import DashboardPage from '../DashboardPage'
 import { renderUser, testUser } from './helpers'
@@ -129,6 +130,52 @@ describe('Dashboard overview', () => {
     expect(mocks.stats).toHaveBeenCalledTimes(1)
     expect(mocks.trend).toHaveBeenCalledTimes(1)
     expect(mocks.quotas).toHaveBeenCalledTimes(1)
+  })
+
+  it('defaults to today with hourly granularity and labels the time range filter', async () => {
+    await renderUser(<DashboardPage />)
+    await screen.findByTestId('dashboard-charts-panel')
+    const today = formatDateLocalInput(new Date())
+    expect(mocks.trend).toHaveBeenCalledWith(expect.objectContaining({ start_date: today, end_date: today, granularity: 'hour' }))
+    expect(mocks.recent).toHaveBeenCalledWith(today, today)
+    const toolbar = document.querySelector<HTMLElement>('.dashboard-toolbar')!
+    expect(toolbar).toHaveTextContent('Time Range:')
+    expect(toolbar).toHaveTextContent('Today')
+    // Granularity lives on the trend card, not in the toolbar.
+    expect(toolbar).not.toHaveTextContent('Granularity')
+    expect(screen.getByText('Granularity')).toBeVisible()
+  })
+
+  it('syncs granularity with the selected date range and uses daily granularity for This Month', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 0, 2, 12, 0, 0))
+    try {
+      const u = userEvent.setup()
+      await renderUser(<DashboardPage />)
+      await screen.findByTestId('dashboard-charts-panel')
+      const pickPreset = async (label: string) => {
+        await u.click(document.querySelector<HTMLButtonElement>('.dashboard-toolbar .date-picker-trigger')!)
+        await u.click(screen.getByRole('button', { name: label }))
+        await u.click(screen.getByRole('button', { name: 'Apply' }))
+      }
+      // On the 2nd, This Month (1st..2nd) shares its days with Last 24 Hours;
+      // choosing This Month still selects daily granularity.
+      await pickPreset('This Month')
+      await waitFor(() => expect(mocks.trend).toHaveBeenLastCalledWith(expect.objectContaining({
+        start_date: '2026-01-01', end_date: '2026-01-02', granularity: 'day',
+      })))
+      expect(screen.getByRole('button', { name: 'This Month' })).toBeVisible()
+      await pickPreset('Last 7 Days')
+      await waitFor(() => expect(mocks.trend).toHaveBeenLastCalledWith(expect.objectContaining({
+        start_date: '2025-12-27', end_date: '2026-01-02', granularity: 'day',
+      })))
+      await pickPreset('Today')
+      await waitFor(() => expect(mocks.trend).toHaveBeenLastCalledWith(expect.objectContaining({
+        start_date: '2026-01-02', end_date: '2026-01-02', granularity: 'hour',
+      })))
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('loads group balances and renders them in the overview', async () => {

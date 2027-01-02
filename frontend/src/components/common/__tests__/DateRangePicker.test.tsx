@@ -125,6 +125,25 @@ describe('DateRangePicker', () => {
     expect(change).toHaveBeenCalledExactlyOnceWith({ startDate: '2026-10-23', endDate: '2026-10-24', preset: 'last24Hours' })
   })
 
+  it('keeps an overlapping preset label and active state when presets share the same calendar days', () => {
+    // On the 2nd, This Month (1st..2nd) and Last 24 Hours share the same dates.
+    vi.setSystemTime(new Date(2026, 9, 2, 12))
+    render(picker('2026-10-01', '2026-10-02'))
+    open()
+    fireEvent.click(within(panel()).getByText('This Month'))
+    expect(within(panel()).getByRole('button', { name: 'This Month' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(panel()).getByText('Apply'))
+    expect(change).toHaveBeenLastCalledWith({ startDate: '2026-10-01', endDate: '2026-10-02', preset: 'thisMonth' })
+    expect(trigger()).toHaveTextContent('This Month')
+    // Reopening keeps This Month active instead of the first matching preset.
+    open()
+    expect(within(panel()).getByRole('button', { name: 'This Month' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(panel()).getByText('Last 24 Hours'))
+    fireEvent.click(within(panel()).getByText('Apply'))
+    expect(change).toHaveBeenLastCalledWith({ startDate: '2026-10-01', endDate: '2026-10-02', preset: 'last24Hours' })
+    expect(trigger()).toHaveTextContent('Last 24 Hours')
+  })
+
   it('translates the open calendar without committing the draft', async () => {
     render(picker())
     open()

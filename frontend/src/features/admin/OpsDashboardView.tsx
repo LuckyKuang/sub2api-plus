@@ -224,18 +224,39 @@ export default function OpsDashboard() {
   })()
   const isFullscreenRef = useRef(isFullscreen)
   isFullscreenRef.current = isFullscreen
+  // Set while we are leaving browser fullscreen ourselves so the matching
+  // fullscreenchange event does not remove the query a second time.
+  const exitingFullscreenRef = useRef(false)
 
   function replaceRouteQuery(nextQuery: Record<string, any>) {
     void navigate(pathWithQuery(locationRef.current.pathname, nextQuery), { replace: true })
   }
 
   function exitFullscreen() {
+    if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+      exitingFullscreenRef.current = true
+      try {
+        const pending = document.exitFullscreen()
+        if (pending && typeof pending.catch === 'function') pending.catch(() => {})
+      } catch {
+        // The browser may reject leaving fullscreen without a user gesture.
+      }
+      window.setTimeout(() => { exitingFullscreenRef.current = false }, 400)
+    }
     const nextQuery = { ...queryRef.current }
     delete nextQuery[QUERY_KEYS.fullscreen]
     replaceRouteQuery(nextQuery)
   }
 
   function enterFullscreen() {
+    if (!document.fullscreenElement && typeof document.documentElement.requestFullscreen === 'function') {
+      try {
+        const pending = document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+        if (pending && typeof pending.catch === 'function') pending.catch(() => {})
+      } catch {
+        // Page-level fullscreen still applies when the browser API is unavailable.
+      }
+    }
     replaceRouteQuery({ ...queryRef.current, [QUERY_KEYS.fullscreen]: '1' })
   }
 
@@ -886,8 +907,37 @@ export default function OpsDashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showSettingsDialog])
 
+  // True fullscreen: hide the console shell (header, sidebar, mobile nav) so
+  // the dashboard fills the whole screen while the fullscreen query is active.
+  useEffect(() => {
+    document.documentElement.classList.toggle('ops-fullscreen', isFullscreen)
+    return () => {
+      document.documentElement.classList.remove('ops-fullscreen')
+    }
+  }, [isFullscreen])
+
+  // Leaving browser fullscreen (Escape, browser UI) also leaves the page-level
+  // fullscreen so the dashboard returns to the normal workspace layout.
+  useEffect(() => {
+    function handleFullscreenChange() {
+      if (!document.fullscreenElement && isFullscreenRef.current && !exitingFullscreenRef.current) {
+        const nextQuery = { ...queryRef.current }
+        delete nextQuery[QUERY_KEYS.fullscreen]
+        replaceRouteQuery(nextQuery)
+      }
+    }
+    document.addEventListener('fullscreenchange', handleFullscreenChange)
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   return (
     <>
+      {isFullscreen ? <button type="button" className="ops-fullscreen-exit" data-testid="ops-exit-fullscreen"
+        title={t('admin.ops.fullscreen.exit')} aria-label={t('admin.ops.fullscreen.exit')} onClick={exitFullscreen}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /></svg>
+        <span>{t('admin.ops.fullscreen.exit')}</span>
+      </button> : null}
       <div className={cls(isFullscreen ? 'flex min-h-screen flex-col justify-center bg-[var(--console-canvas)] text-[var(--surface-text)]' : '')}
               style={isFullscreen ? undefined : { display: 'contents' }}>
               <div className={cls([isFullscreen ? 'space-y-6 p-4 md:p-6' : 'workspace-page'])}>

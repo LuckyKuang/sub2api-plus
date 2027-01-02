@@ -1,11 +1,11 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { getMySubscriptions } from '@/api/subscriptions'
 import type { UserSubscription } from '@/types'
 import { Icon } from '@/components/common/Icon'
-import { DataTable } from '@/components/common/DataTable'
+import { PlatformIcon } from '@/components/common/PlatformIcon'
 import { cx } from '@/components/common/primitives'
 import { UserCardScroll } from '@/components/user/UserCardScroll'
 import { useAppStore } from '@/stores/app'
@@ -82,6 +82,7 @@ export default function SubscriptionsPage() {
   const serverUtcOffset = useAppStore(state => state.cachedPublicSettings?.server_utc_offset)
   const query = useQuery({ queryKey: userQueryKey('subscriptions', i18n.language), queryFn: getMySubscriptions })
   const loading = query.isPending
+  const [historyOpen, setHistoryOpen] = useState(false)
   const current = useMemo(() => (query.data || []).filter(item => item.status !== 'expired'), [query.data])
   const history = useMemo(() => (query.data || []).filter(item => item.status === 'expired').sort((a, b) => expirationTimestamp(b.expires_at) - expirationTimestamp(a.expires_at)), [query.data])
 
@@ -118,14 +119,12 @@ export default function SubscriptionsPage() {
     return tr('userSubscriptions.daysRemaining', { days }) + ` (${dateStr})`
   }
 
-  const historyColumns = [
-    { key: 'name', label: t('userSubscriptions.subscriptionName'), render: (row: UserSubscription) => <span className="font-medium [overflow-wrap:anywhere]">{row.group?.name || `Group #${row.group_id}`}</span> },
-    { key: 'platform', label: t('userSubscriptions.platform'), render: (row: UserSubscription) => <span className={cx('badge border', platformBadgeClass(row.group?.platform || ''))}>{platformLabel(row.group?.platform || '')}</span> },
-    { key: 'status', label: t('common.status'), render: () => <span className="badge badge-gray">{t('userSubscriptions.status.expired')}</span> },
-    { key: 'expires_at', label: t('userSubscriptions.expires'), render: (row: UserSubscription) => row.expires_at
-      ? <time className="tabular-nums surface-muted" dateTime={row.expires_at}>{formatDateTimeToMinute(row.expires_at)}</time>
-      : <span className="surface-muted">–</span> },
-  ]
+  const formatExpiredDate = (expiresAt: string | null): string => {
+    if (!expiresAt) return '–'
+    const date = new Date(expiresAt)
+    if (Number.isNaN(date.getTime())) return expiresAt
+    return date.toLocaleDateString(i18n.language.startsWith('zh') ? 'zh-CN' : 'en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+  }
 
   return <div className="workspace-page subscriptions-page">
     <UserCardScroll label={t('userSubscriptions.title')} data-testid="subscriptions-activity">
@@ -217,12 +216,36 @@ export default function SubscriptionsPage() {
         })}
       </section>}
 
-      {!loading && history.length > 0 && <section className="card workspace-shell space-y-2 p-3" aria-labelledby="subscription-history-title" data-testid="subscription-history">
-        <header className="flex flex-wrap items-baseline justify-between gap-2 px-1">
-          <h3 id="subscription-history-title" className="text-sm font-semibold">{t('userSubscriptions.historyTitle')}</h3>
-          <span className="text-xs tabular-nums surface-muted">{t('userSubscriptions.count', { count: history.length })}</span>
-        </header>
-        <DataTable<UserSubscription> columns={historyColumns} data={history} stickyFirstColumn={false} rowKey="id" />
+      {!loading && history.length > 0 && <section className="card workspace-shell subscription-history-card" aria-labelledby="subscription-history-title" data-testid="subscription-history">
+        <button type="button" className="subscription-history-toggle" aria-expanded={historyOpen} aria-controls="subscription-history-list"
+          onClick={() => setHistoryOpen(open => !open)}>
+          <span className="subscription-history-toggle-title">
+            <span id="subscription-history-title">{t('userSubscriptions.historyTitle')}</span>
+            <span className="subscription-history-count">{history.length}</span>
+          </span>
+          <svg className="subscription-history-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        </button>
+        {historyOpen && <div id="subscription-history-list" className="subscription-history-list">
+          {history.map(item => {
+            const platform = item.group?.platform || ''
+            const platformClass = platform.replace(/[^a-z0-9_-]/gi, '').toLowerCase()
+            return <div key={item.id} className="subscription-history-item" data-testid="subscription-history-item">
+              <div className="subscription-history-main">
+                <span className={cx('subscription-history-icon', platformClass && `is-${platformClass}`)}>
+                  <PlatformIcon platform={platform} size="sm" />
+                </span>
+                <div className="min-w-0">
+                  <p className="subscription-history-name">{item.group?.name || `Group #${item.group_id}`}</p>
+                  <p className="subscription-history-sub">{t('userSubscriptions.expiredOn', { date: formatExpiredDate(item.expires_at) })}</p>
+                </div>
+              </div>
+              <button type="button" className="subscription-history-buy"
+                onClick={() => navigate({ pathname: '/purchase', search: `?tab=subscription&group=${encodeURIComponent(String(item.group_id))}` })}>
+                {t('userSubscriptions.buyAgain')}
+              </button>
+            </div>
+          })}
+        </div>}
       </section>}
     </UserCardScroll>
   </div>

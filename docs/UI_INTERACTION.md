@@ -79,7 +79,21 @@ edges, with any scrollbar outside the card column. Performance metrics use a per
 with four bordered inner cards and the single Performance heading. The platform
 breakdown remains a separate card with a 16px gap. Date controls and
 refresh remain available; chart dates do not change the semantics of today's KPI
-cards.
+cards. Both dashboards default to today's range with hourly granularity. The
+granularity selector lives on the chart cards instead of the top toolbar: on the
+administrator dashboard it sits in the Token Usage Trend card header and the
+Recent Usage (Top 12) card header (sharing one selection), and on the user
+dashboard it floats in the top-right corner of the Token Usage Trend card. The
+user dashboard labels the date picker with "Time Range:". Changing the date
+range re-syncs granularity on both dashboards: ranges of one day or less use
+hourly granularity, longer ranges use daily granularity, and "This Month" always
+selects daily granularity even when its calendar span is one day or less (the
+chosen preset stays active and labelled when presets share the same dates, such
+as This Month and Last 24 Hours on the 2nd). On the user dashboard the model
+distribution card sits on the left and the Token Usage Trend card on the right;
+the platform breakdown card sits on the left and recent usage on the right on
+one shared row, matching the recent card's height while the platform grid
+scrolls internally when more platforms exist than fit.
 On administrator desktop windows shorter than 800px, KPI cards share a horizontally scrolling
 row so the charts retain usable height. All KPI cards remain available; phone
 layouts keep their natural vertical flow.
@@ -172,10 +186,12 @@ natural page scrolling without transparent sticky cards overlapping content.
 
 My Subscriptions paginates nine current subscriptions between aligned fixed
 header and bottom cards. The card grid ranges from one column on phones to four
-on wide desktops. Subscription History sits below the current cards and pages
-expired subscriptions independently, nine at a time, with the most recent
-expiration first. History shows the subscription name, platform, status and
-expiration time. Usage and renewal controls appear in the current section.
+on wide desktops. Subscription History sits below the current cards and is
+collapsed by default: its header shows the title with the expired count and a
+chevron, and clicking it expands the ended subscriptions (most recent expiration
+first) without pagination. Each expanded row shows the platform icon, the
+subscription name, "Expired · Ended <date>" and a buy-again action. Usage and
+renewal controls appear in the current section.
 
 Redeem pairs the balance and redemption form in aligned cards, followed by
 four guide cards. Affiliate keeps
@@ -225,9 +241,13 @@ Their horizontally scrolling navigation and the independently scrolling form
 body retain keyboard navigation, hidden drafts and the existing save interface.
 The email test controls wrap on narrow screens. Operations fullscreen uses the
 shared canvas and text palette while retaining its dedicated fullscreen layout.
-The operations view owns shared presentation independently of AppShell, so
-entering fullscreen retains its palette when that layout unmounts; exiting
-fullscreen and leaving the route preserve the normal presentation lifecycle.
+Entering fullscreen requests the browser Fullscreen API and hides the console
+shell (header, sidebar and mobile bottom navigation) so the dashboard fills the
+screen; a floating exit control stays at the top-right, and leaving browser
+fullscreen (Escape or browser UI) also removes the fullscreen query. The
+operations view owns shared presentation independently of AppShell, so entering
+fullscreen retains its palette when that layout unmounts; exiting fullscreen and
+leaving the route preserve the normal presentation lifecycle.
 
 Cards, nested sections, inputs, buttons, Select triggers, menus and dialogs use
 solid theme fills with their existing edges, soft shadows, highlights and focus
@@ -273,7 +293,11 @@ cards are borderless surfaces (no outer border, top rail or recommended ring);
 the recommended card keeps its glow and a badge pairing the sparkles icon with
 a same-size `推荐`/`Recommended` wordmark. Brand logos render as bare
 icons without a frame, background, radius or shadow. Redeem and Profile fill
-the workspace width on desktop like the other workspace pages.
+the workspace width on desktop like the other workspace pages. The profile
+overview uses a 64px avatar and its three metric cards (account balance,
+concurrency limit, member since) span the full content width like the
+group-balances card below, with the icon and label on the left and the value
+right-aligned on the same row.
 Badges and status
 tags use pill radius (`--surface-radius-pill`, 9999px); avatars, dots, switches,
 progress tracks and spinners are the other full-radius shapes.
@@ -287,7 +311,11 @@ bottom corners; changing the background must never repaint square outer corners.
 Do not add global overflow clipping: inline overlays must still escape cards,
 and explicit table/body scroll containers keep ownership of scrolling. The API
 endpoint copy hint is click-only feedback: hidden until the endpoint is copied,
-then shown briefly and dismissed automatically.
+then shown briefly and dismissed automatically. Custom endpoint names use the
+green accent. Each endpoint shows a browser `/health` timing badge: a green dot
+with the measured milliseconds when reachable, and a red dot with "Unreachable"
+only when the probe fails or times out; a refresh control re-runs the probes and
+a hint explains that the reading does not represent model response speed.
 
 Right-side details are floating cards inset from every viewport edge, including
 safe areas. Their height excludes the top/bottom shell insets and their width
@@ -549,9 +577,10 @@ update the cell or its cache, report an error, or settle its busy state. Passive
 reads and active probes share this ordering; switching accounts discards the
 previous account's displayed quota and pending results.
 An active probe also supersedes outstanding list-batch results for that account.
-Settings use a floating save dock with reserved content space, responsive
-placement and existing permissions;
-the dock does not restore the removed TTFT setting.
+Settings use a save bar spanning the content column at the bottom of the form:
+a neutral card-colored strip with a hint on the left and the primary save
+action on the right, responsive placement and existing permissions;
+the bar does not restore the removed TTFT setting.
 `useAutoRefresh` coalesces pending work, pauses while hidden/offline, resumes once,
 honors seconds/date `Retry-After`, and uses jittered exponential backoff capped
 at 300 seconds. Callers must return the actual pending promise. Poll errors keep
@@ -702,7 +731,13 @@ proxy, dialog and button styles use these same tokens. New controls must retain
 their integrated search, checkbox, focus, error and disabled behavior.
 
 The light theme's solid surface is `#ffffff` on the `#f4f5fb` canvas; inset
-sections use `#f8f9fe`. The dark theme uses WorkBuddy-style neutral surfaces:
+sections use `#f8f9fe`. Light outlines are deliberately darker so card frames,
+table row dividers, field borders, badge rims and floating panels stay visible
+on white surfaces and background images: `--surface-edge` is
+`rgb(203 209 230)`, `--surface-edge-strong` and `--console-control-edge` are
+`rgb(176 184 214)`, fields use `--surface-field-edge` (`rgb(188 196 222)`,
+hover `rgb(148 158 194)`), gray badges add an inset rim and colored outlined
+badges follow the label color at 50% in light mode. The dark theme uses WorkBuddy-style neutral surfaces:
 `#242424` cards on the `#1f1f1f` canvas, `#292929` inset sections, `#2e2e2e`
 hover, translucent white edges (`14%`, strong `22%`), `#ffffff` primary text
 and `#a6a6a6` secondary text. The dark Tailwind `dark-*` scale mirrors these

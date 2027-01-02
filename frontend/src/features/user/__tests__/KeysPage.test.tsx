@@ -197,18 +197,20 @@ describe('KeysPage (1:1 legacy view)', () => {
   it('opens a key test modal and sends exactly one selected-model request', async () => {
     const u = userEvent.setup()
     vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ choices: [{ message: { content: 'hello from model' } }] }), { status: 200, headers: { 'Content-Type': 'application/json', 'X-Request-ID': 'req-1' } }))
+    // Endpoint latency probes also use fetch; count only model requests here.
+    const modelRequests = () => vi.mocked(fetch).mock.calls.filter(call => !String(call[0]).endsWith('/health'))
     await renderUser(<KeysPage />)
     const row = (await screen.findByText('Primary')).closest('tr')!
     await screen.findByTestId('keys-endpoint-bar')
     await u.click(within(row).getByTestId('test-key-action'))
-    expect(fetch).not.toHaveBeenCalled()
+    expect(modelRequests()).toHaveLength(0)
     await screen.findByTestId('key-test-endpoint')
     await u.click(screen.getByTestId('key-test-start'))
     expect(await screen.findByTestId('key-test-result')).toHaveTextContent('Test passed')
     expect(screen.getByTestId('key-test-output-text')).toHaveTextContent('hello from model')
-    expect(fetch).toHaveBeenCalledTimes(1)
-    expect(vi.mocked(fetch).mock.calls[0][0]).toBe('https://api.example.com/v1/chat/completions')
-    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body))).toEqual(expect.objectContaining({ model: 'gpt-test', stream: false }))
+    expect(modelRequests()).toHaveLength(1)
+    expect(modelRequests()[0]![0]).toBe('https://api.example.com/v1/chat/completions')
+    expect(JSON.parse(String(modelRequests()[0]![1]?.body))).toEqual(expect.objectContaining({ model: 'gpt-test', stream: false }))
   })
 
   it('keeps the key and confirmation dialog visible when deletion is forbidden', async () => {

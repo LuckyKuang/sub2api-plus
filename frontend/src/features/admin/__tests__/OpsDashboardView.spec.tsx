@@ -316,6 +316,50 @@ describe('OpsDashboardView lifecycle', () => {
     expect(screen.getByTestId('openai-token-stats')).toBeInTheDocument()
   })
 
+  // Fullscreen: the browser Fullscreen API and the fullscreen query stay in
+  // sync; the console shell hides through html.ops-fullscreen and a floating
+  // control leaves fullscreen.
+  it('requests browser fullscreen, toggles the shell-hiding class and exits from the floating button or fullscreenchange', async () => {
+    const requestFullscreen = vi.fn().mockResolvedValue(undefined)
+    const exitFullscreen = vi.fn().mockResolvedValue(undefined)
+    let fullscreenElement: Element | null = null
+    Object.defineProperty(document.documentElement, 'requestFullscreen', { configurable: true, value: requestFullscreen })
+    Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exitFullscreen })
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fullscreenElement })
+    try {
+      const view = render(<OpsDashboardView />)
+      await screen.findByTestId('dashboard-header')
+      fireEvent.click(screen.getByRole('button', { name: 'enter fullscreen' }))
+      expect(requestFullscreen).toHaveBeenCalledWith({ navigationUI: 'hide' })
+      expect(runtime.replace).toHaveBeenCalledWith('/admin/ops?fullscreen=1', { replace: true })
+
+      act(() => { routeStore.set({ fullscreen: '1' }) })
+      await waitFor(() => expect(document.documentElement.classList.contains('ops-fullscreen')).toBe(true))
+      const exitButton = screen.getByTestId('ops-exit-fullscreen')
+      expect(exitButton).toHaveTextContent('admin.ops.fullscreen.exit')
+
+      // Browser-level exit (Escape or browser UI) also leaves page fullscreen.
+      fullscreenElement = null
+      act(() => { document.dispatchEvent(new Event('fullscreenchange')) })
+      await waitFor(() => expect(runtime.replace).toHaveBeenLastCalledWith('/admin/ops', { replace: true }))
+
+      // The floating control exits browser fullscreen and removes the query.
+      fullscreenElement = document.documentElement
+      fireEvent.click(exitButton)
+      expect(exitFullscreen).toHaveBeenCalled()
+      expect(runtime.replace).toHaveBeenLastCalledWith('/admin/ops', { replace: true })
+
+      act(() => { routeStore.set({}) })
+      await waitFor(() => expect(document.documentElement.classList.contains('ops-fullscreen')).toBe(false))
+      view.unmount()
+      expect(document.documentElement.classList.contains('ops-fullscreen')).toBe(false)
+    } finally {
+      delete (document.documentElement as unknown as Record<string, unknown>).requestFullscreen
+      delete (document as unknown as Record<string, unknown>).exitFullscreen
+      delete (document as unknown as Record<string, unknown>).fullscreenElement
+    }
+  })
+
   // Palette ownership: fullscreen entry/exit and route unmount keep the shared theme attribute consistent.
   it('retains the shared palette through fullscreen entry, exit and route unmount', async () => {
     const view = render(<OpsDashboardView />)

@@ -9729,6 +9729,10 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                   </div>
                   {(activeTab !== 'backup' && activeTab !== 'imageTasks') ? <div className="settings-save-dock"
                     data-test="settings-save-bar">
+                    <span className="settings-save-hint">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
+                      <span>{t("admin.settings.saveHint")}</span>
+                    </span>
                     <button className="btn btn-primary" type="submit" disabled={saving || loadFailed}>
                       {saving ? <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>

@@ -20,6 +20,14 @@
   padding: 12px 16px;
 }
 .admin-dashboard .dashboard-resource-card .kpi-icon { width: 28px; height: 28px; }
+.admin-dashboard .dashboard-token-trend-full > .section-head { align-items: center; }
+.admin-dashboard .dashboard-token-trend-full > .section-head > .section-head-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.admin-dashboard .dashboard-user-trend-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 @media (min-width: 1024px) {
   .admin-dashboard .dashboard-overview { padding: 12px 14px; }
   .admin-dashboard .dashboard-charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--shell-gap); }

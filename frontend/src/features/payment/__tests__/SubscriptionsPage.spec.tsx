@@ -49,16 +49,47 @@ describe('SubscriptionsPage observable state', () => {
 
   it('separates expired subscriptions into newest-first history without renewal actions', async () => {
     api.list.mockResolvedValue([
-      { ...subscription, id: 2, status: 'expired', expires_at: '2026-10-01T00:00:00Z' },
-      { ...subscription, id: 3, status: 'expired', expires_at: '2026-12-01T00:00:00Z' },
+      { ...subscription, id: 2, status: 'expired', expires_at: '2026-10-01T00:00:00Z', group: { ...subscription.group, id: 2, name: 'Older plan' } },
+      { ...subscription, id: 3, status: 'expired', expires_at: '2026-12-01T00:00:00Z', group: { ...subscription.group, id: 3, name: 'Newer plan' } },
     ])
     mount()
     const history = await screen.findByTestId('subscription-history')
-    expect(Array.from(history.querySelectorAll('time')).map(time => time.getAttribute('datetime'))).toEqual([
-      '2026-12-01T00:00:00Z', '2026-10-01T00:00:00Z',
+    const toggle = history.querySelector<HTMLButtonElement>('.subscription-history-toggle')!
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(history.querySelectorAll('[data-testid="subscription-history-item"]')).toHaveLength(0)
+    fireEvent.click(toggle)
+    const items = history.querySelectorAll('[data-testid="subscription-history-item"]')
+    expect(Array.from(items).map(item => item.querySelector('.subscription-history-name')?.textContent)).toEqual([
+      'Newer plan', 'Older plan',
     ])
-    expect(screen.getAllByText('userSubscriptions.status.expired')).toHaveLength(2)
+    expect(items[0]).toHaveTextContent('userSubscriptions.expiredOn')
+    expect(items[0]).toHaveTextContent('userSubscriptions.buyAgain')
     expect(screen.queryByRole('button', { name: 'payment.renewNow' })).not.toBeInTheDocument()
+  })
+
+  it('collapses history by default and toggles the ended list with a buy-again action', async () => {
+    api.list.mockResolvedValue([{
+      ...subscription, id: 3, group_id: 33, status: 'expired', expires_at: '2026-12-01T00:00:00Z',
+      group: { ...subscription.group, id: 33, name: 'Ended plan', platform: 'openai' },
+    }])
+    mount()
+    const history = await screen.findByTestId('subscription-history')
+    const toggle = history.querySelector<HTMLButtonElement>('.subscription-history-toggle')!
+    expect(history.querySelector('.subscription-history-count')).toHaveTextContent('1')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(history.querySelector('#subscription-history-list')).toBeNull()
+
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const item = history.querySelector<HTMLElement>('[data-testid="subscription-history-item"]')!
+    expect(item).toHaveTextContent('Ended plan')
+    expect(item).toHaveTextContent('userSubscriptions.expiredOn')
+    fireEvent.click(within(item).getByRole('button', { name: 'userSubscriptions.buyAgain' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/purchase?tab=subscription&group=33')
+
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(history.querySelector('#subscription-history-list')).toBeNull()
   })
 
   it('reports a failed read once and leaves no active or historical subscription records', async () => {
@@ -89,7 +120,9 @@ describe('SubscriptionsPage observable state', () => {
       { ...subscription, id: 28, group_id: 28, status: 'expired', expires_at: '2026-10-01T00:00:00Z', group: { ...subscription.group, id: 28, name: 'Plan 28' } },
     ])
     await act(async () => { await client.invalidateQueries({ queryKey: ['user'] }) })
-    expect(await screen.findByTestId('subscription-history')).toHaveTextContent('Plan 28')
+    const history = await screen.findByTestId('subscription-history')
+    fireEvent.click(history.querySelector('.subscription-history-toggle')!)
+    expect(history).toHaveTextContent('Plan 28')
     expect(screen.getAllByTestId('subscription-card')).toHaveLength(27)
     expect(document.querySelector('.pagination-desktop')).toBeNull()
     expect(screen.getByTestId('location')).toHaveTextContent('/purchase?tab=subscription&group=28')

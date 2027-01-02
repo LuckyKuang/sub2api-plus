@@ -1,8 +1,12 @@
 :root {
   --console-accent-readable: rgb(var(--console-accent-700, 55 48 163));
-  --console-control-edge: rgb(211 215 236);
-  --console-control-hover-edge: rgb(160 165 192);
-  --surface-edge-strong: rgb(211 215 236);
+  --console-control-edge: rgb(176 184 214);
+  --console-control-hover-edge: rgb(128 138 176);
+  --surface-edge-strong: rgb(176 184 214);
+  /* Field and badge outlines stay readable on light surfaces: the previous
+     gray-200 tint disappeared against white cards and background images. */
+  --surface-field-edge: rgb(188 196 222);
+  --surface-field-edge-hover: rgb(148 158 194);
 
   /* ---- Shell layout tokens (ui-ux-layout-rewrite) -------------------------
      Centered container (1800 on both portals) + brand | top bar row +
@@ -73,7 +77,7 @@
   /* Outlines remain visible even when all surface fills are transparent. The
      frame is the only separator once card fills sit this close to the canvas,
      so it keeps enough alpha to read as an edge rather than a stain. */
-  --surface-edge: rgb(230 232 244);
+  --surface-edge: rgb(203 209 230);
   --surface-shadow: 0 1px 2px rgb(20 22 43 / calc(.04 * var(--console-card-alpha, 1))), 0 14px 34px -22px rgb(20 22 43 / calc(.22 * var(--console-card-alpha, 1)));
   --surface-glow: 0 12px 30px -12px rgb(var(--console-accent-500, 79 70 229) / calc(.5 * var(--console-card-alpha, 1)));
   --console-canvas: #f4f5fb;
@@ -91,6 +95,8 @@
   --console-control-edge: rgb(255 255 255 / 16%);
   --console-control-hover-edge: rgb(255 255 255 / 28%);
   --surface-edge-strong: rgb(255 255 255 / 22%);
+  --surface-field-edge: rgb(255 255 255 / 16%);
+  --surface-field-edge-hover: rgb(255 255 255 / 28%);
   --surface-soft: rgb(41 41 41 / var(--console-card-alpha, 1));
   --surface-text: #ffffff;
   --surface-muted: #a6a6a6;
@@ -390,9 +396,12 @@
   color: var(--surface-muted);
   transition: background-color 150ms, color 150ms;
 }
-.sidebar .sidebar-link:is(:hover, :focus-visible) {
-  background-color: var(--surface-hover);
+.sidebar .sidebar-link:not(.sidebar-link-active):is(:hover, :focus-visible) {
+  background-color: color-mix(in srgb, var(--surface-text) 8%, transparent);
   color: var(--surface-text);
+}
+:root.dark .sidebar .sidebar-link:not(.sidebar-link-active):is(:hover, :focus-visible) {
+  background-color: color-mix(in srgb, #ffffff 10%, transparent);
 }
 /* The current page wears the solid accent with a soft glow. */
 .sidebar-nav .sidebar-link-active {
@@ -401,11 +410,17 @@
   color: var(--console-primary-foreground, #ffffff);
   font-weight: 700;
 }
+/* Hovering the active item keeps its accent fill and readable foreground; the
+   generic hover rule must not repaint it with the neutral hover surface. */
 .sidebar-nav .sidebar-link-active:is(:hover, :focus-visible) {
+  background-color: rgb(var(--console-accent-500, 79 70 229) / var(--console-card-alpha, 1));
   filter: brightness(1.06);
   color: var(--console-primary-foreground, #ffffff);
 }
 .dark .sidebar-nav .sidebar-link-active {
+  color: var(--console-primary-dark-foreground, #ffffff);
+}
+.dark .sidebar-nav .sidebar-link-active:is(:hover, :focus-visible) {
   color: var(--console-primary-dark-foreground, #ffffff);
 }
 .sidebar-nav .sidebar-link-active > :is(svg, .sidebar-svg-icon):first-child { color: inherit; }

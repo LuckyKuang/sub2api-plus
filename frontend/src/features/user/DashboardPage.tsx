@@ -13,7 +13,6 @@ import { useAutoRefresh } from '@/hooks/useAutoRefresh'
 import { useColumnPreferenceKey } from '@/hooks/useColumnPreferenceKey'
 import { LoadingSpinner } from '@/components/common/primitives'
 import { DateRangePicker } from '@/components/common/DateRangePicker'
-import { Select } from '@/components/common/Select'
 import { RefreshControl } from '@/components/common/RefreshControl'
 import { PageHead } from '@/components/layout/PageHead'
 import { UserCardScroll } from '@/components/user/UserCardScroll'
@@ -33,7 +32,6 @@ export default function DashboardPage() {
   const groupBalances = groupBalancesQuery.data ?? []
   const simple = useAuthStore(state => state.isSimpleMode)
   const refreshActor = useAuthStore(state => state.refreshUser)
-  const granularityOptions = [{ value: 'day', label: t('dashboard.day') }, { value: 'hour', label: t('dashboard.hour') }]
 
   const [stats, setStats] = useState<UserStatsType | null>(null)
   const [loading, setLoading] = useState(false)
@@ -43,9 +41,9 @@ export default function DashboardPage() {
   const [modelStats, setModelStats] = useState<ModelStat[]>([])
   const [recentUsage, setRecentUsage] = useState<UsageLog[]>([])
   const [platformQuotas, setPlatformQuotas] = useState<PlatformQuotaItem[] | null>(null)
-  const [startDate, setStartDate] = useState(() => formatDateLocalInput(new Date(Date.now() - 6 * 86_400_000)))
+  const [startDate, setStartDate] = useState(() => formatDateLocalInput(new Date()))
   const [endDate, setEndDate] = useState(() => formatDateLocalInput(new Date()))
-  const [granularity, setGranularity] = useState('day')
+  const [granularity, setGranularity] = useState('hour')
 
   const range = useRef({ startDate, endDate, granularity })
   range.current = { startDate, endDate, granularity }
@@ -132,10 +130,18 @@ export default function DashboardPage() {
       <section className="user-dashboard-overview flex flex-col gap-3.5" data-testid="user-dashboard-overview">
         <PageHead title={t('dashboard.title')} description={t('dashboard.welcomeMessage')}
           actions={<div className="dashboard-toolbar flex flex-wrap items-center gap-2.5">
-            <DateRangePicker startDate={startDate} endDate={endDate} onChange={next => { setStartDate(next.startDate); setEndDate(next.endDate) }} />
-            <div className="flex items-center gap-2">
-              <span className="text-xs sm:text-[13px] surface-muted">{t('dashboard.granularity')}</span>
-              <Select className="w-24" value={granularity} options={granularityOptions} onChange={value => setGranularity(String(value))} />
+            <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+              <span className="text-xs font-medium sm:text-[13px] surface-muted">{t('dashboard.timeRange')}:</span>
+              <DateRangePicker startDate={startDate} endDate={endDate} onChange={next => {
+                // Keep granularity in sync with the selected range like the admin
+                // dashboard: This Month is always daily, longer ranges daily, a
+                // single day or less hourly.
+                const daysDiff = Math.ceil((Date.parse(next.endDate) - Date.parse(next.startDate)) / 86_400_000)
+                const nextGranularity = next.preset === 'thisMonth' || daysDiff > 1 ? 'day' : 'hour'
+                setStartDate(next.startDate)
+                setEndDate(next.endDate)
+                setGranularity(nextGranularity)
+              }} />
             </div>
             <div className="dashboard-refresh flex flex-wrap items-center gap-2.5 text-xs surface-muted">
               {stats && <span>{t('inspection.timezone', { zone: stats.timezone || 'UTC' })}</span>}

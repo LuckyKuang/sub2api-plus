@@ -212,10 +212,10 @@ export default function ProfileInfoCard2(props: Props) {
         <section className="card workspace-shell card-enter overflow-hidden" data-testid="profile-overview-hero">
           <div className="section-body md:px-8">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-indigo-500 text-2xl font-bold text-white shadow-sm">
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-indigo-500 text-xl font-bold text-white shadow-sm">
                 {avatarUrl ? <img className="h-full w-full object-cover" src={avatarUrl} alt={displayName} /> : <span>{avatarInitial}</span>}
               </div>
-              <div className="min-w-0 flex-1 space-y-5">
+              <div className="min-w-0 flex-1 space-y-3">
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="truncate text-2xl font-semibold text-gray-900 dark:text-white">{displayName}</h2>
@@ -234,29 +234,29 @@ export default function ProfileInfoCard2(props: Props) {
                     </div> : null}
                   </div>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="surface-subcard tone-emerald px-4 py-3" data-testid="profile-overview-metric-balance">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-medium uppercase tracking-[0.14em] surface-muted">{t('profile.accountBalance')}</p>
-                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-emerald-500 text-white shadow-sm"><Icon name="creditCard" size="sm" /></span>
-                    </div>
-                    <p className="mt-1 text-lg font-semibold tabular-nums text-gray-900 dark:text-white">{formatCurrency(props.user?.balance || 0)}</p>
-                  </div>
-                  <div className="surface-subcard tone-indigo px-4 py-3" data-testid="profile-overview-metric-concurrency">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-medium uppercase tracking-[0.14em] surface-muted">{t('profile.concurrencyLimit')}</p>
-                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-indigo-500 text-white shadow-sm"><Icon name="bolt" size="sm" /></span>
-                    </div>
-                    <p className="mt-1 text-lg font-semibold tabular-nums text-gray-900 dark:text-white">{props.user?.concurrency || 0}</p>
-                  </div>
-                  <div className="surface-subcard tone-cyan px-4 py-3" data-testid="profile-overview-metric-member-since">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-medium uppercase tracking-[0.14em] surface-muted">{t('profile.memberSince')}</p>
-                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-cyan-500 text-white shadow-sm"><Icon name="calendar" size="sm" /></span>
-                    </div>
-                    <p className="mt-1 text-lg font-semibold tabular-nums text-gray-900 dark:text-white">{memberSinceLabel}</p>
-                  </div>
+              </div>
+            </div>
+            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              <div className="surface-subcard tone-emerald flex items-center justify-between gap-3 px-[18px] py-3.5" data-testid="profile-overview-metric-balance">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-emerald-500 text-white shadow-sm"><Icon name="creditCard" size="sm" /></span>
+                  <p className="min-w-0 truncate text-xs font-medium uppercase tracking-[0.14em] surface-muted">{t('profile.accountBalance')}</p>
                 </div>
+                <p className="shrink-0 whitespace-nowrap text-lg font-semibold tabular-nums text-gray-900 dark:text-white">{formatCurrency(props.user?.balance || 0)}</p>
+              </div>
+              <div className="surface-subcard tone-indigo flex items-center justify-between gap-3 px-[18px] py-3.5" data-testid="profile-overview-metric-concurrency">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-indigo-500 text-white shadow-sm"><Icon name="bolt" size="sm" /></span>
+                  <p className="min-w-0 truncate text-xs font-medium uppercase tracking-[0.14em] surface-muted">{t('profile.concurrencyLimit')}</p>
+                </div>
+                <p className="shrink-0 whitespace-nowrap text-lg font-semibold tabular-nums text-gray-900 dark:text-white">{props.user?.concurrency || 0}</p>
+              </div>
+              <div className="surface-subcard tone-cyan flex items-center justify-between gap-3 px-[18px] py-3.5" data-testid="profile-overview-metric-member-since">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-cyan-500 text-white shadow-sm"><Icon name="calendar" size="sm" /></span>
+                  <p className="min-w-0 truncate text-xs font-medium uppercase tracking-[0.14em] surface-muted">{t('profile.memberSince')}</p>
+                </div>
+                <p className="shrink-0 whitespace-nowrap text-lg font-semibold tabular-nums text-gray-900 dark:text-white">{memberSinceLabel}</p>
               </div>
             </div>
             {groupBalances.length ? <div className="mt-6 border-t border-[var(--surface-edge)] pt-5" data-testid="profile-group-balances">

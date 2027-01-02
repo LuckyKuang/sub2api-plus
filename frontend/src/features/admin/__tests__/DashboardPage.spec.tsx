@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AdminUsageStatsResponse } from '@/api/admin/usage'
 import type { DashboardSnapshotV2Response, UserTrendResponse, UserSpendingRankingResponse } from '@/api/admin/dashboard'
@@ -55,8 +56,8 @@ vi.mock('@/components/charts/GroupEndpointDistributionCard', () => ({
   ),
 }))
 vi.mock('@/components/charts/TokenUsageTrend', () => ({
-  TokenUsageTrend: ({ trendData }: { trendData: Array<{ date: string }> }) => (
-    <div data-testid="token-trend-chart">{trendData.map(item => <span key={item.date}>{item.date}</span>)}</div>
+  TokenUsageTrend: ({ trendData, granularityControl }: { trendData: Array<{ date: string }>; granularityControl?: ReactNode }) => (
+    <div data-testid="token-trend-chart">{granularityControl}{trendData.map(item => <span key={item.date}>{item.date}</span>)}</div>
   ),
 }))
 
@@ -252,8 +253,8 @@ describe('admin DashboardPage', () => {
     expect(popover).not.toHaveClass('opacity-0')
   })
 
-  it('uses the last 24 hours and hourly granularity for the initial reads', async () => {
-    // Boundary: the default range is a rolling day, not midnight-to-midnight.
+  it('uses today and hourly granularity for the initial reads', async () => {
+    // Boundary: the default range is today (midnight-to-now), not a rolling 24 hours.
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 0, 15, 12, 0, 0))
     renderDashboard()
@@ -262,15 +263,16 @@ describe('admin DashboardPage', () => {
     expect(screen.getByText('usage.totalRequests')).toBeVisible()
     expect(mocks.getSnapshotV2).toHaveBeenCalledOnce()
     expect(mocks.getSnapshotV2).toHaveBeenCalledWith(expect.objectContaining({
-      start_date: '2026-01-14', end_date: '2026-01-15', granularity: 'hour', include_group_stats: true,
+      start_date: '2026-01-15', end_date: '2026-01-15', granularity: 'hour', include_group_stats: true,
     }))
-    expect(mocks.getStats).toHaveBeenCalledWith({ start_date: '2026-01-14', end_date: '2026-01-15' })
+    expect(mocks.getStats).toHaveBeenCalledWith({ start_date: '2026-01-15', end_date: '2026-01-15' })
     expect(mocks.getUserUsageTrend).toHaveBeenCalledWith(expect.objectContaining({
-      start_date: '2026-01-14', end_date: '2026-01-15', granularity: 'hour', limit: 12, metric: 'tokens',
+      start_date: '2026-01-15', end_date: '2026-01-15', granularity: 'hour', limit: 12, metric: 'tokens',
     }))
     expect(mocks.getUserSpendingRanking).toHaveBeenCalledWith({
-      start_date: '2026-01-14', end_date: '2026-01-15', limit: 12,
+      start_date: '2026-01-15', end_date: '2026-01-15', limit: 12,
     })
+    expect(screen.getByRole('button', { name: 'dates.today' })).toBeVisible()
   })
 
   it('shows an empty overview without fake KPIs and an empty user trend after recovery', async () => {
@@ -356,16 +358,17 @@ describe('admin DashboardPage', () => {
     })
   })
 
-  it('applies a preset range, derives daily granularity, and allows an hourly override', async () => {
+  it('applies a preset range, derives daily granularity, and allows an hourly override from the trend card control', async () => {
     // Success: range changes reach every range API without requesting base stats again.
-    // Boundary: multi-day presets select day; the user can explicitly switch back to hour.
+    // Boundary: multi-day presets select day; the user can explicitly switch back to hour
+    // from the granularity control hosted by the trend card, and the Top 12 card stays in sync.
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 0, 15, 12, 0, 0))
     renderDashboard()
     await flushRequests()
     expect(screen.getByText('usage.totalRequests')).toBeVisible()
 
-    fireEvent.click(screen.getByRole('button', { name: 'dates.last24Hours' }))
+    fireEvent.click(screen.getByRole('button', { name: 'dates.today' }))
     const dialog = screen.getByRole('dialog', { name: 'dates.selectDateRange' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'dates.last7Days' }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'dates.apply' }))
@@ -383,7 +386,13 @@ describe('admin DashboardPage', () => {
       start_date: '2026-01-09', end_date: '2026-01-15', limit: 12,
     })
 
-    fireEvent.click(screen.getByRole('combobox'))
+    // Both cards host a granularity control and share the same selection.
+    const trendCard = screen.getByTestId('token-trend-chart')
+    const top12Card = screen.getByText(/admin.dashboard.recentUsage/).closest('.dashboard-user-trend') as HTMLElement
+    expect(within(trendCard).getByRole('combobox')).toHaveTextContent('admin.dashboard.day')
+    expect(within(top12Card).getByRole('combobox')).toHaveTextContent('admin.dashboard.day')
+
+    fireEvent.click(within(trendCard).getByRole('combobox'))
     fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'admin.dashboard.hour' }))
 
     await flushRequests()
@@ -393,6 +402,32 @@ describe('admin DashboardPage', () => {
     }))
     expect(mocks.getUserUsageTrend).toHaveBeenLastCalledWith(expect.objectContaining({
       start_date: '2026-01-09', end_date: '2026-01-15', granularity: 'hour', limit: 12, metric: 'tokens',
+    }))
+    expect(within(trendCard).getByRole('combobox')).toHaveTextContent('admin.dashboard.hour')
+    expect(within(top12Card).getByRole('combobox')).toHaveTextContent('admin.dashboard.hour')
+  })
+
+  it('uses daily granularity when This Month spans a single day', async () => {
+    // Boundary: on the 2nd, This Month (1st..2nd) shares its calendar days with
+    // Last 24 Hours; choosing This Month must still select daily granularity.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 0, 2, 12, 0, 0))
+    renderDashboard()
+    await flushRequests()
+    expect(screen.getByText('usage.totalRequests')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'dates.today' }))
+    const dialog = screen.getByRole('dialog', { name: 'dates.selectDateRange' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'dates.thisMonth' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'dates.apply' }))
+    await flushRequests()
+
+    expect(screen.getByRole('button', { name: 'dates.thisMonth' })).toBeVisible()
+    expect(mocks.getSnapshotV2).toHaveBeenLastCalledWith(expect.objectContaining({
+      start_date: '2026-01-01', end_date: '2026-01-02', granularity: 'day', include_stats: false,
+    }))
+    expect(mocks.getUserUsageTrend).toHaveBeenLastCalledWith(expect.objectContaining({
+      start_date: '2026-01-01', end_date: '2026-01-02', granularity: 'day', limit: 12, metric: 'tokens',
     }))
   })
 

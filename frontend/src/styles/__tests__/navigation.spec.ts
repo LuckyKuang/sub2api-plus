@@ -143,6 +143,14 @@ describe('lightweight shared navigation', () => {
     expect(value('.sidebar-nav .sidebar-link-active', 'box-shadow')).toBe('var(--surface-glow)')
     expect(value('.sidebar-nav .sidebar-link-active', 'font-weight')).toBe('700')
     expect(value('.sidebar-nav .sidebar-link-active:is(:hover, :focus-visible)', 'filter')).toBe('brightness(1.06)')
+    // Hovering the active item keeps the accent fill; inactive items get a
+    // translucent wash derived from the theme text color instead of the flat
+    // neutral hover surface.
+    expect(value('.sidebar-nav .sidebar-link-active:is(:hover, :focus-visible)', 'background-color')).toBe('rgb(var(--console-accent-500, 79 70 229) / var(--console-card-alpha, 1))')
+    expect(value('.sidebar-nav .sidebar-link-active:is(:hover, :focus-visible)', 'color')).toBe('var(--console-primary-foreground, #ffffff)')
+    expect(value('.dark .sidebar-nav .sidebar-link-active:is(:hover, :focus-visible)', 'color')).toBe('var(--console-primary-dark-foreground, #ffffff)')
+    expect(value('.sidebar .sidebar-link:not(.sidebar-link-active):is(:hover, :focus-visible)', 'background-color')).toBe('color-mix(in srgb, var(--surface-text) 8%, transparent)')
+    expect(value(':root.dark .sidebar .sidebar-link:not(.sidebar-link-active):is(:hover, :focus-visible)', 'background-color')).toBe('color-mix(in srgb, #ffffff 10%, transparent)')
     expect(value('.sidebar .sidebar-link:focus-visible', 'outline')).toContain('--console-accent-500')
     const container = document.createElement('aside')
     container.className = 'sidebar'

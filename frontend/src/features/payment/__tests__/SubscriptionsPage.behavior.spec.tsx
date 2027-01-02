@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -130,10 +130,12 @@ describe('SubscriptionsPage history and complete lists', () => {
     api.list.mockResolvedValue(history)
     mount()
     const section = await screen.findByTestId('subscription-history')
-    const rows = section.querySelectorAll('tbody tr')
+    expect(section.querySelector('.subscription-history-count')).toHaveTextContent('10')
+    expect(section.querySelectorAll('[data-testid="subscription-history-item"]')).toHaveLength(0)
+    fireEvent.click(section.querySelector('.subscription-history-toggle')!)
+    const rows = section.querySelectorAll('[data-testid="subscription-history-item"]')
     expect(rows).toHaveLength(10)
     expect(rows[0]).toHaveTextContent('Old 2')
-    expect(screen.getByText('userSubscriptions.count:{"count":10}')).toBeInTheDocument()
     expect(rows[9]).toHaveTextContent('Group #1')
     expect(rows[9]).toHaveTextContent('–')
     expect(section.querySelector('.pagination-desktop')).toBeNull()
@@ -181,7 +183,9 @@ describe('SubscriptionsPage history and complete lists', () => {
     render(<QueryClientProvider client={client}><MemoryRouter><SubscriptionsPage /></MemoryRouter></QueryClientProvider>)
     expect(await screen.findByText('userSubscriptions.noActiveSubscriptions')).toBeInTheDocument()
     expect(screen.queryByTestId('subscription-card')).not.toBeInTheDocument()
-    expect(await screen.findByTestId('subscription-history')).toHaveTextContent('Old plan')
+    const history = await screen.findByTestId('subscription-history')
+    fireEvent.click(history.querySelector('.subscription-history-toggle')!)
+    expect(history).toHaveTextContent('Old plan')
 
     await act(async () => { await client.invalidateQueries({ queryKey: ['user'] }) })
     expect(await screen.findByText('Active plan')).toBeInTheDocument()

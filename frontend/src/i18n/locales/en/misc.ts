@@ -142,6 +142,8 @@ export default {
     fiveHour: '5 Hours',
     daysRemaining: '{days} days remaining',
     expiresOn: 'Expires on {date}',
+    expiredOn: 'Expired · Ended {date}',
+    buyAgain: 'Buy Again',
     resetIn: 'Resets in {time}',
     quotaEndsIn: 'Quota ends in {time}',
     windowNotActive: 'Awaiting first use',

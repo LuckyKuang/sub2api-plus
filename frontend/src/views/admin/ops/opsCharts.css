@@ -13,3 +13,64 @@
     height: 100% !important;
   }
 }
+
+/* True fullscreen for the Ops dashboard: the fullscreen query hides the console
+   shell (header, sidebar, mobile bottom nav) so the dashboard fills the whole
+   screen, and the browser Fullscreen API covers the OS chrome as well. */
+html.ops-fullscreen .app-header,
+html.ops-fullscreen .sidebar,
+html.ops-fullscreen .mobile-bottom-nav {
+  display: none !important;
+}
+html.ops-fullscreen .app-layout {
+  display: block !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-height: 100dvh;
+  margin: 0 !important;
+  padding: 0 !important;
+  gap: 0 !important;
+}
+html.ops-fullscreen .app-content { display: contents; }
+html.ops-fullscreen .app-main {
+  width: 100% !important;
+  padding: 0 !important;
+  scroll-margin-top: 0 !important;
+}
+html.ops-fullscreen .app-page {
+  width: 100% !important;
+  padding: 0 !important;
+}
+html.ops-fullscreen body { background: var(--console-canvas); }
+
+/* Floating exit control, top-right of the fullscreen view. */
+.ops-fullscreen-exit {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 10000;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--surface-edge-strong, var(--surface-edge));
+  border-radius: var(--surface-radius-control);
+  background-color: var(--surface-panel, #242424);
+  color: var(--surface-text, #ffffff);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: var(--surface-shadow);
+  transition: background-color 150ms, border-color 150ms;
+}
+.ops-fullscreen-exit:hover {
+  background-color: var(--surface-hover);
+  border-color: var(--console-control-hover-edge);
+}
+.ops-fullscreen-exit > svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}

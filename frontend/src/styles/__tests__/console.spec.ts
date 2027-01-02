@@ -152,7 +152,7 @@ describe('shared transparent surface rendering', () => {
     }
     expect(lastValue(root, '--surface-solid')).toBe('rgb(255 255 255 / var(--console-card-alpha, 1))')
     expect(lastValue(root, '--surface-soft')).toBe('rgb(248 249 254 / var(--console-card-alpha, 1))')
-    expect(lastValue(root, '--surface-edge')).toBe('rgb(230 232 244)')
+    expect(lastValue(root, '--surface-edge')).toBe('rgb(203 209 230)')
     const dark = declarationsFor(fixture('<div class="dark"></div>'))
     expect(lastValue(dark, '--surface-solid')).toBe('rgb(36 36 36 / var(--console-card-alpha, 1))')
     expect(lastValue(dark, '--surface-soft')).toBe('rgb(41 41 41 / var(--console-card-alpha, 1))')

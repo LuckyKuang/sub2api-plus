@@ -139,6 +139,8 @@ export default {
     fiveHour: '5 小时',
     daysRemaining: '剩余 {days} 天',
     expiresOn: '{date} 到期',
+    expiredOn: '已过期 · {date}结束',
+    buyAgain: '再次购买',
     resetIn: '{time} 后重置',
     quotaEndsIn: '额度将在 {time} 后结束',
     windowNotActive: '等待首次使用',

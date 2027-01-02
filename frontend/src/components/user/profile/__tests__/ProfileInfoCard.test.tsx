@@ -87,6 +87,10 @@ describe('ProfileInfoCard', () => {
     expect(screen.getByTestId('profile-overview-metric-balance')).toHaveTextContent('Account Balance')
     expect(screen.getByTestId('profile-overview-metric-concurrency')).toHaveTextContent('Concurrency Limit')
     expect(screen.getByTestId('profile-overview-metric-member-since')).toHaveTextContent('Member Since')
+    const hero = screen.getByTestId('profile-overview-hero')
+    expect(hero.querySelector('.h-16.w-16')).toBeInTheDocument()
+    const metrics = screen.getByTestId('profile-overview-metric-balance').parentElement
+    expect(metrics?.parentElement).toBe(hero.querySelector('.section-body'))
     expect(document.querySelector('[data-testid="profile-info-summary-grid"]')).toBeNull()
     expect(screen.getByTestId('profile-main-column')).toBeInTheDocument()
     expect(screen.getByTestId('profile-side-column')).toBeInTheDocument()

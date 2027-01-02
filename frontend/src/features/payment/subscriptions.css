@@ -6,3 +6,121 @@
 .subscription-card-item {
   position: relative;
 }
+
+/* Collapsible subscription history: collapsed by default so long expired lists
+   stay out of the page; expanding shows one record row per ended subscription
+   with its platform icon, end date and a buy-again action. */
+.subscription-history-card {
+  padding: 0;
+  overflow: hidden;
+}
+.subscription-history-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 16px 20px;
+  border: 0;
+  background: transparent;
+  color: var(--surface-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.subscription-history-toggle:hover {
+  background-color: color-mix(in srgb, var(--surface-text) 4%, transparent);
+}
+.subscription-history-toggle-title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.subscription-history-count {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--surface-muted);
+  font-variant-numeric: tabular-nums;
+}
+.subscription-history-chevron {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--surface-muted);
+  transition: transform 180ms ease;
+}
+.subscription-history-toggle[aria-expanded="true"] .subscription-history-chevron {
+  transform: rotate(180deg);
+}
+.subscription-history-list {
+  border-top: 1px solid var(--surface-edge);
+}
+.subscription-history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+}
+.subscription-history-item + .subscription-history-item {
+  border-top: 1px solid var(--surface-edge);
+}
+.subscription-history-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.subscription-history-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: var(--surface-radius-tag);
+  background-color: color-mix(in srgb, var(--surface-text) 8%, transparent);
+  color: var(--surface-muted);
+}
+.subscription-history-icon > svg {
+  width: 18px;
+  height: 18px;
+}
+.subscription-history-icon.is-openai { background-color: rgb(16 185 129 / 16%); color: #10b981; }
+.subscription-history-icon.is-anthropic { background-color: rgb(249 115 22 / 16%); color: #f97316; }
+.subscription-history-icon.is-gemini { background-color: rgb(59 130 246 / 16%); color: #3b82f6; }
+.subscription-history-icon.is-deepseek { background-color: rgb(99 102 241 / 16%); color: #6366f1; }
+.subscription-history-icon.is-grok { background-color: rgb(20 184 166 / 16%); color: #14b8a6; }
+.subscription-history-icon.is-kimi { background-color: rgb(139 92 246 / 16%); color: #8b5cf6; }
+.subscription-history-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--surface-text);
+  overflow-wrap: anywhere;
+}
+.subscription-history-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--surface-muted);
+}
+.subscription-history-buy {
+  flex: none;
+  border: 0;
+  background: transparent;
+  padding: 6px 10px;
+  border-radius: var(--surface-radius-tag);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--surface-text);
+  cursor: pointer;
+  transition: background-color 150ms, color 150ms;
+}
+.subscription-history-buy:hover {
+  background-color: color-mix(in srgb, var(--surface-text) 8%, transparent);
+  color: var(--console-accent-readable);
+}
+@media (prefers-reduced-motion: reduce) {
+  .subscription-history-chevron { transition: none; }
+}

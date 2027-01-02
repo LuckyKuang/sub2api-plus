@@ -33,10 +33,9 @@ ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip,
 
 const formatLocalDate = (date: Date): string => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
-const getLast24HoursRangeDates = () => {
-  const end = new Date()
-  const start = new Date(end.getTime() - 24 * 60 * 60 * 1000)
-  return { start: formatLocalDate(start), end: formatLocalDate(end) }
+const getTodayRangeDates = () => {
+  const today = formatLocalDate(new Date())
+  return { start: today, end: today }
 }
 
 const compactFormat: Format = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
@@ -88,7 +87,7 @@ export default function DashboardPage() {
   const [rankingItems, setRankingItems] = useState<UserSpendingRankingItem[]>([])
   const [rankingTotals, setRankingTotals] = useState({ actualCost: 0, requests: 0, tokens: 0 })
   const [granularity, setGranularity] = useState<'day' | 'hour'>('hour')
-  const [{ startDate, endDate }, setRange] = useState(() => { const range = getLast24HoursRangeDates(); return { startDate: range.start, endDate: range.end } })
+  const [{ startDate, endDate }, setRange] = useState(() => { const range = getTodayRangeDates(); return { startDate: range.start, endDate: range.end } })
 
   // Loaders always read the freshest selection, like legacy's refs.
   const live = useRef({ startDate, endDate, granularity, metric: userTrendMetric, stats: null as DashboardStats | null, chartsLoading: false, chartSeq: 0, usageSeq: 0, usersSeq: 0, rankingSeq: 0 })
@@ -219,7 +218,9 @@ export default function DashboardPage() {
 
   const onDateRangeChange = (range: { startDate: string; endDate: string; preset: string | null }) => {
     const daysDiff = Math.ceil((new Date(range.endDate).getTime() - new Date(range.startDate).getTime()) / (1000 * 60 * 60 * 24))
-    const next = daysDiff <= 1 ? 'hour' : 'day'
+    // "This Month" always uses daily buckets, even on the 1st or 2nd when its
+    // calendar days are one day or less.
+    const next = range.preset === 'thisMonth' || daysDiff > 1 ? 'day' : 'hour'
     live.current.startDate = range.startDate
     live.current.endDate = range.endDate
     live.current.granularity = next
@@ -308,6 +309,10 @@ export default function DashboardPage() {
   }, [userTrend, userTrendMetric, t])
 
   const granularityOptions = [{ value: 'day', label: t('admin.dashboard.day') }, { value: 'hour', label: t('admin.dashboard.hour') }]
+  const granularityControl = <div className="dashboard-granularity-field">
+    <span className="dashboard-granularity-label">{t('admin.dashboard.granularity')}</span>
+    <Select className="w-[104px]" value={granularity} options={granularityOptions} onChange={onGranularityChange} />
+  </div>
   const tag = <span className="dashboard-range-tag">{t('admin.dashboard.selectedRange')}</span>
   const cardFooter = 'kpi-meta mt-2.5 border-t border-[var(--surface-edge)] pt-2 text-xs tabular-nums'
   const rowCard = 'card kpi-card dashboard-resource-card'
@@ -320,12 +325,6 @@ export default function DashboardPage() {
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             <span className="text-xs font-medium sm:text-[13px] surface-muted">{t('admin.dashboard.timeRange')}:</span>
             <DateRangePicker startDate={startDate} endDate={endDate} onChange={onDateRangeChange} />
-          </div>
-          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-            <span className="text-xs font-medium sm:text-[13px] surface-muted">{t('admin.dashboard.granularity')}:</span>
-            <div className="w-24 min-w-0 max-w-full">
-              <Select value={granularity} options={granularityOptions} onChange={onGranularityChange} />
-            </div>
           </div>
         </div>
         <div className="dashboard-refresh flex flex-wrap items-center gap-2 sm:ml-auto">
@@ -508,17 +507,20 @@ export default function DashboardPage() {
 
         {/* Row 2: Token Usage Trend (Full Width) */}
         <div style={!compactCharts || chartTab === 'models' ? undefined : { display: 'none' }}>
-          <TokenUsageTrend fullWidth trendData={trendData} loading={chartsLoading} />
+          <TokenUsageTrend fullWidth trendData={trendData} loading={chartsLoading} granularityControl={granularityControl} />
         </div>
 
         {/* Row 3: Recent Usage (Top 12) (Full Width) */}
         <div className="card dashboard-user-trend" style={!compactCharts || chartTab === 'users' ? undefined : { display: 'none' }}>
           <div className="section-head flex flex-wrap items-center justify-between gap-2.5">
             <h3 className="card-title">{t('admin.dashboard.recentUsage')} (Top 12)</h3>
-            <div className="segmented-control" role="group" aria-label={t('admin.dashboard.recentUsage')}>
-              {(['tokens', 'actual_cost'] as const).map(metric => <button key={metric} type="button" className="segmented-option" aria-pressed={userTrendMetric === metric} onClick={() => changeUserTrendMetric(metric)}>
-                {t(metric === 'tokens' ? 'admin.dashboard.tokens' : 'admin.dashboard.actualSpending')}
-              </button>)}
+            <div className="dashboard-user-trend-actions">
+              <div className="segmented-control" role="group" aria-label={t('admin.dashboard.recentUsage')}>
+                {(['tokens', 'actual_cost'] as const).map(metric => <button key={metric} type="button" className="segmented-option" aria-pressed={userTrendMetric === metric} onClick={() => changeUserTrendMetric(metric)}>
+                  {t(metric === 'tokens' ? 'admin.dashboard.tokens' : 'admin.dashboard.actualSpending')}
+                </button>)}
+              </div>
+              {granularityControl}
             </div>
           </div>
           <div className="section-body">

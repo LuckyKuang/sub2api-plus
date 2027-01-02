@@ -32,12 +32,24 @@ export function DateRangePicker({ startDate, endDate, onChange }: Range & {
   const panelRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState({ startDate, endDate })
+  // Presets can resolve to the same calendar days (for example "This Month"
+  // and "Last 24 Hours" both span month start through today on the 2nd).
+  // Remember the preset the user picked so the label and active state keep it
+  // instead of falling back to the first range match.
+  const [selectedPreset, setSelectedPreset] = useState<string | null>(null)
+  const [draftPreset, setDraftPreset] = useState<string | null>(null)
   const tomorrow = new Date()
   tomorrow.setDate(tomorrow.getDate() + 1)
   const options = presets(new Date())
-  const find = (range: Range) => options.find(option => option.start === range.startDate && option.end === range.endDate)
-  const active = find(draft)
-  const current = find({ startDate, endDate })
+  const find = (range: Range, preferred: string | null = null) => {
+    if (preferred) {
+      const option = options.find(item => item.value === preferred)
+      if (option && option.start === range.startDate && option.end === range.endDate) return option
+    }
+    return options.find(option => option.start === range.startDate && option.end === range.endDate)
+  }
+  const active = find(draft, draftPreset)
+  const current = find({ startDate, endDate }, selectedPreset)
   const label = current ? t('dates.' + current.key) : !startDate || !endDate ? t('dates.selectDateRange')
     : startDate === endDate ? startDate : startDate + ' - ' + endDate
   const close = () => {
@@ -93,7 +105,7 @@ export function DateRangePicker({ startDate, endDate, onChange }: Range & {
   return <div className="date-picker-container relative">
     <button ref={trigger} type="button" className={'date-picker-trigger surface-control' + (open ? ' date-picker-trigger-open' : '')}
       aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined}
-      onClick={() => { setDraft({ startDate, endDate }); setOpen(!open) }}>
+      onClick={() => { const opening = !open; if (opening) { setDraft({ startDate, endDate }); setDraftPreset(selectedPreset) } setOpen(opening) }}>
       <span aria-hidden="true" className="date-picker-icon"><Icon name="calendar" size="sm" /></span>
       <span className="date-picker-value">{label}</span>
       <span aria-hidden="true" className="date-picker-chevron"><Icon name="chevronDown" size="sm" className={'transition-transform duration-200' + (open ? ' rotate-180' : '')} /></span>
@@ -103,25 +115,30 @@ export function DateRangePicker({ startDate, endDate, onChange }: Range & {
         <div className="date-picker-presets">
           {options.map(option => <button key={option.value} type="button" aria-pressed={active === option}
             className={'date-picker-preset' + (active === option ? ' date-picker-preset-active' : '')}
-            onClick={() => setDraft({ startDate: option.start, endDate: option.end })}>{t('dates.' + option.key)}</button>)}
+            onClick={() => { setDraft({ startDate: option.start, endDate: option.end }); setDraftPreset(option.value) }}>{t('dates.' + option.key)}</button>)}
         </div>
         <div className="date-picker-divider" />
         <div className="date-picker-custom">
           <div className="date-picker-field">
             <label className="date-picker-label">{t('dates.startDate')}</label>
             <DateTimePicker type="date" className="date-picker-input" aria-label={t('dates.startDate')} value={draft.startDate} max={draft.endDate || format(tomorrow)}
-              onChange={value => setDraft({ ...draft, startDate: value })} />
+              onChange={value => { setDraft({ ...draft, startDate: value }); setDraftPreset(null) }} />
           </div>
           <div className="date-picker-separator" aria-hidden="true"><Icon name="arrowRight" size="sm" className="text-gray-400" /></div>
           <div className="date-picker-field">
             <label className="date-picker-label">{t('dates.endDate')}</label>
             <DateTimePicker type="date" className="date-picker-input" aria-label={t('dates.endDate')} value={draft.endDate} min={draft.startDate} max={format(tomorrow)}
-              onChange={value => setDraft({ ...draft, endDate: value })} />
+              onChange={value => { setDraft({ ...draft, endDate: value }); setDraftPreset(null) }} />
           </div>
         </div>
         <div className="date-picker-actions">
           <button className="date-picker-apply surface-control" type="button"
-            onClick={() => { onChange({ ...draft, preset: active?.value ?? null }); close() }}>{t('dates.apply')}</button>
+            onClick={() => {
+              const preset = active?.value ?? null
+              onChange({ ...draft, preset })
+              setSelectedPreset(preset)
+              close()
+            }}>{t('dates.apply')}</button>
         </div>
       </div>
     </Portal>}

@@ -177,24 +177,48 @@
   .settings-workspace-form > [data-test="settings-body-scroll"] { grid-column: 1; }
 }
 
-/* ============ 系统设置 保存浮标 ============ */
-/* A floating action panel uses the same surface tokens as menus and dialogs:
-   the hardcoded white/dark-800 fill and its white inset line ignored the theme
-   (and the user's card transparency), so the button looked pasted onto a
-   foreign strip in dark mode. */
+/* ============ 系统设置 保存栏 ============ */
+/* The save bar spans the content column like a form footer: a neutral
+   card-colored strip with a hint on the left and the primary save action on
+   the right. Previously it was auto-placed in the 200px catalog column as an
+   accent-outlined pill, which read as a stray floating control. */
 .settings-save-dock {
-  @apply sticky bottom-3 z-20 ml-auto flex w-fit items-center rounded-xl p-1.5 backdrop-blur-xl;
+  @apply sticky bottom-3 z-20 flex items-center justify-between backdrop-blur-xl;
+  gap: 12px;
+  width: 100%;
+  max-width: none;
+  margin-left: 0;
+  padding: 8px 10px 8px 16px;
+  border-radius: var(--surface-radius-card);
+  border: 1px solid var(--surface-edge);
   background-color: var(--surface-panel);
-  /* The rim carries the same accent as the action it frames, so the panel and
-     its button read as one control instead of two unrelated surfaces. */
-  border: 1px solid rgb(var(--console-accent-500, 79 70 229) / 28%);
-  box-shadow: var(--surface-shadow), var(--surface-glow);
+  box-shadow: var(--surface-shadow);
 }
-
-/* The primary glow belongs to the page, not to the panel that contains it:
-   inside the dock it tinted the surface around the button. */
-.settings-save-dock .btn-primary {
+.settings-save-dock .settings-save-hint {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--surface-muted);
+}
+.settings-save-dock .settings-save-hint > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--console-accent-readable);
+}
+.settings-save-dock > .btn-primary {
+  flex: none;
+  padding-inline: 18px;
   box-shadow: inset 0 1px 0 var(--surface-glint);
+}
+@media (min-width: 1024px) {
+  .settings-workspace-form > .settings-save-dock { grid-column: 2; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .settings-workspace-form > .settings-save-dock { grid-column: 1; }
 }
 
 .appearance-preview { position: relative; display: grid; min-height: 180px; place-items: center; overflow: hidden; border-radius: var(--surface-radius-card); border: 1px solid rgb(148 163 184 / 25%); }

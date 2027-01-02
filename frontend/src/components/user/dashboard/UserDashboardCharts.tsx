@@ -75,13 +75,6 @@ export function UserDashboardCharts({ workspace, showToolbar, loading, startDate
           <DateRangePicker startDate={startDate} endDate={endDate} onChange={onDateRangeChange} />
         </div>
         <button onClick={onRefresh} disabled={loading} className="btn btn-secondary">{t('common.refresh')}</button>
-        <div className="ml-auto flex items-center gap-2">
-          <span className="text-sm font-medium surface-muted">{t('dashboard.granularity')}:</span>
-          <div className="w-28">
-            <Select value={granularity} options={[{ value: 'day', label: t('dashboard.day') }, { value: 'hour', label: t('dashboard.hour') }]}
-              onChange={value => onGranularityChange(String(value))} />
-          </div>
-        </div>
       </div>
     </div>}
     <div className={'grid grid-cols-1 gap-6 lg:grid-cols-2' + (workspace ? ' workspace-body user-chart-grid' : '')}>
@@ -109,7 +102,13 @@ export function UserDashboardCharts({ workspace, showToolbar, loading, startDate
           <span>{t('dashboard.noDataAvailable')}</span>
         </div>}
       </div>
-      <TokenUsageTrend workspace={workspace} trendData={trend} loading={loading} />
+      <TokenUsageTrend workspace={workspace} trendData={trend} loading={loading} granularityControl={
+        <div className="dashboard-granularity-field">
+          <span className="dashboard-granularity-label">{t('dashboard.granularity')}</span>
+          <Select className="w-[104px]" value={granularity} options={[{ value: 'day', label: t('dashboard.day') }, { value: 'hour', label: t('dashboard.hour') }]}
+            onChange={value => onGranularityChange(String(value))} />
+        </div>
+      } />
     </div>
   </div>
 }

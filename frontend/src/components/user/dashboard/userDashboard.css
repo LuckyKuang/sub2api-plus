@@ -1,6 +1,7 @@
 /* T2 dashboard bento: 12 columns >=1280px, 6 columns 768–1279px, 1 column
-   below 768px. Hero KPI row spans the full grid; trend 8 + distribution 4;
-   recent records 7 + platforms / quotas 5 so the platform grid stays readable. */
+   below 768px. Hero KPI row spans the full grid; model distribution 1fr +
+   trend 2fr; platform breakdown 5 + recent records 7 on one shared row so the
+   platform card matches the recent card height and scrolls its grid. */
 .dashboard-bento {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -17,10 +18,38 @@
   .dashboard-bento-platforms { grid-column: span 6; }
 }
 @media (min-width: 1280px) {
-  .dashboard-bento { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-  .dashboard-bento-charts { grid-column: span 12; }
-  .dashboard-bento-recent { grid-column: span 7; }
-  .dashboard-bento-platforms { grid-column: span 5; }
+  .dashboard-bento {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .dashboard-bento-charts { grid-column: span 12; grid-row: 1; }
+  /* Platform breakdown left (5 cols), recent usage right (7 cols). Both sit on
+     row 2; the recent card decides the row height while the platform card fills
+     it and scrolls its platform grid when there are more platforms than fit. */
+  .dashboard-bento-platforms {
+    grid-column: 1 / span 5;
+    grid-row: 2;
+    position: relative;
+    min-height: 0;
+  }
+  .dashboard-bento-recent { grid-column: 6 / span 7; grid-row: 2; }
+  .dashboard-bento-platforms > .card {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .dashboard-bento-platforms > .card > .section-head { flex: none; }
+  .dashboard-bento-platforms .dashboard-platform-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    align-content: start;
+    padding-right: 4px;
+  }
 }
 
 /* Platform breakdown: the column count follows the bento column width rather
@@ -58,10 +87,9 @@
   height: auto;
   flex: none;
 }
-/* Trend first (8 cols) and model distribution second (4 cols) on >=1280. */
+/* Model distribution left (narrow) and trend right (wide) on >=1280. */
 @media (min-width: 1280px) {
-  .user-dashboard-charts .user-chart-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-  .user-chart-grid > .card:last-child { order: -1; }
+  .user-dashboard-charts .user-chart-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
 }
 .user-chart-grid > .card { min-width: 0; min-height: 360px; padding: 16px; }
 .user-model-chart { display: flex; flex-direction: column; min-width: 0; }

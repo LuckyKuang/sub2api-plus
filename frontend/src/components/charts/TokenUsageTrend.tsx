@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import type { ReactNode } from 'react'
 import { Line } from 'react-chartjs-2'
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler } from 'chart.js'
 import { LoadingSpinner } from '@/components/common/primitives'
@@ -26,11 +27,12 @@ const formatCost = (value: number): string => {
   return value.toFixed(4)
 }
 
-export function TokenUsageTrend({ workspace, fullWidth, trendData, loading }: {
+export function TokenUsageTrend({ workspace, fullWidth, trendData, loading, granularityControl }: {
   workspace?: boolean
   fullWidth?: boolean
   trendData: TrendDataPoint[]
   loading?: boolean
+  granularityControl?: ReactNode
 }) {
   const { t } = useTranslation()
   const dark = useDocumentDarkMode()
@@ -90,12 +92,16 @@ export function TokenUsageTrend({ workspace, fullWidth, trendData, loading }: {
       </div>
   if (fullWidth) {
     return <div className="card dashboard-token-trend-full">
-      <div className="section-head"><h3 className="card-title">{t('admin.dashboard.tokenUsageTrend')}</h3></div>
+      <div className="section-head">
+        <h3 className="card-title">{t('admin.dashboard.tokenUsageTrend')}</h3>
+        {granularityControl ? <div className="section-head-action">{granularityControl}</div> : null}
+      </div>
       <div className="section-body">{body('h-64')}</div>
     </div>
   }
   return <div className={'card p-4' + (workspace ? ' chart-workspace' : '')}>
     <h3 className="mb-4 text-sm font-semibold text-gray-900 dark:text-white">{t('admin.dashboard.tokenUsageTrend')}</h3>
+    {granularityControl ? <div className="chart-workspace-action">{granularityControl}</div> : null}
     {body('h-48')}
   </div>
 }

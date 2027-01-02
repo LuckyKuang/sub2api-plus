@@ -40,6 +40,11 @@
   .subscription-plan-card, .modal-content, .dialog-container, .dropdown) {
   border: 1px solid var(--surface-edge);
 }
+/* Floating layers use the stronger edge in light mode so menus, popovers and
+   dropdown panels keep a visible rim over light cards and background images. */
+:root:not(.dark) :is(.surface-panel, .dropdown, .select-dropdown-portal) {
+  border-color: var(--surface-edge-strong);
+}
 /* Page zones and business cards keep their shared frame; transparent layout
    wrappers own geometry only. Roles describe the layout owner, so cards inside
    grids, record outlines and controls keep their edges. Zone cards use the
