@@ -5477,7 +5477,7 @@ function GroupsViewContent({ search }: { search: string }) {
                   </div>
                   <div className="overflow-hidden surface-subcard">
                     {compositeRoutesLoading ? <div className="flex h-36 items-center justify-center text-sm surface-muted">{t("common.loading")}</div> : compositeRoutes.length === 0 ? <div className="flex h-36 items-center justify-center text-sm surface-muted">{t("admin.groups.compositeRoutes.empty")}</div> : <div className="record-table-scroll record-table-dialog-scroll table-container overflow-x-auto">
-                        <table className="record-table min-w-full divide-y divide-[var(--surface-edge)] text-sm">
+                        <table className="record-table record-table-cards min-w-full divide-y divide-[var(--surface-edge)] text-sm">
                           <thead className="text-left text-xs font-medium uppercase tracking-wide surface-muted">
                             <tr>
                               <th className="px-3 py-2">{t("admin.groups.compositeRoutes.publicModel")}</th>
@@ -5488,25 +5488,25 @@ function GroupsViewContent({ search }: { search: string }) {
                           </thead>
                           <tbody className="divide-y divide-[var(--surface-edge)]">
                             {compositeRoutes.map((route) => (<tr className={cls(!route.enabled && 'opacity-60')} key={route.id}>
-                                <td className="max-w-[15rem] px-3 py-2">
+                                <td data-label={t("admin.groups.compositeRoutes.publicModel")} data-primary className="max-w-[15rem] px-3 py-2">
                                   <div className="break-all font-medium text-gray-900 dark:text-white">{route.public_model}</div>
                                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
                                     <span className="badge badge-gray">{compositeRouteMatchLabel(route.match_type)}</span>
                                     {!route.enabled ? <span className="badge badge-danger">{t("admin.accounts.status.inactive")}</span> : null}
                                   </div>
                                 </td>
-                                <td className="px-3 py-2">
+                                <td data-label={t("admin.groups.compositeRoutes.target")} className="px-3 py-2">
                                   <div className="flex items-center gap-1.5 text-gray-900 dark:text-white">
                                     <PlatformIcon platform={route.target_platform} size="xs" />
                                     <span>{formatCompositePlatform(route.target_platform)}</span>
                                   </div>
                                   <div className="mt-1 break-all text-xs surface-muted">{route.upstream_model || route.public_model}</div>
                                 </td>
-                                <td className="px-3 py-2">
+                                <td data-label={t("admin.groups.compositeRoutes.scope")} className="px-3 py-2">
                                   <div className="surface-muted">{formatCompositeEndpoint(route.endpoint)}</div>
                                   <div className="text-xs surface-muted">{t("admin.groups.compositeRoutes.priority")}{": "}{route.priority}</div>
                                 </td>
-                                <td className="px-3 py-2">
+                                <td data-actions className="px-3 py-2">
                                   <div className="flex justify-end gap-1">
                                     <button className="rounded p-1.5 hover:surface-hover hover:text-primary-600 dark:hover:text-primary-400 surface-control surface-muted"
                                       type="button"

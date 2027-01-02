@@ -62,7 +62,7 @@ export default function MonitorKeyPickerDialog(rawProps: Props) {
             strokeWidth="2"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35"></path></svg>
         </div>
         {rawProps.loading ? <div className="py-6 text-center text-sm surface-muted">{t('common.loading')}</div> : filteredKeys.length === 0 ? <div className="py-6 text-center text-sm surface-muted">{t('admin.channelMonitor.form.noActiveKey')}</div> : <div className="record-table-scroll max-h-96 overflow-auto surface-subcard">
-          <table className="record-table record-table-compact w-full text-sm">
+          <table className="record-table record-table-cards record-table-compact w-full text-sm">
             <thead className="sticky top-0 z-10">
               <tr className="text-left text-xs font-medium uppercase tracking-wider surface-muted">
                 <th className="px-3 py-2">{t('common.name')}</th>
@@ -73,9 +73,9 @@ export default function MonitorKeyPickerDialog(rawProps: Props) {
             <tbody className="divide-y divide-[var(--surface-edge)]">
               {filteredKeys.map(k => (
                 <tr className="cursor-pointer hover:surface-hover" onClick={() => emit('pick', k)} key={k.id}>
-                  <td className="px-3 py-2 font-medium text-gray-900 dark:text-white">{k.name}</td>
-                  <td className="px-3 py-2 font-mono text-xs surface-muted">{maskApiKey(k.key)}</td>
-                  <td className="px-3 py-2">
+                  <td data-label={t('common.name')} data-primary className="px-3 py-2 font-medium text-gray-900 dark:text-white">{k.name}</td>
+                  <td data-label={t('keys.apiKey')} className="px-3 py-2 font-mono text-xs surface-muted">{maskApiKey(k.key)}</td>
+                  <td data-label={t('keys.group')} className="px-3 py-2">
                     {k.group ? <GroupBadge name={k.group.name}
                       platform={k.group.platform}
                       subscriptionType={k.group.subscription_type}

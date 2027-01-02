@@ -1,14 +1,14 @@
 import { useMemo, type ComponentProps } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Icon } from '@/components/common/Icon'
+import { Icon, RechargeSubscriptionIcon } from '@/components/common/Icon'
 import { useSidebarNav, type NavItem } from '@/components/layout/useSidebarNav'
 
 // User-portal bottom bar (<768px): the five primary destinations. The drawer
 // keeps every remaining entry; the admin console only uses the drawer.
 const PRIMARY_KEYS = ['dashboard', 'keys', 'usage', 'purchase', 'profile'] as const
 type IconName = ComponentProps<typeof Icon>['name']
-const PRIMARY_ICONS: Record<string, IconName> = {
+const PRIMARY_ICONS: Record<string, IconName | 'rechargeSubscription'> = {
   dashboard: 'grid', keys: 'key', usage: 'chart', purchase: 'rechargeSubscription',
   subscriptions: 'creditCard', profile: 'user',
 }
@@ -37,7 +37,7 @@ export function MobileBottomNav() {
       const icon = PRIMARY_ICONS[tailOf(item.path)] || 'grid'
       return <Link key={item.path} to={item.path} className={'mobile-bottom-nav-item' + (active ? ' is-active' : '')}
         aria-current={active ? 'page' : undefined}>
-        <Icon name={icon} size="md" />
+        {icon === 'rechargeSubscription' ? <RechargeSubscriptionIcon className="h-5 w-5 shrink-0" /> : <Icon name={icon} size="md" />}
         <span>{item.label}</span>
       </Link>
     })}

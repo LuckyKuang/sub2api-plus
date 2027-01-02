@@ -314,7 +314,11 @@ test('mobile layout keeps the card drawer and 18px record cards at 375px', async
   await expect(sidebar).toHaveAttribute('aria-hidden', 'true')
   await page.getByRole('button', { name: 'Toggle menu' }).click()
   await expect(sidebar).not.toHaveAttribute('aria-hidden', 'true')
-  // The drawer holds the brand card (18px) above the nav card (24px).
+  // The drawer starts directly with the brand card (18px) above the nav card (24px):
+  // no separate drawer header row or close button.
+  await expect(page.locator('.sidebar-mobile-head')).toHaveCount(0)
+  await expect(page.locator('.sidebar-mobile-close')).toHaveCount(0)
+  expect(await page.locator('.sidebar-header').evaluate(element => element === element.parentElement?.firstElementChild)).toBe(true)
   expect(await page.locator('.sidebar-header').evaluate(element => getComputedStyle(element).borderRadius)).toBe('18px')
   expect(await page.locator('.sidebar-panel').evaluate(element => getComputedStyle(element).borderRadius)).toBe('24px')
   // User portal keeps the five-item bottom navigation with the current route highlighted.
@@ -322,6 +326,14 @@ test('mobile layout keeps the card drawer and 18px record cards at 375px', async
   await expect(bottomNav).toBeVisible()
   await expect(bottomNav.locator('.mobile-bottom-nav-item')).toHaveCount(5)
   await expect(bottomNav.locator('[aria-current="page"]')).toContainText('API Keys')
+  // Every destination paints an icon; the purchase glyph uses its own 1024-unit viewBox.
+  const navIcons = bottomNav.locator('.mobile-bottom-nav-item svg')
+  await expect(navIcons).toHaveCount(5)
+  expect(await navIcons.evaluateAll(elements => elements.map(element => {
+    const rect = element.getBoundingClientRect()
+    return rect.width > 0 && rect.height > 0
+  }))).toEqual([true, true, true, true, true])
+  await expect(bottomNav.locator('.mobile-bottom-nav-item[href="/purchase"] svg')).toHaveAttribute('viewBox', '0 0 1024 1024')
   await page.keyboard.press('Escape')
   await expect(sidebar).toHaveAttribute('aria-hidden', 'true')
   expect(await overflow(page)).toBeLessThanOrEqual(0)

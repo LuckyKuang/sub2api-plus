@@ -290,6 +290,8 @@ describe('quality inspection admin workflow', () => {
     send({ type: 'quality-preview-size', width: 640, height: 480 })
     expect(within(dialog).queryByText('Loading…')).toBeNull()
     expect(frame).toHaveStyle({ width: '640px', height: '480px' })
+    // Unscaled previews stay plain iframes without a transform layer.
+    expect(frame.style.transform).toBe('')
 
     fireEvent.click(within(dialog).getByRole('button', { name: '100%' }))
     expect(within(dialog).getByRole('button', { name: 'Fit to window' })).toBeInTheDocument()

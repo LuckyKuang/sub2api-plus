@@ -112,3 +112,15 @@
     scrollbar-color: rgba(82, 82, 82, 0.5) rgba(255, 255, 255, 0.05) !important;
   }
 }
+
+/* Phone record cards show full values: table cells that truncate on desktop
+   wrap inside the card instead of clipping long emails, paths and names. */
+@media (max-width: 767px) {
+  .record-cards .truncate {
+    max-width: 100%;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

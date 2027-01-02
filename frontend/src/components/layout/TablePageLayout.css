@@ -86,8 +86,12 @@
   background-color: var(--surface-hover);
   border-color: var(--console-control-hover-edge);
 }
-/* Page actions share the query row and must remain available when it folds. */
+/* Page actions share the query row and must remain available when it folds.
+   A page-owned advanced filter section (e.g. audit logs' "More filters") keeps
+   its own fields visible when expanded, even while the outer mobile fold is
+   collapsed. */
 .table-page-layout .mobile-filters-collapsed .filter-field { display: none; }
+.table-page-layout .mobile-filters-collapsed .audit-filter-advanced .filter-field { display: flex; }
 
 /* 3) Table card: fills the remaining viewport height on desktop; the table
    viewport scrolls vertically inside and the card clips the overflow. */

@@ -398,7 +398,7 @@ export default function GroupRateMultipliersModal(props: Props) {
                       {localEntries.length === 0 ? <div className="py-6 text-center text-sm surface-muted">{t('admin.groups.noRateMultipliers')}</div> : <div>
                           <div className="overflow-hidden surface-subcard">
                             <div className="record-table-scroll max-h-[420px] overflow-auto">
-                              <table className="record-table w-full min-w-max text-sm">
+                              <table className="record-table record-table-cards w-full min-w-max text-sm">
                                 <thead className="sticky top-0 z-[1]">
                                   <tr className="border-b border-[var(--surface-edge)] surface-inset">
                                     <th className="px-3 py-2 text-left text-xs font-medium surface-muted">{t('admin.groups.columns.userEmail')}</th>
@@ -413,14 +413,14 @@ export default function GroupRateMultipliersModal(props: Props) {
                                 </thead>
                                 <tbody className="divide-y divide-[var(--surface-edge)]">
                                   {paginatedLocalEntries.map((entry) => (<tr className="hover:surface-hover" key={entry.user_id}>
-                                      <td className="px-3 py-2 surface-muted">{entry.user_email}</td>
-                                      <td className="whitespace-nowrap px-3 py-2 surface-muted">{entry.user_id}</td>
-                                      <td className="whitespace-nowrap px-3 py-2 text-gray-900 dark:text-white">{entry.user_name || '-'}</td>
-                                      <td className="max-w-[160px] truncate px-3 py-2 surface-muted" title={entry.user_notes}>{entry.user_notes || '-'}</td>
-                                      <td className="whitespace-nowrap px-3 py-2">
+                                      <td data-label={t('admin.groups.columns.userEmail')} data-primary className="px-3 py-2 surface-muted">{entry.user_email}</td>
+                                      <td data-label="ID" className="whitespace-nowrap px-3 py-2 surface-muted">{entry.user_id}</td>
+                                      <td data-label={t('admin.groups.columns.userName')} className="whitespace-nowrap px-3 py-2 text-gray-900 dark:text-white">{entry.user_name || '-'}</td>
+                                      <td data-label={t('admin.groups.columns.userNotes')} className="max-w-[160px] truncate px-3 py-2 surface-muted" title={entry.user_notes}>{entry.user_notes || '-'}</td>
+                                      <td data-label={t('admin.groups.columns.userStatus')} className="whitespace-nowrap px-3 py-2">
                                         <span className={cls(['badge', entry.user_status === 'active' ? 'badge-success' : 'badge-gray'])}>{entry.user_status}</span>
                                       </td>
-                                      <td className="whitespace-nowrap px-3 py-2">
+                                      <td data-label={t('admin.groups.columns.rateMultiplier')} className="whitespace-nowrap px-3 py-2">
                                         <input className="hide-spinner w-20 rounded border border-[var(--surface-edge)] surface-inset px-2 py-1 text-center text-sm font-medium transition-colors focus:border-primary-500 focus:outline-hidden focus:ring-1 focus:ring-primary-500/20"
                                           type="number"
                                           step="0.001"
@@ -430,8 +430,8 @@ export default function GroupRateMultipliersModal(props: Props) {
                                           placeholder={String(props.group?.rate_multiplier ?? 1)}
                                           onBlur={($event: any) => updateLocalRate(entry.user_id, ($event.target as HTMLInputElement).value)} />
                                       </td>
-                                      {showFinalRate ? <td className="whitespace-nowrap px-3 py-2 font-medium text-primary-600 dark:text-primary-400">{computeFinalRate(entry.rate_multiplier)}</td> : null}
-                                      <td className="px-2 py-2">
+                                      {showFinalRate ? <td data-label={t('admin.groups.finalRate')} className="whitespace-nowrap px-3 py-2 font-medium text-primary-600 dark:text-primary-400">{computeFinalRate(entry.rate_multiplier)}</td> : null}
+                                      <td data-actions className="px-2 py-2">
                                         <button className="rounded p-1 transition-colors hover:bg-red-50/25 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400 surface-control surface-muted"
                                           type="button"
                                           onClick={() => removeLocal(entry.user_id)}><Icon name="trash" size="sm" /></button>

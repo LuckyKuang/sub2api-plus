@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { cls, sty } from '@/utils/classNames'
 import type { PromptAuditEvent, PromptEventFilters } from '../types'
 import { cloneData, emptyEventFilters, SCANNER_CATALOG } from '../viewModel'
@@ -22,6 +23,7 @@ interface Props {
 export default function EventWorkspace(props: Props) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.resolvedLanguage || i18n?.language || 'en'
+  const isMobile = useMediaQuery('(max-width: 767px)')
   const propsRef = useRef(props)
   propsRef.current = props
   const emit = useCallback((event: string, ...args: any[]) => {
@@ -263,7 +265,83 @@ export default function EventWorkspace(props: Props) {
             </button>
           </div>
         </div>}
-        {headerGeometry ? <div className="static-table-frame" style={headerGeometry.frame}>
+        {isMobile ? <div className="record-cards space-y-3" data-testid="prompt-events-mobile">
+          {props.events.length > 0 ? <div className="surface-subcard flex items-center justify-between gap-2 px-3 py-2">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium surface-muted">
+              <input type="checkbox" checked={allSelected} aria-label={t('admin.promptAudit.events.selectAll')} onChange={toggleAll} />
+              <span>{t('admin.promptAudit.events.selectAll')}</span>
+            </label>
+            {props.selectedIds.length > 0 ? <span className="badge badge-primary">{t('admin.promptAudit.events.selectedCount', { count: props.selectedIds.length })}</span> : null}
+          </div> : null}
+          {props.loading ? <div className="surface-card rounded-xl p-6 text-center text-sm surface-muted" aria-busy="true">{t('common.loading')}</div>
+            : props.events.length === 0 ? <div className="surface-card rounded-xl p-6 text-center text-sm surface-muted">{t('admin.promptAudit.events.empty')}</div>
+            : props.events.map((event) => (<div className="surface-card rounded-xl p-3.5" data-test={`event-${event.id}`} key={event.id}>
+              <div className="record-card-fields space-y-3">
+                <div className="record-card-primary flex items-start justify-between gap-3">
+                  <label className="flex min-w-0 items-center gap-2">
+                    <input type="checkbox"
+                      checked={props.selectedIds.includes(event.id)}
+                      aria-label={t('admin.promptAudit.events.selectEvent', { id: event.id })}
+                      onChange={() => toggleOne(event.id)} />
+                    <span className="text-xs tabular-nums surface-muted">{formatDate(event.created_at)}</span>
+                  </label>
+                  <span className={cls("shrink-0 rounded-md px-2 py-0.5 text-xs font-medium", decisionClass(event.decision))}>{formatDecisionRisk(event.decision, event.risk_level)}</span>
+                </div>
+                <div className="flex items-start justify-between gap-4">
+                  <span className="text-xs font-medium surface-muted">{t('admin.promptAudit.events.clientIp')}</span>
+                  <div className="min-w-0 text-right">
+                    {event.snapshot.client_ip ? <button className="break-all font-mono text-xs text-primary-600 hover:underline dark:text-primary-300 surface-control"
+                      type="button"
+                      title={t('admin.promptAudit.events.filterByIp', { ip: event.snapshot.client_ip })}
+                      aria-label={t('admin.promptAudit.events.filterByIp', { ip: event.snapshot.client_ip })}
+                      onClick={() => filterByIP(event.snapshot.client_ip)}>{event.snapshot.client_ip}</button> : <span>—</span>}
+                  </div>
+                </div>
+                <div className="flex items-start justify-between gap-4">
+                  <span className="text-xs font-medium surface-muted">{t('admin.promptAudit.events.group')}</span>
+                  <span className="break-words text-right text-sm surface-muted">{event.snapshot.group_name || '—'}</span>
+                </div>
+                <div className="flex items-start justify-between gap-4">
+                  <span className="text-xs font-medium surface-muted">{t('admin.promptAudit.events.route')}</span>
+                  <div className="min-w-0 text-right">
+                    <p className="break-all text-sm font-medium text-gray-900 dark:text-white">{event.snapshot.endpoint}</p>
+                    <p className="mt-0.5 break-all text-xs surface-muted">
+                      {event.snapshot.model}
+                      {" · "}
+                      {event.snapshot.protocol}
+                      {" · "}
+                      {event.snapshot.stage || 'http'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start justify-between gap-4">
+                  <span className="text-xs font-medium surface-muted">{t('admin.promptAudit.events.result')}</span>
+                  <p className="min-w-0 break-words text-right text-xs surface-muted">{formatCategories(event.categories)}</p>
+                </div>
+                <div className="flex items-start justify-between gap-4">
+                  <span className="text-xs font-medium surface-muted">{t('admin.promptAudit.events.durations')}</span>
+                  <div className="min-w-0 text-right text-xs surface-muted">
+                    <p>{t('admin.promptAudit.events.queueDelay')}{" · "}{formatDuration(event.queue_delay_ms)}</p>
+                    <p className="mt-1">{t('admin.promptAudit.events.auditLatency')}{" · "}{formatDuration(event.latency_ms)}</p>
+                    <p className="mt-1 surface-muted">{formatMode(event.execution_mode)}</p>
+                  </div>
+                </div>
+                <div className="space-y-1 border-t border-[var(--surface-edge)] pt-3">
+                  <CopyLine label={t('admin.promptAudit.events.user')} value={event.snapshot.username} />
+                  <CopyLine label={t('admin.promptAudit.events.email')} value={event.snapshot.user_email} />
+                  <CopyLine label={t('admin.promptAudit.events.apiKey')} value={event.snapshot.api_key_name} />
+                </div>
+                {event.snapshot.redacted_preview ? <div className="rounded-lg surface-inset p-2.5 text-xs leading-relaxed surface-muted">
+                  <div className="mb-1 font-medium">{t('admin.promptAudit.events.preview')}</div>
+                  <p className="line-clamp-3 break-words">{event.snapshot.redacted_preview}</p>
+                </div> : null}
+                <div className="record-card-actions flex flex-wrap items-center justify-end gap-1 border-t border-[var(--surface-edge)] pt-3">
+                  <button className="btn btn-ghost btn-sm" type="button" onClick={() => emit('view', event.id)}>{t('common.view')}</button>
+                  <button className="btn btn-ghost btn-sm text-red-600" type="button" onClick={() => emit('delete', event.id)}>{t('common.delete')}</button>
+                </div>
+              </div>
+            </div>))}
+        </div> : headerGeometry ? <div className="static-table-frame" style={headerGeometry.frame}>
           <div className="static-table-header-rail" ref={railRef} style={{ marginLeft: headerGeometry.left, width: headerGeometry.width }}>
             <table role="presentation" className="min-w-[1420px] w-full text-left text-sm static-table-header-table" style={{ width: headerGeometry.tableWidth }}>
               <colgroup>{headerGeometry.columns.map((width: number, index: number) => <col key={index} style={{ width }} />)}</colgroup>

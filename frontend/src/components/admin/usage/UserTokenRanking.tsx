@@ -115,7 +115,7 @@ export const UserTokenRanking = forwardRef<UserTokenRankingHandle, UserTokenRank
     </div>
 
     <div className={'record-table-scroll overflow-x-auto' + (workspace ? ' workspace-table-viewport' : '')}>
-      <table className="record-table w-full min-w-max divide-y divide-[var(--surface-edge)]">
+      <table className="record-table record-table-cards w-full min-w-max divide-y divide-[var(--surface-edge)]">
         <thead>
           <tr>
             <th className="w-16 px-4 py-3 text-left text-xs font-medium uppercase tracking-wider sm:px-6 surface-muted">#</th>
@@ -151,21 +151,21 @@ export const UserTokenRanking = forwardRef<UserTokenRankingHandle, UserTokenRank
             title={t('admin.usage.tokenRanking.rowHint')}
             onClick={() => onSelectUser(item.user_id, item.email)}
           >
-            <td className="px-4 py-3 sm:px-6">
+            <td data-label="#" className="px-4 py-3 sm:px-6">
               {index < 3 ? <span
                 className={'inline-flex h-6 w-6 items-center justify-center rounded-md text-xs font-semibold tabular-nums ' + RANK_BADGE_CLASSES[index]}
               >{index + 1}</span> : <span className="inline-block w-6 text-center text-sm tabular-nums surface-muted">{index + 1}</span>}
             </td>
-            <td className="max-w-[260px] truncate px-4 py-3 text-sm font-medium surface-muted" title={item.email}>
+            <td data-label={t('admin.usage.tokenRanking.columns.user')} data-primary className="max-w-[260px] truncate px-4 py-3 text-sm font-medium surface-muted" title={item.email}>
               {item.email || `User #${item.user_id}`}
               <span className="ml-1 font-normal surface-muted">#{item.user_id}</span>
             </td>
-            <td className="whitespace-nowrap px-4 py-3 text-right text-sm tabular-nums surface-muted">{item.requests.toLocaleString()}</td>
-            <td className="whitespace-nowrap px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtTokens(item.input_tokens)}</td>
-            <td className="whitespace-nowrap px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtTokens(item.output_tokens)}</td>
-            <td className="whitespace-nowrap px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtTokens(item.cache_tokens)}</td>
-            <td className="whitespace-nowrap px-4 py-3 text-right text-sm font-medium tabular-nums text-gray-900 dark:text-gray-100">{fmtTokens(item.total_tokens)} {tokenShare(item.total_tokens) ? <span className="text-xs font-normal surface-muted">({tokenShare(item.total_tokens)})</span> : null}</td>
-            <td className="whitespace-nowrap px-4 py-3 text-right text-sm font-medium tabular-nums text-emerald-600 dark:text-emerald-400">${fmtCost(item.actual_cost)}</td>
+            <td data-label={t('admin.usage.tokenRanking.columns.requests')} className="whitespace-nowrap px-4 py-3 text-right text-sm tabular-nums surface-muted">{item.requests.toLocaleString()}</td>
+            <td data-label={t('admin.usage.tokenRanking.columns.inputTokens')} className="whitespace-nowrap px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtTokens(item.input_tokens)}</td>
+            <td data-label={t('admin.usage.tokenRanking.columns.outputTokens')} className="whitespace-nowrap px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtTokens(item.output_tokens)}</td>
+            <td data-label={t('admin.usage.tokenRanking.columns.cacheTokens')} className="whitespace-nowrap px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtTokens(item.cache_tokens)}</td>
+            <td data-label={t('admin.usage.tokenRanking.columns.totalTokens')} className="whitespace-nowrap px-4 py-3 text-right text-sm font-medium tabular-nums text-gray-900 dark:text-gray-100">{fmtTokens(item.total_tokens)} {tokenShare(item.total_tokens) ? <span className="text-xs font-normal surface-muted">({tokenShare(item.total_tokens)})</span> : null}</td>
+            <td data-label={t('admin.usage.tokenRanking.columns.cost')} className="whitespace-nowrap px-4 py-3 text-right text-sm font-medium tabular-nums text-emerald-600 dark:text-emerald-400">${fmtCost(item.actual_cost)}</td>
           </tr>)}
         </tbody>
       </table>

@@ -150,7 +150,7 @@ export default function BackupPage() {
       </div>
       <div className="section-body">
       <div className="record-table-scroll table-container overflow-x-auto">
-        <table className="record-table w-full min-w-[800px] text-sm">
+        <table className="record-table record-table-cards w-full min-w-[800px] text-sm">
           <thead><tr className="border-b border-[var(--surface-edge)] text-left text-xs uppercase tracking-wide surface-muted">
             <th className="px-4 py-2">ID</th>
             {['status', 'fileName', 'size', 'parts', 'expiresAt', 'triggeredBy', 'startedAt', 'actions'].map(key =>
@@ -158,19 +158,19 @@ export default function BackupPage() {
           </tr></thead>
           <tbody>
             {records.map(record => <tr key={record.id} className="border-b border-[var(--surface-edge)] align-top">
-              <td className="px-4 py-3 font-mono text-xs tabular-nums">{record.id}</td>
-              <td className="py-3 pr-4">
+              <td data-label="ID" className="px-4 py-3 font-mono text-xs tabular-nums">{record.id}</td>
+              <td data-label={t('admin.backup.columns.status')} className="py-3 pr-4">
                 <span className={`badge ${statusColors[record.status]}`}>
                   {record.status === 'running' && record.progress ? t(`admin.backup.progress.${record.progress}`) : t(`admin.backup.status.${record.status}`)}
                 </span>
               </td>
-              <td className="py-3 pr-4 text-xs">{record.file_name}</td>
-              <td className="py-3 pr-4 text-xs tabular-nums">{formatSize(record.size_bytes)}</td>
-              <td className="py-3 pr-4 text-xs tabular-nums">{record.parts?.length || (record.status === 'running' ? '-' : 1)}</td>
-              <td className="py-3 pr-4 text-xs tabular-nums">{record.expires_at ? formatDate(record.expires_at) : t('admin.backup.neverExpire')}</td>
-              <td className="py-3 pr-4 text-xs">{t(record.triggered_by === 'scheduled' ? 'admin.backup.trigger.scheduled' : 'admin.backup.trigger.manual')}</td>
-              <td className="py-3 pr-4 text-xs tabular-nums">{formatDate(record.started_at)}</td>
-              <td className="py-3 pr-4 text-xs">
+              <td data-label={t('admin.backup.columns.fileName')} data-primary className="py-3 pr-4 text-xs">{record.file_name}</td>
+              <td data-label={t('admin.backup.columns.size')} className="py-3 pr-4 text-xs tabular-nums">{formatSize(record.size_bytes)}</td>
+              <td data-label={t('admin.backup.columns.parts')} className="py-3 pr-4 text-xs tabular-nums">{record.parts?.length || (record.status === 'running' ? '-' : 1)}</td>
+              <td data-label={t('admin.backup.columns.expiresAt')} className="py-3 pr-4 text-xs tabular-nums">{record.expires_at ? formatDate(record.expires_at) : t('admin.backup.neverExpire')}</td>
+              <td data-label={t('admin.backup.columns.triggeredBy')} className="py-3 pr-4 text-xs">{t(record.triggered_by === 'scheduled' ? 'admin.backup.trigger.scheduled' : 'admin.backup.trigger.manual')}</td>
+              <td data-label={t('admin.backup.columns.startedAt')} className="py-3 pr-4 text-xs tabular-nums">{formatDate(record.started_at)}</td>
+              <td data-label={t('admin.backup.columns.actions')} data-actions className="py-3 pr-4 text-xs">
                 <div className="flex flex-wrap gap-1">
                   {record.status === 'completed' && <>
                     <button type="button" className="btn btn-secondary btn-xs" onClick={() => void download(record.id)}>{t('admin.backup.actions.download')}</button>

@@ -150,7 +150,7 @@ func TestQualityArtifactPreviewResponse(t *testing.T) {
 		return w
 	}
 	w := get()
-	if w.Code != 200 || strings.Contains(w.Body.String(), "Explanation") || !strings.Contains(w.Body.String(), "quality-preview-size") {
+	if w.Code != 200 || strings.Contains(w.Body.String(), "Explanation") || !strings.Contains(w.Body.String(), "quality-preview-size") || !strings.Contains(w.Body.String(), "html,body{overflow:hidden!important}") {
 		t.Fatalf("unexpected preview %d %q", w.Code, w.Body.String())
 	}
 	if !strings.Contains(w.Header().Get("Content-Security-Policy"), "sandbox allow-scripts; default-src 'none'") || w.Header().Get("Cache-Control") != "no-store" {

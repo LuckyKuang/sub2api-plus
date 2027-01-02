@@ -185,12 +185,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     return id
   },
   hideToast: id => {
-    window.clearTimeout(timers.get(id))
+    clearTimeout(timers.get(id))
     timers.delete(id)
     set(state => ({ toasts: state.toasts.filter(toast => toast.id !== id) }))
   },
   clearAllToasts: () => {
-    for (const timer of timers.values()) window.clearTimeout(timer)
+    for (const timer of timers.values()) clearTimeout(timer)
     timers.clear()
     set({ toasts: [] })
   },

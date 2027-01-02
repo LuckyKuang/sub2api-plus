@@ -113,9 +113,9 @@ export default function UsagePage() {
   const ERR_HIDDEN_COLUMNS_KEY = useColumnPreferenceKey('usage-error-hidden-columns')
 
   const allColumns: UsageColumn[] = useMemo(() => [
-    { key: 'user', label: t('admin.usage.user'), sortable: false, sticky: 'left' },
-    { key: 'api_key', label: t('usage.apiKeyFilter'), sortable: false, sticky: 'left' },
-    { key: 'account', label: t('admin.usage.account'), sortable: false, sticky: 'left' },
+    { key: 'user', label: t('admin.usage.user'), sortable: false },
+    { key: 'api_key', label: t('usage.apiKeyFilter'), sortable: false },
+    { key: 'account', label: t('admin.usage.account'), sortable: false },
     { key: 'model', label: t('usage.model'), sortable: true },
     { key: 'service_tier', label: t('admin.usage.serviceTier'), sortable: false },
     { key: 'endpoint', label: t('usage.endpoint'), sortable: false },

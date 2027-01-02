@@ -187,7 +187,7 @@ export default function AffiliateViewPage() {
           </div>
           <p className="text-sm surface-muted">{t('affiliate.invitees.empty')}</p>
         </div> : <div ref={viewport} className="record-table-scroll workspace-table-viewport affiliate-invitees-viewport">
-          <table className="record-table w-full min-w-[560px] text-left text-sm">
+          <table className="record-table record-table-cards w-full min-w-[560px] text-left text-sm">
             <thead>
               <tr className="border-b border-[var(--surface-edge)] surface-muted">
                 <th className="px-3 py-2 font-medium">{t('affiliate.invitees.columns.email')}</th>
@@ -199,11 +199,11 @@ export default function AffiliateViewPage() {
             </thead>
             <tbody>
               {paged.map(item => <tr key={item.user_id} className="border-b border-[var(--surface-edge)] last:border-b-0">
-                <td className="px-3 py-3">{item.email || '-'}</td>
-                <td className="px-3 py-3 surface-muted">{item.username || '-'}</td>
-                {detail.order_required && <td className="px-3 py-3">{t(item.successful ? 'affiliate.invitees.successful' : 'affiliate.invitees.pendingOrder')}</td>}
-                <td className="px-3 py-3 text-right font-medium tabular-nums text-emerald-600 dark:text-emerald-400">{formatCurrency(item.total_rebate)}</td>
-                <td className="px-3 py-3 tabular-nums surface-muted">{formatDateTime(item.created_at) || '-'}</td>
+                <td data-label={t('affiliate.invitees.columns.email')} data-primary className="px-3 py-3">{item.email || '-'}</td>
+                <td data-label={t('affiliate.invitees.columns.username')} className="px-3 py-3 surface-muted">{item.username || '-'}</td>
+                {detail.order_required && <td data-label={t('common.status')} className="px-3 py-3">{t(item.successful ? 'affiliate.invitees.successful' : 'affiliate.invitees.pendingOrder')}</td>}
+                <td data-label={t('affiliate.invitees.columns.rebate')} className="px-3 py-3 text-right font-medium tabular-nums text-emerald-600 dark:text-emerald-400">{formatCurrency(item.total_rebate)}</td>
+                <td data-label={t('affiliate.invitees.columns.joinedAt')} className="px-3 py-3 tabular-nums surface-muted">{formatDateTime(item.created_at) || '-'}</td>
               </tr>)}
             </tbody>
           </table>

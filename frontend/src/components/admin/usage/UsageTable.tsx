@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DataTable, type DataColumn } from '@/components/common/DataTable'
 import { EmptyState } from '@/components/common/primitives'
@@ -133,7 +133,10 @@ export function UsageTable({
     lines.push(`${t('admin.usage.outboundTier')}: ${tier}`)
     return lines
   }
-  const [tooltip, setTooltip] = useState<{ x: number; y: number; row: AdminUsageLog; kind: 'cost' | 'token' | 'latency' } | null>(null)
+  type TooltipAnchor = { left: number; top: number; right: number; bottom: number }
+  const [tooltip, setTooltip] = useState<{ anchor: TooltipAnchor; row: AdminUsageLog; kind: 'cost' | 'token' | 'latency' } | null>(null)
+  const [tooltipPosition, setTooltipPosition] = useState<{ left: number; top: number; placement: 'right' | 'left' | 'center'; mobile: boolean }>({ left: 0, top: 0, placement: 'right', mobile: false })
+  const tooltipRef = useRef<HTMLDivElement>(null)
   const [copied, setCopied] = useState<{ field: 'request_id' | 'user_agent'; value: string } | null>(null)
   const [copyError, setCopyError] = useState<{ field: 'request_id' | 'user_agent'; value: string } | null>(null)
   const copyTimer = useRef<number | undefined>(undefined)
@@ -156,10 +159,57 @@ export function UsageTable({
 
   const show = (event: React.SyntheticEvent<HTMLElement>, row: AdminUsageLog, kind: 'cost' | 'token' | 'latency') => {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-    const x = kind === 'latency' ? Math.max(12, Math.min(rect.right + 8, window.innerWidth - 300)) : rect.right + 8
-    const y = kind === 'latency' ? Math.max(160, Math.min(rect.top + rect.height / 2, window.innerHeight - 160)) : rect.top + rect.height / 2
-    setTooltip({ x, y, row, kind })
+    setTooltip({ anchor: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }, row, kind })
   }
+
+  // Keep the details popover inside the viewport: flip it to the left of the
+  // trigger when the right side overflows, and center it over the icon on
+  // phones (where record cards put the trigger near the screen edge).
+  useLayoutEffect(() => {
+    const panel = tooltipRef.current
+    if (!tooltip || !panel) return
+    const bounds = panel.getBoundingClientRect()
+    const gutter = 12
+    const gap = 8
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    const mobile = vw < 768
+    const anchor = tooltip.anchor
+    let left = anchor.right + gap
+    let placement: 'right' | 'left' | 'center' = 'right'
+    if (mobile) {
+      const center = anchor.left + (anchor.right - anchor.left) / 2
+      left = Math.max(gutter, Math.min(center - bounds.width / 2, vw - gutter - bounds.width))
+      placement = 'center'
+    } else if (left + bounds.width > vw - gutter) {
+      const leftSide = anchor.left - gap - bounds.width
+      if (leftSide >= gutter) {
+        left = leftSide
+        placement = 'left'
+      } else {
+        left = Math.max(gutter, vw - gutter - bounds.width)
+        placement = 'center'
+      }
+    }
+    const preferredTop = anchor.top + (anchor.bottom - anchor.top) / 2 - bounds.height / 2
+    const top = Math.max(gutter, Math.min(preferredTop, vh - gutter - bounds.height))
+    setTooltipPosition({ left, top, placement, mobile })
+  }, [tooltip])
+
+  useEffect(() => {
+    if (!tooltip) return
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setTooltip(null) }
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null
+      if (!target?.closest('[data-testid$="-details-trigger"]')) setTooltip(null)
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onPointerDown)
+    }
+  }, [tooltip])
 
   const getRequestTypeLabel = (row: AdminUsageLog): string => {
     const requestType = resolveUsageRequestType(row)
@@ -233,7 +283,8 @@ export function UsageTable({
 
   const infoIcon = (testId: string, kind: 'cost' | 'token' | 'latency', row: AdminUsageLog, latency = false): ReactNode =>
     <div className={latency ? 'group relative' : 'group relative'} data-testid={testId}
-      onMouseEnter={event => show(event, row, kind)} onMouseLeave={() => setTooltip(null)}>
+      onMouseEnter={event => show(event, row, kind)} onMouseLeave={() => setTooltip(null)}
+      onClick={event => { event.stopPropagation(); show(event, row, kind) }}>
       <div className={'flex cursor-help items-center justify-center rounded-full transition-colors ' + (latency
         ? 'h-3.5 w-3.5 surface-inset group-hover:bg-blue-100/25 dark:group-hover:bg-blue-900/50'
         : 'h-4 w-4 bg-gray-100 group-hover:bg-blue-100/25 dark:bg-gray-700 dark:group-hover:bg-blue-900/50')}>
@@ -471,8 +522,9 @@ export function UsageTable({
   }))
 
   const tip = tooltip ? <Portal>
-    <div className="pointer-events-none fixed z-[9999] -translate-y-1/2" style={{ left: tooltip.x, top: tooltip.y }}>
-      <div className="whitespace-nowrap rounded-lg border border-[var(--surface-edge)] surface-panel px-3 py-2.5 text-xs tabular-nums shadow-xl">
+    <div ref={tooltipRef} className="pointer-events-none fixed z-[9999]" style={{ left: tooltipPosition.left, top: tooltipPosition.top }}>
+      <div className="whitespace-nowrap rounded-lg border border-[var(--surface-edge)] surface-panel px-3 py-2.5 text-xs tabular-nums shadow-xl"
+        style={tooltipPosition.mobile ? { whiteSpace: 'normal', maxWidth: 'calc(100vw - 24px)' } : undefined}>
         {tooltip.kind === 'cost' ? <div className="space-y-1.5">
           <div className="mb-2 border-b border-[var(--surface-edge)] pb-1.5">
             <div className="text-xs font-semibold surface-muted mb-1">{t('usage.costDetails')}</div>
@@ -555,7 +607,8 @@ export function UsageTable({
           {tpsNote(tooltip.row) ? <div data-testid="latency-tps-note" className="border-t border-[var(--surface-edge)] pt-1.5 text-[11px] leading-relaxed surface-muted">{t(tpsNote(tooltip.row)!)}</div> : null}
           {latencyTooltipNote(tooltip.row) ? <div className="border-t border-[var(--surface-edge)] pt-1.5 text-[11px] leading-relaxed surface-muted">{latencyTooltipNote(tooltip.row)}</div> : null}
         </div>}
-        <div className="absolute right-full top-1/2 h-0 w-0 -translate-y-1/2 border-b-[6px] border-r-[6px] border-t-[6px] border-b-transparent border-r-gray-900 border-t-transparent dark:border-r-gray-800" />
+        {tooltipPosition.placement === 'right' ? <div className="absolute right-full top-1/2 h-0 w-0 -translate-y-1/2 border-b-[6px] border-r-[6px] border-t-[6px] border-b-transparent border-r-gray-900 border-t-transparent dark:border-r-gray-800" />
+          : tooltipPosition.placement === 'left' ? <div className="absolute left-full top-1/2 h-0 w-0 -translate-y-1/2 border-b-[6px] border-l-[6px] border-t-[6px] border-b-transparent border-l-gray-900 border-t-transparent dark:border-l-gray-800" /> : null}
       </div>
     </div>
   </Portal> : null

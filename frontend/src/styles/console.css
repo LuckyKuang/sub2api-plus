@@ -383,8 +383,7 @@
 }
 .sidebar-panel { display: flex; min-height: 0; flex: 1; flex-direction: column; }
 .sidebar-footer { flex-shrink: 0; }
-.sidebar-mobile-close { flex: none; width: var(--control-height); height: var(--control-height); }
-.sidebar-nav { min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.sidebar-nav { min-height: 0; flex: 1 1 auto; overflow-y: auto; scrollbar-width: thin; }
 .sidebar-link { min-height: 36px; }
 .sidebar-nav .sidebar-subnav .sidebar-link { min-height: 30px; padding: 4px 8px; font-size: 13px; }
 .sidebar .sidebar-link {
@@ -541,7 +540,34 @@
   }
   .mobile-bottom-nav-item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mobile-bottom-nav-item.is-active { color: var(--console-accent-readable); background-color: var(--surface-soft); }
-  .app-layout:has(.mobile-bottom-nav) .app-main { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  /* User portal scrolls inside the main column above the fixed bottom nav so
+     cards and pagination never slide behind the navigation. The header stays
+     in the first grid row (relative, not sticky) so the column owns scrolling. */
+  .app-layout:has(.mobile-bottom-nav) {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    grid-template-rows: auto minmax(0, 1fr);
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  .app-layout:has(.mobile-bottom-nav) .app-header { position: relative; top: auto; }
+  .app-layout:has(.mobile-bottom-nav) .app-main {
+    display: block;
+    align-self: stretch;
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-bottom: 12px;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .app-layout:has(.mobile-bottom-nav) .app-page .pagination-card {
+    position: static;
+    bottom: auto;
+    margin-top: 8px;
+  }
 }
 .command-palette-input-row {
   display: flex;
@@ -626,8 +652,17 @@
   bottom: var(--shell-inset-bottom);
 }
 .version-dropdown { max-height: calc(100dvh - var(--shell-sticky-offset) - var(--shell-inset-bottom)); overflow-y: auto; }
+/* Floating version/update panel stays near-opaque over the page whatever card
+   transparency the user picked. */
+.sidebar .version-dropdown { background-color: var(--surface-panel); }
 @media (max-width: 1023px) {
-  .sidebar .version-dropdown { left: -48px; max-width: calc(100vw - (var(--shell-gutter) + 18px) * 2); }
+  /* The drawer does not clip the version panel: it extends past the drawer into
+     the viewport (aligned with the drawer's left edge) so its content stays
+     readable on phones. Drawer cards stay near-opaque over the page beneath. */
+  .sidebar { overflow: visible; }
+  .sidebar .sidebar-header,
+  .sidebar .sidebar-panel { background-color: var(--surface-panel); }
+  .sidebar .version-dropdown { left: -59px; width: min(320px, calc(100vw - 24px)); max-width: none; }
 }
 
 @media (min-width: 768px) {

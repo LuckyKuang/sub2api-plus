@@ -7,6 +7,7 @@ const copyToClipboard = vi.hoisted(() => vi.fn().mockResolvedValue(true))
 const messages: Record<string, string> = {
   'keys.endpoints.title': 'API 端点',
   'keys.endpoints.default': '默认',
+  'keys.endpoints.defaultName': '默认API端点',
   'keys.endpoints.copied': '已复制',
   'keys.endpoints.copiedHint': '已复制到剪贴板',
   'keys.endpoints.clickToCopy': '点击可复制此端点',
@@ -83,7 +84,9 @@ describe('EndpointPopover', () => {
     const { container } = render(<EndpointPopover apiBaseUrl="https://default.example.com/v1" customEndpoints={[
       { name: '优化端点', endpoint: 'https://backup.example.com/v1', description: '' },
     ]} />)
-    const names = [...container.querySelectorAll('.surface-subcard > span.font-medium:not(.rounded)')]
+    const names = [...container.querySelectorAll('.surface-subcard > span.font-medium')]
+    expect(names[0]).toHaveTextContent('默认API端点')
+    expect(names[0]).toHaveClass('text-primary-600')
     expect(names[0]).not.toHaveClass('endpoint-name-custom')
     expect(names[1]).toHaveClass('endpoint-name-custom')
     expect(container.textContent).toContain('延迟是当前浏览器请求各线路 /health 的耗时。')

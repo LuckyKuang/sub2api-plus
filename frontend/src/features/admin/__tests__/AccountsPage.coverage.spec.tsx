@@ -102,6 +102,10 @@ describe('AccountsPage requirement coverage', () => {
     render(<AccountsPage />, { wrapper })
     await screen.findByText('Primary')
     expect(screen.getByRole('switch', { name: 'admin.accounts.schedulableEnabled' })).toBeChecked()
+    // Wait for the lazy usage read to settle so the quota control is not clicked
+    // while the cell still swaps between its loading and loaded branches.
+    await waitFor(() => expect(accountsAPI.getUsage).toHaveBeenCalled())
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
     fireEvent.click(await screen.findByTitle('admin.accounts.openaiQuotaReset.countTooltipLoad'))
     await screen.findAllByText('admin.accounts.needsReauth')
     expect(screen.getByRole('switch', { name: 'admin.accounts.schedulableDisabled' })).not.toBeChecked()

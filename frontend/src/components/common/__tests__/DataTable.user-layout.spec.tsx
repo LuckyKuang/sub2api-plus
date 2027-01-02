@@ -6,8 +6,8 @@ import { DataTable, type DataColumn } from '../DataTable'
 interface Row { id: number; model: string; group: string; cost: string }
 const row: Row = { id: 1, model: 'gpt-ui-audit-long-model-name-example', group: 'A long audit group', cost: '$0.001' }
 const columns: DataColumn<Row>[] = [
-  { key: 'model', label: 'Model', sticky: 'left' }, { key: 'group', label: 'Group' },
-  { key: 'cost', label: 'Actual cost' }, { key: 'actions', label: 'Actions', sticky: 'right', render: () => <><button>View</button><button>Edit</button></> },
+  { key: 'model', label: 'Model' }, { key: 'group', label: 'Group' },
+  { key: 'cost', label: 'Actual cost' }, { key: 'actions', label: 'Actions', render: () => <><button>View</button><button>Edit</button></> },
 ]
 
 // User tables may fall back to cards only when content cannot fit. Administrator
@@ -79,14 +79,13 @@ describe('DataTable user fit layout', () => {
     expect(document.querySelector('.data-table-fit-probe')).not.toBeInTheDocument()
   })
 
-  it('preserves administrator tables and sticky columns when content is wider', () => {
+  it('preserves administrator tables without pinned columns when content is wider', () => {
     const layout = geometry(800, 1600)
     render(<DataTable selectable columns={columns} data={[row]} />)
     layout.resize()
     expect(screen.getByRole('table')).toBeInTheDocument()
     expect(document.querySelector('.user-record-cards')).not.toBeInTheDocument()
-    expect(document.querySelector('thead [data-field="model"]')).toHaveClass('sticky-col-left')
-    expect(document.querySelector('thead [data-field="actions"]')).toHaveClass('sticky-col-right')
-    expect(document.querySelector('thead th')).toHaveClass('sticky-col-left')
+    expect(document.querySelectorAll('.sticky-col')).toHaveLength(0)
+    expect(document.querySelectorAll('[data-sticky]')).toHaveLength(0)
   })
 })

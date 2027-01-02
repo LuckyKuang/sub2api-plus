@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { cls } from '@/utils/classNames'
 import type { GroupPlatform } from '@/types'
 import {
@@ -46,6 +47,7 @@ function getResourceDict(i18n: any, key: string): Record<string, string> {
 export default function QualityInspectionView(props: any) {
   const { t, i18n } = useTranslation()
   const copy = getResourceDict(i18n, 'admin.qualityInspection')
+  const isMobile = useMediaQuery('(max-width: 767px)')
 
   const [builtinQuestions, setBuiltinQuestions] = useState<QualityQuestion[]>([])
   const [planPage, setPlanPage] = useState(1)
@@ -452,7 +454,64 @@ export default function QualityInspectionView(props: any) {
                     </div> : !plans.length ? <EmptyStateAdapter title={copy.empty}
                       description={copy.emptyHint}
                       icon={<Fragment><Icon className="empty-state-icon" name="shield" size="lg" /></Fragment>}
-                      action={<Fragment><button className="btn btn-primary" type="button" disabled={loading || !settings?.enabled} onClick={startCreate}><Icon name="plus" size="sm" /><span>{copy.newPlan}</span></button></Fragment>} /> : <Fragment><div className="record-table-scroll overflow-x-auto">
+                      action={<Fragment><button className="btn btn-primary" type="button" disabled={loading || !settings?.enabled} onClick={startCreate}><Icon name="plus" size="sm" /><span>{copy.newPlan}</span></button></Fragment>} /> : <Fragment>{isMobile ? <div className="record-cards space-y-3 px-4 pt-4" data-testid="quality-plans-mobile">
+                        {pagedPlans.map((plan) => (<div className={cls('surface-card rounded-xl p-3.5', activePlan?.id === plan.id && 'table-row-selected')} key={plan.id}>
+                            <div className="record-card-fields space-y-3">
+                              <div className="record-card-primary flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  <div className="break-words font-medium text-gray-900 dark:text-white">{plan.name}</div>
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs surface-muted">
+                                    <Icon className="opacity-75" name="clock" size="xs" />
+                                    {plan.schedule_enabled ? <span className="tabular-nums">{t('admin.qualityInspection.intervalUnit', { minutes: plan.interval_minutes })}</span> : <span>{copy.manualOnly}</span>}
+                                  </div>
+                                </div>
+                                <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                                  <span className={cls(['badge', plan.enabled ? 'badge-success' : 'badge-gray'])}>{plan.enabled ? copy.enabled : copy.paused}</span>
+                                  {plan.schedule_enabled ? <span className="badge badge-primary text-[11px]">{copy.schedule}</span> : null}
+                                </div>
+                              </div>
+                              <div className="flex items-start justify-between gap-4">
+                                <span className="text-xs font-medium surface-muted">{copy.group}</span>
+                                <div className="flex min-w-0 items-center gap-2 text-right">
+                                  <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[var(--surface-edge)] bg-[var(--surface-soft)] surface-muted"><PlatformIcon platform={(plan.platform as GroupPlatform)} size="sm" /></span>
+                                  <div className="min-w-0">
+                                    <div className="break-words text-sm font-medium text-gray-900 dark:text-white">{plan.group_name}</div>
+                                    <div className="text-xs surface-muted">{plan.platform}</div>
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="flex items-start justify-between gap-4">
+                                <span className="text-xs font-medium surface-muted">{copy.model}</span>
+                                <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+                                  <code className="rounded border border-[var(--surface-edge)] bg-[var(--surface-soft)] px-1.5 py-0.5 font-mono text-xs text-gray-900 dark:text-white">{plan.model}</code>
+                                  <span className="badge badge-gray text-[11px]">{plan.effort}</span>
+                                </div>
+                              </div>
+                              <div className="flex items-start justify-between gap-4">
+                                <span className="text-xs font-medium surface-muted">{copy.estimate}</span>
+                                <div className="text-right">
+                                  <div className="text-sm font-medium tabular-nums text-gray-900 dark:text-white">
+                                    <NumberFlowValue value={plan.estimated_requests ?? 0} locales="en-US" />
+                                    {" "}
+                                    <span className="text-xs font-normal surface-muted">{copy.requests}</span>
+                                  </div>
+                                  <div className="mt-0.5 text-xs tabular-nums surface-muted">{t('admin.qualityInspection.accountsUnit', { count: plan.max_accounts })}</div>
+                                </div>
+                              </div>
+                              <div className="record-card-actions flex flex-wrap items-center justify-end gap-1 border-t border-[var(--surface-edge)] pt-3">
+                                <button className="table-action" type="button" onClick={() => startEdit(plan)}><Icon name="edit" size="sm" /><span>{copy.edit}</span></button>
+                                <button className={cls("table-action", { 'table-action-active': activePlan?.id === plan.id })}
+                                  type="button"
+                                  onClick={() => loadRuns(plan)}><Icon name="clock" size="sm" /><span>{copy.history}</span></button>
+                                <ActionMenu items={[
+                                  { key: 'run', label: copy.run, icon: 'play', mutates: true, disabled: !plan.enabled || busy },
+                                  { key: 'delete', label: copy.remove, icon: 'trash', mutates: true, tone: 'danger', disabled: busy },
+                                ]}
+                                  onSelect={($event: any) => onPlanAction(plan, $event)} />
+                              </div>
+                            </div>
+                          </div>))}
+                      </div> : <div className="record-table-scroll overflow-x-auto">
                         <table className={"record-table w-full text-sm [&_th]:px-4 [&_th]:py-3 [&_td]:px-4 [&_td]:py-3"}>
                           <thead>
                             <tr>
@@ -518,7 +577,7 @@ export default function QualityInspectionView(props: any) {
                               </tr>))}
                           </tbody>
                         </table>
-                      </div><div className="px-4 pb-3 sm:px-5">
+                      </div>}<div className="px-4 pb-3 sm:px-5">
                         <Pagination page={planPage}
                           pageSize={10}
                           total={plans.length}
@@ -812,7 +871,7 @@ export default function QualityInspectionView(props: any) {
                             <span className="surface-muted">{activeRun.message || statusLabel(activeRun.status)}</span>
                           </div>
                           <div className="record-table-scroll overflow-x-auto">
-                            <table className={"record-table record-table-compact w-full text-sm [&_th]:px-4 [&_th]:py-3 [&_td]:px-4 [&_td]:py-3"}>
+                            <table className={"record-table record-table-cards record-table-compact w-full min-w-[620px] text-sm [&_th]:px-4 [&_th]:py-3 [&_td]:px-4 [&_td]:py-3"}>
                               <thead>
                                 <tr>
                                   <th className="text-left text-xs font-medium uppercase tracking-wider">{copy.question}</th>
@@ -824,14 +883,14 @@ export default function QualityInspectionView(props: any) {
                               </thead>
                               <tbody>
                                 {pagedResults.map((result) => (<tr key={result.id}>
-                                    <td>
+                                    <td data-label={copy.question} data-primary>
                                       <div className="font-medium text-gray-900 dark:text-white">{result.question_id}</div>
                                       <span className={cls(['badge mt-1 text-[11px]', kindBadgeClass(result.kind)])}>{kindLabel(result.kind)}</span>
                                     </td>
-                                    <td>
+                                    <td data-label={copy.verdict}>
                                       <span className={cls(['badge', statusClass(result.status)])}>{statusLabel(result.status)}</span>
                                     </td>
-                                    <td className="max-w-sm break-words text-xs">
+                                    <td data-label={copy.answer} className="max-w-sm break-words text-xs">
                                       {result.answer ? <span className="font-medium text-gray-900 dark:text-white">{result.answer}</span> : result.error_code ? <span className="font-mono text-red-600 dark:text-red-400">{result.error_code}</span> : <span className="surface-muted">—</span>}
                                       <div className="mt-1 surface-muted">{copy.expected}{": "}{result.expected || '—'}</div>
                                       {result.response ? <details className="mt-2">
@@ -839,8 +898,8 @@ export default function QualityInspectionView(props: any) {
                                           <pre className="surface-subcard mt-1.5 max-h-60 overflow-auto whitespace-pre-wrap break-words p-2.5 font-mono text-[11px]">{result.response}</pre>
                                         </details> : null}
                                     </td>
-                                    <td className="whitespace-nowrap text-xs tabular-nums">{result.duration_ms != null ? <NumberFlowValue value={result.duration_ms} suffix=" ms" locales="en-US" /> : '—'}</td>
-                                    <td>
+                                    <td data-label={copy.duration} className="whitespace-nowrap text-xs tabular-nums">{result.duration_ms != null ? <NumberFlowValue value={result.duration_ms} suffix=" ms" locales="en-US" /> : '—'}</td>
+                                    <td data-label={copy.compare}>
                                       <label className="flex items-center gap-2 text-xs">
                                         <input className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600"
                                           type="checkbox"

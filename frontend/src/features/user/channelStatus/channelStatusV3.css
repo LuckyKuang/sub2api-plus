@@ -7,7 +7,7 @@
 .status-events-panel { display: flex; flex-direction: column; gap: 10px; }
 @media (min-width: 1024px) {
   .status-platform-panel, .status-events-panel { display: flex; flex: 1 1 0%; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; }
-  .status-card-grid { flex: 1 1 0%; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; border-radius: var(--surface-radius); }
+  .status-card-grid { flex: 1 1 0%; min-height: 0; overflow: auto; scrollbar-gutter: stable; border-radius: var(--surface-radius); }
 }
 .status-normal { --status-color: #16a34a; --status-tint: #16a34a0a; }
 .status-degraded { --status-color: #ca8a04; --status-tint: #ca8a040a; }

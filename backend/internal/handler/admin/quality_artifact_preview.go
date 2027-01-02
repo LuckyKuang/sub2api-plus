@@ -73,15 +73,20 @@ func qualityDrawingMarkup(data []byte, fenced bool) []byte {
 	if (first != svg || last != svgEnd) && (fenced || first == 0 || doc >= 0) {
 		return append([]byte("<!doctype html>\n"), data[first:last]...)
 	}
-	return append([]byte(`<!doctype html><style>body{margin:0;min-height:100vh;display:grid;place-items:safe center}svg{display:block}svg:not([width]):not([height]){width:100%}</style>`), data[svg:svgEnd]...)
+	return append([]byte(`<!doctype html><style>html,body{overflow:hidden}body{margin:0;min-height:100vh;display:grid;place-items:safe center}svg{display:block}svg:not([width]):not([height]){width:100%}</style>`), data[svg:svgEnd]...)
 }
 
 // A sandboxed frame has an opaque origin. Report only its geometry, never
 // expose the signed URL or the document to the embedding page.
-const qualityPreviewScript = `<script>
+// Hide document scrollbars inside the sandbox: the frame is sized to the
+// reported document size and scaled by the host, so inner scrollbars would only
+// flicker or feed back into responsive layouts. The host's stage owns scrolling.
+const qualityPreviewScript = `<style>html,body{overflow:hidden!important}</style><script>
 addEventListener('load', () => {
   const root = document.documentElement
-  let width = root.scrollWidth, height = root.scrollHeight
+  const body = document.body
+  let width = Math.max(root.scrollWidth, body ? body.scrollWidth : 0)
+  let height = Math.max(root.scrollHeight, body ? body.scrollHeight : 0)
   for (const child of document.querySelectorAll('body > *, svg, canvas')) {
     const rect = child.getBoundingClientRect()
     width = Math.max(width, rect.width, rect.right)

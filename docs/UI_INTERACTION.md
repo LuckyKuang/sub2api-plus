@@ -57,7 +57,13 @@ Safe-area insets may increase the outer inset. The brand card and the top bar
 card are 56px high and share the first row; the navigation card sits below the
 brand card and is sticky. The top bar carries the page's only visible `h1`
 title and description on the left; the page body never repeats them.
-The shell scrolls with the document by default. List pages built from
+The shell scrolls with the document by default. On phones the user portal
+scrolls inside the main column above the fixed bottom navigation, keeping the
+header in the first grid row; list pagination follows the content in flow so it
+never slides behind the navigation. The mobile drawer starts directly with the
+brand card (no separate drawer header or close button); drawer cards stay
+near-opaque over the page and the version panel extends past the drawer into
+the viewport instead of being clipped. List pages built from
 `TablePageLayout` or the usage workspace keep a definite main height on desktop
 (`100dvh - sticky offset - bottom inset`): the page itself does not scroll, the
 table card fills the remaining height and scrolls internally with its own header
@@ -111,7 +117,7 @@ to share the page now live on the dashboard, whose cards scroll vertically in on
 column. Administrator history and error lists use separate rounded control and
 table surfaces, with independent fixed bottom pagination cards for history and
 errors even when empty. The shared `--shell-gap` desktop card gaps (14px) do not
-change administrator shell insets, pinned columns or horizontal scrolling. User
+change administrator shell insets or horizontal scrolling. User
 usage
 opens directly to historical records and provides history/error lists only;
 statistics remain on the dashboard. User usage does not fetch aggregate
@@ -219,13 +225,31 @@ fill or outline. Nested
 business cards and controls retain their own borders. Secondary navigation has
 transparent inactive tabs and a soft accent fill with an outline on selection;
 hover and keyboard focus remain visible. Administrator desktop tables keep
-pinned columns, their horizontal scroll and fixed control/footer slots; sharing
-surface presentation does not change those behaviors or the administrator
-content column's existing horizontal insets. Responsive administrator record
+their horizontal scroll and fixed control/footer slots; no table pins columns,
+so headers and data scroll horizontally as a whole. Sharing surface
+presentation does not change those behaviors or the administrator content
+column's existing horizontal insets. Responsive administrator record
 cards align labels and values left, use an available-width field grid and put
 selection and actions across the full card. Phone-width cards keep one field per
 row with its short label and value side by side and 8px field gaps; long values
-wrap and card height follows content.
+wrap and card height follows content. Phone record cards never clip long emails,
+actions, request paths or names: values that truncate in desktop table cells
+wrap inside the card. Toolbar popovers and "more actions" panels dock as
+in-viewport bottom sheets above the bottom navigation (or the viewport edge on
+administrator pages). Usage detail popovers flip sides and clamp within the
+viewport, and center over their trigger on phones. Tables without the shared
+responsive card view switch to record cards on phones: quality-inspection
+plans and results, risk-control audit records, session blocks and policy
+matrix, prompt-audit events, usage user ranking and client-disconnect events,
+backup records, affiliate invitees, key-usage daily/model tables, and the
+administrator dialogs for group rate multipliers, RPM overrides, monitor
+details, key picker, group balances, proxy quality/accounts, Codex error
+messages, TLS fingerprint profiles, error passthrough rules, composite routes
+and affiliate custom users. Each card keeps the primary field as its heading
+and renders the remaining cells as labeled lines with actions in a bottom row.
+The platform-quota dialog turns each platform row into a card with labeled
+limit inputs, and the user group-configuration dialog stacks its custom-rate
+row below the group identity so long names stay readable.
 
 Administrator dashboard and usage date toolbars wrap their labels and controls
 within the card. Granularity occupies its own row on phones. Order searches and
@@ -309,10 +333,15 @@ Pagination uses separate rounded buttons rather than connected square segments.
 Modal/card headers inherit the parent's top corners and footers inherit its
 bottom corners; changing the background must never repaint square outer corners.
 Do not add global overflow clipping: inline overlays must still escape cards,
-and explicit table/body scroll containers keep ownership of scrolling. The API
+and explicit table/body scroll containers keep ownership of scrolling. Page
+content scroll areas (dashboard card scrollers, platform grid, table viewports
+and the sidebar navigation) never trap the wheel: once they reach their edge,
+vertical scrolling continues on the page. Only overlays, dialogs, menus and the
+phone main column keep `overscroll-behavior: contain`. The API
 endpoint copy hint is click-only feedback: hidden until the endpoint is copied,
-then shown briefly and dismissed automatically. Custom endpoint names use the
-green accent. Each endpoint shows a browser `/health` timing badge: a green dot
+then shown briefly and dismissed automatically. The default endpoint is labeled
+"默认API端点" ("Default API Endpoint") in the theme accent color, which follows
+the configured console accent; custom endpoint names use the green accent. Each endpoint shows a browser `/health` timing badge: a green dot
 with the measured milliseconds when reachable, and a red dot with "Unreachable"
 only when the probe fails or times out; a refresh control re-runs the probes and
 a hint explains that the reading does not represent model response speed.
@@ -341,7 +370,9 @@ keyboard focus expose the same text. Delegated title tips dismiss on Escape
 without consuming the key; HelpTooltip closes first while leaving its enclosing
 dialog open, so a subsequent Escape can close the dialog.
 Positions use viewport coordinates, clamp to viewport edges and remain correct
-after scrolling. Tooltip text is never interpreted as HTML. Canvas chart tooltips
+after scrolling; usage-table detail popovers follow the same clamping and flip
+to the trigger's left when the right side would overflow. Tooltip text is never
+interpreted as HTML. Canvas chart tooltips
 use the same rounded panel shape and omit pointed carets; tour popovers also omit
 arrows. Existing searchable/multi-select controls retain their integrated behavior.
 
@@ -502,8 +533,9 @@ save retains the draft and offers an explicit reload. See
 On compact toolbars, secondary tools remain available in the user menu without
 mounting duplicate locale/subscription controls. Escape closes the user menu from
 both its trigger and its contents, restoring focus to the trigger. The mobile drawer traps focus,
-locks background scrolling and makes the main content inert; Escape, backdrop,
-close button and route navigation close it. It restores focus to the opener and
+locks background scrolling and makes the main content inert; Escape, backdrop
+and route navigation close it (the drawer has no separate header row or close
+button). It restores focus to the opener and
 shares the dialog stack with other dialogs. Resizing to desktop closes the drawer.
 
 Dialog keyboard loops include disclosure summaries. Collapsed disclosure content,
@@ -534,11 +566,11 @@ column settings take precedence; reset restores these defaults. Wide tables
 scroll within their card. Existing precision, permissions, billing and timing
 definitions remain.
 
-Admin history keeps the visible column prefix through account pinned during
-horizontal scrolling. Headers and data use the same measured cumulative widths;
-showing the optional API key column includes it in that prefix. Reordering or
-hiding columns must never leave a visible account label covered by the user
-column. Other tables retain their existing fixed-column choices.
+No table pins columns. Administrator history, error lists and every other
+table scroll horizontally as a whole: headers and data share one scrollport,
+and optional columns such as API key scroll with the rest instead of joining a
+fixed prefix. Reordering or hiding columns never leaves a cell pinned or
+covered.
 
 Usage rows have no side panel, row detail selection, or detail request.
 Old `record` query links return to the list while retaining other queries and
@@ -795,7 +827,7 @@ User table headers and values align left and columns use content-based widths.
 Headers, model names and group labels remain on one line. Composite values such
 as token details or date/time may use separate lines; action buttons retain their
 shared appearance and wrap within the operation column. User DataTable lists
-disable pinned columns and use their existing record cards when the selected
+never pin columns and use their existing record cards when the selected
 columns cannot fit, keeping every selected field accessible without sideways
 scrolling. Card fields use as many columns as their available width allows;
 selection and actions span the card, while phone-width cards retain one column.

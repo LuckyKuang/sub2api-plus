@@ -120,3 +120,16 @@
    must not inherit the fade-in: fill-mode `both` pins the final opacity:1
    keyframe and would override opacity-0, leaving them permanently visible. */
 .surface-panel:not(.opacity-0):not(.invisible) { animation: fadeIn 150ms ease both; }
+
+/* Phones: page/card entrance animations use fill-mode both and leave an
+   identity transform on their containers, which traps position:fixed
+   descendants in the page column instead of the viewport. Disable those
+   entrance transforms on phones so bottom sheets and fixed overlays anchor to
+   the viewport. */
+@media (max-width: 767px) {
+  .app-layout .app-page > :not([hidden]),
+  .app-page .card-enter,
+  .app-page .page-enter {
+    animation: none;
+  }
+}

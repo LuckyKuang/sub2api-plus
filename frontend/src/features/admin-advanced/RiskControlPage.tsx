@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Fragment, useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent as ReactClipboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { cls, sty } from '@/utils/classNames'
 import { adminAPI } from '@/api/admin'
 import type {
@@ -263,6 +264,7 @@ function createInitialState(t: (key: string) => string): RiskState {
 
 export default function RiskControlView(props: any) {
   const { t } = useTranslation()
+  const isMobile = useMediaQuery('(max-width: 767px)')
   const [state, setState] = useState<RiskState>(() => createInitialState(t))
   const stateRef = useRef(state)
   stateRef.current = state
@@ -1809,7 +1811,86 @@ export default function RiskControlView(props: any) {
                           onChange={(v: any) => { updateFilters({ to: v }); reloadLogsFromFirstPage() }} />
                       </div>
                     </div>
-                    <div className="record-table-scroll table-container workspace-table-viewport" data-test="risk-records-scroll">
+                    {isMobile ? <div className="record-cards space-y-3 p-4" data-testid="risk-records-mobile">
+                      {logsLoading ? <div className="surface-card rounded-xl p-6 text-center text-sm surface-muted">{t('common.loading')}</div>
+                        : logs.length === 0 ? <div className="surface-card rounded-xl p-6 text-center text-sm surface-muted">{t('admin.riskControl.emptyLogs')}</div>
+                        : logs.map((row) => (<div className="surface-card rounded-xl p-3.5" key={row.id}>
+                          <div className="record-card-fields space-y-3">
+                            <div className="record-card-primary flex items-start justify-between gap-3">
+                              <span className="text-sm tabular-nums surface-muted">{formatDateTime(row.created_at)}</span>
+                              <span className={cls("badge shrink-0", resultBadgeClass(row))}>{resultLabel(row)}</span>
+                            </div>
+                            <div className="flex items-start justify-between gap-4">
+                              <span className="text-xs font-medium surface-muted">{t('admin.riskControl.table.group')}</span>
+                              <span className="break-words text-right text-sm surface-muted">{row.group_name || '-'}</span>
+                            </div>
+                            <div className="flex items-start justify-between gap-4">
+                              <span className="text-xs font-medium surface-muted">{t('admin.riskControl.table.user')}</span>
+                              <div className="min-w-0 text-right text-sm surface-muted">
+                                <div className="break-all">{row.user_email || '-'}</div>
+                                {row.user_id ? <div className="text-xs tabular-nums surface-muted">{"UID "}{row.user_id}</div> : null}
+                              </div>
+                            </div>
+                            <div className="flex items-start justify-between gap-4">
+                              <span className="text-xs font-medium surface-muted">{t('admin.riskControl.table.apiKey')}</span>
+                              <span className="break-words text-right text-sm surface-muted">{row.api_key_name || '-'}</span>
+                            </div>
+                            <div className="flex items-start justify-between gap-4">
+                              <span className="text-xs font-medium surface-muted">{t('admin.riskControl.table.moderationPlatform')}</span>
+                              <span className="break-words text-right text-sm surface-muted">{row.moderation_endpoint_name || '-'}</span>
+                            </div>
+                            <div className="flex items-start justify-between gap-4">
+                              <span className="text-xs font-medium surface-muted">{t('admin.riskControl.table.endpoint')}</span>
+                              <div className="min-w-0 text-right text-sm surface-muted">
+                                <div className="break-all">{row.endpoint || '-'}</div>
+                                <div className="break-all text-xs surface-muted">{row.provider || '-'}{" / "}{row.model || '-'}</div>
+                              </div>
+                            </div>
+                            <div className="flex items-start justify-between gap-4">
+                              <span className="text-xs font-medium surface-muted">{t('admin.riskControl.table.highest')}</span>
+                              <div className="min-w-0 text-right text-sm surface-muted">
+                                <div className="break-words">{row.highest_category || '-'}</div>
+                                <div className="text-xs tabular-nums surface-muted">{percent(row.highest_score)}</div>
+                                {row.matched_keyword ? <div className="mt-0.5 break-words text-xs font-medium text-red-600 dark:text-red-300">{t('admin.riskControl.matchedKeyword')}{": "}{row.matched_keyword}</div> : null}
+                              </div>
+                            </div>
+                            <div className="flex items-start justify-between gap-4">
+                              <span className="text-xs font-medium surface-muted">{t('admin.riskControl.table.actionMeta')}</span>
+                              <div className="min-w-0 text-right text-sm surface-muted">
+                                <div>{violationCountText(row)}</div>
+                                <div className="text-xs surface-muted">
+                                  {row.email_sent ? t('admin.riskControl.emailSent') : t('admin.riskControl.emailNotSent')}
+                                  {" "}
+                                  {row.auto_banned ? <span>{" / "}{t('admin.riskControl.autoBanned')}</span> : null}
+                                </div>
+                                {canUnbanRow(row) ? <button className="mt-2 inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50/[0.15] px-2 py-1 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-100/25 disabled:cursor-not-allowed disabled:opacity-60 dark:border-emerald-900/60 dark:bg-emerald-900/20 dark:text-emerald-300 dark:hover:bg-emerald-900/30"
+                                  type="button"
+                                  disabled={unbanningUserID === row.user_id}
+                                  onClick={() => unbanUser(row)}>
+                                  <Icon className={cls(unbanningUserID === row.user_id ? 'animate-spin' : '')} name="checkCircle" size="xs" />
+                                  {" "}
+                                  {unbanningUserID === row.user_id ? t('common.processing') : t('admin.riskControl.unbanUser')}
+                                </button> : null}
+                              </div>
+                            </div>
+                            <div className="flex items-start justify-between gap-4">
+                              <span className="text-xs font-medium surface-muted">{t('admin.riskControl.table.latency')}</span>
+                              <div className="min-w-0 text-right text-sm tabular-nums surface-muted">
+                                <div>{latencyText(row.upstream_latency_ms)}</div>
+                                {row.queue_delay_ms !== null && row.queue_delay_ms !== undefined ? <div className="text-xs surface-muted">{t('admin.riskControl.queueDelay', { ms: row.queue_delay_ms })}</div> : null}
+                              </div>
+                            </div>
+                            <div className="border-t border-[var(--surface-edge)] pt-3">
+                              <button className="group flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:surface-hover surface-control"
+                                type="button"
+                                onClick={() => openInputDetail(row)}>
+                                <span className="min-w-0 flex-1 break-words surface-muted">{inputSummaryText(row)}</span>
+                                <Icon className="shrink-0 text-gray-300 transition-colors group-hover:text-primary-500 dark:text-gray-500" name="eye" size="xs" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>))}
+                    </div> : <div className="record-table-scroll table-container workspace-table-viewport" data-test="risk-records-scroll">
                       <table className="record-table min-w-full divide-y divide-[var(--surface-edge)]">
                         <thead>
                           <tr>
@@ -1887,7 +1968,7 @@ export default function RiskControlView(props: any) {
                                 </tr>))}</Fragment>}
                         </tbody>
                       </table>
-                    </div>
+                    </div>}
                     {pagination.total > 0 ? <Pagination className="risk-records-pagination workspace-fixed"
                         page={pagination.page}
                         total={pagination.total}
@@ -2596,7 +2677,7 @@ export default function RiskControlView(props: any) {
                           onClick={reloadSessionBlocksFromFirstPage}>{t('admin.riskControl.refresh')}</button>
                       </div>
                       <div className="record-table-scroll record-table-dialog-scroll table-container overflow-x-auto">
-                        <table className="record-table w-full min-w-[760px] divide-y divide-[var(--surface-edge)]">
+                        <table className="record-table record-table-cards w-full min-w-[760px] divide-y divide-[var(--surface-edge)]">
                           <thead className={"[&_th]:whitespace-nowrap"}>
                             <tr>
                               <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider surface-muted">{t('admin.riskControl.table.time')}</th>
@@ -2614,12 +2695,12 @@ export default function RiskControlView(props: any) {
                                 <td className="px-4 py-10 text-center text-sm surface-muted" colSpan={6}>{t('admin.riskControl.sessionBlockEmpty')}</td>
                               </tr> : null}
                             {sessionBlocks.map((row) => (<tr className="hover:surface-hover" key={row.id}>
-                                <td className="whitespace-nowrap px-4 py-3 text-sm tabular-nums surface-muted">{formatDateTime(row.created_at)}</td>
-                                <td className="px-4 py-3 font-mono text-sm surface-muted">{row.session_id}</td>
-                                <td className="whitespace-nowrap px-4 py-3 text-sm surface-muted">{row.user_email || '-'}</td>
-                                <td className="whitespace-nowrap px-4 py-3 text-sm surface-muted">{row.api_key_name || '-'}</td>
-                                <td className="whitespace-nowrap px-4 py-3 text-sm tabular-nums surface-muted">{formatDateTime(row.expires_at)}</td>
-                                <td className="px-4 py-3 text-right">
+                                <td data-label={t('admin.riskControl.table.time')} className="whitespace-nowrap px-4 py-3 text-sm tabular-nums surface-muted">{formatDateTime(row.created_at)}</td>
+                                <td data-label="session_id" data-primary className="px-4 py-3 font-mono text-sm surface-muted">{row.session_id}</td>
+                                <td data-label={t('admin.riskControl.table.user')} className="whitespace-nowrap px-4 py-3 text-sm surface-muted">{row.user_email || '-'}</td>
+                                <td data-label={t('admin.riskControl.table.apiKey')} className="whitespace-nowrap px-4 py-3 text-sm surface-muted">{row.api_key_name || '-'}</td>
+                                <td data-label={t('admin.riskControl.sessionBlockExpires')} className="whitespace-nowrap px-4 py-3 text-sm tabular-nums surface-muted">{formatDateTime(row.expires_at)}</td>
+                                <td data-actions className="px-4 py-3 text-right">
                                   <button className="btn btn-secondary text-xs"
                                     type="button"
                                     disabled={sessionActionLoading}
@@ -2714,7 +2795,7 @@ export default function RiskControlView(props: any) {
                     <p className="mt-2 text-sm font-semibold text-gray-900 dark:text-white">{t('admin.riskControl.policyHelp.current')}{effectiveTextPolicyDescription}</p>
                   </div>
                   <div className="record-table-scroll record-table-dialog-scroll table-container overflow-x-auto">
-                    <table className="record-table min-w-[900px] w-full text-left text-sm">
+                    <table className="record-table record-table-cards min-w-[900px] w-full text-left text-sm">
                       <thead className="border-b border-[var(--surface-edge)] text-xs surface-muted">
                         <tr>
                           <th className="px-3 py-2">{t('admin.riskControl.policyHelp.globalMode')}</th>
@@ -2725,10 +2806,10 @@ export default function RiskControlView(props: any) {
                       </thead>
                       <tbody className="divide-y divide-[var(--surface-edge)]">
                         {policyMatrixRows.map((row) => (<tr key={`${row.mode}-${row.policy}`}>
-                            <td className="px-3 py-3 font-medium text-gray-900 dark:text-white">{row.modeLabel}</td>
-                            <td className="px-3 py-3 surface-muted">{row.policyLabel}</td>
-                            <td className="px-3 py-3 leading-5 surface-muted">{row.behavior}</td>
-                            <td className="px-3 py-3 surface-muted">{row.canBlock}</td>
+                            <td data-label={t('admin.riskControl.policyHelp.globalMode')} data-primary className="px-3 py-3 font-medium text-gray-900 dark:text-white">{row.modeLabel}</td>
+                            <td data-label={t('admin.riskControl.policyHelp.textPolicy')} className="px-3 py-3 surface-muted">{row.policyLabel}</td>
+                            <td data-label={t('admin.riskControl.policyHelp.behavior')} className="px-3 py-3 leading-5 surface-muted">{row.behavior}</td>
+                            <td data-label={t('admin.riskControl.policyHelp.canBlock')} className="px-3 py-3 surface-muted">{row.canBlock}</td>
                           </tr>))}
                       </tbody>
                     </table>

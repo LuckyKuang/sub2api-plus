@@ -420,12 +420,12 @@ describe('UsageTable rows, badges and callbacks', () => {
     expect(cell(2, 'group')).toHaveTextContent('-')
   })
 
-  it('keeps user through account pinned when API key visibility changes', async () => {
-    const pinned = () => screen.getAllByRole('columnheader').filter(node => node.getAttribute('data-sticky') === 'left').map(node => node.getAttribute('data-field'))
+  it('never pins usage columns when API key visibility changes', async () => {
+    const pinned = () => document.querySelectorAll('.sticky-col, [data-sticky]').length
     const view = renderTable([row()], columns('user', 'api_key', 'account', 'model'))
-    expect(pinned()).toEqual(['user', 'api_key', 'account'])
+    expect(pinned()).toBe(0)
     view.rerender(<UsageTable data={[row()]} columns={columns('user', 'account', 'model')} />)
-    expect(pinned()).toEqual(['user', 'account'])
+    expect(pinned()).toBe(0)
   })
 
   it.each([
@@ -699,6 +699,15 @@ describe('UsageTable sorting and loading', () => {
     renderTable([row()], columns('user'), { onSort })
     await userEvent.setup().click(screen.getByText('user', { selector: 'th span' }))
     expect(onSort).not.toHaveBeenCalled()
+  })
+
+  it('opens the details popover on tap and closes it on outside pointer input', () => {
+    renderTable([row({ actual_cost: 0.1, total_cost: 0.2 }, 1)], columns('cost'))
+    const trigger = screen.getAllByTestId('cost-details-trigger')[0]
+    fireEvent.click(trigger)
+    expect(screen.getByText('usage.costDetails')).toBeInTheDocument()
+    fireEvent.pointerDown(document.body)
+    expect(screen.queryByText('usage.costDetails')).not.toBeInTheDocument()
   })
 
   it('shows loading skeletons instead of the empty message while the first page loads', () => {

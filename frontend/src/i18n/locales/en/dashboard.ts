@@ -84,6 +84,7 @@ export default {
     endpoints: {
       title: 'API Endpoints',
       default: 'Default',
+      defaultName: 'Default API Endpoint',
       copied: 'Copied',
       copiedHint: 'Copied to clipboard',
       clickToCopy: 'Click to copy this endpoint',

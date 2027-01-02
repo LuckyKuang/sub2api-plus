@@ -14,7 +14,6 @@ export interface DataColumn<T = Record<string, unknown>> {
   label: ReactNode
   mobileLabel?: ReactNode
   sortable?: boolean
-  sticky?: 'left' | 'right' | false
   width?: number | string
   /** legacy `column.class`. */
   className?: string
@@ -97,8 +96,6 @@ export interface DataTableProps<T = Record<string, unknown>> {
   onRetry?: () => void
   preferencesKey?: string
   dataTest?: string
-  stickyFirstColumn?: boolean
-  stickyActionsColumn?: boolean
   rowKey?: string | ((row: T) => RowKey)
   /** Default sort configuration (only applied when there is no persisted sort state). */
   defaultSortKey?: string
@@ -153,7 +150,7 @@ function IndeterminateCheckbox({ indeterminate, ...props }: InputHTMLAttributes<
 }
 
 export function DataTable<T = Record<string, unknown>>({
-  columns: available, data, loading = false, error, onRetry, preferencesKey, dataTest, stickyFirstColumn = true, stickyActionsColumn = true, rowKey, defaultSortKey, defaultSortOrder = 'asc',
+  columns: available, data, loading = false, error, onRetry, preferencesKey, dataTest, rowKey, defaultSortKey, defaultSortOrder = 'asc',
   sortStorageKey, serverSideSort = false, onSortChange, clickableRows, onRowClick, activeRowKey, estimateRowHeight = 56, overscan = 5,
   virtualizeThreshold = 100, selectable = false, selectedKeys, onSelectionChange, selectionLabel, userTableLayout: userLayoutOverride, forceMobile, emptyState: emptyStateProp, slots, className,
 }: DataTableProps<T>) {
@@ -182,7 +179,6 @@ export function DataTable<T = Record<string, unknown>>({
   const tableWrapperRef = useRef<HTMLDivElement>(null)
   const cardsWrapperRef = useRef<HTMLDivElement>(null)
   const requiredTableWidth = useRef(0)
-  const [stickyOffsets, setStickyOffsets] = useState<Record<string, number>>({})
   const showDesktopTable = isDesktop && (!userTableLayout || !tableDoesNotFit)
 
   const [sort, setSort] = useState<SortState | null>(() => {
@@ -315,40 +311,10 @@ export function DataTable<T = Record<string, unknown>>({
     }, { signal })
   }
 
-  // --- Sticky columns -------------------------------------------------------
-  const hasSelectColumn = columns.length > 0 && columns[0]!.key === 'select'
-  const getStickyColumnSide = (column: DataColumn<T>, index: number): 'left' | 'right' | undefined => {
-    if (userTableLayout) return undefined
-    if (column.sticky !== undefined) return column.sticky || undefined
-    if (stickyFirstColumn && (index === 0 || (hasSelectColumn && index === 1))) return 'left'
-    if (stickyActionsColumn && column.key === 'actions') return 'right'
-    return undefined
-  }
-  const getStickyColumnStyle = (column: DataColumn<T>, index: number): CSSProperties | undefined => {
-    const side = getStickyColumnSide(column, index)
-    return side ? { [side]: `${stickyOffsets[column.key] ?? 0}px` } : undefined
-  }
-  const getStickyColumnClass = (column: DataColumn<T>, index: number) => {
-    const side = getStickyColumnSide(column, index)
-    return side ? `sticky-col sticky-col-${side}` : ''
-  }
+  // Columns are never pinned: every table scrolls horizontally as a whole so
+  // all columns stay reachable on any viewport width.
   const columnCount = columns.length
   const adaptivePadding = columnCount >= 10 ? 'px-2' : columnCount >= 7 ? 'px-3' : columnCount >= 5 ? 'px-4' : 'px-6'
-  const stickyFirstSelect = stickyFirstColumn && !userTableLayout
-
-  const updateStickyOffsets = useCallback(() => {
-    const headers = [...(tableWrapperRef.current?.querySelectorAll<HTMLTableCellElement>('thead th') ?? [])]
-    const offsets: Record<string, number> = {}
-    for (const side of ['left', 'right'] as const) {
-      let offset = 0
-      for (const cell of side === 'left' ? headers : [...headers].reverse()) {
-        if (cell.dataset.sticky !== side) continue
-        if (cell.dataset.field) { offsets[cell.dataset.field] = offset; cell.style.left = `${offset}px` }
-        offset += cell.getBoundingClientRect().width
-      }
-    }
-    setStickyOffsets(previous => JSON.stringify(previous) === JSON.stringify(offsets) ? previous : offsets)
-  }, [])
 
   const { rail, geometry } = useStaticTableHeader(tableWrapperRef, showDesktopTable && !error, columnsSignature + selectable)
   const splitHeader = !!geometry
@@ -389,20 +355,19 @@ export function DataTable<T = Record<string, unknown>>({
 
   useLayoutEffect(() => {
     if (!showDesktopTable) return
-    updateStickyOffsets()
     measureUserTable()
     const wrapper = tableWrapperRef.current
     if (!wrapper) return
     if (typeof ResizeObserver === 'undefined') {
-      const handler = () => { updateStickyOffsets(); measureUserTable() }
+      const handler = () => { measureUserTable() }
       window.addEventListener('resize', handler)
       return () => window.removeEventListener('resize', handler)
     }
-    const observer = new ResizeObserver(() => { updateStickyOffsets(); measureUserTable() })
+    const observer = new ResizeObserver(() => { measureUserTable() })
     observer.observe(wrapper)
     wrapper.querySelectorAll('thead th').forEach(cell => observer.observe(cell))
     return () => observer.disconnect()
-  }, [showDesktopTable, splitHeader, error, columnsSignature, selectable, rows.length, stickyFirstColumn, stickyActionsColumn, updateStickyOffsets, measureUserTable])
+  }, [showDesktopTable, splitHeader, error, columnsSignature, selectable, rows.length, measureUserTable])
 
   useEffect(() => {
     if (!userTableLayout || !isDesktop || showDesktopTable || typeof ResizeObserver === 'undefined') return
@@ -508,17 +473,15 @@ export function DataTable<T = Record<string, unknown>>({
 
   const header = (measure: boolean) => <thead className={cx('table-header surface-inset', measure && 'static-table-measure-head')}>
         <tr>
-          {selectable && <th scope="col" aria-label={measure ? t('common.selectAll') : undefined} className={cx('sticky-header-cell w-11 min-w-11 px-3 py-3 text-center', stickyFirstSelect && 'sticky-col sticky-col-left')}
-            data-sticky={stickyFirstSelect ? 'left' : undefined} style={stickyFirstSelect ? { left: '0px' } : undefined}>
+          {selectable && <th scope="col" aria-label={measure ? t('common.selectAll') : undefined} className="sticky-header-cell w-11 min-w-11 px-3 py-3 text-center">
             <IndeterminateCheckbox className={checkboxClass} checked={allVisibleSelected} indeterminate={someVisibleSelected}
               aria-label={t('common.selectAll', { defaultValue: 'Select all' })} aria-hidden={measure || undefined} disabled={measure || loading || !sortedData.length} data-test={measure ? undefined : 'select-all'} onChange={event => toggleAllVisible(event.target.checked)} />
           </th>}
-          {columns.map((column, index) => <th key={column.key} data-field={column.key} scope="col"
+          {columns.map(column => <th key={column.key} data-field={column.key} scope="col"
             aria-label={measure && typeof column.label === 'string' ? column.label : undefined}
             aria-sort={column.sortable ? ariaSort(column.key) : undefined}
-            data-sticky={getStickyColumnSide(column, index)} style={getStickyColumnStyle(column, index)}
             className={cx('sticky-header-cell py-3 text-left text-xs font-medium uppercase tracking-wider surface-muted', adaptivePadding,
-              column.sortable && 'cursor-pointer hover:surface-hover dark:hover:surface-hover', getStickyColumnClass(column, index), column.className)}
+              column.sortable && 'cursor-pointer hover:surface-hover dark:hover:surface-hover', column.className)}
             onClick={() => { if (!measure && column.sortable) handleSort(column.key) }}>
             <div aria-hidden={measure || undefined} inert={measure || undefined} className={cx('flex items-center space-x-1', headerAlignment(column))}>
               {column.renderHeader && !measure ? column.renderHeader(column, { sortKey, sortOrder }) : (column.sortable || preferencesKey)
@@ -558,12 +521,12 @@ export function DataTable<T = Record<string, unknown>>({
               return <tr key={key} data-row-id={key} data-index={item.index} ref={item.measure ? virtualizer.measureElement : undefined}
                 className={cx('table-data-row', clickableRows && 'cursor-pointer', ((selectable && isRowSelected(item.row, item.index)) || activeRowKey === key) && 'table-row-selected')}
                 onPointerDown={event => startSelection(event, item.index)} onClick={event => handleRowClick(event, item.row)}>
-                {selectable && <td className={cx('w-11 min-w-11 px-3 py-4 text-center', stickyFirstSelect && 'sticky-col sticky-col-left')} style={stickyFirstSelect ? { left: '0px' } : undefined}>
+                {selectable && <td className="w-11 min-w-11 px-3 py-4 text-center">
                   <input type="checkbox" className={checkboxClass} checked={isRowSelected(item.row, item.index)} aria-label={getRowSelectionLabel(item.row, item.index)} data-test="select-row"
                     onClick={event => event.stopPropagation()} onChange={event => toggleRowSelection(item.row, item.index, event.target.checked)} />
                 </td>}
-                {columns.map((column, columnIndex) => <td key={column.key} data-field={column.key} style={getStickyColumnStyle(column, columnIndex)}
-                  className={cx('whitespace-nowrap py-4 text-sm text-gray-900 dark:text-gray-100', adaptivePadding, getStickyColumnClass(column, columnIndex), column.className)}>
+                {columns.map(column => <td key={column.key} data-field={column.key}
+                  className={cx('whitespace-nowrap py-4 text-sm text-gray-900 dark:text-gray-100', adaptivePadding, column.className)}>
                   {renderCell(column, item.row)}
                 </td>)}
               </tr>

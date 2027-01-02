@@ -6843,8 +6843,8 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                               <p className="mt-1 text-sm surface-muted">{t("admin.settings.defaults.defaultPlatformQuotasHint")}</p>
                               <p className="mt-0.5 text-xs text-amber-600 dark:text-amber-400">{t("admin.settings.defaults.platformQuotaNotice")}</p>
                             </div>
-                            <div className="record-table-scroll table-container overflow-x-auto">
-                              <table className="record-table table min-w-full">
+                            <div className="record-table-scroll table-container platform-quota-scroll overflow-x-auto">
+                              <table className="record-table table platform-quota-table min-w-full">
                                 <thead>
                                   <tr className="text-left text-xs surface-muted">
                                     <th>{t("admin.settings.platformQuota.platform")}</th>
@@ -6855,8 +6855,8 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                                 </thead>
                                 <tbody>
                                   {((platformQuotaRows(form.default_platform_quotas)) || []).map((p) => (<tr className="align-middle" key={p}>
-                                      <td><span className="font-mono text-xs surface-muted">{p}</span></td>
-                                      <td>
+                                      <td data-label=""><span className="font-mono text-xs surface-muted">{p}</span></td>
+                                      <td data-label={t("admin.settings.platformQuota.daily")}>
                                         <input className="input h-8 w-28 text-sm"
                                           type="number"
                                           step="0.01"
@@ -6865,7 +6865,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                                           value={form.default_platform_quotas[p]!.daily ?? ''}
                                           onChange={($event: any) => { updatePath(['form', 'default_platform_quotas', p, 'daily'], Number($event.target.value))}} />
                                       </td>
-                                      <td>
+                                      <td data-label={t("admin.settings.platformQuota.weekly")}>
                                         <input className="input h-8 w-28 text-sm"
                                           type="number"
                                           step="0.01"
@@ -6874,7 +6874,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                                           value={form.default_platform_quotas[p]!.weekly ?? ''}
                                           onChange={($event: any) => { updatePath(['form', 'default_platform_quotas', p, 'weekly'], Number($event.target.value))}} />
                                       </td>
-                                      <td>
+                                      <td data-label={t("admin.settings.platformQuota.monthly")}>
                                         <input className="input h-8 w-28 text-sm"
                                           type="number"
                                           step="0.01"
@@ -7030,8 +7030,8 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                                         <label className="font-medium text-gray-900 dark:text-white">{t("admin.settings.authSourceDefaults.platformQuotasOverride")}</label>
                                         <p className="mt-0.5 text-xs surface-muted">{t("admin.settings.authSourceDefaults.platformQuotasOverrideHint")}</p>
                                       </div>
-                                      <div className="record-table-scroll table-container overflow-x-auto">
-                                        <table className="record-table table min-w-full">
+                                      <div className="record-table-scroll table-container platform-quota-scroll overflow-x-auto">
+                                        <table className="record-table table platform-quota-table min-w-full">
                                           <thead>
                                             <tr className="text-left text-xs surface-muted">
                                               <th>{t("admin.settings.platformQuota.platform")}</th>
@@ -7042,8 +7042,8 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                                           </thead>
                                           <tbody>
                                             {((platformQuotaRows(authSourceDefaults[authSource.source].platform_quotas)) || []).map((p) => (<tr className="align-middle" key={`${authSource.source}-pq-${p}`}>
-                                                <td><span className="font-mono text-xs surface-muted">{p}</span></td>
-                                                <td>
+                                                <td data-label=""><span className="font-mono text-xs surface-muted">{p}</span></td>
+                                                <td data-label={t("admin.settings.platformQuota.daily")}>
                                                   <input className="input h-8 w-28 text-sm"
                                                     type="number"
                                                     step="0.01"
@@ -7052,7 +7052,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                                                     value={authSourceDefaults[authSource.source].platform_quotas[p]!.daily ?? ''}
                                                     onChange={($event: any) => { updatePath(['authSourceDefaults', authSource.source, 'platform_quotas', p, 'daily'], Number($event.target.value))}} />
                                                 </td>
-                                                <td>
+                                                <td data-label={t("admin.settings.platformQuota.weekly")}>
                                                   <input className="input h-8 w-28 text-sm"
                                                     type="number"
                                                     step="0.01"
@@ -7061,7 +7061,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                                                     value={authSourceDefaults[authSource.source].platform_quotas[p]!.weekly ?? ''}
                                                     onChange={($event: any) => { updatePath(['authSourceDefaults', authSource.source, 'platform_quotas', p, 'weekly'], Number($event.target.value))}} />
                                                 </td>
-                                                <td>
+                                                <td data-label={t("admin.settings.platformQuota.monthly")}>
                                                   <input className="input h-8 w-28 text-sm"
                                                     type="number"
                                                     step="0.01"
@@ -8881,7 +8881,7 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                                     </button> : null}
                                 </div>
                                 <div className="record-table-scroll overflow-x-auto surface-subcard">
-                                  <table className="record-table record-table-compact min-w-full divide-y divide-[var(--surface-edge)]">
+                                  <table className="record-table record-table-cards record-table-compact min-w-[680px] divide-y divide-[var(--surface-edge)]">
                                     <thead>
                                       <tr>
                                         <th className="px-3 py-2 text-left">
@@ -8903,22 +8903,22 @@ export function SettingsPageView({ props, controller }: { props: any; controller
                                           <td className="px-3 py-6 text-center text-sm surface-muted" colSpan={6}>{t('admin.settings.features.affiliate.customUsers.empty')}</td>
                                         </tr> : null}
                                       {((affiliateState.entries) || []).map((entry) => (<tr key={entry.user_id}>
-                                          <td className="px-3 py-2">
+                                          <td data-check className="px-3 py-2">
                                             <input type="checkbox"
                                               checked={affiliateState.selected.includes(entry.user_id)}
                                               onChange={() => toggleAffiliateSelect(entry.user_id)} />
                                           </td>
-                                          <td className="px-3 py-2 text-sm text-gray-900 dark:text-white">{entry.email}</td>
-                                          <td className="px-3 py-2 text-sm surface-muted">{entry.username}</td>
-                                          <td className="px-3 py-2 text-sm font-mono">
+                                          <td data-label={t('admin.settings.features.affiliate.customUsers.col.email')} data-primary className="px-3 py-2 text-sm text-gray-900 dark:text-white">{entry.email}</td>
+                                          <td data-label={t('admin.settings.features.affiliate.customUsers.col.username')} className="px-3 py-2 text-sm surface-muted">{entry.username}</td>
+                                          <td data-label={t('admin.settings.features.affiliate.customUsers.col.code')} className="px-3 py-2 text-sm font-mono">
                                             {entry.aff_code}
                                             {" "}
                                             {entry.aff_code_custom ? <span className="ml-1 inline-block rounded bg-primary-100/[0.15] px-1.5 py-0.5 text-[10px] font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">{t('admin.settings.features.affiliate.customUsers.customBadge')}</span> : null}
                                           </td>
-                                          <td className="px-3 py-2 text-sm">
+                                          <td data-label={t('admin.settings.features.affiliate.customUsers.col.rate')} className="px-3 py-2 text-sm">
                                             {entry.aff_rebate_rate_percent != null ? <span>{entry.aff_rebate_rate_percent}%</span> : <span className="surface-muted">{t('admin.settings.features.affiliate.customUsers.useGlobal')}</span>}
                                           </td>
-                                          <td className="px-3 py-2 text-sm">
+                                          <td data-actions className="px-3 py-2 text-sm">
                                             <div className="flex items-center gap-2">
                                               <button className="text-primary-600 hover:underline surface-control"
                                                 type="button"

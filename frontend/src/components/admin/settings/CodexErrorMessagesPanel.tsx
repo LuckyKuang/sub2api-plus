@@ -349,7 +349,7 @@ export default function CodexErrorMessagesPanel(props: any) {
               <button className="table-action" type="button" data-testid="codex-error-messages-conflict-reload" onClick={load}>{t('admin.settings.gatewayForwarding.codexErrorMessages.conflictReload')}</button>
             </p> : null}
             <div className="record-table-scroll">
-              <table className="record-table w-full text-left text-xs">
+              <table className="record-table record-table-cards w-full text-left text-xs">
                 <thead className="surface-muted">
                   <tr>
                     <th className="px-2 py-2 font-medium">{t('admin.settings.gatewayForwarding.codexErrorMessages.reason')}</th>
@@ -363,20 +363,20 @@ export default function CodexErrorMessagesPanel(props: any) {
                 </thead>
                 <tbody>
                   {filteredItems.map((item) => (<Fragment key={item.key}><tr className="record-row-parent border-t border-[var(--border-color)] align-top">
-                    <td className="px-2 py-2">{reasonLabel(item)}</td>
-                    <td className="px-2 py-2 font-mono text-[11px]">{item.key}</td>
-                    <td className="px-2 py-2 font-mono text-[11px]">{item.public_code || '—'}</td>
-                    <td className="px-2 py-2">
+                    <td data-label={t('admin.settings.gatewayForwarding.codexErrorMessages.reason')} data-primary className="px-2 py-2">{reasonLabel(item)}</td>
+                    <td data-label={t('admin.settings.gatewayForwarding.codexErrorMessages.key')} className="px-2 py-2 font-mono text-[11px]">{item.key}</td>
+                    <td data-label={t('admin.settings.gatewayForwarding.codexErrorMessages.code')} className="px-2 py-2 font-mono text-[11px]">{item.public_code || '—'}</td>
+                    <td data-label={t('admin.settings.gatewayForwarding.codexErrorMessages.effective')} className="px-2 py-2">
                       <div>{effectiveMessage(item)}</div>
                       {draftOverrides[item.key] ? <div className="mt-1 text-[11px] surface-muted">{t('admin.settings.gatewayForwarding.codexErrorMessages.customDraft')}</div> : null}
                     </td>
-                    <td className="px-2 py-2"><span className="badge badge-gray">{sourceLabel(item)}</span></td>
-                    <td className="px-2 py-2">
+                    <td data-label={t('admin.settings.gatewayForwarding.codexErrorMessages.source')} className="px-2 py-2"><span className="badge badge-gray">{sourceLabel(item)}</span></td>
+                    <td data-label={t('admin.settings.gatewayForwarding.codexErrorMessages.autoSwitch')} className="px-2 py-2">
                       {item.auto_switch_allowed ? <span className={cls({ 'text-emerald-600 dark:text-emerald-400': draftSwitches[item.key] })}>
                         {draftSwitches[item.key] ? t('admin.settings.gatewayForwarding.codexErrorMessages.switchOn') : t('admin.settings.gatewayForwarding.codexErrorMessages.switchOff')}
                       </span> : <span>—</span>}
                     </td>
-                    <td className="px-2 py-2 text-right">
+                    <td data-actions className="px-2 py-2 text-right">
                       <button className="table-action" type="button" onClick={() => startEditing(item)}>{t('admin.settings.gatewayForwarding.codexErrorMessages.edit')}</button>
                       {draftOverrides[item.key] ? <button className="table-action ml-2" type="button" onClick={() => restoreOne(item.key)}>{t('admin.settings.gatewayForwarding.codexErrorMessages.restore')}</button> : null}
                     </td>

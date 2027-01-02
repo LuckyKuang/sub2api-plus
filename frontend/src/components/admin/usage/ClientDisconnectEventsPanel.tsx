@@ -648,7 +648,7 @@ export default function ClientDisconnectEventsPanel({ workspace = false, filters
     {filtersTarget ? createPortal(filtersContent, filtersTarget) : filtersContent}
 
     <div className={`record-table-scroll table-container min-w-0 w-full max-w-full overflow-x-auto${workspace ? ' workspace-table-viewport' : ''}`}>
-      <table className="record-table w-full min-w-[2200px] divide-y divide-[var(--surface-edge)]">
+      <table className="record-table record-table-cards w-full min-w-[2200px] divide-y divide-[var(--surface-edge)]">
         <thead>
           <tr>
             {headings.map(heading => <th key={heading} className="whitespace-nowrap px-4 py-2.5 text-left text-xs font-medium uppercase surface-muted">{heading}</th>)}
@@ -660,31 +660,31 @@ export default function ClientDisconnectEventsPanel({ workspace = false, filters
           </tr> : events.length === 0 ? <tr>
             <td colSpan={headings.length} className="px-4 py-12 text-center text-sm surface-muted">{t('admin.usage.disconnectEvents.empty')}</td>
           </tr> : events.map(event => <tr key={`${event.user_id}:${event.generation}:${event.request_id}`} className="hover:surface-hover">
-            <td className="whitespace-nowrap px-4 py-2.5 text-sm surface-muted">{formatDateTime(event.accepted_at)}</td>
-            <td className="whitespace-nowrap px-4 py-2.5 text-sm surface-muted">{event.finalized_at ? formatDateTime(event.finalized_at) : '-'}</td>
-            <td className="max-w-[240px] truncate px-4 py-2.5 text-sm surface-muted" title={event.user_email || ''}>{event.user_email || '-'}</td>
-            <td className="max-w-[220px] truncate px-4 py-2.5 text-sm surface-muted" title={event.api_key_name || ''}>{event.api_key_name || '-'}</td>
-            <td className="max-w-[240px] px-4 py-2.5 text-sm surface-muted">
+            <td data-label={headings[0]} className="whitespace-nowrap px-4 py-2.5 text-sm surface-muted">{formatDateTime(event.accepted_at)}</td>
+            <td data-label={headings[1]} className="whitespace-nowrap px-4 py-2.5 text-sm surface-muted">{event.finalized_at ? formatDateTime(event.finalized_at) : '-'}</td>
+            <td data-label={headings[2]} data-primary className="max-w-[240px] truncate px-4 py-2.5 text-sm surface-muted" title={event.user_email || ''}>{event.user_email || '-'}</td>
+            <td data-label={headings[3]} className="max-w-[220px] truncate px-4 py-2.5 text-sm surface-muted" title={event.api_key_name || ''}>{event.api_key_name || '-'}</td>
+            <td data-label={headings[4]} className="max-w-[240px] px-4 py-2.5 text-sm surface-muted">
               <div className="flex items-center gap-2">
                 <span className="truncate font-mono" title={event.request_id}>{event.request_id || '-'}</span>
                 {event.request_id ? <button type="button" className="shrink-0 hover:text-gray-700 dark:hover:text-gray-200 surface-control surface-muted" title={t('common.copy')} onClick={() => copyValue(event.request_id)}><Icon name="copy" size="xs" /></button> : null}
               </div>
             </td>
-            <td className="max-w-[240px] px-4 py-2.5 text-sm surface-muted">
+            <td data-label={headings[5]} className="max-w-[240px] px-4 py-2.5 text-sm surface-muted">
               <div className="flex items-center gap-2">
                 <span className="truncate font-mono" title={event.session_id || ''}>{event.session_id || '-'}</span>
                 {event.session_id ? <button type="button" className="shrink-0 hover:text-gray-700 dark:hover:text-gray-200 surface-control surface-muted" title={t('common.copy')} onClick={() => copyValue(event.session_id || '')}><Icon name="copy" size="xs" /></button> : null}
               </div>
             </td>
-            <td className="whitespace-nowrap px-4 py-2.5 text-sm surface-muted">{event.protocol || '-'}</td>
-            <td className="whitespace-nowrap px-4 py-2.5"><span className={`inline-flex rounded-md px-2 py-1 text-xs font-medium ${statusClass(event.completion_status)}`}>{statusLabel(event.completion_status)}</span></td>
-            <td className="whitespace-nowrap px-4 py-2.5 text-sm surface-muted">{outcomeLabel(event.outcome)}</td>
-            <td className="whitespace-nowrap px-4 py-2.5 text-sm surface-muted">{event.usage_source ? usageSourceLabel(event.usage_source) : '-'}</td>
-            <td className={`whitespace-nowrap px-4 py-2.5 text-sm ${event.usage_missing ? 'font-medium text-red-600 dark:text-red-300' : 'surface-muted'}`}>{event.usage_missing ? t('common.yes') : t('common.no')}</td>
-            <td className="whitespace-nowrap px-4 py-2.5 text-sm surface-muted">{event.consecutive_after ?? '-'}</td>
-            <td className="whitespace-nowrap px-4 py-2.5 text-sm surface-muted">{event.threshold ?? '-'}</td>
-            <td className="whitespace-nowrap px-4 py-2.5 text-sm surface-muted">{enforcementLabel(event.enforce)}</td>
-            <td className="whitespace-nowrap px-4 py-2.5 text-sm">
+            <td data-label={headings[6]} className="whitespace-nowrap px-4 py-2.5 text-sm surface-muted">{event.protocol || '-'}</td>
+            <td data-label={headings[7]} className="whitespace-nowrap px-4 py-2.5"><span className={`inline-flex rounded-md px-2 py-1 text-xs font-medium ${statusClass(event.completion_status)}`}>{statusLabel(event.completion_status)}</span></td>
+            <td data-label={headings[8]} className="whitespace-nowrap px-4 py-2.5 text-sm surface-muted">{outcomeLabel(event.outcome)}</td>
+            <td data-label={headings[9]} className="whitespace-nowrap px-4 py-2.5 text-sm surface-muted">{event.usage_source ? usageSourceLabel(event.usage_source) : '-'}</td>
+            <td data-label={headings[10]} className={`whitespace-nowrap px-4 py-2.5 text-sm ${event.usage_missing ? 'font-medium text-red-600 dark:text-red-300' : 'surface-muted'}`}>{event.usage_missing ? t('common.yes') : t('common.no')}</td>
+            <td data-label={headings[11]} className="whitespace-nowrap px-4 py-2.5 text-sm surface-muted">{event.consecutive_after ?? '-'}</td>
+            <td data-label={headings[12]} className="whitespace-nowrap px-4 py-2.5 text-sm surface-muted">{event.threshold ?? '-'}</td>
+            <td data-label={headings[13]} className="whitespace-nowrap px-4 py-2.5 text-sm surface-muted">{enforcementLabel(event.enforce)}</td>
+            <td data-label={headings[14]} className="whitespace-nowrap px-4 py-2.5 text-sm">
               {event.auto_banned
                 ? <span className="inline-flex rounded-md bg-red-100/[0.15] px-2 py-1 text-xs font-medium text-red-700 dark:bg-red-900/30 dark:text-red-300">{t('admin.usage.disconnectEvents.banned')}</span>
                 : <span className="surface-muted">-</span>}

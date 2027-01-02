@@ -73,14 +73,16 @@ function GroupNoticeIcon({ label }: { label: string }) {
       aria-label={label}
       onMouseEnter={e => {
         const rect = e.currentTarget.getBoundingClientRect()
-        setPos({ top: rect.top - 6, left: rect.left + rect.width / 2 })
+        // Phones: center the notice in the viewport so it cannot be clipped by the screen edge.
+        const left = window.innerWidth < 768 ? window.innerWidth / 2 : rect.left + rect.width / 2
+        setPos({ top: Math.max(rect.top - 6, 44), left })
       }}
       onMouseLeave={() => setPos(null)}
     >
       <Icon name="exclamationTriangle" size="xs" />
       {pos ? (
         <span
-          className="pointer-events-none fixed z-[9999] -translate-x-1/2 -translate-y-full whitespace-nowrap rounded bg-gray-900 px-2.5 py-1.5 text-xs font-normal text-white shadow-lg dark:bg-gray-100 dark:text-gray-900"
+          className="pointer-events-none fixed z-[9999] max-w-[calc(100vw-24px)] -translate-x-1/2 -translate-y-full whitespace-normal rounded bg-gray-900 px-2.5 py-1.5 text-center text-xs font-normal text-white shadow-lg sm:whitespace-nowrap dark:bg-gray-100 dark:text-gray-900"
           style={{ top: pos.top, left: pos.left }}
         >
           {label}
@@ -245,7 +247,7 @@ export default function UserGroupBalancesModal({ show, user, onClose }: Props) {
             </div>
           ) : (
             <div className="record-table-scroll max-h-[28rem] overflow-auto rounded-lg border border-[var(--surface-edge)]">
-              <table className="record-table record-table-compact w-full text-left text-xs">
+              <table className="record-table record-table-cards record-table-compact w-full text-left text-xs">
                 <thead>
                   <tr>
                     <th style={TH_CELL_STYLE}>{t('admin.users.groupBalances.colPlatform')}</th>
@@ -269,7 +271,7 @@ export default function UserGroupBalancesModal({ show, user, onClose }: Props) {
                       : null
                     return (
                       <tr key={b.id} data-testid="group-balance-row">
-                        <td style={TD_CELL_STYLE} className="whitespace-nowrap">
+                        <td data-label={t('admin.users.groupBalances.colPlatform')} style={TD_CELL_STYLE} className="whitespace-nowrap">
                           {b.platform ? (
                             <span className={`inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium ring-1 ring-inset ${PLATFORM_BADGE_CLASS[b.platform] ?? PLATFORM_BADGE_FALLBACK}`}>
                               <PlatformIcon platform={b.platform} size="xs" />
@@ -279,24 +281,24 @@ export default function UserGroupBalancesModal({ show, user, onClose }: Props) {
                             <span className="surface-muted">—</span>
                           )}
                         </td>
-                        <td style={TD_CELL_STYLE} className="whitespace-nowrap">
+                        <td data-label={t('admin.users.groupBalances.colGroup')} data-primary style={TD_CELL_STYLE} className="whitespace-nowrap">
                           <div className="flex items-center gap-1.5 font-medium text-gray-900 dark:text-white">
                             <span>{b.group_name}</span>
                             {noticeText ? <GroupNoticeIcon label={noticeText} /> : null}
                           </div>
                         </td>
-                        <td style={TD_CELL_STYLE} className="whitespace-nowrap">
+                        <td data-label={t('admin.users.groupBalances.colSourceCode')} style={TD_CELL_STYLE} className="whitespace-nowrap">
                           {b.source_code ? (
                             <span className="font-mono text-xs" title={b.source_redeem_code_id ? `ID: ${b.source_redeem_code_id}` : undefined}>{b.source_code}</span>
                           ) : (
                             <span className="surface-muted">{t('admin.users.groupBalances.manualGrant')}</span>
                           )}
                         </td>
-                        <td style={TD_NUM_STYLE} className="whitespace-nowrap tabular-nums">${formatAmount(b.amount)}</td>
-                        <td style={TD_NUM_STYLE} className={isSpendable(b) && b.available > 0 ? 'whitespace-nowrap tabular-nums font-semibold text-emerald-600 dark:text-emerald-400' : 'whitespace-nowrap tabular-nums surface-muted'}>
+                        <td data-label={t('admin.users.groupBalances.colAmount')} style={TD_NUM_STYLE} className="whitespace-nowrap tabular-nums">${formatAmount(b.amount)}</td>
+                        <td data-label={t('admin.users.groupBalances.colAvailable')} style={TD_NUM_STYLE} className={isSpendable(b) && b.available > 0 ? 'whitespace-nowrap tabular-nums font-semibold text-emerald-600 dark:text-emerald-400' : 'whitespace-nowrap tabular-nums surface-muted'}>
                           ${formatAmount(isSpendable(b) ? b.available : 0)}
                         </td>
-                        <td style={TD_CELL_STYLE} className="whitespace-nowrap tabular-nums">
+                        <td data-label={t('admin.users.groupBalances.colExpiresAt')} style={TD_CELL_STYLE} className="whitespace-nowrap tabular-nums">
                           {b.expires_at ? (
                             <span className={expired ? 'text-rose-500 line-through' : soon ? 'font-medium text-amber-600 dark:text-amber-400' : ''} title={expired ? t('admin.users.groupBalances.expiredHint') : undefined}>
                               {formatDateTime(b.expires_at)}
@@ -305,7 +307,7 @@ export default function UserGroupBalancesModal({ show, user, onClose }: Props) {
                             <span className="surface-muted">{t('admin.users.groupBalances.permanent')}</span>
                           )}
                         </td>
-                        <td style={TD_CELL_STYLE} className="whitespace-nowrap">
+                        <td data-label={t('admin.users.groupBalances.colStatus')} style={TD_CELL_STYLE} className="whitespace-nowrap">
                           <span className={`inline-flex whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${STATUS_BADGE_CLASS[status]}`}>
                             {statusLabel(status)}
                           </span>

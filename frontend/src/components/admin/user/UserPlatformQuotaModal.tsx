@@ -226,8 +226,8 @@ export default function UserPlatformQuotaModal(props: Props) {
           {hasActiveSubscription ? <div className="surface-subcard border-amber-200 bg-amber-50/[0.15] px-4 py-3 text-sm text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">{t('admin.users.platformQuota.subscriptionWarning')}</div> : null}
           <p className="text-sm surface-muted">{t('admin.users.platformQuota.subtitle', { email: props.user.email })}</p>
           {loading ? <div className="py-10 text-center surface-muted">{t('common.loading')}</div> : <div className="modal-section">
-            <div className="record-table-scroll record-table-dialog-scroll table-container overflow-x-auto">
-            <table className="record-table min-w-full text-sm">
+            <div className="record-table-scroll record-table-dialog-scroll table-container platform-quota-scroll overflow-x-auto">
+            <table className="record-table platform-quota-table min-w-full text-sm">
               <thead>
                 <tr className="border-b border-[var(--surface-edge)] surface-muted">
                   <th className="px-3 py-2 text-left font-medium">{t('admin.users.platformQuota.columns.platform')}</th>
@@ -239,8 +239,8 @@ export default function UserPlatformQuotaModal(props: Props) {
               </thead>
               <tbody>
                 {quotas.map((row) => (<tr className="border-b border-[var(--surface-edge)]" key={row.platform}>
-                  <td className="px-3 py-2 font-mono text-gray-900 dark:text-white">{row.platform}</td>
-                  <td className="px-3 py-2">
+                  <td data-label="" className="px-3 py-2 font-mono text-gray-900 dark:text-white">{row.platform}</td>
+                  <td data-label={t('admin.users.platformQuota.columns.daily')} className="px-3 py-2">
                     <div className="flex items-center gap-1">
                       <input className="input w-24"
                         type="number"
@@ -256,7 +256,7 @@ export default function UserPlatformQuotaModal(props: Props) {
                         onClick={() => onReset(row.platform, 'daily')}>↻</button>
                     </div>
                   </td>
-                  <td className="px-3 py-2">
+                  <td data-label={t('admin.users.platformQuota.columns.weekly')} className="px-3 py-2">
                     <div className="flex items-center gap-1">
                       <input className="input w-24"
                         type="number"
@@ -272,7 +272,7 @@ export default function UserPlatformQuotaModal(props: Props) {
                         onClick={() => onReset(row.platform, 'weekly')}>↻</button>
                     </div>
                   </td>
-                  <td className="px-3 py-2">
+                  <td data-label={t('admin.users.platformQuota.columns.monthly')} className="px-3 py-2">
                     <div className="flex items-center gap-1">
                       <input className="input w-24"
                         type="number"
@@ -288,7 +288,7 @@ export default function UserPlatformQuotaModal(props: Props) {
                         onClick={() => onReset(row.platform, 'monthly')}>↻</button>
                     </div>
                   </td>
-                  <td className="px-3 py-2 text-xs surface-muted">
+                  <td data-label={t('admin.users.platformQuota.columns.usage')} className="px-3 py-2 text-xs surface-muted">
                     {formatUsage(row.daily_usage_usd)}
                     {" / "}
                     {formatUsage(row.weekly_usage_usd)}

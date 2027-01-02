@@ -101,51 +101,17 @@ describe('DataTable', () => {
     expect(screen.getByRole('table')).toBeInTheDocument()
   })
 
-  it('pins an explicit prefix using measured widths and updates offsets after resize', () => {
-    const widths: Record<string, number> = { user: 187.5, api_key: 104.25, account: 143.75 }
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      return new DOMRect(0, 0, widths[this.dataset.field ?? ''] ?? 40, 48)
-    })
-    const callbacks: ResizeObserverCallback[] = []
-    vi.stubGlobal('ResizeObserver', class {
-      constructor(callback: ResizeObserverCallback) { callbacks.push(callback) }
-      observe() {} unobserve() {} disconnect() {}
-    })
-    const sticky: DataColumn<Row>[] = [
-      { key: 'user', label: 'User', sticky: 'left' }, { key: 'api_key', label: 'API Key', sticky: 'left' },
-      { key: 'account', label: 'Account', sticky: 'left' }, { key: 'amount', label: 'Cost' },
-    ]
-    const view = render(<DataTable columns={sticky} data={rows} />)
-    for (const section of ['thead', 'tbody']) {
-      const account = document.querySelector(`${section} [data-field="account"]`) as HTMLElement
-      expect(account).toHaveClass('sticky-col-left')
-      expect(account.style.left).toBe('291.75px')
-      expect(document.querySelector(`${section} [data-field="amount"]`)).not.toHaveClass('sticky-col')
-    }
-    widths.user = 221
-    act(() => { for (const callback of callbacks) callback([], {} as ResizeObserver) })
-    for (const section of ['thead', 'tbody']) expect(document.querySelector(`${section} [data-field="account"]`)).toHaveStyle({ left: '325.25px' })
-    view.unmount()
-  })
-
-  it('pins the first and actions columns by default and honors explicit opt-out', () => {
-    const view = render(<DataTable columns={[{ key: 'name', label: 'Name' }, { key: 'amount', label: 'Cost' }, { key: 'actions', label: 'Actions' }]} data={rows} />)
-    for (const section of ['thead', 'tbody']) {
-      expect(document.querySelector(`${section} [data-field="name"]`)).toHaveClass('sticky-col-left')
-      expect(document.querySelector(`${section} [data-field="actions"]`)).toHaveClass('sticky-col-right')
-      expect(document.querySelector(`${section} [data-field="amount"]`)).not.toHaveClass('sticky-col')
-    }
-    view.rerender(<DataTable columns={[{ key: 'name', label: 'Name', sticky: false }, { key: 'actions', label: 'Actions', sticky: false }]} data={rows} />)
+  it('never pins columns so every column scrolls horizontally', () => {
+    const view = render(<DataTable selectable columns={[{ key: 'user', label: 'User' }, { key: 'account', label: 'Account' }, { key: 'amount', label: 'Cost' }, { key: 'actions', label: 'Actions', render: () => <button>Open</button> }]} data={rows} />)
     expect(document.querySelectorAll('.sticky-col')).toHaveLength(0)
-  })
-
-  it('includes the measured selection control width in the first pinned column offset', () => {
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      return new DOMRect(0, 0, this.dataset.field ? 180 : 46, 48)
-    })
-    render(<DataTable selectable columns={[{ key: 'name', label: 'Name' }]} data={rows} />)
-    expect(document.querySelector('thead th')).toHaveClass('sticky-col-left')
-    for (const section of ['thead', 'tbody']) expect(document.querySelector(`${section} [data-field="name"]`)).toHaveStyle({ left: '46px' })
+    expect(document.querySelectorAll('[data-sticky]')).toHaveLength(0)
+    for (const cell of document.querySelectorAll<HTMLElement>('thead th, tbody td')) {
+      expect(cell.style.left).toBe('')
+      expect(cell.style.right).toBe('')
+    }
+    view.rerender(<DataTable columns={[{ key: 'name', label: 'Name' }, { key: 'actions', label: 'Actions' }]} data={rows} />)
+    expect(document.querySelectorAll('.sticky-col')).toHaveLength(0)
+    expect(document.querySelectorAll('[data-sticky]')).toHaveLength(0)
   })
 
   it.each([false, true])('retains mounted rows during background refresh (mobile=%s)', forceMobile => {

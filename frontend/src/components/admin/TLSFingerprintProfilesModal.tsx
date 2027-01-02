@@ -355,7 +355,7 @@ export default function TLSFingerprintProfilesModal(props: Props) {
                     <h4 className="mb-1 text-sm font-medium text-gray-900 dark:text-white">{t('admin.tlsFingerprintProfiles.noProfiles')}</h4>
                     <p className="text-sm surface-muted">{t('admin.tlsFingerprintProfiles.createFirstProfile')}</p>
                   </div> : <div className="record-table-scroll max-h-96 overflow-auto surface-subcard">
-                    <table className="record-table min-w-full divide-y divide-[var(--surface-edge)]">
+                    <table className="record-table record-table-cards min-w-[600px] divide-y divide-[var(--surface-edge)]">
                       <thead className="sticky top-0 surface-panel">
                         <tr>
                           <th className="px-3 py-2 text-left text-xs font-medium uppercase surface-muted">{t('admin.tlsFingerprintProfiles.columns.name')}</th>
@@ -367,22 +367,22 @@ export default function TLSFingerprintProfilesModal(props: Props) {
                       </thead>
                       <tbody className="divide-y divide-[var(--surface-edge)]">
                         {profiles.map((profile) => (<tr className="hover:surface-hover" key={profile.id}>
-                            <td className="px-3 py-2"><div className="font-medium text-gray-900 dark:text-white text-sm">{profile.name}</div></td>
-                            <td className="px-3 py-2">
+                            <td data-label={t('admin.tlsFingerprintProfiles.columns.name')} data-primary className="px-3 py-2"><div className="font-medium text-gray-900 dark:text-white text-sm">{profile.name}</div></td>
+                            <td data-label={t('admin.tlsFingerprintProfiles.columns.description')} className="px-3 py-2">
                               {profile.description ? <div className="text-sm max-w-xs truncate surface-muted">{profile.description}</div> : <div className="text-xs surface-muted">—</div>}
                             </td>
-                            <td className="px-3 py-2">
+                            <td data-label={t('admin.tlsFingerprintProfiles.columns.grease')} className="px-3 py-2">
                               <Icon className={cls(profile.enable_grease ? 'text-green-500' : 'text-gray-400')}
                                 name={profile.enable_grease ? 'check' : 'lock'}
                                 size="sm" />
                             </td>
-                            <td className="px-3 py-2">
+                            <td data-label={t('admin.tlsFingerprintProfiles.columns.alpn')} className="px-3 py-2">
                               {profile.alpn_protocols?.length ? <div className="flex flex-wrap gap-1">
                                   {profile.alpn_protocols.slice(0, 3).map((proto) => (<span className="badge badge-primary text-xs" key={proto}>{proto}</span>))}
                                   {profile.alpn_protocols.length > 3 ? <span className="text-xs surface-muted">{" +"}{profile.alpn_protocols.length - 3}</span> : null}
                                 </div> : <div className="text-xs surface-muted">—</div>}
                             </td>
-                            <td className="px-3 py-2">
+                            <td data-actions className="px-3 py-2">
                               <div className="flex items-center gap-1">
                                 <button className="p-1 hover:text-primary-600 dark:hover:text-primary-400 surface-control surface-muted"
                                   onClick={() => handleEdit(profile)}

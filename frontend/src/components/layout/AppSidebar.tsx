@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Icon } from '@/components/common/Icon'
+import { Icon, RechargeSubscriptionIcon } from '@/components/common/Icon'
 import { VersionBadge } from '@/components/common/VersionBadge'
 import { useFocusStack } from '@/components/common/overlay'
 import { AdminSupportUserSelector } from '@/components/layout/AdminSupportUserSelector'
@@ -16,17 +16,6 @@ import { sanitizeSvg } from '@/utils/sanitize'
 import { sanitizeUrl } from '@/utils/url'
 
 type NavIconName = Parameters<typeof Icon>[0]['name'] | 'rechargeSubscription'
-
-// The 1024-unit purchase glyph keeps legacy's own filled drawing.
-function RechargeSubscriptionIcon({ className }: { className: string }) {
-  return <svg className={className} fill="currentColor" viewBox="0 0 1024 1024">
-    <path d="M512 992C247.3 992 32 776.7 32 512S247.3 32 512 32s480 215.3 480 480c0 84.4-22.2 167.4-64.2 240-8.9 15.3-28.4 20.6-43.7 11.7-15.3-8.8-20.5-28.4-11.7-43.7 36.4-62.9 55.6-134.8 55.6-208 0-229.4-186.6-416-416-416S96 282.6 96 512s186.6 416 416 416c17.7 0 32 14.3 32 32s-14.3 32-32 32z" />
-    <path d="M640 512H384c-17.7 0-32-14.3-32-32s14.3-32 32-32h256c17.7 0 32 14.3 32 32s-14.3 32-32 32zM640 640H384c-17.7 0-32-14.3-32-32s14.3-32 32-32h256c17.7 0 32 14.3 32 32s-14.3 32-32 32z" />
-    <path d="M512 480c-8.2 0-16.4-3.1-22.6-9.4l-128-128c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l128 128c12.5 12.5 12.5 32.8 0 45.3-6.3 6.3-14.5 9.4-22.7 9.4z" />
-    <path d="M512 480c-8.2 0-16.4-3.1-22.6-9.4-12.5-12.5-12.5-32.8 0-45.3l128-128c12.5-12.5 32.8-12.5 45.3 0s12.5 32.8 0 45.3l-128 128c-6.3 6.3-14.5 9.4-22.7 9.4z" />
-    <path d="M512 736c-17.7 0-32-14.3-32-32V448c0-17.7 14.3-32 32-32s32 14.3 32 32v256c0 17.7-14.3 32-32 32zM896 992H512c-17.7 0-32-14.3-32-32s14.3-32 32-32h306.8l-73.4-73.4c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l128 128c9.2 9.2 11.9 22.9 6.9 34.9S908.9 992 896 992z" />
-  </svg>
-}
 
 function NavIcon({ name, small = false }: { name: NavIconName; small?: boolean }): ReactNode {
   if (name === 'rechargeSubscription') return <RechargeSubscriptionIcon className={(small ? 'h-4 w-4' : 'h-5 w-5') + ' shrink-0'} />
@@ -173,12 +162,8 @@ export function AppSidebar() {
     <aside id="app-navigation" ref={sidebarRef} className={'sidebar' + (sidebarCollapsed ? ' sidebar-collapsed' : '') + (mobileVisible ? ' sidebar-mobile-open' : '')}
       inert={!isDesktop && !mobileVisible ? true : undefined} aria-hidden={!isDesktop && !mobileVisible ? true : undefined}
       role={mobileVisible ? 'dialog' : 'complementary'} aria-modal={mobileVisible ? true : undefined} aria-label={t('common.toggleMenu')} tabIndex={-1}>
-      {mobileVisible && <div className="sidebar-mobile-head flex items-center justify-between gap-2 px-3 pt-3">
-        <span className="truncate text-sm font-semibold text-[var(--surface-text)]">{t('common.navigation')}</span>
-        <button type="button" className="sidebar-mobile-close btn-ghost btn-icon surface-control" aria-label={t('common.close')} onClick={closeMobile}><Icon name="x" size="md" /></button>
-      </div>}
-
-      {/* Brand card: first grid row next to the top bar on desktop; drawer header on mobile. */}
+      {/* Brand card: first grid row next to the top bar on desktop; top of the
+          mobile drawer, which closes through the backdrop, Escape or navigation. */}
       <div className={'sidebar-header shell-surface' + (sidebarCollapsed ? ' sidebar-header-collapsed' : '')}>
         <Link to={homePath} className="sidebar-logo flex h-9 w-9 items-center justify-center transition-opacity hover:opacity-80"
           onClick={() => handleMenuItemClick(homePath)}>

@@ -185,9 +185,9 @@ export default function UserAllowedGroupsModal(props: Props) {
               <div className="flex h-14 w-14 items-center justify-center rounded-full surface-inset shadow-sm">
                 <span className="text-2xl font-semibold text-primary-600 dark:text-primary-400">{props.user.email.charAt(0).toUpperCase()}</span>
               </div>
-              <div className="flex-1">
-                <p className="text-lg font-semibold text-gray-900 dark:text-white">{props.user.email}</p>
-                <p className="mt-1 text-sm surface-muted">{t('admin.users.groupConfigHint', { email: props.user.email })}</p>
+              <div className="min-w-0 flex-1">
+                <p className="break-all text-lg font-semibold text-gray-900 dark:text-white">{props.user.email}</p>
+                <p className="mt-1 break-words text-sm surface-muted">{t('admin.users.groupConfigHint', { email: props.user.email })}</p>
               </div>
             </div>
           </div>
@@ -216,7 +216,7 @@ export default function UserAllowedGroupsModal(props: Props) {
                   ? 'border-primary-400 bg-primary-50/50 shadow-sm dark:border-primary-500 dark:bg-primary-900/20'
                   : 'border-[var(--surface-edge)] hover:border-[var(--surface-edge)] dark:hover:border-dark-500')}
                   key={config.groupId}>
-                  <div className="flex items-center gap-4">
+                  <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap sm:gap-4">
                     <div className="shrink-0">
                       <label className="relative flex h-6 w-6 cursor-pointer items-center justify-center">
                         <input className="peer sr-only"
@@ -243,7 +243,7 @@ export default function UserAllowedGroupsModal(props: Props) {
                         </span>
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-3">
+                    <div className="flex w-full shrink-0 items-center justify-end gap-3 pl-9 sm:w-auto sm:pl-0">
                       <label className="text-sm font-medium surface-muted">{t('admin.users.customRate')}</label>
                       <input className="input hide-spinner w-24 text-sm font-medium"
                         type="number"
@@ -277,7 +277,7 @@ export default function UserAllowedGroupsModal(props: Props) {
               <div className="grid gap-3">
                 {publicGroupConfigs.map((config) => (<div className="relative overflow-hidden surface-subcard-interactive border-2 border-green-200 bg-green-50/50 p-4 dark:border-green-800/50 dark:bg-green-900/10"
                   key={config.groupId}>
-                  <div className="flex items-center gap-4">
+                  <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap sm:gap-4">
                     <div className="shrink-0">
                       {restrictPublicGroups ? <input className="h-5 w-5 cursor-pointer rounded-md border-2 border-green-400 text-green-600 focus:ring-green-500 dark:border-green-600"
                         type="checkbox"
@@ -300,7 +300,7 @@ export default function UserAllowedGroupsModal(props: Props) {
                         </span>
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-3">
+                    <div className="flex w-full shrink-0 items-center justify-end gap-3 pl-9 sm:w-auto sm:pl-0">
                       <label className="text-sm font-medium surface-muted">{t('admin.users.customRate')}</label>
                       <input className="input hide-spinner w-24 text-sm font-medium"
                         type="number"

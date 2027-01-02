@@ -80,23 +80,23 @@ describe('DataTable rendering and interaction branches', () => {
     expect(rowClick).toHaveBeenCalledTimes(before)
   })
 
-  it('renders desktop loading, empty and formatted rows with header alignment and sticky variants', () => {
+  it('renders desktop loading, empty and formatted rows with header alignment', () => {
     const columns: DataColumn<any>[] = [
       { key: 'select', label: 'Select', className: 'text-center' },
-      { key: 'name', label: 'Name', className: 'text-right', sticky: false, sortable: true },
+      { key: 'name', label: 'Name', className: 'text-right', sortable: true },
       { key: 'value', label: 'Value', className: 'text-left', sortable: true, formatter: (v: unknown) => `v:${v}` },
       { key: 'actions', label: 'Actions', render: () => <div><button>a</button><button>b</button></div> },
     ]
     const select = vi.fn(); const rowClick = vi.fn()
     const emptyState = <div className="empty-slot">none</div>
-    const view = render(<SelectionHarness select={select} columns={columns} data={[]} loading selectable clickableRows onRowClick={rowClick} stickyFirstColumn={false} stickyActionsColumn={false} emptyState={emptyState} />)
+    const view = render(<SelectionHarness select={select} columns={columns} data={[]} loading selectable clickableRows onRowClick={rowClick} emptyState={emptyState} />)
     expect(document.querySelectorAll('tbody tr')).toHaveLength(5)
     expect(document.querySelectorAll('thead th')).toHaveLength(5)
 
-    view.rerender(<SelectionHarness select={select} columns={columns} data={[]} selectable clickableRows onRowClick={rowClick} stickyFirstColumn={false} stickyActionsColumn={false} emptyState={emptyState} />)
+    view.rerender(<SelectionHarness select={select} columns={columns} data={[]} selectable clickableRows onRowClick={rowClick} emptyState={emptyState} />)
     expect(document.querySelector('.empty-slot')?.textContent).toBe('none')
 
-    view.rerender(<SelectionHarness select={select} columns={columns} selectable selectedKeys={[1]} clickableRows onRowClick={rowClick} stickyFirstColumn={false} stickyActionsColumn={false}
+    view.rerender(<SelectionHarness select={select} columns={columns} selectable selectedKeys={[1]} clickableRows onRowClick={rowClick}
       data={[{ id: 1, name: 'A', value: 1 }, { id: 2, name: 'B', value: 2 }]} />)
     expect(screen.getByText('v:1')).toBeInTheDocument()
     const headers = document.querySelectorAll('thead th')

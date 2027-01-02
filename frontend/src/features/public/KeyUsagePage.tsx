@@ -454,19 +454,19 @@ export default function KeyUsagePage() {
               </div>
             </div>
             {dailyUsageRows.length > 0 ? <div className="record-table-scroll table-container overflow-x-auto">
-              <table className="record-table w-full">
+              <table className="record-table record-table-cards w-full">
                 <thead><tr className="border-b border-[var(--surface-edge)] surface-inset">
                   {[t('keyUsage.date'), t('keyUsage.requests'), t('keyUsage.inputTokens'), t('keyUsage.outputTokens'), t('keyUsage.cacheReadTokens'), t('keyUsage.cacheWriteTokens'), t('keyUsage.cost')].map(label =>
                     <th key={label} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider surface-muted">{label}</th>)}
                 </tr></thead>
                 <tbody>{dailyUsageRows.map(row => <tr key={row.date} className="border-b border-[var(--surface-edge)] last:border-b-0">
-                  <td className="whitespace-nowrap px-4 py-3 text-sm font-medium text-gray-900 dark:text-white">{row.date}</td>
-                  <td className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(row.requests)}</td>
-                  <td className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(row.input_tokens)}{dailyTokenShare(row, row.input_tokens) && <span className="text-xs surface-muted"> ({dailyTokenShare(row, row.input_tokens)})</span>}</td>
-                  <td className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(row.output_tokens)}{dailyTokenShare(row, row.output_tokens) && <span className="text-xs surface-muted"> ({dailyTokenShare(row, row.output_tokens)})</span>}</td>
-                  <td className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(row.cache_read_tokens)}{dailyTokenShare(row, row.cache_read_tokens) && <span className="text-xs surface-muted"> ({dailyTokenShare(row, row.cache_read_tokens)})</span>}</td>
-                  <td className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(row.cache_write_tokens)}{dailyTokenShare(row, row.cache_write_tokens) && <span className="text-xs surface-muted"> ({dailyTokenShare(row, row.cache_write_tokens)})</span>}</td>
-                  <td className="px-4 py-3 text-right text-sm font-medium tabular-nums text-gray-900 dark:text-white">{usd(row.actual_cost != null ? row.actual_cost : row.cost)}</td>
+                  <td data-label={t('keyUsage.date')} data-primary className="whitespace-nowrap px-4 py-3 text-sm font-medium text-gray-900 dark:text-white">{row.date}</td>
+                  <td data-label={t('keyUsage.requests')} className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(row.requests)}</td>
+                  <td data-label={t('keyUsage.inputTokens')} className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(row.input_tokens)}{dailyTokenShare(row, row.input_tokens) && <span className="text-xs surface-muted"> ({dailyTokenShare(row, row.input_tokens)})</span>}</td>
+                  <td data-label={t('keyUsage.outputTokens')} className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(row.output_tokens)}{dailyTokenShare(row, row.output_tokens) && <span className="text-xs surface-muted"> ({dailyTokenShare(row, row.output_tokens)})</span>}</td>
+                  <td data-label={t('keyUsage.cacheReadTokens')} className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(row.cache_read_tokens)}{dailyTokenShare(row, row.cache_read_tokens) && <span className="text-xs surface-muted"> ({dailyTokenShare(row, row.cache_read_tokens)})</span>}</td>
+                  <td data-label={t('keyUsage.cacheWriteTokens')} className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(row.cache_write_tokens)}{dailyTokenShare(row, row.cache_write_tokens) && <span className="text-xs surface-muted"> ({dailyTokenShare(row, row.cache_write_tokens)})</span>}</td>
+                  <td data-label={t('keyUsage.cost')} className="px-4 py-3 text-right text-sm font-medium tabular-nums text-gray-900 dark:text-white">{usd(row.actual_cost != null ? row.actual_cost : row.cost)}</td>
                 </tr>)}</tbody>
               </table>
               {cacheReadShare && <p className="mt-3 px-4 pb-4 text-xs surface-muted">{t('keyUsage.totalCacheRead')} / {t('keyUsage.totalTokensLabel')}: {cacheReadShare}</p>}
@@ -475,20 +475,20 @@ export default function KeyUsagePage() {
           {modelStats.length > 0 && <div className="card fade-up fade-up-delay-4 overflow-hidden">
             <div className="section-head"><h3 className="text-sm font-semibold uppercase tracking-wider surface-muted">{t('keyUsage.modelStats')}</h3></div>
             <div className="record-table-scroll table-container overflow-x-auto">
-              <table className="record-table w-full">
+              <table className="record-table record-table-cards w-full">
                 <thead><tr className="border-b border-[var(--surface-edge)] surface-inset">
                   {[t('keyUsage.model'), t('keyUsage.requests'), t('keyUsage.inputTokens'), t('keyUsage.outputTokens'), t('keyUsage.cacheCreationTokens'), t('keyUsage.cacheReadTokens'), t('keyUsage.totalTokens'), t('keyUsage.cost')].map(label =>
                     <th key={label} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider surface-muted">{label}</th>)}
                 </tr></thead>
                 <tbody>{modelStats.map((model, index) => <tr key={index} className="border-b border-[var(--surface-edge)] last:border-b-0">
-                  <td className="whitespace-nowrap px-4 py-3 text-sm font-medium text-gray-900 dark:text-white">{model.model || '-'}</td>
-                  <td className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(model.requests)}</td>
-                  <td className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(model.input_tokens)}{modelTokenShare(model.input_tokens, model.total_tokens) && <span className="text-xs surface-muted"> ({modelTokenShare(model.input_tokens, model.total_tokens)})</span>}</td>
-                  <td className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(model.output_tokens)}{modelTokenShare(model.output_tokens, model.total_tokens) && <span className="text-xs surface-muted"> ({modelTokenShare(model.output_tokens, model.total_tokens)})</span>}</td>
-                  <td className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(model.cache_creation_tokens)}{modelTokenShare(model.cache_creation_tokens, model.total_tokens) && <span className="text-xs surface-muted"> ({modelTokenShare(model.cache_creation_tokens, model.total_tokens)})</span>}</td>
-                  <td className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(model.cache_read_tokens)}{modelTokenShare(model.cache_read_tokens, model.total_tokens) && <span className="text-xs surface-muted"> ({modelTokenShare(model.cache_read_tokens, model.total_tokens)})</span>}</td>
-                  <td className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(model.total_tokens)}{totalTokenShare(resultData, model.total_tokens) && <span className="text-xs surface-muted"> ({totalTokenShare(resultData, model.total_tokens)})</span>}</td>
-                  <td className="px-4 py-3 text-right text-sm font-medium tabular-nums text-gray-900 dark:text-white">{usd(model.actual_cost != null ? model.actual_cost : model.cost)}</td>
+                  <td data-label={t('keyUsage.model')} data-primary className="whitespace-nowrap px-4 py-3 text-sm font-medium text-gray-900 dark:text-white">{model.model || '-'}</td>
+                  <td data-label={t('keyUsage.requests')} className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(model.requests)}</td>
+                  <td data-label={t('keyUsage.inputTokens')} className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(model.input_tokens)}{modelTokenShare(model.input_tokens, model.total_tokens) && <span className="text-xs surface-muted"> ({modelTokenShare(model.input_tokens, model.total_tokens)})</span>}</td>
+                  <td data-label={t('keyUsage.outputTokens')} className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(model.output_tokens)}{modelTokenShare(model.output_tokens, model.total_tokens) && <span className="text-xs surface-muted"> ({modelTokenShare(model.output_tokens, model.total_tokens)})</span>}</td>
+                  <td data-label={t('keyUsage.cacheCreationTokens')} className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(model.cache_creation_tokens)}{modelTokenShare(model.cache_creation_tokens, model.total_tokens) && <span className="text-xs surface-muted"> ({modelTokenShare(model.cache_creation_tokens, model.total_tokens)})</span>}</td>
+                  <td data-label={t('keyUsage.cacheReadTokens')} className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(model.cache_read_tokens)}{modelTokenShare(model.cache_read_tokens, model.total_tokens) && <span className="text-xs surface-muted"> ({modelTokenShare(model.cache_read_tokens, model.total_tokens)})</span>}</td>
+                  <td data-label={t('keyUsage.totalTokens')} className="px-4 py-3 text-right text-sm tabular-nums surface-muted">{fmtNum(model.total_tokens)}{totalTokenShare(resultData, model.total_tokens) && <span className="text-xs surface-muted"> ({totalTokenShare(resultData, model.total_tokens)})</span>}</td>
+                  <td data-label={t('keyUsage.cost')} className="px-4 py-3 text-right text-sm font-medium tabular-nums text-gray-900 dark:text-white">{usd(model.actual_cost != null ? model.actual_cost : model.cost)}</td>
                 </tr>)}</tbody>
               </table>
             </div>

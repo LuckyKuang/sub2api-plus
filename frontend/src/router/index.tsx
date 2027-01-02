@@ -118,6 +118,10 @@ function RouteEffects(): null {
   const siteName = useAppStore(state => state.siteName.trim() || 'Sub2API Plus')
   useEffect(() => { document.title = resolveDocumentTitle(title, siteName) }, [title, siteName])
   useEffect(() => {
+    // The user console scrolls inside .app-main on phones; reset that column on
+    // every route change so a new page starts at its top.
+    const main = document.querySelector<HTMLElement>('.app-main')
+    if (main) main.scrollTop = 0
     if (navigationType === 'POP') window.scrollTo({ top: 0, behavior: 'instant' })
   }, [location.pathname, navigationType])
   return null

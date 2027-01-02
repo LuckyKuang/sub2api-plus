@@ -1891,7 +1891,7 @@ export default function ProxiesView() {
                     </div>
                   </div>
                   <div className="record-table-scroll max-h-80 overflow-auto surface-subcard">
-                    <table className="record-table min-w-full divide-y divide-[var(--surface-edge)] text-sm">
+                    <table className="record-table record-table-cards min-w-full divide-y divide-[var(--surface-edge)] text-sm">
                       <thead className="text-xs uppercase surface-muted">
                         <tr>
                           <th className="whitespace-nowrap px-3 py-2 text-left">{t('admin.proxies.qualityTableTarget')}</th>
@@ -1903,13 +1903,13 @@ export default function ProxiesView() {
                       </thead>
                       <tbody className="divide-y divide-[var(--surface-edge)]">
                         {state.qualityReport.items.map((item) => (<tr key={item.target}>
-                            <td className="whitespace-nowrap px-3 py-2 text-gray-900 dark:text-white">{qualityTargetLabel(item.target)}</td>
-                            <td className="whitespace-nowrap px-3 py-2">
+                            <td data-label={t('admin.proxies.qualityTableTarget')} data-primary className="whitespace-nowrap px-3 py-2 text-gray-900 dark:text-white">{qualityTargetLabel(item.target)}</td>
+                            <td data-label={t('admin.proxies.qualityTableStatus')} className="whitespace-nowrap px-3 py-2">
                               <span className={cls("badge whitespace-nowrap", qualityStatusClass(item.status))}>{qualityStatusLabel(item.status)}</span>
                             </td>
-                            <td className="whitespace-nowrap px-3 py-2 surface-muted">{item.http_status ?? '-'}</td>
-                            <td className="whitespace-nowrap px-3 py-2 surface-muted">{typeof item.latency_ms === 'number' ? `${item.latency_ms}ms` : '-'}</td>
-                            <td className="px-3 py-2 surface-muted">
+                            <td data-label="HTTP" className="whitespace-nowrap px-3 py-2 surface-muted">{item.http_status ?? '-'}</td>
+                            <td data-label={t('admin.proxies.qualityTableLatency')} className="whitespace-nowrap px-3 py-2 surface-muted">{typeof item.latency_ms === 'number' ? `${item.latency_ms}ms` : '-'}</td>
+                            <td data-label={t('admin.proxies.qualityTableMessage')} className="px-3 py-2 surface-muted">
                               <span>{item.message || '-'}</span>
                               {item.cf_ray ? <span className="ml-1 text-xs surface-muted">{"(cf-ray: "}{item.cf_ray})</span> : null}
                             </td>
@@ -1927,7 +1927,7 @@ export default function ProxiesView() {
                   <button className="btn btn-secondary" onClick={closeAccountsModal}>{t('common.close')}</button>
                 </div></Fragment>}>
               {state.accountsLoading ? <div className="flex items-center justify-center py-8 text-sm surface-muted"><Icon className="mr-2 animate-spin" name="refresh" size="md" />{" "}{t('common.loading')}</div> : state.proxyAccounts.length === 0 ? <div className="py-6 text-center text-sm surface-muted">{t('admin.proxies.accountsEmpty')}</div> : <div className="record-table-scroll table-container max-h-80 overflow-auto">
-                  <table className="record-table record-table-compact min-w-full divide-y divide-[var(--surface-edge)] text-sm">
+                  <table className="record-table record-table-cards record-table-compact min-w-full divide-y divide-[var(--surface-edge)] text-sm">
                     <thead className="text-xs uppercase surface-muted">
                       <tr>
                         <th className="px-4 py-2 text-left">{t('admin.proxies.accountName')}</th>
@@ -1937,9 +1937,9 @@ export default function ProxiesView() {
                     </thead>
                     <tbody className="divide-y divide-[var(--surface-edge)]">
                       {state.proxyAccounts.map((account) => (<tr key={account.id}>
-                          <td className="px-4 py-2 font-medium text-gray-900 dark:text-white">{account.name}</td>
-                          <td className="px-4 py-2"><PlatformTypeBadge platform={account.platform} type={account.type} /></td>
-                          <td className="px-4 py-2 surface-muted">{account.notes || '-'}</td>
+                          <td data-label={t('admin.proxies.accountName')} data-primary className="px-4 py-2 font-medium text-gray-900 dark:text-white">{account.name}</td>
+                          <td data-label={t('admin.accounts.columns.platformType')} className="px-4 py-2"><PlatformTypeBadge platform={account.platform} type={account.type} /></td>
+                          <td data-label={t('admin.proxies.accountNotes')} className="px-4 py-2 surface-muted">{account.notes || '-'}</td>
                         </tr>))}
                     </tbody>
                   </table>

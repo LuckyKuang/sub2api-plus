@@ -1,11 +1,17 @@
 import { useSyncExternalStore } from 'react'
 
+function mediaQueryList(query: string): MediaQueryList | null {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return null
+  const list = window.matchMedia(query)
+  return list && typeof list === 'object' ? list : null
+}
+
 /** React media-query hook. */
 export function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(
     callback => {
-      if (typeof window === 'undefined' || !window.matchMedia) return () => {}
-      const list = window.matchMedia(query)
+      const list = mediaQueryList(query)
+      if (!list) return () => {}
       if (typeof list.addEventListener === 'function') {
         list.addEventListener('change', callback)
         return () => { if (typeof list.removeEventListener === 'function') list.removeEventListener('change', callback) }
@@ -13,7 +19,7 @@ export function useMediaQuery(query: string): boolean {
       list.addListener?.(callback)
       return () => list.removeListener?.(callback)
     },
-    () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(query).matches,
+    () => !!mediaQueryList(query)?.matches,
     () => false,
   )
 }

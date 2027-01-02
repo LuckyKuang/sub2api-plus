@@ -62,7 +62,7 @@ export default function EndpointPopover(props: Props) {
     const items: Array<{ name: string; endpoint: string; description: string; isDefault: boolean }> = []
     if (props.apiBaseUrl) {
       items.push({
-        name: t('keys.endpoints.title'),
+        name: t('keys.endpoints.defaultName'),
         endpoint: props.apiBaseUrl,
         description: '',
         isDefault: true,
@@ -152,8 +152,7 @@ export default function EndpointPopover(props: Props) {
         const latency = latencies[item.endpoint] ?? { state: 'pending' }
         return <div className="surface-subcard flex max-w-full min-w-0 items-center gap-1.5 px-2.5 py-1.5 text-xs transition-colors hover:border-primary-300 dark:hover:border-primary-700"
           key={index}>
-          <span className={cls('shrink-0 whitespace-nowrap font-medium', item.isDefault ? 'surface-muted' : 'endpoint-name-custom')}>{item.name}</span>
-          {item.isDefault ? <span className="shrink-0 whitespace-nowrap rounded bg-primary-50/[0.15] px-1 py-px text-[10px] font-medium leading-tight text-primary-600 dark:bg-primary-900/30 dark:text-primary-400">{t('keys.endpoints.default')}</span> : null}
+          <span className={cls('shrink-0 whitespace-nowrap font-medium', item.isDefault ? 'text-primary-600 dark:text-primary-400' : 'endpoint-name-custom')}>{item.name}</span>
           <span className="shrink-0 text-gray-300 dark:text-dark-500">|</span>
           <div className="relative flex min-w-0 items-center gap-1.5">
             <div className={cls(

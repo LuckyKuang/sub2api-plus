@@ -251,7 +251,7 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                     <h4 className="mb-1 text-sm font-medium text-gray-900 dark:text-white">{t('admin.errorPassthrough.noRules')}</h4>
                     <p className="text-sm surface-muted">{t('admin.errorPassthrough.createFirstRule')}</p>
                   </div> : <div className="record-table-scroll max-h-96 overflow-auto surface-subcard">
-                    <table className="record-table min-w-full divide-y divide-[var(--surface-edge)]">
+                    <table className="record-table record-table-cards min-w-[680px] divide-y divide-[var(--surface-edge)]">
                       <thead className="sticky top-0 surface-panel">
                         <tr>
                           <th className="px-3 py-2 text-left text-xs font-medium uppercase surface-muted">{t('admin.errorPassthrough.columns.priority')}</th>
@@ -265,14 +265,14 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                       </thead>
                       <tbody className="divide-y divide-[var(--surface-edge)]">
                         {rules.map((rule) => (<tr className="hover:surface-hover" key={rule.id}>
-                            <td className="whitespace-nowrap px-3 py-2">
+                            <td data-label={t('admin.errorPassthrough.columns.priority')} className="whitespace-nowrap px-3 py-2">
                               <span className="inline-flex h-5 w-5 items-center justify-center rounded surface-inset text-xs font-medium surface-muted">{rule.priority}</span>
                             </td>
-                            <td className="px-3 py-2">
+                            <td data-label={t('admin.errorPassthrough.columns.name')} data-primary className="px-3 py-2">
                               <div className="font-medium text-gray-900 dark:text-white text-sm">{rule.name}</div>
                               {rule.description ? <div className="mt-0.5 text-xs max-w-xs truncate surface-muted">{rule.description}</div> : null}
                             </td>
-                            <td className="px-3 py-2">
+                            <td data-label={t('admin.errorPassthrough.columns.conditions')} className="px-3 py-2">
                               <div className="flex flex-wrap gap-1 max-w-48">
                                 {rule.error_codes.slice(0, 3).map((code) => (<span className="badge badge-danger text-xs" key={code}>{code}</span>))}
                                 {rule.error_codes.length > 3 ? <span className="text-xs surface-muted">{" +"}{rule.error_codes.length - 3}</span> : null}
@@ -281,13 +281,13 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                               </div>
                               <div className="mt-0.5 text-xs surface-muted">{t('admin.errorPassthrough.matchMode.' + rule.match_mode)}</div>
                             </td>
-                            <td className="px-3 py-2">
+                            <td data-label={t('admin.errorPassthrough.columns.platforms')} className="px-3 py-2">
                               {rule.platforms.length === 0 ? <div className="text-xs surface-muted">{t('admin.errorPassthrough.allPlatforms')}</div> : <div className="flex flex-wrap gap-1">
                                   {rule.platforms.slice(0, 2).map((platform) => (<span className="badge badge-primary text-xs" key={platform}>{platform}</span>))}
                                   {rule.platforms.length > 2 ? <span className="text-xs surface-muted">{" +"}{rule.platforms.length - 2}</span> : null}
                                 </div>}
                             </td>
-                            <td className="px-3 py-2">
+                            <td data-label={t('admin.errorPassthrough.columns.behavior')} className="px-3 py-2">
                               <div className="text-xs space-y-0.5">
                                 <div className="flex items-center gap-1">
                                   <Icon className={cls(rule.passthrough_code ? 'text-green-500' : 'text-gray-400')}
@@ -315,10 +315,10 @@ export default function ErrorPassthroughRulesModal(props: Props) {
                                   </div> : null}
                               </div>
                             </td>
-                            <td className="px-3 py-2">
+                            <td data-label={t('admin.errorPassthrough.columns.status')} className="px-3 py-2">
                               <Toggle modelValue={!!rule.enabled} onChange={() => toggleEnabled(rule)} />
                             </td>
-                            <td className="px-3 py-2">
+                            <td data-actions className="px-3 py-2">
                               <div className="flex items-center gap-1">
                                 <button className="p-1 hover:text-primary-600 dark:hover:text-primary-400 surface-control surface-muted"
                                   onClick={() => handleEdit(rule)}

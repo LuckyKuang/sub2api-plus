@@ -226,7 +226,7 @@
   max-height: none !important;
   overflow-x: auto;
   overflow-y: visible;
-  overscroll-behavior: contain;
+  overscroll-behavior-x: contain;
   scrollbar-width: thin;
 }
 
@@ -365,4 +365,184 @@
 
 @media (max-width: 1023px) {
   .table-page-layout .table-scroll-container table.record-table { flex: none; display: table; min-width: 100%; }
+}
+
+/* Phones: toolbar popovers and "more actions" panels anchored to a trigger
+   would overflow the viewport edge. Dock them as bottom sheets inside the
+   viewport (above the user-portal bottom navigation when present). */
+@media (max-width: 767px) {
+  .app-layout { --mobile-sheet-bottom: 12px; }
+  .app-layout:has(.mobile-bottom-nav) { --mobile-sheet-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .app-page [class*="absolute"][class*="right-0"][class*="surface-panel"],
+  [class*="absolute"][class*="right-0"][class*="z-50"][class*="surface-panel"] {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: auto;
+    bottom: var(--mobile-sheet-bottom);
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    margin-top: 0;
+    max-height: min(62dvh, 460px);
+    overflow-y: auto;
+    border-radius: var(--surface-radius-panel);
+    z-index: 60;
+    box-shadow: var(--surface-shadow);
+  }
+}
+
+
+/* Phone card layout for platform-quota tables (per-user quota dialog and the
+   default / auth-source quota tables in settings): one card per platform with
+   labeled limit controls instead of squeezed columns. */
+@media (max-width: 767px) {
+  .record-table-scroll.platform-quota-scroll {
+    overflow: visible;
+    border: 0;
+    background-color: transparent;
+  }
+  .platform-quota-table,
+  .platform-quota-table tbody { display: block; min-width: 0; }
+  .platform-quota-table thead { display: none; }
+  .platform-quota-table tbody { display: flex; flex-direction: column; gap: 10px; }
+  .platform-quota-table tr {
+    display: block;
+    padding: 10px 12px;
+    border: 1px solid var(--surface-edge);
+    border-radius: var(--surface-radius-card);
+    background-color: var(--surface-soft);
+  }
+  .platform-quota-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 0;
+    border: 0;
+  }
+  .platform-quota-table td::before {
+    content: attr(data-label);
+    flex: none;
+    font-size: 12px;
+    color: var(--surface-muted);
+  }
+  .platform-quota-table td:first-child {
+    justify-content: flex-start;
+    margin-bottom: 4px;
+    padding: 0 0 8px;
+    border-bottom: 1px solid var(--surface-edge);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .platform-quota-table td:first-child::before { display: none; }
+}
+
+/* Phone record-card rendering for plain record tables: the desktop table stays
+   intact, and on phones each row stacks into a card with labeled lines. The
+   first/primary cell (data-primary) becomes the card heading, and action cells
+   (data-actions) sit in a bottom row. */
+@media (max-width: 767px) {
+  .record-table-scroll:has(> .record-table-cards),
+  .table-container:has(> .record-table-cards),
+  .surface-subcard:has(> .record-table-cards),
+  .surface-subcard:has(> .record-table-scroll > .record-table-cards),
+  .table-container:has(> .record-table-scroll > .record-table-cards) {
+    overflow-x: visible;
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+  }
+  .record-table.record-table-cards,
+  .record-table.record-table-cards tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    border: 0;
+  }
+  .record-table.record-table-cards thead { display: none; }
+  .record-table.record-table-cards tbody { display: flex; flex-direction: column; gap: 10px; }
+  .record-table.record-table-cards tbody tr {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--surface-edge);
+    border-radius: var(--surface-radius-card);
+    background-color: var(--surface-soft);
+  }
+  .record-table.record-table-cards tbody td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    width: auto;
+    max-width: none !important;
+    padding: 5px 0 !important;
+    border: 0 !important;
+    background-color: transparent;
+    white-space: normal !important;
+    text-align: right;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+  .record-table.record-table-cards tbody td::before {
+    content: attr(data-label);
+    flex: none;
+    max-width: 42%;
+    padding-top: 1px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--surface-muted);
+    text-align: left;
+  }
+  .record-table.record-table-cards tbody td > * { min-width: 0; max-width: 100%; }
+  .record-table.record-table-cards tbody td .truncate {
+    max-width: 100%;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .record-table.record-table-cards tbody td[data-label=""]::before { display: none; }
+  .record-table.record-table-cards tbody td[data-label=""] {
+    display: block;
+    text-align: left;
+  }
+  .record-table.record-table-cards tbody td[data-primary] {
+    order: -1;
+    display: block;
+    margin-bottom: 4px;
+    padding-bottom: 8px !important;
+    border-bottom: 1px solid var(--surface-edge) !important;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: left;
+  }
+  .record-table.record-table-cards tbody td[data-primary]::before { display: none; }
+  .record-table.record-table-cards tbody td[data-actions] {
+    justify-content: flex-end;
+    margin-top: 6px;
+    padding-top: 10px !important;
+    border-top: 1px solid var(--surface-edge) !important;
+  }
+  .record-table.record-table-cards tbody td[data-actions]::before { display: none; }
+  .record-table.record-table-cards tbody td[data-check] {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    padding: 0 !important;
+  }
+  .record-table.record-table-cards tbody td[data-check]::before { display: none; }
+  .record-table.record-table-cards tbody tr:has(> td[data-check]) td[data-primary] { padding-right: 30px !important; }
+  .record-table.record-table-cards tbody td[colspan] {
+    display: block;
+    padding: 14px 0 !important;
+    text-align: center;
+  }
+  .record-table.record-table-cards tbody td[colspan]::before { display: none; }
+  .record-table.record-table-cards tbody td[colspan] > * { margin-inline: auto; }
 }

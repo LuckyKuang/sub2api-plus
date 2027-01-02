@@ -68,7 +68,7 @@ describe('static table header DOM behavior', () => {
   })
 
   it('places the real header before the unchanged viewport and preserves native associations', async () => {
-    const { container } = render(<DataTable columns={columns} data={rows} selectable stickyFirstColumn />)
+    const { container } = render(<DataTable columns={columns} data={rows} selectable />)
     const rail = container.querySelector('.static-table-header-rail')!
     const viewport = container.querySelector('.record-table-scroll')!
     const table = viewport.querySelector('table')!
